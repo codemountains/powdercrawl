@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "powdercrawl",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-27",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "powdercrawl" }],
+  "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-raw" }],
+  "version_metadata": { "binding": "WORKER_VERSION" },
+  "ratelimits": [{ "name": "REQUEST_LIMIT", "namespace_id": "843071", "simple": { "limit": 120, "period": 60 } }],
+  "vars": { "RAW_WRITES_ENABLED": "true" },
+  "triggers": {
+    "crons": ["55 * * * *", "0,5,10 * * * *", "20,30,40,50 * * * *", "17 18 * * *", "32 18 * * SUN"]
+  },
+  "observability": { "enabled": true }
+}

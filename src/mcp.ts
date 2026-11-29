@@ -1,0 +1,74 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { createMcpHandler } from "agents/mcp/server";
+import { z } from "zod";
+import { SnowData } from "./data/query";
+import type { Env } from "./env";
+
+const language = z.enum(["ja", "en"]).optional().describe("Language for citation URLs (default ja)");
+const stationId = z.string().regex(/^\d{5}$/).describe("JMA station number from search_stations");
+const region = z.string().min(1).max(100).optional().describe("Region or prefecture name or slug. Omit for all Japan.");
+const limit = z.int().min(1).max(100).default(20);
+const citation = { url: z.url(), source: z.url() };
+const station = z.object({
+  id: stationId, name: z.string(), nameEn: z.string(), kana: z.string(),
+  prefecture: z.string(), prefectureId: z.string(), region: z.string(), regionId: z.string(),
+  address: z.string(), latitude: z.number(), longitude: z.number(), elevation: z.number(), url: z.url(),
+});
+const metric = z.object({
+  value: z.number().nullable(), unit: z.literal("cm"), quality: z.number().nullable().describe("JMA quality: 8 normal, 5 quasi-normal (qualify when citing), 4 or below excluded from ranking"),
+  state: z.enum(["observed", "missing", "not_observed", "out_of_season", "no_phenomenon"]).describe("no_phenomenon is JMA’s observed -- symbol. The numeric value stays null."),
+  freshness: z.enum(["fresh", "delayed", "stale", "missing", "not_observed", "out_of_season"]),
+  sourceUrl: z.url().nullable(),
+});
+const time = z.string().nullable().describe("ISO 8601 timestamp with timezone, when available");
+const observation = z.object({
+  observedAt: time, fetchedAt: time, publishedAt: time, snowDepth: metric, snowfall24h: metric,
+});
+const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+function result<T extends object>(data: T | null) {
+  if (data === null) {
+    return { isError: true, content: [{ type: "text" as const, text: "Station not found. Use search_stations to look up its JMA number." }] };
+  }
+  return { structuredContent: { ...data }, content: [{ type: "text" as const, text: JSON.stringify(data) }] };
+}
+
+function serverFor(db: D1Database, origin: string) {
+  const server = new McpServer({ name: "Powdercrawl", version: "0.1.0" });
+  const data = (lang?: "ja" | "en") => new SnowData(db, origin, lang);
+
+  server.registerTool("search_stations", {
+    description: "Find Japanese snow observation stations by number, name or area for powder skiing and snowboarding. Use the station number for subsequent observations.",
+    annotations: readOnly,
+    inputSchema: z.object({ query: z.string().max(100).optional(), region, limit, offset: z.int().min(0).default(0), lang: language }),
+    outputSchema: z.object({ stations: z.array(station), total: z.number(), ...citation }),
+  }, async ({ lang, ...filters }) => result(await data(lang).search(filters)));
+
+  server.registerTool("get_latest_observations", {
+    description: "Look up the latest station snow depth and official 24-hour snowfall. Cite the Web page and report observation time, quality and freshness alongside each value.",
+    annotations: readOnly, inputSchema: z.object({ station_id: stationId, lang: language }),
+    outputSchema: z.object({ station, observation, ...citation }),
+  }, async ({ station_id, lang }) => result(await data(lang).latest(station_id)));
+
+  server.registerTool("get_observation_history", {
+    description: "Read hourly snow depth and official 24-hour snowfall for a station over the last 1–336 hours (default 72). Gaps are explicit. Useful for tracing changes ahead of a backcountry trip.",
+    annotations: readOnly,
+    inputSchema: z.object({ station_id: stationId, hours: z.int().min(1).max(336).default(72), lang: language }),
+    outputSchema: z.object({ station, observations: z.array(observation), availableFrom: time, availableTo: time, hours: z.int(), ...citation }),
+  }, async ({ station_id, hours, lang }) => result(await data(lang).history(station_id, hours)));
+
+  server.registerTool("get_rankings", {
+    description: "Rank stations by official 24-hour fresh snowfall across Japan, one region or prefecture. Results share an observation time; equal values share a rank. Quality 5 requires a qualification.",
+    annotations: readOnly, inputSchema: z.object({ region, limit, lang: language }),
+    outputSchema: z.object({
+      rows: z.array(z.object({ rank: z.int(), station, observation })), observedAt: time,
+      total: z.int(), eligible: z.int(), excluded: z.int(), ...citation,
+    }),
+  }, async ({ lang, ...filters }) => result(await data(lang).rankings(filters)));
+  return server;
+}
+
+export function serveMcp(request: Request, env: Env, ctx: ExecutionContext) {
+  const origin = new URL(request.url).origin;
+  return createMcpHandler(() => serverFor(env.DB, origin))(request, env, ctx);
+}

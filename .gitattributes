@@ -1,0 +1,2 @@
+# Preserve the upstream Shift_JIS bytes and CRLFs on every checkout.
+tests/fixtures/jma/*.csv binary

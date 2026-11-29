@@ -1,0 +1,46 @@
+import type { SnowData } from '../data/query'
+import { guidePaths } from './guide'
+import { jma, localPath, rankingPath, regionRanking } from './model'
+import { escapeHtml } from './render'
+
+export async function discovery(path: string, origin: string, data: SnowData) {
+  if (path === '/robots.txt') {
+    return new Response('User-agent: *\nAllow: /\n\nSitemap: ' + origin + '/sitemap.xml\n', {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+    })
+  }
+  if (path === '/llms.txt') {
+    const body = [
+      '# Powdercrawl', '',
+      '> Find your next powder day. Hourly snow depth and official 24-hour snowfall at JMA stations across Japan.',
+      '', '## Data', '',
+      '- [Stations](' + origin + '/en/stations.md) — find a station by number, name or region. Each station links to its hourly history.',
+      '- [Regions](' + origin + '/en/regions.md) — browse local observations and follow the link to the regional ranking.',
+      '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
+      '- [日本語の観測所一覧](' + origin + '/stations.md)',
+      '', '## Access and interpretation', '',
+      'Append .md to a data page URL or request Accept: text/markdown. Time is shown in JST on the Web. Hourly records are retained for 14 days. Cite the station, reference time, unit and source. Missing data is unknown and rankings exclude stale readings. Station observations describe conditions at the sensor site.',
+      '', '- [Official JMA source](' + jma + ') — normalized and ranked by Powdercrawl.',
+      '- [Definitions and quality](' + origin + '/en/methodology)',
+      '- [MCP connection instructions](' + origin + '/en/docs/mcp) — read-only Streamable HTTP at ' + origin + '/mcp',
+      '- [Complete public page directory](' + origin + '/sitemap.xml)',
+      '- [Terms of use](' + origin + '/en/terms)', '',
+    ].join('\n')
+    return new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } })
+  }
+  if (path === '/sitemap.xml') {
+    const [ids, regions] = await Promise.all([data.stationIds(), data.regions()])
+    const paths = [
+      ...guidePaths, '/stations', '/regions', rankingPath,
+      ...ids.flatMap(id => ['/stations/' + id, '/stations/' + id + '/hourly']),
+      ...regions.flatMap(r => ['/regions/' + r.id, regionRanking(r.id)]),
+    ]
+    const entries = paths.flatMap(target => (['ja', 'en'] as const).map(lang =>
+      '<url><loc>' + escapeHtml(origin + localPath(target, lang)) + '</loc></url>',
+    ))
+    return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries.join('') + '</urlset>', {
+      headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' },
+    })
+  }
+  return null
+}

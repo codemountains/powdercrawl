@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { readFile } from "node:fs/promises";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { localWorker } from "./local-worker.mjs";
+
+const HOUR = 3_600_000;
+const now = Date.now();
+const recent = Math.floor(now / HOUR) * HOUR;
+const origin = "http://localhost";
+const fixture = "tests/fixtures/jma/202611300000-";
+const observed = new Map();
+let correct = false;
+
+// Shift the fixture's ASCII timestamps without re-encoding the original Shift_JIS
+// fields. Distinct numbers make cross-format or cached-hour mixups observable.
+async function jma(request) {
+  const match = new URL(request.url).pathname.match(/\/(\w+)00_(\d{4})(\d\d)(\d\d)(\d\d)00\.csv$/);
+  assert.ok(match, request.url);
+  const [, kind, year, month, day, hour] = match;
+  const file = await readFile(fixture + kind + ".csv", "latin1");
+  const stamp = Date.UTC(+year, +month - 1, +day, +hour - 9);
+  const value = kind === "snc" ? (stamp === recent ? 47 : 31) : (correct ? 29 : 23);
+  const rows = file.trimEnd().split(/\r?\n/);
+  for (let index = 1; index < rows.length; index++) {
+    const cells = rows[index].split(",");
+    cells.splice(4, 5, year, month, day, hour, "00");
+    if (cells[0] === "48141" && (kind === "snc" || kind === "sndall")) {
+      cells[kind === "snc" ? 9 : 33] = String(value);
+      observed.set(kind + stamp, value);
+    }
+    rows[index] = cells.join(",");
+  }
+  return new Response(Buffer.from(rows.join("\r\n"), "latin1"));
+}
+
+const { runtime, db, scheduled } = await localWorker(jma);
+const client = new Client({ name: "powdercrawl-acceptance", version: "1.0" });
+try {
+  const count = await db.prepare("SELECT COUNT(*) AS n FROM stations WHERE active=1").first("n");
+  assert.ok(count > 300);
+  for (const hour of [recent - 2 * HOUR, recent]) {
+    await scheduled("55 * * * *", hour + 55 * 60_000);
+  }
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), 2 * count);
+  const transport = new StreamableHTTPClientTransport(new URL("/mcp", origin), {
+    fetch: (url, init) => runtime.dispatchFetch(url.toString(), init),
+  });
+  await client.connect(transport);
+  const { tools } = await client.listTools();
+  assert.deepEqual(tools.map(tool => tool.name).sort(), [
+    "get_latest_observations", "get_observation_history", "get_rankings", "search_stations",
+  ]);
+  assert.ok(tools.every(tool => tool.annotations.readOnlyHint && tool.outputSchema));
+  async function call(name, args) {
+    const result = await client.callTool({ name, arguments: args });
+    assert.ok(!result.isError, JSON.stringify(result.content));
+    return result.structuredContent;
+  }
+  async function formats(url, expected) {
+    for (const accept of ["text/html", "text/markdown"]) {
+      const response = await runtime.dispatchFetch(url, { headers: { accept } });
+      assert.equal(response.status, 200, url);
+      assert.ok(response.headers.get("content-type").startsWith(accept));
+      assert.equal(response.headers.get("x-powdercrawl-cache"), "miss");
+      const body = await response.text();
+      // Cache.put runs in waitUntil. Wait for that write to become visible.
+      let hit = false;
+      for (let attempt = 0; attempt < 10 && !hit; attempt++) {
+        await delay(20);
+        const cached = await runtime.dispatchFetch(url, { headers: { accept } });
+        hit = cached.headers.get("x-powdercrawl-cache") === "hit";
+        assert.equal(await cached.text(), body);
+      }
+      assert.ok(hit, "No cache hit for " + url + " " + accept);
+      for (const needle of expected) assert.ok(body.includes(String(needle)), url + " expected " + needle);
+    }
+  }
+  const { stations } = await call("search_stations", { query: "白馬" });
+  assert.equal(stations[0].id, "48141");
+  const slice = await call("search_stations", { offset: 51, limit: 2, lang: "en" });
+  const sliceMd = await (await runtime.dispatchFetch(slice.url, { headers: { accept: "text/markdown" } })).text();
+  for (const station of slice.stations) assert.ok(sliceMd.includes(station.url));
+  const args = { station_id: stations[0].id };
+  const latest = await call("get_latest_observations", args);
+  assert.equal(latest.observation.snowDepth.value, observed.get("snc" + recent));
+  assert.equal(latest.observation.snowDepth.quality, 8);
+  assert.equal(latest.observation.snowfall24h.value, 23);
+  assert.equal(Date.parse(latest.observation.observedAt), recent);
+  await formats(latest.url, ["白馬", "47 cm", "23 cm"]);
+
+  const sapporo = await call("get_latest_observations", { station_id: "14163" });
+  assert.equal(sapporo.observation.snowDepth.state, "no_phenomenon");
+  assert.equal(sapporo.observation.snowDepth.value, null);
+  assert.equal(sapporo.observation.snowDepth.quality, 8);
+  await formats(sapporo.url, ["札幌", "現象なし"]);
+
+  const history = await call("get_observation_history", args);
+  assert.equal(history.hours, 72);
+  assert.equal(history.observations.length, 72);
+  assert.deepEqual(history.observations.slice(-3).map(o => o.snowDepth.value), [31, null, 47]);
+  await formats(history.url, ["白馬", "31 cm", "47 cm"]);
+
+  const ranking = await call("get_rankings", { region: "nagano" });
+  assert.equal(ranking.eligible, 1);
+  assert.equal(ranking.excluded, ranking.total - 1);
+  assert.equal(ranking.rows[0].rank, 1);
+  assert.equal(ranking.rows[0].station.id, "48141");
+  assert.equal(ranking.rows[0].observation.snowfall24h.value, 23);
+  assert.equal(ranking.observedAt, latest.observation.observedAt);
+  await formats(ranking.url, ["長野", "白馬", "23 cm"]);
+  const en = await call("get_rankings", { region: "nagano", lang: "en" });
+  await formats(en.url, ["Nagano", "Hakuba", "23 cm"]);
+
+  // Re-run the hour after JMA changes the snowfall field. Previous HTML/MD
+  // requests have already populated any caches for the same citation URLs.
+  correct = true;
+  await scheduled("55 * * * *", recent + 55 * 60_000);
+  const revised = await call("get_rankings", { region: "nagano" });
+  assert.equal(revised.rows[0].observation.snowfall24h.value, 29);
+  await formats(ranking.url, ["白馬", "29 cm"]);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), 2 * count);
+  console.log("Passed: scheduled ingestion, 4 MCP tools, 72-hour history, Nagano ranking, JA/EN HTML and Markdown, same-hour correction.");
+} finally {
+  await client.close();
+  await runtime.dispose();
+}

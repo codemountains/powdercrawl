@@ -1,0 +1,206 @@
+import type { Metric, Observation, SnowData, Station } from '../data/query'
+import { areaByName } from '../data/regions'
+import { link, localPath, rankingPath, regionRanking, type Cell, type Locale, type Page, type Section } from './model'
+
+const freshLabels: Record<string, [string, string]> = {
+  fresh: ['通常', 'fresh'], delayed: ['遅延', 'delayed'], stale: ['期限切れ', 'stale'],
+  missing: ['欠測', 'missing'], out_of_season: ['季節休止', 'out of season'], not_observed: ['観測対象外', 'not observed'],
+}
+const qualityLabels: Record<number, [string, string]> = {
+  8: ['正常値', 'normal'], 5: ['準正常値・注意', 'quasi-normal, caution'], 4: ['資料不足値', 'insufficient data'],
+  3: ['疑問値', 'questionable'], 2: ['利用不適値', 'unsuitable'], 1: ['資料なし', 'unreported'], 0: ['統計しない', 'not calculated'],
+}
+function integer(params: URLSearchParams, name: string, defaultValue: number, max: number, min = 1) {
+  const input = params.get(name)
+  if (input === null) return defaultValue
+  const value = Number(input)
+  if (!/^\d+$/.test(input) || !Number.isSafeInteger(value) || value < min || value > max) throw new RangeError(name)
+  return value
+}
+
+// Use JST throughout the page, independent of the Worker's default timezone.
+function timestamp(iso: string | null) {
+  if (!iso) return '—'
+  return new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 19).replace('T', ' ') + ' JST'
+}
+
+function schema(station?: Station) {
+  return {
+    variableMeasured: [
+      { '@type': 'PropertyValue', name: 'Snow depth', unitText: 'cm' },
+      { '@type': 'PropertyValue', name: 'Official 24-hour snowfall', unitText: 'cm' },
+    ],
+    ...(station && {
+      spatialCoverage: {
+        '@type': 'Place', name: station.name, identifier: station.id, address: station.address,
+        geo: { '@type': 'GeoCoordinates', latitude: station.latitude, longitude: station.longitude, elevation: station.elevation },
+      },
+    }),
+  }
+}
+
+export async function dataPage(data: SnowData, path: string, url: URL, lang: Locale): Promise<Page | null> {
+  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const tr = (labels: [string, string]) => t(...labels)
+  const href = (target: string) => localPath(target, lang)
+  const name = (station: Station) => lang === 'en' && station.nameEn ? station.nameEn : station.name
+  const stationLink = (s: Station) => link(name(s) + ' (' + s.id + ')', s.url)
+  const regionLink = (s: Station) => link(areaByName(s.prefectureId)?.[lang] ?? s.prefecture, href('/regions/' + s.prefectureId))
+  const stationLabel = t('観測所（番号）', 'Station (number)')
+  const depth = t('積雪深', 'Snow depth')
+  const snowfall = t('公式24時間降雪量', 'Official 24-hour snowfall')
+  const published = t('公開時刻', 'Published')
+  const readTime = t('取得時刻', 'Fetched')
+  const refTime = t('観測時刻', 'Observed')
+  const elevation = t('標高', 'Elevation')
+  const query = url.searchParams
+  const value = (m: Metric) => {
+    if (m.state === 'no_phenomenon') return t('現象なし', 'No snow phenomenon')
+    return m.value === null ? '—' : m.value + ' ' + m.unit
+  }
+  const quality = (m: Metric) => m.quality === null ? '—' : String(m.quality) + (qualityLabels[m.quality] ? ' (' + tr(qualityLabels[m.quality]) + ')' : '')
+  const status = (m: Metric) => freshLabels[m.freshness] ? tr(freshLabels[m.freshness]) : m.freshness
+  const metric = (m: Metric): Cell => {
+    const parts = [value(m), status(m)]
+    if (m.quality !== null) parts.push(quality(m))
+    const label = parts.join(' · ')
+    return m.sourceUrl ? link(label, m.sourceUrl) : label
+  }
+  const location = (s: Station): Section => ({
+    heading: t('観測地点', 'Observation site'),
+    table: {
+      headers: [stationLabel, t('所在地', 'Address'), t('都道府県', 'Prefecture'), t('緯度・経度', 'Latitude, longitude'), elevation],
+      rows: [[stationLink(s), s.address, regionLink(s), s.latitude.toFixed(5) + ', ' + s.longitude.toFixed(5), s.elevation + ' m']],
+    },
+  })
+  const updated = (s: Observation) => [timestamp(s.observedAt), timestamp(s.fetchedAt), timestamp(s.publishedAt)]
+
+  if (path === '/stations') {
+    const term = (query.get('q') ?? '').trim()
+    const region = query.get('region') || undefined
+    if (term.length > 100 || (region?.length ?? 0) > 100) throw new RangeError('query')
+    const limit = integer(query, 'limit', 20, 100)
+    const page = integer(query, 'page', 1, 10000)
+    const offset = integer(query, 'offset', (page - 1) * limit, Number.MAX_SAFE_INTEGER, 0)
+    const result = await data.search({ query: term, region, offset, limit })
+    const pageLink = (nextOffset: number) => {
+      const params = new URLSearchParams(query)
+      params.delete('page')
+      params.set('offset', String(nextOffset))
+      return href(path) + '?' + params
+    }
+    return {
+      title: t('積雪観測所一覧', 'Snow station directory'),
+      description: t('観測所名、番号、または地域で日本の積雪観測所を探せます。', 'Find snow stations across Japan by name, number or region.'),
+      dataset: schema(),
+      sections: [
+        { search: term, searchRegion: region, links: [link(t('地域から探す', 'Browse by region'), href('/regions'))] },
+        {
+          heading: t('検索結果', 'Search results') + ' (' + result.total + ')',
+          paragraphs: result.stations.length === 0 ? [t('この条件に該当する観測所はありません。', 'No stations match this query.')] : [],
+          table: { headers: [stationLabel, t('都道府県', 'Prefecture'), elevation], rows: result.stations.map(s => [stationLink(s), regionLink(s), s.elevation + ' m']) },
+          links: [
+            ...(offset > 0 ? [link(t('前のページ', 'Previous page'), pageLink(Math.max(0, offset - limit)))] : []),
+            ...(offset + limit < result.total ? [link(t('次のページ', 'Next page'), pageLink(offset + limit))] : []),
+          ],
+        },
+      ],
+    }
+  }
+  const stationRoute = /^\/stations\/(\d{5})(\/hourly)?$/.exec(path)
+  if (stationRoute) {
+    const [, id, hourly] = stationRoute
+    const stationPath = '/stations/' + id
+    if (hourly) {
+      const hours = integer(query, 'hours', 72, 336)
+      const result = await data.history(id, hours)
+      if (!result) return null
+      const s = result.station
+      return {
+        title: name(s) + t('の毎時積雪履歴', ' hourly snow history'),
+        description: t('過去' + hours + '時間の毎時観測値。欠測の時点も表に示します。', 'Hourly readings over the past ' + hours + ' hours, including gaps.'),
+        dataset: schema(s),
+        sections: [
+          { heading: t('取得可能な期間', 'Available observations'), paragraphs: [result.availableFrom && result.availableTo ? timestamp(result.availableFrom) + ' — ' + timestamp(result.availableTo) : t('対象期間に保存された毎時値はありません。', 'There are no stored hourly records in this window.')],
+            links: [24, 72, 168, 336].map(h => link(h + t('時間', ' hours'), href(path) + '?hours=' + h)) },
+          { heading: t('毎時観測値', 'Hourly observations'), table: {
+            headers: [refTime, depth, snowfall, readTime, published],
+            rows: result.observations.map(o => [timestamp(o.observedAt), metric(o.snowDepth), metric(o.snowfall24h), timestamp(o.fetchedAt), timestamp(o.publishedAt)]),
+          } }, location(s),
+        ],
+      }
+    }
+    const result = await data.latest(id)
+    if (!result) return null
+    const { station: s, observation: obs } = result
+    const metricRow = (label: string, m: Metric) => [
+      label, value(m), quality(m), status(m), m.sourceUrl ? link(t('気象庁CSV', 'JMA CSV'), m.sourceUrl) : '—',
+    ]
+    return {
+      title: name(s) + t('の最新積雪データ', ' snow observations'),
+      description: t('気象庁観測所', 'JMA station ') + id + ' · ' + s.address,
+      dataset: schema(s),
+      sections: [
+        { heading: t('最新の観測値', 'Latest observations'), table: {
+          headers: [t('指標', 'Metric'), t('値', 'Value'), t('品質', 'Quality'), t('鮮度', 'Freshness'), t('出典', 'Source')],
+          rows: [metricRow(depth, obs.snowDepth), metricRow(snowfall, obs.snowfall24h)],
+        }, links: [link(t('毎時履歴を読む', 'View hourly history'), href(stationPath + '/hourly')), link(t('地域の24時間降雪量ランキング', 'Regional 24-hour snowfall ranking'), href(regionRanking(s.prefectureId)))] },
+        { heading: t('観測と更新', 'Observation and update times'), table: { headers: [refTime, readTime, published], rows: [updated(obs)] } }, location(s),
+      ],
+    }
+  }
+  if (path === '/regions') {
+    const regions = await data.regions()
+    return {
+      title: t('地域別の積雪観測', 'Snow observations by region'),
+      description: t('地方・都道府県から、その地域の積雪深と降雪量を確認できます。', 'Browse regions and prefectures for local snow depth and snowfall.'),
+      dataset: schema(),
+      sections: [{ table: {
+        headers: [t('地域', 'Region'), t('観測所数', 'Stations'), t('ランキング', 'Ranking')],
+        rows: regions.map(r => [link(r.name, href('/regions/' + r.id)), String(r.count), link(t('24時間降雪量', '24-hour snowfall'), href(regionRanking(r.id)))]),
+      } }],
+    }
+  }
+  const regionRoute = /^\/regions\/([a-z][a-z0-9-]*)$/.exec(path)
+  if (regionRoute) {
+    const result = await data.region(regionRoute[1])
+    if (!result) return null
+    return {
+      title: result.name + t('の積雪観測', ' snow observations'),
+      description: t('地域内の積雪深と公式24時間降雪量を、同じ基準時刻で表示します。', 'Snow depth and official 24-hour snowfall at the same reference time across this area.'),
+      dataset: schema(),
+      sections: [{
+        heading: t('地域内の観測所', 'Stations in this area'),
+        paragraphs: [refTime + ' · ' + timestamp(result.observedAt)],
+        table: { headers: [stationLabel, depth, snowfall, published], rows: result.stations.map(({ station, observation }) => [stationLink(station), metric(observation.snowDepth), metric(observation.snowfall24h), timestamp(observation.publishedAt)]) },
+        links: [link(t('この地域の24時間降雪量ランキング', '24-hour ranking for this region'), href(regionRanking(regionRoute[1])))],
+      }],
+    }
+  }
+  const regionalRanking = /^\/regions\/([a-z][a-z0-9-]*)\/rankings\/snowfall\/24h$/.exec(path)
+  if (path === rankingPath || regionalRanking) {
+    const limit = integer(query, 'limit', 20, 100)
+    const region = regionalRanking?.[1] ?? query.get('region') ?? undefined
+    const area = region === undefined ? undefined : areaByName(region)
+    if (region !== undefined && !area) return null
+    const result = await data.rankings({ region: area?.id, limit })
+    const name = area?.[lang] ?? t('全国', 'Japan')
+    const path = area ? regionRanking(area.id) : rankingPath
+    return {
+      title: name + t('の24時間降雪量ランキング', ' 24-hour snowfall ranking'),
+      description: t('気象庁の公式24時間降雪量を同じ観測時刻で比較します。同じ降雪量は同順位です。', 'Stations ordered by official JMA 24-hour snowfall at one observation time. Equal totals share a rank.'),
+      dataset: schema(),
+      sections: [{
+        heading: t('順位と観測値', 'Ranked observations'),
+        paragraphs: [
+          refTime + ' · ' + timestamp(result.observedAt),
+          t('対象 ' + result.total + '地点、採用 ' + result.eligible + '地点、除外 ' + result.excluded + '地点。', result.total + ' stations considered, ' + result.eligible + ' eligible, ' + result.excluded + ' excluded.'),
+          ...(result.rows.length ? [] : [t('この時刻に順位付けできる降雪量はありません。', 'There are no eligible snowfall readings at this reference time.')]),
+        ],
+        table: { headers: [t('順位', 'Rank'), stationLabel, t('都道府県', 'Prefecture'), snowfall, published], rows: result.rows.map(({ rank, station, observation }) => [String(rank), stationLink(station), regionLink(station), metric(observation.snowfall24h), timestamp(observation.publishedAt)]) },
+        links: [link(t('上位20件', 'Top 20'), href(path)), link(t('上位100件', 'Top 100'), href(path) + '?limit=100'), link(t('地域を選ぶ', 'Choose a region'), href('/regions'))],
+      }],
+    }
+  }
+  return null
+}

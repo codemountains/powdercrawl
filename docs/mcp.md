@@ -1,0 +1,49 @@
+# MCP・ChatGPT連携
+
+ツールの検索条件と順位付けは[観測所検索・ランキング](search-and-rankings.md)、結果に含める品質と鮮度は[指標・品質・鮮度](data-methodology.md)、履歴の上限は[データ保持ポリシー](data-collection.md#データ保持ポリシー)を参照。
+
+## MCP仕様
+
+### 提供ツール
+
+| Tool | 機能 |
+|---|---|
+| search_stations | 観測所検索 |
+| find_nearby_stations | 近傍観測所検索 |
+| get_latest_observations | 最新観測値取得 |
+| get_observation_history | 毎時・日別時系列取得 |
+| get_statistics | 指定期間の集計値取得 |
+| search_observations | 複合条件検索 |
+| get_rankings | ランキング取得 |
+| compare_stations | 複数観測所比較 |
+
+### 共通仕様
+
+- Transport: Streamable HTTP
+- Endpoint: /mcp
+- 認証不要
+- 読み取り専用
+- Structured Content対応
+- 出力スキーマを定義する。
+- データ出典を含める。
+- 参照ページURLを含める。
+- 観測時刻を含める。
+- データ品質を含める。
+- データ鮮度を含める。
+- 履歴のデフォルト取得期間は72時間とする。
+- データ保持期間を超える取得は行わない。
+- 過剰なデータ取得を防止する。
+
+Toolの説明にはパウダースキー、スノーボード、バックカントリー、新雪、降雪量ランキングなどの利用目的を自然に含める。
+
+独自のパウダー評価Toolは提供しない。
+
+## ChatGPT Plugin仕様
+
+- ChatGPTからMCPの機能を利用できるようにする。
+- 独自のリッチUIは提供しない。
+- ChatGPT標準のテキスト・テーブル・グラフ表示を活用する。
+- 自然言語によるデータ検索・比較・分析に対応する。
+- 自サービスのWebページを情報源として参照できるようにする。
+
+[仕様一覧に戻る](product-spec.md#仕様一覧)

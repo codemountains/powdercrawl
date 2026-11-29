@@ -1,0 +1,95 @@
+import { Hono } from 'hono'
+import type { Env } from '../env'
+import { SnowData } from '../data/query'
+import { areaByName } from '../data/regions'
+import { cacheKey, cacheable } from './cache'
+import { dataPage } from './data-pages'
+import { discovery } from './discovery'
+import { guide } from './guide'
+import { conditional, preferredFormat, representation } from './http'
+import { link, localPath, rankingPath, regionRanking, type Locale, type Page } from './model'
+import { renderPage } from './render'
+
+export function createWebApp() {
+  const app = new Hono<{ Bindings: Env }>()
+  app.get('*', async c => {
+    const url = new URL(c.req.url)
+    const en = url.pathname === '/en' || url.pathname.startsWith('/en/')
+    const lang: Locale = en ? 'en' : 'ja'
+    const now = Date.now()
+    const data = new SnowData(c.env.DB, url.origin, lang, now)
+    if (['/llms.txt', '/robots.txt', '/sitemap.xml'].includes(url.pathname)) {
+      return (await discovery(url.pathname, url.origin, data))!
+    }
+    let path = (en ? url.pathname.slice(3) : url.pathname) || '/'
+    const explicitMd = path.endsWith('.md')
+    if (explicitMd) path = path.slice(0, -3) || '/'
+    const format = explicitMd ? 'markdown' : preferredFormat(c.req.header('Accept') ?? null)
+    if (!format) return new Response(null, { status: 406, headers: { Vary: 'Accept', 'Cache-Control': 'no-store' } })
+
+    // Redirect the optional query spelling to the same citation URL used by MCP.
+    const region = url.searchParams.get('region')
+    const area = region && path === rankingPath ? areaByName(region) : null
+    if (area) {
+      url.pathname = localPath(regionRanking(area.id), lang) + (explicitMd ? '.md' : '')
+      url.searchParams.delete('region')
+      return c.redirect(url.href, 308)
+    }
+    const edge = typeof caches !== 'undefined' && cacheable(path, url) ? caches.default : undefined
+    const key = edge ? await cacheKey(c.env, url, format, now) : null
+    if (edge && key) {
+      const cached = await edge.match(key)
+      if (cached) {
+        const response = new Response(cached.body, cached)
+        response.headers.set('Cache-Control', 'public, no-cache, must-revalidate')
+        response.headers.set('X-Powdercrawl-Cache', 'hit')
+        return conditional(response, c.req.raw)
+      }
+    }
+
+    let page = guide(path, lang, url.origin)
+    let status = 200
+    if (!page) {
+      try {
+        page = await dataPage(data, path, url, lang)
+        if (!page) status = 404
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error
+        status = 400
+      }
+    }
+    if (page === null) {
+      const bad = status === 400
+      const ja = lang === 'ja'
+      const errorPage: Page = {
+        title: bad ? (ja ? '検索条件を確認してください' : 'Invalid query') : (ja ? 'ページが見つかりません' : 'Page not found'),
+        description: bad
+          ? (ja ? '履歴は1〜336時間、ランキングは1〜100件です。地域名と入力値をご確認ください。' : 'History accepts 1–336 hours and rankings accept 1–100 results. Check the area and query values.')
+          : (ja ? '観測所一覧から地点を検索できます。' : 'Find a station in the station directory.'),
+        sections: [{ links: [link(ja ? '観測所一覧' : 'Station directory', localPath('/stations', lang))] }],
+      }
+      page = errorPage
+    }
+    const headers = new Headers({
+      'Content-Type': (format === 'markdown' ? 'text/markdown' : 'text/html') + '; charset=utf-8',
+      'Content-Language': lang,
+      'X-Content-Type-Options': 'nosniff',
+      'Vary': 'Accept',
+      'Cache-Control': status !== 200 ? 'no-store' : page.dataset ? 'public, no-cache, must-revalidate' : 'public, max-age=300',
+      'Link': '<' + url.origin + localPath(path, lang) + '>; rel="canonical"',
+    })
+    if (url.search || status !== 200 || format === 'markdown') headers.set('X-Robots-Tag', 'noindex, follow')
+    const body = renderPage(page, path, url, lang, format === 'markdown')
+    const response = await representation(body, headers, c.req.raw, status)
+    if (edge && key && response.status === 200) {
+      // Keep browser copies revalidating. The edge copy has a short, bounded life
+      // and is addressable only through a versioned, representation-specific key.
+      const stored = response.clone()
+      stored.headers.set('Cache-Control', 'public, max-age=1800')
+      c.executionCtx.waitUntil(edge.put(key, stored))
+      response.headers.set('X-Powdercrawl-Cache', 'miss')
+    }
+    return response
+  })
+  return app
+}

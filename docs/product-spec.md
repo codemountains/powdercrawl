@@ -47,6 +47,7 @@ Powdercrawlは、日本で新雪を探すスキーヤー、スノーボーダー
 | [Web配信](web.md) | 公開URL、HTML・Markdown、コンテンツネゴシエーション、検索向けの掲載仕様 |
 | [MCP・ChatGPT連携](mcp.md) | ツール一覧、入出力要件、Streamable HTTP、ChatGPTでの利用 |
 | [技術構成・検証事項](implementation.md) | Cloudflare上の構成、実CSVで確認した範囲、推奨仕様と検証課題 |
+| [開発と公開判定](operations.md) | ローカル起動、収集・復旧、無料枠の検証手順と結果 |
 | [MVP実装計画](implementation-plan.md) | 初回公開の範囲、実装順序、Cloudflare無料枠での公開判定 |
 
 ## 設計原則

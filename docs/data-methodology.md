@@ -87,6 +87,7 @@
 
 ### 欠測値
 
+- 気象官署の積雪深で気象庁が「--」と表示する現象なしは、数値をnull、状態を `no_phenomenon` として品質と観測時刻を保持する。地点により1 cm未満を含む。[気象庁の積雪の凡例](https://www.data.jma.go.jp/stats/data/mdrr/snc_rct/legend.html)
 - 欠測値はnullとして扱う。
 - 欠測値を0に置換しない。
 - 欠測と正常な0cmを区別する。

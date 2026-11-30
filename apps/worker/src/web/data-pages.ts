@@ -12,6 +12,11 @@ const qualityLabels: Record<number, [string, string]> = {
   8: ['正常値', 'normal'], 5: ['準正常値・注意', 'quasi-normal, caution'], 4: ['資料不足値', 'insufficient data'],
   3: ['疑問値', 'questionable'], 2: ['利用不適値', 'unsuitable'], 1: ['資料なし', 'unreported'], 0: ['統計しない', 'not calculated'],
 }
+const amedasQualityLabels: Record<number, [string, string]> = {
+  0: ['正常値', 'normal'], 1: ['準正常値・注意', 'quasi-normal, caution'],
+  2: ['品質上の理由で非表示', 'withheld for quality'], 3: ['品質上の理由で非表示', 'withheld for quality'],
+  4: ['資料不足値', 'insufficient data'], 5: ['休止中', 'suspended'], 6: ['欠測', 'missing'], 7: ['観測対象外', 'not observed'],
+}
 function integer(params: URLSearchParams, name: string, defaultValue: number, max: number, min = 1) {
   const input = params.get(name)
   if (input === null) return defaultValue
@@ -47,6 +52,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
   const regionLink = (s: Station) => link(areaByName(s.prefectureId)?.[lang] ?? s.prefecture, href('/regions/' + s.prefectureId))
   const stationLabel = t('観測所（番号）', 'Station (number)')
   const depth = t('積雪深', 'Snow depth')
+  const hourlySnowfall = t('公式1時間降雪量', 'Official 1-hour snowfall')
   const snowfall = t('公式24時間降雪量', 'Official 24-hour snowfall')
   const published = t('公開時刻', 'Published')
   const readTime = t('取得時刻', 'Fetched')
@@ -57,7 +63,12 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     if (m.state === 'no_phenomenon') return t('現象なし', 'No snow phenomenon')
     return m.value === null ? '—' : m.value + ' ' + m.unit
   }
-  const quality = (m: Metric) => m.quality === null ? '—' : String(m.quality) + (qualityLabels[m.quality] ? ' (' + tr(qualityLabels[m.quality]) + ')' : '')
+  const quality = (m: Metric) => {
+    if (m.quality === null) return '—'
+    const amedas = 'qualitySystem' in m && m.qualitySystem === 'amedas_aqc'
+    const label = (amedas ? amedasQualityLabels : qualityLabels)[m.quality]
+    return (amedas ? 'AQC ' : '') + m.quality + (label ? ' (' + tr(label) + ')' : '')
+  }
   const status = (m: Metric) => freshLabels[m.freshness] ? tr(freshLabels[m.freshness]) : m.freshness
   const metric = (m: Metric): Cell => {
     const parts = [value(m), status(m)]
@@ -72,7 +83,9 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       rows: [[stationLink(s), s.address, regionLink(s), s.latitude.toFixed(5) + ', ' + s.longitude.toFixed(5), s.elevation + ' m']],
     },
   })
-  const updated = (s: Observation) => [timestamp(s.observedAt), timestamp(s.fetchedAt), timestamp(s.publishedAt)]
+  const csvMetrics = t('積雪深・24時間降雪量', 'Depth and 24-hour snowfall')
+  const updateTimes = (hourly: string | null, csv: string | null) => hourly === csv ? timestamp(csv)
+    : t('1時間降雪量 ', '1-hour snowfall ') + timestamp(hourly) + ' / ' + csvMetrics + ' ' + timestamp(csv)
 
   if (path === '/stations') {
     const term = (query.get('q') ?? '').trim()
@@ -141,14 +154,15 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       const s = result.station
       return {
         title: name(s) + t('の毎時積雪履歴', ' hourly snow history'),
-        description: t('過去' + hours + '時間の毎時観測値。欠測の時点も表に示します。', 'Hourly readings over the past ' + hours + ' hours, including gaps.'),
-        dataset: schema(s),
+        description: t('過去' + hours + '時間の積雪深と、各観測時刻までの1時間・24時間の降雪量を確認できます。', 'Readings for the past ' + hours + ' hours show snow depth and the 1-hour and 24-hour snowfall totals ending at each observation time.'),
+        dataset: schema(s, ['Snow depth', 'Official 1-hour snowfall', 'Official 24-hour snowfall']),
         sections: [
           { heading: t('取得可能な期間', 'Available observations'), paragraphs: [result.availableFrom && result.availableTo ? timestamp(result.availableFrom) + ' — ' + timestamp(result.availableTo) : t('対象期間に保存された毎時値はありません。', 'There are no stored hourly records in this window.')],
             links: [24, 72, 168, 336].map(h => link(h + t('時間', ' hours'), href(path) + '?hours=' + h)) },
           { heading: t('毎時観測値', 'Hourly observations'), table: {
-            headers: [refTime, depth, snowfall, readTime, published],
-            rows: result.observations.map(o => [timestamp(o.observedAt), metric(o.snowDepth), metric(o.snowfall24h), timestamp(o.fetchedAt), timestamp(o.publishedAt)]),
+            headers: [refTime, depth, hourlySnowfall, snowfall, readTime, published],
+            rows: result.observations.map(o => [timestamp(o.observedAt), metric(o.snowDepth), metric(o.snowfall1h), metric(o.snowfall24h),
+              updateTimes(o.snowfall1h.fetchedAt, o.fetchedAt), updateTimes(o.snowfall1h.publishedAt, o.publishedAt)]),
           } }, location(s),
         ],
       }
@@ -156,8 +170,8 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const result = await data.latest(id)
     if (!result) return null
     const { station: s, observation: obs, seasonSnowfall } = result
-    const metricRow = (label: string, m: Metric) => [
-      label, value(m), quality(m), status(m), m.sourceUrl ? link(t('気象庁CSV', 'JMA CSV'), m.sourceUrl) : '—',
+    const metricRow = (label: string, m: Metric, observedAt: string | null, sourceLabel = t('気象庁CSV', 'JMA CSV')) => [
+      label, value(m), timestamp(observedAt), quality(m), status(m), m.sourceUrl ? link(sourceLabel, m.sourceUrl) : '—',
     ]
     const endpoint = ({ observedAt, snowDepth }: Pick<Observation, 'observedAt' | 'snowDepth'>): Cell => {
       const reading = snowDepth.state === 'observed' || snowDepth.state === 'no_phenomenon' ? value(snowDepth) : status(snowDepth)
@@ -179,11 +193,13 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     return {
       title: name(s) + t('の最新積雪データ', ' snow observations'),
       description: t('気象庁観測所', 'JMA station ') + id + ' · ' + s.address,
-      dataset: schema(s, ['Snow depth', 'Official 24-hour snowfall', 'Season snowfall total']),
+      dataset: schema(s, ['Snow depth', 'Official 1-hour snowfall', 'Official 24-hour snowfall', 'Season snowfall total']),
       sections: [
         { heading: t('最新の観測値', 'Latest observations'), table: {
-          headers: [t('指標', 'Metric'), t('値', 'Value'), t('品質', 'Quality'), t('鮮度', 'Freshness'), t('出典', 'Source')],
-          rows: [metricRow(depth, obs.snowDepth), metricRow(snowfall, obs.snowfall24h)],
+          headers: [t('指標', 'Metric'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('鮮度', 'Freshness'), t('出典', 'Source')],
+          rows: [metricRow(depth, obs.snowDepth, obs.observedAt),
+            metricRow(hourlySnowfall, obs.snowfall1h, obs.snowfall1h.observedAt, t('気象庁アメダス', 'JMA AMeDAS')),
+            metricRow(snowfall, obs.snowfall24h, obs.observedAt)],
         }, links: [link(t('毎時履歴を読む', 'View hourly history'), href(stationPath + '/hourly')),
           link(t('日別履歴を読む', 'View daily history'), href(stationPath + '/daily')),
           link(t('地域の24時間降雪量ランキング', 'Regional 24-hour snowfall ranking'), href(regionRanking(s.prefectureId)))] },
@@ -208,7 +224,13 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
           paragraphs: [t('対象期間内の最初と最後の有効な観測値を使って、その2時点間の積雪深の変化を示します。', 'The change covers the first and last valid snow depth readings available within each period.')],
           table: { headers: [t('対象期間', 'Period'), t('実測値の差', 'Observed change'), t('最初の実測', 'First reading'), t('最後の実測', 'Last reading')], rows: observedRows },
         }] : []),
-        { heading: t('観測と更新', 'Observation and update times'), table: { headers: [refTime, readTime, published], rows: [updated(obs)] } }, location(s),
+        { heading: t('観測と更新', 'Observation and update times'), table: {
+          headers: [t('指標', 'Metric'), refTime, readTime, published],
+          rows: [
+            [hourlySnowfall, timestamp(obs.snowfall1h.observedAt), timestamp(obs.snowfall1h.fetchedAt), timestamp(obs.snowfall1h.publishedAt)],
+            [csvMetrics, timestamp(obs.observedAt), timestamp(obs.fetchedAt), timestamp(obs.publishedAt)],
+          ],
+        } }, location(s),
       ],
     }
   }

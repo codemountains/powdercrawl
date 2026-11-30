@@ -31,7 +31,7 @@
 | URL | 内容 |
 |---|---|
 | /stations | 観測所一覧 |
-| /stations/{id} | 観測所の最新データ |
+| /stations/{id} | 観測所の最新データと[積雪深の3日前比・7日前比](data-methodology.md#観測所の積雪深変化量) |
 | /stations/{id}/hourly | 毎時観測データ |
 | /stations/{id}/daily | 日別観測データ |
 | /regions | 地域一覧 |

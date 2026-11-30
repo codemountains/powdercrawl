@@ -10,12 +10,14 @@
 |---|---|
 | search_stations | 観測所検索 |
 | find_nearby_stations | 近傍観測所検索 |
-| get_latest_observations | 最新観測値取得 |
+| get_latest_observations | 最新観測値と観測所の[積雪深の3日前比・7日前比](data-methodology.md#観測所の積雪深変化量)の取得 |
 | get_observation_history | 毎時・日別時系列取得 |
 | get_statistics | 指定期間の集計値取得 |
 | search_observations | 複合条件検索 |
 | get_rankings | ランキング取得 |
 | compare_stations | 複数観測所比較 |
+
+`get_latest_observations` の `snowDepthChanges` は期間（`hours`）、積雪深の差（`value`、cm）、比較に使う2時点（`start`・`end`）を返す。各時点には対象の観測時刻と積雪深の値・品質・状態・出典を含む。算出不可の場合は差を `null` とする。
 
 ### 共通仕様
 

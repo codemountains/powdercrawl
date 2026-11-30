@@ -10,6 +10,7 @@ const observedColumns = `o.observed_at,o.fetched_at,o.published_at,o.snow_depth,
   o.snow_depth_status,o.snowfall_24h,o.snowfall_24h_quality,o.snowfall_24h_status`;
 const reference = `WITH ref AS (SELECT MAX(observed_at) AS hour FROM observations
   WHERE observed_at > ?1 AND observed_at <= ?2)`;
+export const snowDepthChangeHours = [72, 168] as const;
 
 export interface Station {
   id: string; name: string; kana: string; nameEn: string; address: string;
@@ -50,6 +51,11 @@ function observation(row: ObservedRow | undefined, hour: number | null, now: num
     snowDepth: metric('snc', row?.snow_depth ?? null, row?.snow_depth_quality ?? null, row?.snow_depth_status ?? null, hour, now, hasRow),
     snowfall24h: metric('sndall', row?.snowfall_24h ?? null, row?.snowfall_24h_quality ?? null, row?.snowfall_24h_status ?? null, hour, now, hasRow),
   };
+}
+
+function usableDepth(reading: Metric): reading is Metric & { value: number } {
+  return reading.state === 'observed' && (reading.quality === 8 || reading.quality === 5)
+    && reading.value !== null && Number.isFinite(reading.value);
 }
 
 function integer(value: number, min: number, max: number, field: string) {
@@ -152,24 +158,36 @@ export class SnowData {
     return [...counts].map(([id, count]) => ({ id, name: areaByName(id)![this.lang], count }));
   }
 
-  private async snapshot(operation: string, filter: string, id: string) {
-    return this.read<Joined>(operation, `${reference}
-      SELECT s.*, ${observedColumns},ref.hour FROM stations s CROSS JOIN ref
-      LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour
-      WHERE s.active=1 AND ${filter} ORDER BY s.id`, [retainedAfter(this.now), this.now, id]);
-  }
-
   async latest(id: string) {
-    const [row] = await this.snapshot('latest', 's.id=?3', id);
+    // Look up the three endpoints by the station/time primary key in one snapshot.
+    const rows = await this.read<Joined>('latest', `${reference}, offsets(ms) AS (VALUES (0),(?4),(?5))
+      SELECT s.*, ${observedColumns},ref.hour FROM stations s CROSS JOIN ref CROSS JOIN offsets
+      LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour-offsets.ms
+        AND o.observed_at>?1
+      WHERE s.active=1 AND s.id=?3`,
+    [retainedAfter(this.now), this.now, id, ...snowDepthChangeHours.map(hours => hours * HOUR)]);
+    const [row] = rows;
     if (!row) return null;
     const station = this.station(row);
-    return { station, observation: observation(row, row.hour, this.now), source, url: station.url };
+    const sampleAt = (hour: number | null) => observation(rows.find(sample => sample.observed_at === hour), hour, this.now);
+    const current = sampleAt(row.hour);
+    const end = { observedAt: current.observedAt, snowDepth: current.snowDepth };
+    const snowDepthChanges = snowDepthChangeHours.map(hours => {
+      const previous = sampleAt(row.hour === null ? null : row.hour - hours * HOUR);
+      const start = { observedAt: previous.observedAt, snowDepth: previous.snowDepth };
+      const value = usableDepth(start.snowDepth) && usableDepth(end.snowDepth) ? end.snowDepth.value - start.snowDepth.value : null;
+      return { hours, value, unit: 'cm' as const, start, end };
+    });
+    return { station, observation: current, snowDepthChanges, source, url: station.url };
   }
 
   async region(id: string) {
     const area = areaByName(id);
     if (!area) return null;
-    const rows = await this.snapshot('region', '(s.region_id=?3 OR s.prefecture_id=?3)', area.id);
+    const rows = await this.read<Joined>('region', `${reference}
+      SELECT s.*, ${observedColumns},ref.hour FROM stations s CROSS JOIN ref
+      LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour
+      WHERE s.active=1 AND (s.region_id=?3 OR s.prefecture_id=?3) ORDER BY s.id`, [retainedAfter(this.now), this.now, area.id]);
     if (!rows.length) return null;
     return { stations: rows.map(row => ({ station: this.station(row), observation: observation(row, row.hour, this.now) })),
       observedAt: stamp(rows[0].hour), name: area[this.lang], source, url: this.base + '/regions/' + area.id };

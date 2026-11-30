@@ -191,6 +191,75 @@ test('shared station search, freshness boundaries, gaps, quality, ties and reten
   await assert.rejects(repo.rankings({region:'unmapped'}), RangeError);
 });
 
+test('station depth changes compare exact endpoints in the retained national snapshot', async t => {
+  const db = await database(t);
+  const station = '48141';
+  const at = Date.UTC(2026, 10, 30);
+  const time = (hours: number) => new Date(at + hours * HOUR).toISOString();
+  const repository = (now = at) => new SnowData(db, 'https://powder.example', 'ja', now);
+  const latest = (now = at) => repository(now).latest(station);
+  const empty = await latest();
+  assert.deepEqual(empty.snowDepthChanges.map(({ hours, value, start, end }) =>
+    [hours, value, start.observedAt, end.observedAt]), [[72, null, null, null], [168, null, null, null]]);
+
+  const insert = db.prepare(`INSERT INTO observations
+    (station_id,observed_at,snow_depth,snow_depth_quality,snow_depth_status,snowfall_24h_status,extras,fetched_at,published_at)
+    VALUES(?,?,?,?,'observed','missing','{}',?,?)`);
+  const depth = (hours: number, cm: number, quality = 8, id = station) =>
+    insert.bind(id, at + hours * HOUR, cm, quality, at + hours * HOUR, at + hours * HOUR);
+  await db.batch([
+    depth(-168, 0, 5), depth(-167, 90), depth(-71, 80), depth(0, 3),
+    depth(1, 4, 8, '74182'),
+  ]);
+  const sparse = repository();
+  const missingStart = await sparse.latest(station);
+  const [threeDays, sevenDays] = missingStart.snowDepthChanges;
+  assert.equal(threeDays.value, null);
+  assert.equal(threeDays.start.observedAt, time(-72));
+  assert.equal(threeDays.start.snowDepth.state, 'missing');
+  assert.equal(threeDays.start.snowDepth.sourceUrl, null);
+  assert.equal(sevenDays.value, 3);
+  assert.equal(sevenDays.unit, 'cm');
+  assert.equal(sevenDays.start.observedAt, time(-168));
+  assert.equal(sevenDays.start.snowDepth.quality, 5);
+  assert.match(sevenDays.start.snowDepth.sourceUrl, /snc00_202611230900.csv$/);
+  assert.deepEqual(sevenDays.end, { observedAt: time(0), snowDepth: missingStart.observation.snowDepth });
+
+  // Intermediate hours must not increase the cost of reading the endpoints.
+  await db.batch(Array.from({ length: 48 }, (_, i) => depth(-1 - i, 2)));
+  const filled = repository();
+  await filled.latest(station);
+  assert.equal(filled.rowsRead, sparse.rowsRead);
+
+  await depth(-72, 7).run();
+  assert.deepEqual((await latest()).snowDepthChanges.map(change => change.value), [-4, 3]);
+  const update = db.prepare('UPDATE observations SET snow_depth=?,snow_depth_quality=?,snow_depth_status=? WHERE station_id=? AND observed_at=?');
+  await update.bind(0, 5, 'observed', station, at).run();
+  const zero = await latest();
+  assert.deepEqual(zero.snowDepthChanges.map(change => change.value), [-7, 0]);
+  assert.equal(zero.snowDepthChanges[1].end.snowDepth.quality, 5);
+
+  const missingEnd = await latest(at + HOUR);
+  assert.equal(missingEnd.observation.observedAt, time(1));
+  assert.equal(missingEnd.snowDepthChanges[0].start.snowDepth.value, 80);
+  assert.equal(missingEnd.snowDepthChanges[0].end.snowDepth.state, 'missing');
+  assert.deepEqual(missingEnd.snowDepthChanges.map(change => change.value), [null, null]);
+  await db.prepare('DELETE FROM observations WHERE station_id=?').bind('74182').run();
+  assert.equal((await latest(at + 168 * HOUR - 1)).snowDepthChanges[1].value, 0);
+  const expired = (await latest(at + 168 * HOUR)).snowDepthChanges[1];
+  assert.equal(expired.value, null);
+  assert.equal(expired.start.snowDepth.sourceUrl, null);
+
+  await update.bind(7, 4, 'observed', station, at - 72 * HOUR).run();
+  assert.deepEqual((await latest()).snowDepthChanges.map(change => change.value), [null, 0]);
+  await update.bind(0, 4, 'observed', station, at).run();
+  assert.equal((await latest()).snowDepthChanges[1].value, null);
+  await update.bind(null, 8, 'no_phenomenon', station, at).run();
+  const dry = (await latest()).snowDepthChanges[1];
+  assert.equal(dry.end.snowDepth.state, 'no_phenomenon');
+  assert.equal(dry.value, null);
+});
+
 test('Web cache keys change with the query results at each hourly time boundary', async t => {
   const db = await database(t);
   const observedAt = Date.UTC(2026, 10, 30);

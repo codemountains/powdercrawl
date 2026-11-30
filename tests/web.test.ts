@@ -12,6 +12,9 @@ import type { SnowData } from '@powdercrawl/snow-data/query'
 const origin = 'https://powder.example'
 const app = createWebApp()
 const get = (path: string, headers: Record<string, string> = {}) => app.request(origin + path, { headers }, { DB: {} })
+const station = { id: '48141', name: '白馬', nameEn: 'Hakuba', kana: 'ハクバ', address: '白馬村',
+  prefecture: '長野県', prefectureId: 'nagano', region: '中部地方', regionId: 'chubu',
+  latitude: 36.7, longitude: 137.86, elevation: 703, url: origin + '/stations/48141' }
 
 test('content negotiation respects media specificity, quality and the md suffix', async () => {
   for (const [accept, format] of [
@@ -98,9 +101,6 @@ test('sitemap includes fixed localized station, history and regional ranking URL
 
 test('station history distinguishes no snow phenomenon, zero and missing in both formats and languages', async t => {
   const { SnowData } = await import('@powdercrawl/snow-data/query')
-  const station = { id: '48141', name: '白馬', nameEn: 'Hakuba', kana: 'ハクバ', address: '白馬村',
-    prefecture: '長野県', prefectureId: 'nagano', region: '中部地方', regionId: 'chubu',
-    latitude: 36.7, longitude: 137.86, elevation: 703, url: origin + '/stations/48141' }
   const fresh = { state: 'observed', value: 0, unit: 'cm', quality: 8, freshness: 'fresh', sourceUrl: null } as const
   const states = [
     { ...fresh, state: 'no_phenomenon', value: null },
@@ -122,6 +122,41 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
       for (const value of [none, '0 cm', '— · ' + missing]) assert.ok(body.includes(value))
     }
   }
+})
+
+test('station details show signed changes, exact JST comparison times, source links and endpoint quality', async t => {
+  const { SnowData } = await import('@powdercrawl/snow-data/query')
+  const endpoint = (day: number, value: number | null, quality: number) => ({
+    observedAt: new Date(Date.UTC(2026, 10, day, 15)).toISOString(),
+    snowDepth: { value, unit: 'cm', quality, state: value === null ? 'no_phenomenon' : 'observed',
+      freshness: day === 29 ? 'fresh' : 'stale', sourceUrl: origin + '/sources/' + day },
+  })
+  const end = endpoint(29, 28, 8)
+  const latest = {
+    station, observation: { ...end, snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null },
+    snowDepthChanges: [
+      { hours: 72, unit: 'cm', value: 12 as number | null, start: endpoint(26, 16, 5), end },
+      { hours: 168, unit: 'cm', value: -9 as number | null, start: endpoint(22, 37, 8), end },
+    ],
+  }
+  t.mock.method(SnowData.prototype, 'latest', async () => latest)
+  async function check(values: string[], ja: string[], en: string[]) {
+    for (const [prefix, labels] of [['', ja], ['/en', en]] as const) {
+      for (const accept of ['text/html', 'text/markdown']) {
+        const response = await get(prefix + '/stations/48141', { accept })
+        assert.equal(response.status, 200)
+        const body = await response.text()
+        for (const text of [...values, ...labels]) assert.ok(body.includes(text), text)
+      }
+    }
+  }
+  await check([
+    '+12 cm', '-9 cm', '2026-11-27 00:00:00 JST', '2026-11-23 00:00:00 JST', '2026-11-30 00:00:00 JST',
+    origin + '/sources/26', origin + '/sources/22', origin + '/sources/29',
+  ], ['3日前比', '7日前比', '5 (準正常値・注意)'], ['3-day change', '7-day change', '5 (quasi-normal, caution)'])
+  latest.snowDepthChanges[0] = { hours: 72, unit: 'cm', value: 0, start: endpoint(26, 28, 8), end }
+  latest.snowDepthChanges[1] = { hours: 168, unit: 'cm', value: null, start: endpoint(22, null, 8), end }
+  await check(['0 cm'], ['算出不可', '現象なし'], ['Unavailable', 'No snow phenomenon'])
 })
 
 test('station directory follows the MCP limit and offset and preserves filters when paging', async t => {

@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
-import { SnowData } from "@powdercrawl/snow-data/query";
+import { SnowData, snowDepthChangeHours } from "@powdercrawl/snow-data/query";
 import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from "@powdercrawl/snow-data/query/filters";
 import { historyLimitHours } from "@powdercrawl/snow-data/query/hourly-time";
 import type { Env } from "../env";
@@ -28,6 +28,11 @@ const time = z.string().nullable().describe("ISO 8601 timestamp with timezone, w
 const observation = z.object({
   observedAt: time, fetchedAt: time, publishedAt: time, snowDepth: metric, snowfall24h: metric,
 });
+const depthEndpoint = z.object({ observedAt: time, snowDepth: metric });
+const depthChange = z.object({
+  hours: z.literal(snowDepthChangeHours), value: z.number().nullable(), unit: z.literal("cm"),
+  start: depthEndpoint, end: depthEndpoint,
+});
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 function result<T extends object>(data: T | null) {
@@ -49,9 +54,9 @@ function serverFor(db: D1Database, origin: string) {
   }, async ({ lang, ...filters }) => result(await data(lang).search(filters)));
 
   server.registerTool("get_latest_observations", {
-    description: "Look up the latest station snow depth and official 24-hour snowfall. Cite the Web page and report observation time, quality and freshness alongside each value.",
+    description: "Look up the latest station snow depth, official 24-hour snowfall and net snow depth changes since 3 and 7 days ago. Changes use the exact endpoint readings. A null change is unavailable. Cite the Web page and report observation time, quality and freshness. Flag quality 5 at either endpoint.",
     annotations: readOnly, inputSchema: z.object({ station_id: stationId, lang: language }),
-    outputSchema: z.object({ station, observation, ...citation }),
+    outputSchema: z.object({ station, observation, snowDepthChanges: z.array(depthChange), ...citation }),
   }, async ({ station_id, lang }) => result(await data(lang).latest(station_id)));
 
   server.registerTool("get_observation_history", {

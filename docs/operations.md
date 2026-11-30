@@ -58,19 +58,24 @@ npx wrangler r2 bucket lifecycle list powdercrawl-staging-raw
 
 過剰照会対策の初期設定は1接続元につき1分120リクエスト。Cloudflareの拠点ごとの概算制限で、超過時は HTTP 429 と `Retry-After` を返す。初回は表の名前空間IDが対象アカウントの他の用途で使われていないことを確認する。
 
-GitHubの **Settings → Environments** で `staging` と `production` を用意し、それぞれデプロイを許可するブランチに `main` を指定する。各Environmentのsecretsに、その環境の認証情報を登録する。
+GitHubの **Settings → Environments** で `staging` と `production` を用意し、それぞれデプロイを許可するブランチに `main` を指定する。各環境の **Environment secrets** に次の値を登録する。
 
 | Secret | 設定する値 |
 | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID` | D1とR2を用意したCloudflareアカウントのID |
 | `CLOUDFLARE_API_TOKEN` | 同じアカウントでWorkerのデプロイ、D1の更新、R2バケットの参照ができるAPIトークン。初回はWorkerの作成権限も必要。[Cloudflareの設定手順](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) |
+| `CLOUDFLARE_CUSTOM_DOMAIN`（任意） | その環境専用のホスト名のみ。スキーム、パス、ワイルドカードは省く。 |
+
+独自ドメインを使う場合は、対象アカウントの有効なCloudflareゾーンに属するホスト名を用意し、APIトークンに対象ゾーンの **Zone → Workers Routes → Write** 権限を付与する。ワークフローは選択した環境のsecretを `wrangler deploy --domain` に渡す。初回デプロイで未設定の場合は `workers.dev` で公開する。[Cloudflareのドメイン設定権限](https://developers.cloudflare.com/workers/authorization/workers/#routes-and-custom-domains)
+
+登録済みの独自ドメインを解除するには、対象環境のsecretを削除し、Cloudflareダッシュボードで対象Workerの **Settings → Domains & Routes** からそのドメインを削除する。
 
 デプロイ指示を受けたら、マージ後にGitHubの **Actions → Deploy → Run workflow** でブランチ `main` と対象の `environment` を選ぶ。既定の環境は `staging`。CLIでは対象に応じて次のコマンドのいずれかを実行する。
 
 - ステージングにデプロイするには `gh workflow run deploy.yml --ref main -f environment=staging` を使う。
 - 本番にデプロイするには `gh workflow run deploy.yml --ref main -f environment=production` を使う。
 
-CIは選択時点のコミットで型チェック、テスト、両環境のWrangler dry-run、ローカルE2Eを実行する。すべて成功したら、選択した環境のD1に未適用のマイグレーションを順に適用し、同じ環境のWorkerとCronトリガーをデプロイする。実行結果と公開URLは `deploy` ジョブのログで確認できる。
+CIは選択時点のコミットで型チェック、テスト、両環境のWrangler dry-run、ローカルE2Eを実行する。すべて成功したら、選択した環境のD1に未適用のマイグレーションを順に適用し、同じ環境のWorkerとCronトリガーをデプロイする。実行結果は `deploy` ジョブのログ、公開先は対象Workerの **Settings → Domains & Routes** で確認できる。
 
 ## Cloudflareでの検証
 

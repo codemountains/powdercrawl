@@ -1,6 +1,6 @@
-import { HOUR, jma as source, sourceUrl } from './jma/source.ts';
-import { areaByName, type Language } from './stations/regions.ts';
-import type { StationRecord } from './stations/master.ts';
+import { HOUR, jma as source, sourceUrl } from '../jma/source.ts';
+import { areaByName, type Language } from '../stations/regions.ts';
+import type { StationRecord } from '../stations/master.ts';
 
 const retention = 336 * HOUR;
 const observedColumns = `o.observed_at,o.fetched_at,o.published_at,o.snow_depth,o.snow_depth_quality,

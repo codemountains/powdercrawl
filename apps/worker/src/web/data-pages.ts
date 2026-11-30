@@ -137,12 +137,12 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const metricRow = (label: string, m: Metric) => [
       label, value(m), quality(m), status(m), m.sourceUrl ? link(t('気象庁CSV', 'JMA CSV'), m.sourceUrl) : '—',
     ]
-    const endpoint = ({ observedAt, snowDepth }: Pick<Observation, 'observedAt' | 'snowDepth'>, assumedZero = false): Cell => {
-      let reading = value(snowDepth)
-      if (assumedZero) reading = t('欠測（0 cmと仮定）', 'missing (assumed 0 cm)')
-      else if (snowDepth.value === null && snowDepth.state !== 'no_phenomenon') reading = status(snowDepth)
+    const endpoint = ({ observedAt, snowDepth }: Pick<Observation, 'observedAt' | 'snowDepth'>): Cell => {
+      const reading = snowDepth.state === 'observed' || snowDepth.state === 'no_phenomenon' ? value(snowDepth) : status(snowDepth)
       const parts = [timestamp(observedAt), reading]
-      if (snowDepth.quality !== null) parts.push(quality(snowDepth))
+      const code = snowDepth.quality
+      const note = code !== null && code >= 2 && code <= 5 ? qualityLabels[code] : undefined
+      if (note) parts.push(tr(note))
       const label = parts.join(' · ')
       return snowDepth.sourceUrl ? link(label, snowDepth.sourceUrl) : label
     }
@@ -170,7 +170,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
             rows: result.snowDepthChanges.map(change => [
               t(change.hours / 24 + '日前比', change.hours / 24 + '-day change'),
               change.value === null ? t('算出不可', 'Unavailable') : signedChange(change.value) + (change.zeroAssumedAt ? t('（参考値）', ' (estimate)') : ''),
-              endpoint(change.start, change.zeroAssumedAt === 'start'), endpoint(change.end, change.zeroAssumedAt === 'end'),
+              endpoint(change.start), endpoint(change.end),
             ]),
           } },
         ...(observedRows.length ? [{ heading: t('観測で確認できた変化', 'Change between available observations'),

@@ -70,7 +70,7 @@ try {
     assert.ok(!result.isError, JSON.stringify(result.content));
     return result.structuredContent;
   }
-  async function formats(url, expected) {
+  async function formats(url, expected, absent = []) {
     for (const accept of ["text/html", "text/markdown"]) {
       const response = await runtime.dispatchFetch(url, { headers: { accept } });
       assert.equal(response.status, 200, url);
@@ -87,6 +87,7 @@ try {
       }
       assert.ok(hit, "No cache hit for " + url + " " + accept);
       for (const needle of expected) assert.ok(body.includes(String(needle)), url + " expected " + needle);
+      for (const needle of absent) assert.ok(!body.includes(needle), url + " unexpectedly contains " + needle);
     }
   }
   const { stations } = await call("search_stations", { query: "白馬" });
@@ -131,8 +132,8 @@ try {
   const enLatest = await call("get_latest_observations", { ...args, lang: "en" });
   assert.deepEqual(enLatest.snowDepthChanges, latest.snowDepthChanges);
   const changeValues = ["+28 cm", "-18 cm", ...latest.snowDepthChanges.map(c => c.start.snowDepth.sourceUrl)];
-  await formats(latest.url, ["白馬", "47 cm", "23 cm", "3日前比", "7日前比", "準正常値・注意", ...changeValues]);
-  await formats(enLatest.url, ["Hakuba", "3-day change", "7-day change", "quasi-normal, caution", ...changeValues]);
+  await formats(latest.url, ["白馬", "47 cm", "23 cm", "3日前比", "7日前比", "準正常値・注意", ...changeValues], ["5 (準正常値・注意)"]);
+  await formats(enLatest.url, ["Hakuba", "3-day change", "7-day change", "quasi-normal, caution", ...changeValues], ["5 (quasi-normal, caution)"]);
 
   const sapporo = await call("get_latest_observations", { station_id: "14163" });
   assert.equal(sapporo.observation.snowDepth.state, "no_phenomenon");
@@ -150,7 +151,7 @@ try {
   assert.equal(endMissing.observedSpan.value, 0);
   assert.equal(Date.parse(endMissing.observedSpan.start.observedAt), threeDaysAgo);
   assert.equal(Date.parse(endMissing.observedSpan.end.observedAt), recent - 2 * HOUR);
-  await formats(wakkanai.url, ["稚内", "-2 cm（参考値）", "欠測（0 cmと仮定）", "観測で確認できた変化"]);
+  await formats(wakkanai.url, ["稚内", "-2 cm（参考値）", "欠測", "観測で確認できた変化"], ["欠測（0 cmと仮定）"]);
 
   const history = await call("get_observation_history", args);
   assert.equal(history.hours, 72);
@@ -235,8 +236,8 @@ try {
   const correctedEn = await call("get_latest_observations", { ...args, lang: "en" });
   assert.deepEqual(correctedEn.snowDepthChanges, correctedLatest.snowDepthChanges);
   const observedChange = ["+16 cm", "-18 cm", twoHoursAgo.snowDepth.sourceUrl];
-  await formats(latest.url, ["+47 cm（参考値）", "欠測（0 cmと仮定）", "観測で確認できた変化", ...observedChange]);
-  await formats(enLatest.url, ["+47 cm (estimate)", "missing (assumed 0 cm)", "Change between available observations", ...observedChange]);
+  await formats(latest.url, ["+47 cm（参考値）", "欠測", "観測で確認できた変化", ...observedChange], ["欠測（0 cmと仮定）", "1 (資料なし)"]);
+  await formats(enLatest.url, ["+47 cm (estimate)", "missing", "Change between available observations", ...observedChange], ["missing (assumed 0 cm)", "1 (unreported)"]);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), snowDepths.size * count);
   console.log("Passed: scheduled ingestion, 4 MCP tools, 72-hour history, 3-/7-day snow depth changes, Nagano ranking, JA/EN HTML and Markdown, corrections, release probe.");
 } finally {

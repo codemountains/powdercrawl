@@ -114,12 +114,15 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
   t.mock.method(SnowData.prototype, 'history', async () => ({
     station, observations, availableFrom: observations[0].observedAt, availableTo: observations[2].observedAt, hours: 3,
   }))
-  for (const [prefix, none, missing] of [['', '現象なし', '欠測'], ['/en', 'No snow phenomenon', 'missing']]) {
+  for (const [prefix, none, missing, normal, unreported] of [
+    ['', '現象なし', '欠測', '8 (正常値)', '1 (資料なし)'],
+    ['/en', 'No snow phenomenon', 'missing', '8 (normal)', '1 (unreported)'],
+  ]) {
     for (const accept of ['text/html', 'text/markdown']) {
       const response = await get(prefix + '/stations/48141/hourly?hours=3', { accept })
       assert.equal(response.status, 200)
       const body = await response.text()
-      for (const value of [none, '0 cm', '— · ' + missing]) assert.ok(body.includes(value))
+      for (const value of [none, '0 cm', normal, '— · ' + missing + ' · ' + unreported]) assert.ok(body.includes(value))
     }
   }
 })
@@ -147,15 +150,23 @@ test('station details show signed changes, exact JST comparison times, source li
         const response = await get(prefix + '/stations/48141', { accept })
         assert.equal(response.status, 200)
         const body = await response.text()
-        for (const text of [...values, ...labels]) assert.ok(body.includes(text), text)
-        for (const text of absent) assert.ok(!body.includes(text), text)
+        const start = body.indexOf(prefix ? 'Snow depth change' : '積雪深の変化')
+        const end = body.indexOf(prefix ? 'Observation and update times' : '観測と更新')
+        assert.ok(start >= 0 && end > start)
+        const tables = body.slice(start, end)
+        for (const text of [...values, ...labels]) assert.ok(tables.includes(text), text)
+        for (const text of absent) assert.ok(!tables.includes(text), text)
+        assert.doesNotMatch(tables, /0 cmと仮定|assumed 0 cm| · [0-8] \(| · 正常値| · normal|資料なし|unreported|欠測 · 欠測|missing · missing/)
+        const details = body.slice(0, start)
+        assert.ok(details.includes(prefix ? '8 (normal)' : '8 (正常値)'))
+        if (latest.observation.snowDepth.quality === 1) assert.ok(details.includes(prefix ? '1 (unreported)' : '1 (資料なし)'))
       }
     }
   }
   await check([
     '+12 cm', '-9 cm', '2026-11-27 00:00:00 JST', '2026-11-23 00:00:00 JST', '2026-11-30 00:00:00 JST',
     origin + '/sources/26', origin + '/sources/22', origin + '/sources/29',
-  ], ['3日前比', '7日前比', '5 (準正常値・注意)'], ['3-day change', '7-day change', '5 (quasi-normal, caution)'],
+  ], ['3日前比', '7日前比', '16 cm · 準正常値・注意'], ['3-day change', '7-day change', '16 cm · quasi-normal, caution'],
   ['参考値', '(estimate)', '観測で確認できた変化', 'Change between available observations'])
   const [threeDays, sevenDays] = latest.snowDepthChanges
   latest.snowDepthChanges = [
@@ -163,6 +174,10 @@ test('station details show signed changes, exact JST comparison times, source li
     { ...sevenDays, value: null, start: endpoint(22, null, 8, 'no_phenomenon') },
   ]
   await check(['0 cm'], ['算出不可', '現象なし'], ['Unavailable', 'No snow phenomenon'], ['参考値', '(estimate)'])
+  latest.snowDepthChanges[1] = { ...sevenDays, value: null, start: endpoint(22, 37, 4) }
+  await check([], ['算出不可', '37 cm · 資料不足値'], ['Unavailable', '37 cm · insufficient data'])
+  latest.snowDepthChanges[1] = { ...sevenDays, value: null, start: endpoint(22, 37, 4.5) }
+  await check(['37 cm'], ['算出不可'], ['Unavailable'])
 
   const midPeriod = endpoint(27, 19, 5)
   latest.snowDepthChanges = [
@@ -171,8 +186,8 @@ test('station details show signed changes, exact JST comparison times, source li
     { ...sevenDays, value: 28, start: endpoint(22, 0, 8) },
   ]
   await check(['+9 cm', '2026-11-28 00:00:00 JST', origin + '/sources/27'],
-    ['+28 cm（参考値）', '2026-11-27 00:00:00 JST · 欠測（0 cmと仮定）', '観測で確認できた変化', '2026-11-23 00:00:00 JST · 0 cm · 8 (正常値)'],
-    ['+28 cm (estimate)', '2026-11-27 00:00:00 JST · missing (assumed 0 cm)', 'Change between available observations', '2026-11-23 00:00:00 JST · 0 cm · 8 (normal)'])
+    ['+28 cm（参考値）', '2026-11-27 00:00:00 JST · 欠測', '観測で確認できた変化', '19 cm · 準正常値・注意', '2026-11-23 00:00:00 JST · 0 cm'],
+    ['+28 cm (estimate)', '2026-11-27 00:00:00 JST · missing', 'Change between available observations', '19 cm · quasi-normal, caution', '2026-11-23 00:00:00 JST · 0 cm'])
 
   const missingEnd = endpoint(29, null, 1, 'missing')
   latest.observation.snowDepth = missingEnd.snowDepth
@@ -181,8 +196,8 @@ test('station details show signed changes, exact JST comparison times, source li
     { ...sevenDays, start: endpoint(22, null, 1, 'missing'), end: missingEnd, value: null, observedSpan: { start: endpoint(23, 30, 8), end: midPeriod, value: -11 } },
   ]
   await check(['+3 cm', '-11 cm', '2026-11-24 00:00:00 JST', '2026-11-28 00:00:00 JST'],
-    ['-16 cm（参考値）', '2026-11-30 00:00:00 JST · 欠測（0 cmと仮定）', '算出不可'],
-    ['-16 cm (estimate)', '2026-11-30 00:00:00 JST · missing (assumed 0 cm)', 'Unavailable'])
+    ['-16 cm（参考値）', '2026-11-30 00:00:00 JST · 欠測', '算出不可'],
+    ['-16 cm (estimate)', '2026-11-30 00:00:00 JST · missing', 'Unavailable'])
 })
 
 test('station directory follows the MCP limit and offset and preserves filters when paging', async t => {

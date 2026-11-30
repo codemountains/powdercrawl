@@ -9,6 +9,7 @@
 - TypeScriptを開発言語とし、Cloudflare Workersで実行する。
 - HonoでHTML・Markdownのルーティングと配信を実装する。`/mcp` はMCP TypeScript SDKとCloudflareの `createMcpHandler` を使い、ステートレスなStreamable HTTPで提供する。
 - CSV収集、正規化、集計もTypeScriptで実装する。HTML、Markdown、MCPでデータ取得と集計ロジックを共有する。
+- トップページの[観測所検索候補](web.md#人間向けページ)にはPagefindを使う。ビルド時にD1マイグレーションの観測所マスターから日英の索引を作り、Workers Static Assetsで配信する。索引には地点情報を収録し、積雪深・降雪量は観測所ページでD1から取得する。
 - 正規化データはD1、Raw CSVはR2 Standardに保存する。欠落補完は観測時刻1時間分を1実行単位とする。公式1時間降雪量は、[アメダス全国JSON](data-collection.md#降雪データ)を独立したCron起動で取得し、対象地点の値・品質と更新時刻をD1に保存する。
 
 ## リポジトリ構成

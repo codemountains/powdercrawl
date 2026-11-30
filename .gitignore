@@ -2,5 +2,6 @@ node_modules/
 .wrangler/
 .tmp/
 dist/
+apps/worker/public/pagefind/
 .dev.vars*
 .env*

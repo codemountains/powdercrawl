@@ -47,7 +47,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
         title: t('Powdercrawlの使い方', 'Using Powdercrawl'),
         description: t('行き先の近くにある観測所を探し、積雪の推移や周辺の降雪量を調べられます。', 'Find a station near your destination and check how snow depth and snowfall have changed.'),
         sections: [
-          { heading: t('観測所から調べる', 'Start with a station'), paragraphs: [t('観測所名、番号、地方または都道府県で検索してください。地点ページでは最新の積雪深とその3日前・7日前からの変化、直近1時間と24時間の降雪量を確認できます。シーズン累積降雪量には気象庁の起算日と集計終了日を添えます。毎時履歴は最大14日、日別履歴は最大30日まで確認できます。', 'Search by station name, number, region or prefecture. Each station page shows the latest snow depth, how it has changed over 3 and 7 days, and snowfall over the preceding 1 and 24 hours. Season totals include JMA’s reporting dates. Browse up to 14 days of hourly readings or 30 days of daily maxima.')], links: [stations, regions] },
+          { heading: t('観測所から調べる', 'Start with a station'), paragraphs: [t('観測所名や番号のほか、地域名や所在地でも探せます。たとえば「妙高」で検索すると、妙高市にある関山が見つかります。地点ページでは最新の積雪深とその3日前・7日前からの変化、直近1時間と24時間の降雪量を確認できます。シーズン累積降雪量には気象庁の起算日と集計終了日を添えます。毎時履歴は最大14日、日別履歴は最大30日まで確認できます。', 'Search by station name, number, region or Japanese address. Each station page shows the latest snow depth, how it has changed over 3 and 7 days, and snowfall over the preceding 1 and 24 hours. Season totals include JMA’s reporting dates. Browse up to 14 days of hourly readings or 30 days of daily maxima.')], links: [stations, regions] },
           { heading: t('降雪量を比べる', 'Compare snowfall'), paragraphs: [t('全国または地域のランキングから、同じ基準時刻の降雪量を比較できます。', 'Use national and regional rankings to compare snowfall at the same reference time.')], links: [rankings, methodology] },
           { heading: t('AIで読む', 'Read with AI'), paragraphs: [t('データページのURLに .md を付けるか、Accept: text/markdown を指定するとMarkdownで取得できます。引用には観測所名、観測時刻、単位、出典とページのURLを添えてください。', 'Append .md to a data page URL or send Accept: text/markdown. Cite the station, observation time, unit, source and page URL.')], links: [mcp] },
         ],
@@ -61,7 +61,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
           { heading: t('読み取り専用ツール', 'Read-only tools'), table: {
             headers: ['Tool', t('用途', 'Use')],
             rows: [
-              ['search_stations', t('名前・番号・地域から観測所を探す', 'Find stations by name, number or region')],
+              ['search_stations', t('名前・番号・地域・所在地から観測所を探す', 'Find stations by name, number, region or Japanese address')],
               ['get_latest_observations', t('積雪深と3日前・7日前からの変化、公式1時間・24時間降雪量、シーズン累積降雪量を確認する', 'Retrieve snow depth, its 3-day and 7-day changes, official 1-hour and 24-hour snowfall and the season total')],
               ['get_observation_history', t('各時刻の1時間降雪量を含む毎時値を取得する（既定72時間、最大336時間）。interval に daily を指定すると日別値を取得でき、days は既定7日・最大30日', 'Get hourly readings including 1-hour snowfall (default 72 hours, maximum 336), or set interval to daily for daily maxima (days defaults to 7, maximum 30)')],
               ['get_rankings', t('全国または地域で降雪量を比較する（既定20件、最大100件）', 'Rank snowfall nationally or regionally (default 20 results, maximum 100)')],

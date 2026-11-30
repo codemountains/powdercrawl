@@ -1,10 +1,14 @@
 const paths = {
-  stations: '<path d="M19 9c0 5-7 12-7 12S5 14 5 9a7 7 0 1 1 14 0Z"/><circle cx="12" cy="9" r="2.5"/>',
-  ranking: '<path d="M3 20h18M5 16v-5h3v5m3 0V4h3v12m3 0V8h3v8"/>',
   terminal: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m6.5 9 3 3-3 3m6 0h4"/>',
   globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   forward: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
+  pause: '<path d="M8 5v14m8-14v14" stroke-width="2.5"/>',
+  play: '<path d="m8 5 10 7-10 7z"/>',
+  add: '<path d="M5 12h14m-7-7v14"/>',
+  mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3"/>',
+  voice: '<path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4"/>',
+  send: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
 }
 
 export function homeIcon(name: keyof typeof paths) {

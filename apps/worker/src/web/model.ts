@@ -27,6 +27,7 @@ export interface Table {
 
 export interface Section {
   heading?: string
+  headingLevel?: 2 | 3 | 4
   paragraphs?: string[]
   links?: Link[]
   table?: Table
@@ -36,13 +37,23 @@ export interface Section {
 
 export interface HomeContent {
   titleLines: [string, string]
-  examples: Link[]
-  resources: Array<{
-    icon: 'stations' | 'ranking' | 'terminal'
+  chat: {
+    note: string
+    scenes: Array<{
+      title: string
+      question: string
+      answer: string
+      ranking?: Array<{ station: string; cm: number }>
+      recommendation?: string
+    }>
+  }
+  faq: {
     heading: string
-    paragraphs: string[]
-    links: Link[]
-  }>
+    groups: Array<{
+      title: string
+      items: Array<{ question: string; answer: string; link?: Link }>
+    }>
+  }
 }
 
 export interface Page {

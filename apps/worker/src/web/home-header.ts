@@ -17,13 +17,7 @@ export function renderHomeHeader(lang: Locale, alternate: string) {
   const github = `<a href="https://github.com/codemountains/powdercrawl" aria-label="${t('Powdercrawl の GitHub リポジトリ', 'Powdercrawl on GitHub')}"><img src="/clients/github.svg" alt="" width="16" height="16">GitHub</a>`
   const actions = language + github
   const navLabel = t('メインナビゲーション', 'Main navigation')
-  return `<div class="home-notice">
-    <div class="home-header-frame"><p>
-      <span>${t('AIで日本の積雪を調べる。', 'Explore Japan’s snow data with AI.')}</span>
-      <a href="${path('/docs/mcp')}">${t('MCPの接続方法を見る', 'See the MCP setup guide')} <span aria-hidden="true">→</span></a>
-    </p></div>
-  </div>
-  <header class="home-header">
+  return `<header class="home-header">
     <div class="home-header-frame">
       <a class="home-wordmark" href="${path('/')}">
         <picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg"><img src="/powdercrawl-icon.png" width="28" height="28" alt=""></picture>Powdercrawl

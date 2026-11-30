@@ -1,0 +1,130 @@
+function initChatDemo(demo) {
+  const composer = demo.querySelector('[data-chat-composer]')
+  if (!composer) return
+  const draftMention = composer.querySelector('[data-chat-draft-mention]')
+  const draftText = composer.querySelector('[data-chat-draft-text]')
+  const scenes = [...demo.querySelectorAll('[data-chat-scene]')].map(element => {
+    const question = element.querySelector('[data-chat-question]')
+    const mention = [...question.querySelector('strong').textContent]
+    const prompt = question.querySelector('[data-chat-prompt]').textContent
+    return {
+      element, question,
+      pending: element.querySelector('[data-chat-pending]'),
+      answer: element.querySelector('[data-chat-answer]'),
+      characters: [...mention, ' ', ...prompt],
+      mentionLength: mention.length,
+    }
+  })
+  const pause = demo.querySelector('[data-chat-pause]')
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+  let selected = 0
+  let phase = 'typing'
+  let typed = 0
+  let paused = false
+  let visible = !('IntersectionObserver' in window)
+  let remaining = 0
+  let deadline = 0
+  let timer = null
+
+  function schedule() {
+    deadline = performance.now() + remaining
+    timer = setTimeout(advance, remaining)
+  }
+
+  function syncPlayback() {
+    const suspended = paused || !visible || document.hidden || reducedMotion.matches
+    demo.toggleAttribute('data-chat-suspended', suspended)
+    demo.toggleAttribute('data-chat-paused', paused)
+    const label = paused ? pause.dataset.resumeLabel : pause.dataset.pauseLabel
+    pause.setAttribute('aria-label', label)
+    pause.title = label
+
+    if (suspended && timer !== null) {
+      clearTimeout(timer)
+      timer = null
+      remaining = Math.max(0, deadline - performance.now())
+    } else if (!suspended && timer === null) {
+      schedule()
+    }
+  }
+
+  function showPhase(nextPhase) {
+    phase = nextPhase
+    const staticView = reducedMotion.matches
+    demo.toggleAttribute('data-chat-enhanced', !staticView)
+    demo.toggleAttribute('data-chat-typing', !staticView && phase === 'typing')
+    demo.removeAttribute('data-chat-has-draft')
+    composer.hidden = staticView
+    pause.hidden = staticView
+    typed = 0
+    draftMention.textContent = ''
+    draftText.textContent = ''
+    scenes.forEach((scene, index) => {
+      scene.element.toggleAttribute('data-chat-concealed', !staticView && index !== selected)
+      scene.question.toggleAttribute('data-chat-concealed', !staticView && phase === 'typing')
+      scene.pending.hidden = staticView || phase !== 'pending'
+      scene.answer.toggleAttribute('data-chat-concealed', !staticView && phase !== 'answer')
+    })
+
+    // Give the five-place ranking more reading time than the single-sentence answer.
+    const answerDuration = selected === 0 ? 6000 : 10000
+    const durations = { typing: 450, question: 1200, pending: 1500, answer: answerDuration }
+    remaining = durations[phase]
+    syncPlayback()
+  }
+
+  function typeCharacter() {
+    const { characters, mentionLength } = scenes[selected]
+    if (typed === characters.length) {
+      showPhase('question')
+      return
+    }
+    const target = typed < mentionLength ? draftMention : draftText
+    const character = characters[typed]
+    target.textContent += character
+    typed += 1
+    if (typed === 1) demo.setAttribute('data-chat-has-draft', '')
+
+    if (typed === characters.length) remaining = 650
+    else if (typed === mentionLength) remaining = 220
+    else remaining = /[\s、,]/.test(character) ? 100 : 65
+    schedule()
+  }
+
+  function advance() {
+    timer = null
+    if (phase === 'typing') typeCharacter()
+    else if (phase === 'question') showPhase('pending')
+    else if (phase === 'pending') showPhase('answer')
+    else {
+      selected = (selected + 1) % scenes.length
+      showPhase('typing')
+    }
+  }
+
+  function restart() {
+    clearTimeout(timer)
+    timer = null
+    selected = 0
+    showPhase('typing')
+  }
+
+  pause.addEventListener('click', () => {
+    paused = !paused
+    syncPlayback()
+  })
+  reducedMotion.addEventListener('change', restart)
+  document.addEventListener('visibilitychange', syncPlayback)
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1]
+      visible = entry.isIntersecting && entry.intersectionRatio >= 0.15
+      syncPlayback()
+    }, { threshold: 0.15 })
+    observer.observe(demo)
+  }
+  restart()
+}
+
+document.querySelectorAll('[data-chat-demo]').forEach(initChatDemo)

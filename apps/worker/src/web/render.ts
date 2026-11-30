@@ -17,7 +17,6 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const otherLang = lang === 'ja' ? 'en' : 'ja'
   const alternate = localPath(path, otherLang) + url.search
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang))
-  const docs = l('使い方', 'Guide', '/docs')
   const method = l('指標と品質', 'Metrics and quality', '/methodology')
   const source = link(t('気象庁「最新の気象データ」', 'Latest weather data from JMA'), jma)
   const formats = [
@@ -32,7 +31,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   if (markdown) {
     const lines = ['# ' + mdText(page.title), '', mdText(page.description), '']
     for (const section of page.sections) {
-      if (section.heading) lines.push('## ' + mdText(section.heading), '')
+      if (section.heading) lines.push('#'.repeat(section.headingLevel ?? 2) + ' ' + mdText(section.heading), '')
       for (const p of section.paragraphs ?? []) lines.push(mdText(p), '')
       if (section.table) {
         const { headers, rows } = section.table
@@ -56,7 +55,8 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
       t('例　白馬、長野県', 'e.g. Hakuba, Nagano') + '" value="' + escapeHtml(section.search) + '">' + region + '<button type="submit">' + t('検索', 'Search') + '</button></div></form>'
   }
   const renderSection = (section: Section) => {
-    const heading = section.heading ? '<h2>' + escapeHtml(section.heading) + '</h2>' : ''
+    const level = section.headingLevel ?? 2
+    const heading = section.heading ? `<h${level}>${escapeHtml(section.heading)}</h${level}>` : ''
     const paragraphs = (section.paragraphs ?? []).map(p => '<p>' + escapeHtml(p) + '</p>').join('')
     let table = ''
     if (section.table) {
@@ -71,7 +71,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': page.dataset ? 'Dataset' : page.home ? 'WebSite' : 'WebPage',
-    name: page.title,
+    name: page.home ? 'Powdercrawl' : page.title,
     description: page.description,
     url: canonical,
     inLanguage: lang,
@@ -82,8 +82,11 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const description = page.description + t(' 日本の新雪を探すための積雪観測データ。', ' Japanese snow observations for powder hunting.')
   const hreflangs = (['ja', 'en'] as const).map(language => '<link rel="alternate" hreflang="' + language + '" href="' + escapeHtml(url.origin + localPath(path, language)) + '">').join('')
   const nav = [l('観測所', 'Stations', '/stations'), l('地域', 'Regions', '/regions'), l('ランキング', 'Rankings', '/rankings')]
-  const mcp = l('MCP接続', 'Connect via MCP', '/docs/mcp')
-  const footer = [docs, mcp, method, l('利用条件', 'Terms', '/terms'), l('プライバシー', 'Privacy', '/privacy')]
+  const footer = `<ul class="pills">
+    <li>${a(l('利用規約', 'Terms of Use', '/terms'))}</li>
+    <li>${a(l('プライバシーポリシー', 'Privacy Policy', '/privacy'))}</li>
+    <li><a>${t('お問い合わせ', 'Contact')}</a></li>
+  </ul>`
   const header = page.home ? renderHomeHeader(lang, alternate) :
     '<header><div class="wrap"><a class="brand" href="' + localPath('/', lang) + '"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg">' +
     '<img src="/powdercrawl-icon.png" width="32" height="32" alt=""></picture>Powdercrawl</a><nav aria-label="' + t('メインナビゲーション', 'Main navigation') + '">' + nav.map(a).join('') +
@@ -96,7 +99,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
     '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style>' +
-    (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-header.css"><link rel="stylesheet" href="/home-resources.css">' : '') + '<script type="application/ld+json">' +
+    (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-header.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css"><script defer src="/home-header.js"></script><script defer src="/home-chat.js"></script>' : '') + '<script type="application/ld+json">' +
     json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a>' + header + '<main id="main">' + main + '</main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
-    links(page.home ? [...footer, ...formats] : footer) + '</div></footer></body></html>'
+    footer + '</div></footer></body></html>'
 }

@@ -1,5 +1,7 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
-import { link, localPath, rankingPath, type HomeContent, type Locale, type Page } from './model'
+import { homeChatContent, homeChatSections } from './home-chat'
+import { homeFaqContent } from './home-faq'
+import { link, localPath, rankingPath, type Locale, type Page, type Section } from './model'
 
 export const guidePaths = ['/', '/docs', '/docs/mcp', '/methodology', '/terms', '/privacy', '/rankings']
 
@@ -14,20 +16,23 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
   const methodology = l('指標と品質', 'Metrics and quality', '/methodology')
   switch (path) {
     case '/': {
-      const titleLines: [string, string] = lang === 'ja' ? ['次のパウダーデイを', '見つける。'] : ['Find your next ', 'powder day.']
-      const examples = [l('白馬', 'Hakuba', '/stations/48141'), l('倶知安', 'Kutchan', '/stations/16217'), l('酸ケ湯', 'Sukayu', '/stations/31482')]
-      const resources: HomeContent['resources'] = [
-        { icon: 'stations', heading: t('地域から探す', 'Browse by region'), paragraphs: [t('行きたい地方や都道府県から、近くの積雪観測所を探せます。', 'Find snow stations near your destination, by region or prefecture.')], links: [regions, stations] },
-        { icon: 'ranking', heading: t('降雪量を比べる', 'Compare snowfall'), paragraphs: [t('過去24時間の公式降雪量を、同じ観測時刻で比較できます。', 'Compare official 24-hour snowfall across stations at the same observation time.')], links: [rankings] },
-        { icon: 'terminal', heading: t('AIから調べる', 'Explore with AI'), paragraphs: [t('お使いのAIから、MCPを通じて積雪深や降雪量とその出典を取得できます。', 'Connect your AI client via MCP to look up snow depth and snowfall with sources.')], links: [mcp] },
-      ]
+      const chat = homeChatContent(lang)
+      const faq = homeFaqContent(lang)
+      const titleLines: [string, string] = ['Find your next ', 'powder snow.']
       return {
-        home: { titleLines, examples, resources },
+        home: { titleLines, chat, faq },
         title: titleLines.join(''),
         description: t('日本のどこに、どれだけ雪が降ったか。気象庁の観測所で積雪深と降雪量を調べられます。', 'Find where fresh snow has fallen across Japan. Explore hourly snow depth and snowfall from JMA stations.'),
         sections: [
-          { heading: t('観測所の例', 'Example stations'), links: examples },
-          ...resources,
+          ...homeChatSections(chat, lang),
+          { heading: faq.heading },
+          ...faq.groups.flatMap<Section>(group => [
+            { heading: group.title, headingLevel: 3 },
+            ...group.items.map<Section>(item => ({
+              heading: item.question, headingLevel: 4,
+              paragraphs: [item.answer], links: item.link ? [item.link] : [],
+            })),
+          ]),
         ],
       }
     }

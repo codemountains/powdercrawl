@@ -1,5 +1,5 @@
 import { observationRows, parseCsv, type ParsedFile } from "@powdercrawl/snow-data/jma/csv";
-import { canBeSuspended, kinds, sourceUrl, type Kind } from "@powdercrawl/snow-data/jma/source";
+import { canBeSuspended, DAY, kinds, sourceUrl, type Kind } from "@powdercrawl/snow-data/jma/source";
 import { emptyUsage, measureD1, type Usage } from "./usage";
 
 export type IngestEnv = Pick<Env, "DB" | "RAW"> & { RAW_WRITES_ENABLED?: string };
@@ -67,7 +67,8 @@ async function loadFile(
   const fetchedAt = Date.now();
   if (!response.ok) {
     await response.body?.cancel();
-    if ((response.status === 404 || response.status === 410) && canBeSuspended(kind, hour)) {
+    // Beyond JMA's publication window a 404 can mean the file has expired.
+    if ((response.status === 404 || response.status === 410) && hour >= fetchedAt - DAY && canBeSuspended(kind, hour)) {
       return { kind, rows: () => null, fetchedAt, version: null };
     }
     throw new Error(`${kind}: JMA HTTP ${response.status}`);

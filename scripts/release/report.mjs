@@ -124,6 +124,7 @@ function measuredUsage(trace, group) {
   const usage = emptyUsage();
   let complete = trace.intact;
   for (const log of logs) {
+    if (log.usageComplete === false) complete = false;
     for (const key of counters) {
       // Read-only HTTP queries log their D1 cost. Scheduled jobs report all counters.
       if (key !== "rowsRead" && key !== "rowsWritten" && !scheduledOperations.includes(log.operation)) continue;

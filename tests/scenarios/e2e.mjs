@@ -82,6 +82,21 @@ try {
   const slice = await call("search_stations", { offset: 51, limit: 2, lang: "en" });
   const sliceMd = await (await runtime.dispatchFetch(slice.url, { headers: { accept: "text/markdown" } })).text();
   for (const station of slice.stations) assert.ok(sliceMd.includes(station.url));
+  for (const [query, canonicalText, expected] of [
+    ["　".repeat(100) + "Ｈａｋｕｂａ ", "Hakuba", "48141"],
+    ["㍿".repeat(25), "株式会社".repeat(25), "この条件に該当する観測所はありません。"],
+  ]) {
+    const search = await call("search_stations", { query });
+    assert.equal(new URL(search.url).searchParams.get("q"), canonicalText);
+    for (const url of [search.url, origin + "/stations?" + new URLSearchParams({ q: query })]) {
+      const page = await runtime.dispatchFetch(url);
+      assert.equal(page.status, 200);
+      assert.ok((await page.text()).includes(expected));
+    }
+  }
+  const tooLong = "㍿".repeat(26);
+  assert.equal((await client.callTool({ name: "search_stations", arguments: { query: tooLong } })).isError, true);
+  assert.equal((await runtime.dispatchFetch(origin + "/stations?" + new URLSearchParams({ q: tooLong }))).status, 400);
   const args = { station_id: stations[0].id };
   const latest = await call("get_latest_observations", args);
   assert.equal(latest.observation.snowDepth.value, observed.get("snc" + recent));
@@ -110,6 +125,19 @@ try {
   assert.equal(ranking.rows[0].observation.snowfall24h.value, 23);
   assert.equal(ranking.observedAt, latest.observation.observedAt);
   await formats(ranking.url, ["長野", "白馬", "23 cm"]);
+  for (const region of ["全国", "日本", "Japan", "ALL"]) {
+    const national = await call("get_rankings", { region, limit: 5, lang: "en" });
+    const alias = new URL("/en/rankings/snowfall/24h", origin);
+    alias.search = new URLSearchParams({ region, limit: "5" }).toString();
+    const redirect = await runtime.dispatchFetch(alias.href, { redirect: "manual" });
+    assert.equal(redirect.status, 308);
+    assert.equal(redirect.headers.get("location"), national.url);
+    const page = await runtime.dispatchFetch(national.url);
+    assert.equal(page.status, 200);
+    assert.ok((await page.text()).includes("Japan 24-hour snowfall ranking"));
+  }
+  assert.equal((await runtime.dispatchFetch(origin + "/rankings/snowfall/24h?region=unknown")).status, 404);
+  assert.equal((await client.callTool({ name: "get_rankings", arguments: { region: "unknown" } })).isError, true);
   const en = await call("get_rankings", { region: "nagano", lang: "en" });
   await formats(en.url, ["Nagano", "Hakuba", "23 cm"]);
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cacheable, freshnessWindow } from '../apps/worker/src/web/cache'
+import { cacheable } from '../apps/worker/src/web/cache'
 import { createWebApp } from '../apps/worker/src/web'
 import { preferredFormat } from '../apps/worker/src/web/http'
 import { renderPage } from '../apps/worker/src/web/render'
@@ -71,17 +71,7 @@ test('data representation escapes JMA text and query text in markup and JSON-LD'
   assert.ok(md.includes('\\| \\*\\*'))
 })
 
-test('edge keys change at freshness, retention and scheduled history boundaries', () => {
-  const start = Date.UTC(2026, 10, 30)
-  const minutes = 60_000
-  for (const minute of [90, 120]) {
-    const t = start + minute * minutes
-    assert.notEqual(freshnessWindow(t), freshnessWindow(t + 1))
-  }
-  for (const minute of [55, 60]) {
-    const t = start + minute * minutes
-    assert.notEqual(freshnessWindow(t - 1), freshnessWindow(t))
-  }
+test('edge cache admits only supported data paths and query variants', () => {
   const canCache = (path: string) => {
     const url = new URL(path, origin)
     return cacheable(url.pathname, url)

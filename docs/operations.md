@@ -70,7 +70,7 @@ node scripts/release/report.mjs .tmp/release/traces.jsonl .tmp/release/probes.js
 
 1. プローブは長野の観測所検索、白馬の最新値・336時間履歴、全国ランキング100件を照会する。Webでは日英それぞれHTML・Markdownで同じURLを2回ずつ読む。MCPでは接続とツール一覧を取得し、4ツールを呼ぶ。各HTTPの結果を1行ずつ記録し、失敗時には終了コード1を返す。
 2. レポートはCloudflareのRay IDで照合する。`groups` の `cpuMs` はWorkerのCPU、`wallMs` はWorkerの経過時間、`probeElapsedMs` はクライアントが応答ヘッダーを受け取るまでの時間（すべてms）。キャッシュは応答の `hit`・`miss`・`bypass` を使う。検索条件付きURLは `bypass`。履歴などで `miss` が採れなかった場合は、次の観測値公開後に再測定する。
-3. `coverage` で失敗・未照合・CPU欠測を確認する。各グループの `usageSamples` は必要な課金カウンタを取得できた実行数。`samples` に満たない集計は部分値として扱う。CPU時間欠測時のp95は取得できたサンプルだけから計算する。公開判定には対象の全実行種別の計測をそろえる。
+3. `coverage` で失敗・未照合・CPU欠測を確認する。各グループの `usageSamples` は必要な課金カウンタを取得できた実行数。CronでD1が使用量を返す前に失敗した場合は、それまでに取得した分を集計し、`coverage.incompleteUsage` に1件加える。`usageSamples` が `samples` に満たない集計は部分値として扱う。CPU時間欠測時のp95は取得できたサンプルだけから計算する。公開判定には対象の全実行種別の計測をそろえる。
 4. 15日間の検証ではログ保持期間内に毎日書き出し、ファイル名にUTC日付を付けて保存する。通常日・復旧日の比較には、それぞれUTCの丸1日を含む時間範囲を取得し、`cronDays` の実行件数と課金行数をダッシュボードと照合する。2026年12月1日からFreeのログはアカウント合計0.5 GB/日、保持期間7日。ログが取り込み上限に達した日の使用量は、欠落を確認してから採用する。[Cloudflare Observabilityの利用枠](https://developers.cloudflare.com/observability/pricing/)
 
 ### 5,000照会/日の無料枠を試算する

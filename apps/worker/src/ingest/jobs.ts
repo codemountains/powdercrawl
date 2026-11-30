@@ -1,5 +1,7 @@
 import { HOUR } from "@powdercrawl/snow-data/jma/source";
-import { count, emptyUsage, ingestHour, type IngestEnv, type Usage } from "./store";
+import { retainedAfter } from "@powdercrawl/snow-data/query/hourly-time";
+import { ingestHour, type IngestEnv } from "./store";
+import { measureCron, measureD1, type CronUsage, type Usage } from "./usage";
 
 const MINUTE = HOUR / 60;
 const DAY = 24 * HOUR;
@@ -19,19 +21,19 @@ async function expire(env: IngestEnv, now: number, usage: Usage) {
       SELECT t, 0, ?4, 'JMA retrieval window elapsed', 1 FROM hours
       WHERE t < ?3 AND NOT EXISTS (SELECT 1 FROM ingest_hours WHERE observed_at = t)
       ON CONFLICT(observed_at) DO UPDATE SET expired = 1 WHERE expired = 0`).bind(horizon, HOUR, before, now),
-    env.DB.prepare("DELETE FROM observations WHERE observed_at <= ?").bind(now - 14 * DAY),
-    env.DB.prepare("DELETE FROM ingest_hours WHERE observed_at <= ?").bind(now - 14 * DAY),
+    env.DB.prepare("DELETE FROM observations WHERE observed_at <= ?").bind(retainedAfter(now)),
+    env.DB.prepare("DELETE FROM ingest_hours WHERE observed_at <= ?").bind(retainedAfter(now)),
     env.DB.prepare("DELETE FROM ingest_events WHERE event_at <= ?").bind(now - 7 * DAY),
     env.DB.prepare("DELETE FROM ingest_failures WHERE observed_at < ?").bind(horizon),
   ];
-  for (const result of await env.DB.batch(statements)) count(usage, result);
+  await measureD1(usage, env.DB.batch(statements));
 }
 
 async function backfillTarget(env: IngestEnv, now: number, usage: Usage) {
   // The previous hour is already served by the primary and its 00/05/10 retry schedule.
   const latest = Math.floor(now / HOUR) * HOUR - HOUR;
   const oldest = Math.ceil((now - DAY) / HOUR) * HOUR;
-  const [row] = count(usage, await env.DB.prepare(`WITH RECURSIVE hours(t) AS (
+  const { results: [row] } = await measureD1(usage, env.DB.prepare(`WITH RECURSIVE hours(t) AS (
     SELECT ?1 UNION ALL SELECT t + ?2 FROM hours WHERE t < ?3
   ) SELECT t FROM hours
     LEFT JOIN ingest_hours ON ingest_hours.observed_at = t
@@ -41,70 +43,72 @@ async function backfillTarget(env: IngestEnv, now: number, usage: Usage) {
   return row?.t;
 }
 
-export async function scheduledIngestion(cron: string, now: number, env: IngestEnv): Promise<void> {
-  const started = Date.now();
-  const usage = emptyUsage();
+export function scheduledIngestion(cron: string, now: number, env: IngestEnv): Promise<void> {
+  return measureCron("hourly", usage => runIngestion(cron, now, env, usage));
+}
+
+async function runIngestion(cron: string, now: number, env: IngestEnv, usage: CronUsage) {
   const currentHour = Math.floor(now / HOUR) * HOUR;
   const minute = Math.floor((now - currentHour) / MINUTE);
-  let operation = "hourly";
-  let target: number | undefined;
   let refresh = false;
-  let outcome = "ok";
   try {
     switch (cron) {
       case "17 18 * * *":
-        operation = "expire";
+        usage.operation = "expire";
         await expire(env, now, usage);
         return;
       case "55 * * * *":
-        target = currentHour;
+        usage.target = currentHour;
         refresh = true;
         break;
       case "0,5,10 * * * *": {
-        operation = "retry";
-        target = currentHour - HOUR;
+        usage.operation = "retry";
+        usage.target = currentHour - HOUR;
         // A Worker killed before recording an error also leaves an unpublished hour.
-        const [due] = count(usage, await env.DB.prepare(`SELECT 1
+        const { results: [due] } = await measureD1(usage, env.DB.prepare(`SELECT 1
           WHERE NOT EXISTS (SELECT 1 FROM ingest_hours WHERE observed_at = ?1)
             AND NOT EXISTS (SELECT 1 FROM ingest_failures WHERE observed_at = ?1
               AND (attempts >= 4 OR last_attempt_at > ?2 OR expired = 1))`)
-          .bind(target, now - 5 * MINUTE).all());
+          .bind(usage.target, now - 5 * MINUTE).all());
         if (!due) return;
         break;
       }
       case "20,30,40,50 * * * *":
-        operation = "backfill";
-        target = await backfillTarget(env, now, usage);
-        if (target === undefined) {
+        usage.operation = "backfill";
+        usage.target = await backfillTarget(env, now, usage);
+        if (usage.target === undefined) {
           if (minute !== 20 && minute !== 50) return;
-          operation = "correction";
+          usage.operation = "correction";
           refresh = true;
-          target = currentHour - (minute === 20 ? 1 : 23) * HOUR;
-          const published = count(usage, await env.DB.prepare("SELECT 1 FROM ingest_hours WHERE observed_at = ?")
-            .bind(target).all());
+          usage.target = currentHour - (minute === 20 ? 1 : 23) * HOUR;
+          const { results: published } = await measureD1(usage, env.DB.prepare("SELECT 1 FROM ingest_hours WHERE observed_at = ?")
+            .bind(usage.target).all());
           if (!published.length) return;
         }
         break;
       default:
         throw new Error(`unknown ingest cron: ${cron}`);
     }
-    await ingestHour(env, target, refresh, usage);
+    await ingestHour(env, usage.target, refresh, usage);
   } catch (error) {
-    outcome = "failed";
+    const { target } = usage;
     const message = error instanceof Error ? error.message : String(error);
     if (target !== undefined) {
-      const detail = message.slice(0, 500);
-      const failure = env.DB.prepare(`INSERT INTO ingest_failures
-        (observed_at, attempts, last_attempt_at, last_error) VALUES (?, 1, ?, ?)
-        ON CONFLICT(observed_at) DO UPDATE SET attempts = attempts + 1,
-          last_attempt_at = excluded.last_attempt_at, last_error = excluded.last_error
-        WHERE last_attempt_at < excluded.last_attempt_at`).bind(target, now, detail);
-      const event = env.DB.prepare(`INSERT INTO ingest_events(event_at, observed_at, outcome, file_count, detail)
-        VALUES (?, ?, 'failed', ?, ?)`).bind(Date.now(), target, usage.files, detail);
-      for (const result of await env.DB.batch([failure, event])) count(usage, result);
+      try {
+        const detail = message.slice(0, 500);
+        const failure = env.DB.prepare(`INSERT INTO ingest_failures
+          (observed_at, attempts, last_attempt_at, last_error) VALUES (?, 1, ?, ?)
+          ON CONFLICT(observed_at) DO UPDATE SET attempts = attempts + 1,
+            last_attempt_at = excluded.last_attempt_at, last_error = excluded.last_error
+          WHERE last_attempt_at < excluded.last_attempt_at`).bind(target, now, detail);
+        const event = env.DB.prepare(`INSERT INTO ingest_events(event_at, observed_at, outcome, file_count, detail)
+          VALUES (?, ?, 'failed', ?, ?)`).bind(Date.now(), target, usage.files, detail);
+        await measureD1(usage, env.DB.batch([failure, event]));
+      } catch {
+        // Even when D1 cannot record the failure, surface the error that interrupted this job.
+        usage.usageComplete = false;
+      }
     }
     throw error;
-  } finally {
-    console.log(JSON.stringify({ operation, target, outcome, elapsedMs: Date.now() - started, ...usage }));
   }
 }

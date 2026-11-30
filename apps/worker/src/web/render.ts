@@ -54,7 +54,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     if (section.search === undefined) return ''
     const region = section.searchRegion ? '<input type="hidden" name="region" value="' + escapeHtml(section.searchRegion) + '">' : ''
     return '<form role="search" method="get" action="' + localPath('/stations', lang) + '"><label for="station-query">' +
-      t('観測所名・番号・地域', 'Station name, number or region') + '</label><div class="fields"><input type="search" id="station-query" name="q" maxlength="100" placeholder="' +
+      t('観測所名・番号・地域', 'Station name, number or region') + '</label><div class="fields"><input type="search" id="station-query" name="q" placeholder="' +
       t('例　白馬、長野県', 'e.g. Hakuba, Nagano') + '" value="' + escapeHtml(section.search) + '">' + region + '<button type="submit">' + t('検索', 'Search') + '</button></div></form>'
   }
   const sections = page.sections.map(section => {

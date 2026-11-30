@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./query": "./src/query.ts",
+    "./query": "./src/query/query.ts",
+    "./query/filters": "./src/query/filters.ts",
+    "./query/hourly-time": "./src/query/hourly-time.ts",
     "./jma/source": "./src/jma/source.ts",
     "./jma/csv": "./src/jma/csv.ts",
     "./stations/master": "./src/stations/master.ts",

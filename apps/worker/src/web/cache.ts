@@ -1,12 +1,5 @@
+import { hourlyWindowKey } from '@powdercrawl/snow-data/query/hourly-time'
 import type { Env } from '../env'
-
-const hour = 3_600_000
-
-export function freshnessWindow(now: number) {
-  // Time can affect retention on the hour, freshness just after the inclusive
-  // :00/:30 boundaries, and the expected history endpoint at :55.
-  return [Math.floor(now / hour), Math.ceil(now / (hour / 2)), Math.floor((now - 55 * 60_000) / hour)].join('.')
-}
 
 export function cacheable(path: string, url: URL) {
   if (!url.search) return /^(?:\/stations(?:\/\d{5}(?:\/hourly)?)?|\/regions(?:\/[a-z-]+(?:\/rankings\/snowfall\/24h)?)?|\/rankings\/snowfall\/24h)$/.test(path)
@@ -22,7 +15,7 @@ export async function cacheKey(env: Env, url: URL, format: string, now: number) 
   const key = new URL(url)
   key.searchParams.set('__pc_format', format)
   key.searchParams.set('__pc_revision', String(results[0].version))
-  key.searchParams.set('__pc_window', freshnessWindow(now))
+  key.searchParams.set('__pc_window', hourlyWindowKey(now))
   key.searchParams.set('__pc_build', env.WORKER_VERSION?.id ?? 'local')
   return new Request(key)
 }

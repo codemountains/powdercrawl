@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import type { Env } from '../env'
 import { SnowData } from '@powdercrawl/snow-data/query'
-import { areaByName } from '@powdercrawl/snow-data/stations/regions'
+import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
 import { cacheKey, cacheable } from './cache'
 import { dataPage } from './data-pages'
 import { discovery } from './discovery'
@@ -29,9 +29,9 @@ export function createWebApp() {
 
     // Redirect the optional query spelling to the same citation URL used by MCP.
     const region = url.searchParams.get('region')
-    const area = region && path === rankingPath ? areaByName(region) : null
+    const area = region !== null && path === rankingPath ? resolveRegionFilter(region) : undefined
     if (area) {
-      url.pathname = localPath(regionRanking(area.id), lang) + (explicitMd ? '.md' : '')
+      url.pathname = localPath(area.id ? regionRanking(area.id) : rankingPath, lang) + (explicitMd ? '.md' : '')
       url.searchParams.delete('region')
       return c.redirect(url.href, 308)
     }

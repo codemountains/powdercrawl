@@ -3,6 +3,20 @@ import { HOUR, JST, type Kind } from "./source.ts";
 type Cell = string | number | null;
 export type FileRows = Map<string, Cell[]>;
 export type ParsedFile = { kind: Kind; rows: FileRows | null; fetchedAt: number };
+export type MetricState = 'observed' | 'missing' | 'out_of_season' | 'not_observed' | 'no_phenomenon';
+
+interface SnowMeasurement {
+  value: number | null;
+  quality: number | null;
+  state: MetricState;
+}
+
+interface NormalizedObservation {
+  stationId: string;
+  snowDepth: SnowMeasurement;
+  snowfall24h: SnowMeasurement;
+  extras: Partial<Record<Exclude<Kind, "snc">, Cell[] | null>>;
+}
 
 // Each field definition matches the published header as well as identifying its column.
 // Dynamic day-of-month prefixes in JMA's extrema columns are normalized to 当日.
@@ -84,27 +98,29 @@ export function parseCsv(kind: Kind, bytes: ArrayBuffer, hour: number, stations:
   return rows;
 }
 
-function measure(file: ParsedFile, id: string, offset: number) {
+function measure(file: ParsedFile, id: string, offset: number): SnowMeasurement {
   const cells = file.rows?.get(id);
   const value = cells?.[offset] ?? null;
   const quality = cells?.[offset + 1] ?? null;
-  let status = "observed";
-  if (file.rows === null) status = "out_of_season";
-  else if (quality === 0) status = "not_observed";
-  else if (file.kind === "snc" && value === null && cells?.[2] && [4, 5, 8].includes(Number(quality))) {
-    status = "no_phenomenon";
-  } else if (value === null) status = "missing";
-  return { value, quality, status };
+  if (typeof value === "string" || typeof quality === "string") throw new Error(`${file.kind}: invalid snow measurement for ${id}`);
+  let state: MetricState = "observed";
+  if (file.rows === null) state = "out_of_season";
+  else if (quality === 0) state = "not_observed";
+  else if (file.kind === "snc" && value === null && cells?.[2] && quality !== null && [4, 5, 8].includes(quality)) {
+    state = "no_phenomenon";
+  } else if (value === null) state = "missing";
+  return { value, quality, state };
 }
 
-export function observationRows(stations: Set<string>, files: ParsedFile[]) {
+export function observationRows(stations: Set<string>, files: ParsedFile[]): NormalizedObservation[] {
   const depth = files.find(file => file.kind === "snc");
   const snowfall = files.find(file => file.kind === "sndall");
   if (!depth || !snowfall) throw new Error("incomplete snow products");
-  return Array.from(stations, id => {
-    const a = measure(depth, id, 0);
-    const b = measure(snowfall, id, 12); // 3, 6, 12 and then 24 hours; four fields per period.
-    const extra = Object.fromEntries(files.filter(f => f.kind !== "snc").map(f => [f.kind, f.rows?.get(id) ?? null]));
-    return [id, a.value, a.quality, b.value, b.quality, a.status, b.status, JSON.stringify(extra)];
-  });
+  const extraFiles = files.filter(file => file.kind !== "snc");
+  return Array.from(stations, stationId => ({
+    stationId,
+    snowDepth: measure(depth, stationId, 0),
+    snowfall24h: measure(snowfall, stationId, 12), // Fourth period (24 hours), four fields per period.
+    extras: Object.fromEntries(extraFiles.map(file => [file.kind, file.rows?.get(stationId) ?? null] as const)),
+  }));
 }

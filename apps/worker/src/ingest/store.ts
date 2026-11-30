@@ -1,29 +1,8 @@
 import { observationRows, parseCsv, type ParsedFile } from "@powdercrawl/snow-data/jma/csv";
 import { canBeSuspended, kinds, sourceUrl, type Kind } from "@powdercrawl/snow-data/jma/source";
+import { emptyUsage, measureD1, type Usage } from "./usage";
 
 export type IngestEnv = Pick<Env, "DB" | "RAW"> & { RAW_WRITES_ENABLED?: string };
-export interface Usage {
-  d1Statements: number;
-  rowsRead: number;
-  rowsWritten: number;
-  fetches: number;
-  r2Gets: number;
-  r2Puts: number;
-  bytesStored: number;
-  dbSize: number;
-  files: number;
-  stations: number;
-}
-export const emptyUsage = (): Usage => ({
-  d1Statements: 0, rowsRead: 0, rowsWritten: 0, fetches: 0, r2Gets: 0, r2Puts: 0, bytesStored: 0, dbSize: 0, files: 0, stations: 0,
-});
-export function count<T>(usage: Usage, result: D1Result<T>): T[] {
-  usage.d1Statements++;
-  usage.rowsRead += result.meta.rows_read;
-  usage.rowsWritten += result.meta.rows_written;
-  usage.dbSize = result.meta.size_after;
-  return result.results;
-}
 
 interface RawVersion {
   key: string;
@@ -140,10 +119,10 @@ const writeRows = `
 /** Replay can explicitly re-fetch a completed hour to pick up a JMA correction. */
 export async function ingestHour(env: IngestEnv, hour: number, refresh = false, usage = emptyUsage()): Promise<Usage> {
   if (env.RAW_WRITES_ENABLED === "false") throw new Error("R2 operations suspended by RAW_WRITES_ENABLED");
-  const [old] = count(usage, await env.DB.prepare("SELECT manifest FROM ingest_hours WHERE observed_at = ?")
+  const { results: [old] } = await measureD1(usage, env.DB.prepare("SELECT manifest FROM ingest_hours WHERE observed_at = ?")
     .bind(hour).all<{ manifest: string }>());
   if (old && !refresh) return usage;
-  const ids = count(usage, await env.DB.prepare("SELECT id FROM stations WHERE active = 1").all<{ id: string }>());
+  const { results: ids } = await measureD1(usage, env.DB.prepare("SELECT id FROM stations WHERE active = 1").all<{ id: string }>());
   const stations = new Set(ids.map(row => row.id));
   if (!stations.size) throw new Error("snow station master is empty");
   const previous: Manifest | null = old ? JSON.parse(old.manifest) : null;
@@ -166,11 +145,15 @@ export async function ingestHour(env: IngestEnv, hour: number, refresh = false, 
   if (old?.manifest === manifest) return usage;
   const fetchedAt = Math.max(...files.map(f => f.fetchedAt));
   const publishedAt = Date.now();
-  const rows = observationRows(stations, files.map(file => ({ ...file, rows: file.rows() })));
+  const observations = observationRows(stations, files.map(file => ({ ...file, rows: file.rows() })));
   const statements: D1PreparedStatement[] = [];
-  for (let offset = 0; offset < rows.length; offset += 40) {
+  for (let offset = 0; offset < observations.length; offset += 40) {
+    const rows = observations.slice(offset, offset + 40).map(({ stationId, snowDepth, snowfall24h, extras }) => [
+      stationId, snowDepth.value, snowDepth.quality, snowfall24h.value, snowfall24h.quality,
+      snowDepth.state, snowfall24h.state, JSON.stringify(extras),
+    ]);
     statements.push(env.DB.prepare(writeRows).bind(hour, old?.manifest ?? "", fetchedAt, publishedAt,
-      JSON.stringify(rows.slice(offset, offset + 40))));
+      JSON.stringify(rows)));
   }
   statements.push(env.DB.prepare(`INSERT INTO ingest_events (event_at, observed_at, outcome, file_count)
     SELECT ?3, ?1, 'published', ?4 WHERE ${matchesGeneration}`)
@@ -180,6 +163,6 @@ export async function ingestHour(env: IngestEnv, hour: number, refresh = false, 
     ON CONFLICT(observed_at) DO UPDATE SET manifest = excluded.manifest, published_at = excluded.published_at`)
     .bind(hour, old?.manifest ?? "", manifest, publishedAt));
   statements.push(env.DB.prepare("DELETE FROM ingest_failures WHERE observed_at = ?").bind(hour));
-  for (const result of await env.DB.batch(statements)) count(usage, result);
+  await measureD1(usage, env.DB.batch(statements));
   return usage;
 }

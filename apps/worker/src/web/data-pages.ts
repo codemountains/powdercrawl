@@ -1,4 +1,6 @@
 import type { Metric, Observation, SnowData, Station } from '@powdercrawl/snow-data/query'
+import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
+import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { areaByName } from '@powdercrawl/snow-data/stations/regions'
 import { link, localPath, rankingPath, regionRanking, type Cell, type Locale, type Page, type Section } from './model'
 
@@ -78,7 +80,6 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
   if (path === '/stations') {
     const term = (query.get('q') ?? '').trim()
     const region = query.get('region') || undefined
-    if (term.length > 100 || (region?.length ?? 0) > 100) throw new RangeError('query')
     const limit = integer(query, 'limit', 20, 100)
     const page = integer(query, 'page', 1, 10000)
     const offset = integer(query, 'offset', (page - 1) * limit, Number.MAX_SAFE_INTEGER, 0)
@@ -112,7 +113,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const [, id, hourly] = stationRoute
     const stationPath = '/stations/' + id
     if (hourly) {
-      const hours = integer(query, 'hours', 72, 336)
+      const hours = integer(query, 'hours', 72, historyLimitHours)
       const result = await data.history(id, hours)
       if (!result) return null
       const s = result.station
@@ -181,11 +182,11 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
   if (path === rankingPath || regionalRanking) {
     const limit = integer(query, 'limit', 20, 100)
     const region = regionalRanking?.[1] ?? query.get('region') ?? undefined
-    const area = region === undefined ? undefined : areaByName(region)
-    if (region !== undefined && !area) return null
-    const result = await data.rankings({ region: area?.id, limit })
-    const name = area?.[lang] ?? t('全国', 'Japan')
-    const path = area ? regionRanking(area.id) : rankingPath
+    const area = resolveRegionFilter(region)
+    if (!area || (regionalRanking && !area.id)) return null
+    const result = await data.rankings({ region: area.id, limit })
+    const name = area[lang]
+    const path = area.id ? regionRanking(area.id) : rankingPath
     return {
       title: name + t('の24時間降雪量ランキング', ' 24-hour snowfall ranking'),
       description: t('気象庁の公式24時間降雪量を同じ観測時刻で比較します。同じ降雪量は同順位です。', 'Stations ordered by official JMA 24-hour snowfall at one observation time. Equal totals share a rank.'),

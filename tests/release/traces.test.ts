@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { invocationTrace, readTraces } from '../scripts/release/traces.mjs';
-import { releaseReport } from '../scripts/release/report.mjs';
+import { invocationTrace, readTraces } from '../../scripts/release/traces.mjs';
+import { releaseReport } from '../../scripts/release/report.mjs';
 
 const window = { script: 'powdercrawl-test', from: 1, to: 2, account: 'account', token: 'test' };
 const invocation = {

@@ -6,6 +6,7 @@ import { preferredFormat } from '../apps/worker/src/web/http'
 import { renderPage } from '../apps/worker/src/web/render'
 import { discovery } from '../apps/worker/src/web/discovery'
 import { guidePaths } from '../apps/worker/src/web/guide'
+import { escapeHtml } from '../apps/worker/src/web/html'
 import { link } from '../apps/worker/src/web/model'
 import type { Metric, SnowData } from '@powdercrawl/snow-data/query'
 
@@ -40,7 +41,7 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
       assert.match(body, /application\/ld\+json/)
       assert.match(body, /hreflang="en"/)
       assert.match(body, /<link rel="canonical"/)
-      assert.match(body, /<main id="main">/)
+      assert.match(body, /<main\b[^>]*\bid="main"/)
     }
   }
   const html = await get('/docs')
@@ -58,6 +59,126 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
   const canonical = await get('/en/rankings/snowfall/24h.md?region=nagano&limit=100')
   assert.equal(canonical.status, 308)
   assert.equal(canonical.headers.get('location'), origin + '/en/regions/nagano/rankings/snowfall/24h.md?limit=100')
+})
+
+test('both landing pages expose localized station search and discovery links in the server response', async () => {
+  for (const prefix of ['', '/en']) {
+    const home = prefix || '/'
+    const html = await (await get(home)).text()
+    const structuredData = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1]
+    assert.ok(structuredData)
+    const website = JSON.parse(structuredData)
+    assert.equal(website['@type'], 'WebSite')
+    assert.equal(website.name, 'Powdercrawl')
+    const popupId = html.match(/<button\b[^>]*\bpopovertarget="([^"]+)"/)?.[1]
+    assert.ok(popupId, 'connection dropdown on ' + home)
+    const options = html.match(/<ul\b[^>]*\bpopover="auto"[^>]*>[\s\S]*?<\/ul>/)?.[0]
+    assert.ok(options?.includes('id="' + popupId + '"'))
+    assert.ok(html.includes(prefix ? 'Connect Powdercrawl' : 'Powdercrawl に接続'))
+    assert.doesNotMatch(options, /<a\b|\bonclick=/)
+    for (const button of options.matchAll(/<button\b[^>]*>/g)) assert.match(button[0], /\bdisabled\b/)
+    assert.ok(options.includes('ChatGPT'))
+    const form = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g)?.find(markup =>
+      markup.slice(0, markup.indexOf('>')).includes('action="' + prefix + '/stations"'))
+    assert.ok(form, 'station search on ' + home)
+    assert.match(form, /method="get"/i)
+    assert.match(form, /<input\b[^>]*\bname="q"/)
+    assert.match(form, /<button\b[^>]*\btype="submit"/)
+
+    for (const path of ['/stations', '/regions']) assert.ok(html.includes('href="' + prefix + path + '"'))
+  }
+})
+
+test('both landing pages serve six FAQ disclosures with the same questions and answers in Markdown', async () => {
+  for (const prefix of ['', '/en']) {
+    const html = await (await get(prefix || '/')).text()
+    const markdownPath = prefix + '/.md'
+    assert.ok(html.includes('href="' + markdownPath + '"'))
+    const response = await get(markdownPath)
+    assert.equal(response.headers.get('content-type'), 'text/markdown; charset=utf-8')
+    const markdown = await response.text()
+    const formerHeading = prefix ? 'Explore snow observations' : '観測データを調べる'
+    assert.ok(!markdown.includes(formerHeading))
+    const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1]
+    assert.ok(main)
+    assert.doesNotMatch(main, /japan-snow-map\.svg/)
+    assert.ok(!main.replace(/<[^>]+>/g, '').includes(formerHeading))
+
+    const disclosures = main.match(/<details\b[^>]*>[\s\S]*?<\/details>/g) ?? []
+    assert.equal(disclosures.length, 6)
+    const topics = prefix
+      ? [/Powdercrawl/i, /^What is AI-Ready Data\?$/, /ChatGPT/i, /^Is Powdercrawl free to use\?$/, /snow depth/i, /update|often|data/i]
+      : [/Powdercrawl/, /^AI-Ready Data とは？$/, /ChatGPT/, /^無料で使えますか？$/, /積雪深/, /更新/]
+    const markdownText = escapeHtml(markdown)
+    const headings = ['## FAQ']
+    const categories = ['Overview', 'Getting Started', 'Snow Data']
+    for (const [index, disclosure] of disclosures.entries()) {
+      const question = disclosure.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/)?.[1]
+      assert.ok(question)
+      const title = question.replace(/<[^>]+>/g, '').trim()
+      assert.match(title, topics[index])
+      if (index % 2 === 0) headings.push('### ' + categories[index / 2])
+      headings.push('#### ' + title)
+      const paragraph = disclosure.match(/<p\b[^>]*>([\s\S]*?)<\/p>/)?.[1]
+      assert.ok(paragraph)
+      const answer = paragraph.replace(/<a\b[^>]*>[\s\S]*?<\/a>/g, '').replace(/<[^>]+>/g, '').trim()
+      assert.ok(answer && markdownText.includes(answer), 'Markdown answer to ' + title)
+    }
+    const faqStart = markdownText.indexOf('## FAQ\n')
+    assert.ok(faqStart >= 0)
+    assert.deepEqual(markdownText.slice(faqStart).match(/^#+ .+$/gm), headings)
+    for (const path of ['/rankings/snowfall/24h', '/docs/mcp']) {
+      const target = prefix + path
+      assert.ok(disclosures.some(disclosure => disclosure.includes('href="' + target + '"')), target)
+      assert.ok(markdown.includes('](' + origin + target + ')'), target)
+    }
+  }
+})
+
+test('the bilingual landing pages serve both sample conversations without JavaScript', async () => {
+  for (const prefix of ['', '/en']) {
+    const html = await (await get(prefix || '/')).text()
+    const markdown = await (await get(prefix + '/.md')).text()
+    const chat = html.match(/<section\b[^>]*>[\s\S]*?<\/section>/g)?.find(section => section.includes('data-chat-demo'))
+    assert.ok(chat)
+    const controls = chat.match(/<button\b[^>]*>/g) ?? []
+    assert.equal(controls.length, 1)
+    assert.match(controls[0], /\bdata-chat-pause\b/)
+    assert.doesNotMatch(chat, /<h[1-6]\b|表示する数値はサンプルです|Snowfall figures are illustrative/i)
+    assert.match(chat, /data-chat-composer\b[^>]*\bhidden\b/)
+    assert.match(chat, /<strong data-chat-draft-mention><\/strong><span data-chat-draft-text><\/span>/)
+    const scenes = chat.match(/<article\b[^>]*\bdata-chat-scene\b[^>]*>[\s\S]*?<\/article>/g) ?? []
+    assert.equal(scenes.length, 2)
+    for (const scene of scenes) {
+      assert.ok(scene.includes('@Powdercrawl'))
+      assert.doesNotMatch(scene.slice(0, scene.indexOf('>')), /\bhidden\b/)
+      const answer = scene.match(/<[^>]*\bdata-chat-answer\b[^>]*>/)?.[0]
+      assert.ok(answer)
+      assert.doesNotMatch(answer, /\bhidden\b/)
+      assert.doesNotMatch(scene.slice(scene.indexOf(answer)), /<(?:img|svg)\b/)
+    }
+    const station = prefix ? 'Hakuba' : '白馬'
+    const region = prefix ? 'Chubu' : '中部'
+    const sampleLabel = prefix ? /sample|fictional|illustrative/i : /サンプル|架空/
+    assert.match(markdown, sampleLabel)
+    for (const place of [station, region]) assert.match(markdown, new RegExp('@Powdercrawl[^\\n]*' + place))
+    for (const text of [scenes[0].replace(/<[^>]+>/g, ''), markdown]) {
+      assert.ok(text.includes(station))
+      assert.match(text, prefix ? /6 hours/i : /6時間/)
+      assert.match(text, prefix ? /12 hours/i : /12時間/)
+      assert.match(text, /20\s*cm/i)
+      assert.match(text, /35\s*cm/i)
+    }
+    const ranking = scenes[1].match(/<ol\b[^>]*>([\s\S]*?)<\/ol>/)?.[1]
+    assert.ok(ranking, region + ' ranking')
+    assert.equal((ranking.match(/<li\b/g) ?? []).length, 5)
+    const names = prefix ? ['Hakuba', 'Tsunan', 'Nozawaonsen', 'Otari', 'Sumon'] : ['白馬', '津南', '野沢温泉', '小谷', '守門']
+    for (const name of names) assert.ok(ranking.includes(name) && markdown.includes(name), name)
+    assert.ok(scenes[1].includes(region) && markdown.includes(region))
+    for (const text of [scenes[1], markdown]) {
+      assert.match(text, prefix ? /recommend Hakuba/i : /白馬がおすすめ/)
+    }
+  }
 })
 
 test('data representation escapes JMA text and query text in markup and JSON-LD', () => {

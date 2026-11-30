@@ -4,6 +4,7 @@ const cases = [
   { operation: "search", path: "/stations?q=長野", tool: "search_stations", args: { query: "長野" } },
   { operation: "latest", path: "/stations/48141", tool: "get_latest_observations", args: { station_id: "48141" } },
   { operation: "history", path: "/stations/48141/hourly?hours=336", tool: "get_observation_history", args: { station_id: "48141", hours: 336 } },
+  { operation: "dailyHistory", path: "/stations/48141/daily?days=30", tool: "get_observation_history", args: { station_id: "48141", interval: "daily", days: 30 } },
   { operation: "rankings", path: "/rankings/snowfall/24h?limit=100", tool: "get_rankings", args: { limit: 100 } },
 ];
 
@@ -78,7 +79,7 @@ export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) 
   const transport = new StreamableHTTPClientTransport(new URL("/mcp", origin), {
     fetch(url, init) {
       const rpc = init.body ? JSON.parse(init.body) : null;
-      const probe = cases.find(entry => entry.tool === rpc?.params?.name);
+      const probe = cases.find(entry => entry.tool === rpc?.params?.name && entry.args.interval === rpc.params.arguments?.interval);
       const row = { surface: "mcp", operation: probe?.operation ?? rpc?.method ?? "stream",
         rpcMethod: rpc?.method ?? null, format: "mcp", lang: probe ? "ja" : null };
       const promise = request(row, new URL(url), init);

@@ -333,7 +333,7 @@ test('a publication between endpoint and span reads applies to the whole station
       bind: (...params: unknown[]) => ({
         all: async () => {
           const result = await db.prepare(sql).bind(...params).all();
-          if (++reads === 1) {
+          if (sql.includes('FROM observations') && ++reads === 1) {
             await db.batch([depth(-168, 20, 5), depth(-72, null, 1, 'missing'), depth(-71, 7, 5), depth(0, 11, 8)]);
           }
           return result;
@@ -353,7 +353,7 @@ test('a publication between endpoint and span reads applies to the whole station
   assert.deepEqual([sevenDays.value, sevenDays.zeroAssumedAt, sevenDays.observedSpan], [-9, null, null]);
 });
 
-test('Web cache keys change with the query results at each hourly time boundary', async t => {
+test('Web cache keys track hourly freshness, retention and daily reporting boundaries', async t => {
   const db = await database(t);
   const observedAt = Date.UTC(2026, 10, 30);
   const station = '48141';
@@ -366,6 +366,12 @@ test('Web cache keys change with the query results at each hourly time boundary'
     (await cacheKey({ DB: db } as Env, new URL(path, origin), 'html', now)).url;
 
   const latestPath = '/stations/' + station;
+  const dayStart = Date.parse('2026-11-30T00:00:00+09:00');
+  const seasonUpdate = dayStart + 5 * HOUR + 15 * 60_000;
+  for (const path of [latestPath, '/en' + latestPath + '.md']) {
+    assert.notEqual(await keyAt(path, seasonUpdate - 1), await keyAt(path, seasonUpdate));
+  }
+  assert.notEqual(await keyAt(latestPath + '/daily', dayStart - 1), await keyAt(latestPath + '/daily', dayStart));
   const freshEnd = observedAt + 90 * 60_000;
   const stateAt = async (now: number) => (await dataAt(now).latest(station))?.observation.snowfall24h.freshness;
   assert.equal(await stateAt(freshEnd), 'fresh');

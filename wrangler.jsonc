@@ -11,7 +11,7 @@
   "ratelimits": [{ "name": "REQUEST_LIMIT", "namespace_id": "843071", "simple": { "limit": 120, "period": 60 } }],
   "vars": { "RAW_WRITES_ENABLED": "true" },
   "triggers": {
-    "crons": ["55 * * * *", "0,5,10 * * * *", "20,30,40,50 * * * *", "17 18 * * *", "32 18 * * SUN"]
+    "crons": ["0,5,10,55 * * * *", "20,30,40,50 * * * *", "15,25,35,45 0-3,20-23 * * *", "17 18 * * *", "32 18 * * SUN"]
   },
   "observability": { "enabled": true }
 }

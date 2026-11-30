@@ -68,9 +68,11 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   const db = await mf.getD1Database("DB");
   const raw = await mf.getR2Bucket("RAW");
   const env = { DB: db, RAW: raw };
-  const migration = await readFile(new URL("migrations/0001_initial.sql", root), "utf8");
   await db.prepare("CREATE TABLE stations (id TEXT PRIMARY KEY, active INTEGER DEFAULT 1)").run();
-  for (const sql of migration.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(sql).run();
+  for (const file of ["0001_initial.sql", "0005_daily.sql"]) {
+    const migration = await readFile(new URL("migrations/" + file, root), "utf8");
+    for (const sql of migration.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(sql).run();
+  }
   await db.batch([...stations].map(id => db.prepare("INSERT INTO stations(id) VALUES (?)").bind(id)));
 
   let unavailable = true;
@@ -103,7 +105,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
     return new Response(Buffer.from(data, "latin1"));
   });
 
-  await assert.rejects(scheduledIngestion("55 * * * *", midnight + 55 * 60_000, env), /503/);
+  await assert.rejects(scheduledIngestion("0,5,10,55 * * * *", midnight + 55 * 60_000, env), /503/);
   assert.equal(await db.prepare("SELECT count(*) FROM observations").first("count(*)"), 0);
   assert.equal((await raw.list()).objects.length, 7);
   await t.test("a failed D1 error record keeps the upstream error and known usage", async t => {
@@ -111,7 +113,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
       WHEN NEW.outcome='failed' BEGIN SELECT RAISE(ABORT, 'cannot record failure'); END`).run();
     const log = t.mock.method(console, "log", () => {});
     try {
-      await assert.rejects(scheduledIngestion("55 * * * *", midnight + 55 * 60_000, env), /gust: JMA HTTP 503/);
+      await assert.rejects(scheduledIngestion("0,5,10,55 * * * *", midnight + 55 * 60_000, env), /gust: JMA HTTP 503/);
       assert.equal(log.mock.callCount(), 1);
       const usage = JSON.parse(log.mock.calls[0].arguments[0]);
       assert.equal(usage.operation, "hourly");
@@ -132,7 +134,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
     BEGIN SELECT RAISE(ABORT, 'interrupted before publication'); END`).run();
   await t.test("a rejected publication keeps earlier reads and the subsequent failure record's writes", async t => {
     const log = t.mock.method(console, "log", () => {});
-    await assert.rejects(scheduledIngestion("0,5,10 * * * *", midnight + HOUR, env), /interrupted before publication/);
+    await assert.rejects(scheduledIngestion("0,5,10,55 * * * *", midnight + HOUR, env), /interrupted before publication/);
     assert.equal(log.mock.callCount(), 1);
     const usage = JSON.parse(log.mock.calls[0].arguments[0]);
     assert.equal(usage.usageComplete, false);
@@ -146,7 +148,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   assert.equal(await db.prepare("SELECT count(*) n FROM ingest_hours").first("n"), 0);
   await db.prepare("DROP TRIGGER fail_publication").run();
   requested.length = 0;
-  await scheduledIngestion("0,5,10 * * * *", midnight + HOUR + 5 * 60_000, env);
+  await scheduledIngestion("0,5,10,55 * * * *", midnight + HOUR + 5 * 60_000, env);
   assert.deepEqual(requested, []);
   assert.deepEqual((await db.prepare("SELECT outcome FROM ingest_events ORDER BY event_at").all()).results,
     [{outcome: "failed"}, {outcome: "failed"}, {outcome: "published"}]);
@@ -187,10 +189,10 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   // The next hour fails the primary run plus all three retries. A 20-minute
   // correction must not issue a fifth fetch while that unpublished hour is cooling down.
   unavailable = true;
-  await assert.rejects(scheduledIngestion("55 * * * *", now + 55 * 60_000, env), /503/);
+  await assert.rejects(scheduledIngestion("0,5,10,55 * * * *", now + 55 * 60_000, env), /503/);
   const nextHour = now + HOUR;
   for (const minute of [0, 5, 10]) {
-    await assert.rejects(scheduledIngestion("0,5,10 * * * *", nextHour + minute * 60_000, env), /503/);
+    await assert.rejects(scheduledIngestion("0,5,10,55 * * * *", nextHour + minute * 60_000, env), /503/);
   }
   requested.length = 0;
   await scheduledIngestion("20,30,40,50 * * * *", nextHour + 20 * 60_000, env);

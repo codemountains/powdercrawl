@@ -31,9 +31,9 @@
 | URL | 内容 |
 |---|---|
 | /stations | 観測所一覧 |
-| /stations/{id} | 観測所の最新データと[積雪深の3日前比・7日前比](data-methodology.md#観測所の積雪深変化量) |
+| /stations/{id} | 観測所の最新データ、[積雪深の3日前比・7日前比](data-methodology.md#観測所の積雪深変化量)、シーズン累積降雪量とその集計期間 |
 | /stations/{id}/hourly | 毎時観測データ |
-| /stations/{id}/daily | 日別観測データ |
+| /stations/{id}/daily | [日最深積雪と24時間降雪量の日最大値](data-methodology.md#日別履歴とシーズン累積降雪量)。`days` は既定7日、最大30日 |
 | /regions | 地域一覧 |
 | /regions/{id} | 地域別最新観測データ |
 | /rankings | ランキング一覧 |

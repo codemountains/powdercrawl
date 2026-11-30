@@ -1,10 +1,13 @@
-import { HOUR, jma as source, sourceUrl } from '../jma/source.ts';
+import { DAY, HOUR, jstDayStart, jma as source, sourceUrl } from '../jma/source.ts';
 import { expectedObservationHour, historyLimitHours, hourlyFreshness, retainedAfter } from './hourly-time.ts';
+import { dailyHistoryDefaultDays, dailyHistoryLimitDays, dailyObservation, jstDate, type DailyRow } from './daily.ts';
+import { seasonSnowfall, seasonSnowfallSql, type SeasonSnowfallRow } from './season.ts';
 import { areaByName, type Language } from '../stations/regions.ts';
 import type { StationRecord } from '../stations/master.ts';
 import { normalizeStationQuery, resolveRegionFilter } from './filters.ts';
 import type { MetricState } from '../jma/csv.ts';
 export type { MetricState } from '../jma/csv.ts';
+export { dailyHistoryDefaultDays, dailyHistoryLimitDays } from './daily.ts';
 
 const observedColumns = `o.observed_at,o.fetched_at,o.published_at,o.snow_depth,o.snow_depth_quality,
   o.snow_depth_status,o.snowfall_24h,o.snowfall_24h_quality,o.snowfall_24h_status`;
@@ -239,7 +242,8 @@ export class SnowData {
         ? observedDepthSpan(rows, startHour, this.now) : null;
       return { hours, ...change, unit: 'cm' as const, start, end, observedSpan };
     });
-    return { station, observation: current, snowDepthChanges, source, url: station.url };
+    const [season] = await this.read<SeasonSnowfallRow>('latest', seasonSnowfallSql, [id]);
+    return { station, observation: current, snowDepthChanges, seasonSnowfall: seasonSnowfall(season, this.now), source, url: station.url };
   }
 
   async region(id: string) {
@@ -276,6 +280,30 @@ export class SnowData {
     const available = [...times.keys()];
     return { station, hours, observations, availableFrom: stamp(available[0]), availableTo: stamp(available.at(-1)),
       source, url: station.url + '/hourly' + (hours === 72 ? '' : '?hours=' + hours) };
+  }
+
+  async dailyHistory(id: string, days = dailyHistoryDefaultDays) {
+    integer(days, 1, dailyHistoryLimitDays, 'days');
+    const end = jstDayStart(this.now) - DAY;
+    const start = end - (days - 1) * DAY;
+    const rows = await this.read<StationRecord & DailyRow>('dailyHistory', `SELECT s.*,d.*
+      FROM stations s LEFT JOIN daily_observations d ON d.station_id=s.id AND d.day BETWEEN ?2 AND ?3
+      WHERE s.id=?1 AND s.active=1 ORDER BY d.day`, [id, start, end]);
+    if (!rows.length) return null;
+    const station = this.station(rows[0]);
+    const byDay = new Map<number, DailyRow>();
+    for (const row of rows) {
+      if (row.day !== null) byDay.set(row.day, row);
+    }
+    const observations = [];
+    for (let day = start; day <= end; day += DAY) {
+      observations.push(dailyObservation(byDay.get(day), day, end));
+    }
+    const first = rows[0].day;
+    const last = rows[rows.length - 1].day;
+    return { station, interval: 'daily' as const, days, observations,
+      availableFrom: first === null ? null : jstDate(first), availableTo: last === null ? null : jstDate(last),
+      source, url: station.url + '/daily' + (days === dailyHistoryDefaultDays ? '' : '?days=' + days) };
   }
 
   async rankings({ region, limit = 20 }: {region?: string; limit?: number} = {}) {

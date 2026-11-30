@@ -1,10 +1,9 @@
-import { HOUR } from "@powdercrawl/snow-data/jma/source";
+import { DAY, HOUR, jstDayStart } from "@powdercrawl/snow-data/jma/source";
 import { retainedAfter } from "@powdercrawl/snow-data/query/hourly-time";
 import { ingestHour, type IngestEnv } from "./store";
 import { measureCron, measureD1, type CronUsage, type Usage } from "./usage";
 
 const MINUTE = HOUR / 60;
-const DAY = 24 * HOUR;
 
 async function expire(env: IngestEnv, now: number, usage: Usage) {
   // Include hours for which Cron never ran, but don't label pre-service history a failure.
@@ -23,6 +22,9 @@ async function expire(env: IngestEnv, now: number, usage: Usage) {
       ON CONFLICT(observed_at) DO UPDATE SET expired = 1 WHERE expired = 0`).bind(horizon, HOUR, before, now),
     env.DB.prepare("DELETE FROM observations WHERE observed_at <= ?").bind(retainedAfter(now)),
     env.DB.prepare("DELETE FROM ingest_hours WHERE observed_at <= ?").bind(retainedAfter(now)),
+    env.DB.prepare("DELETE FROM daily_observations WHERE day < ?").bind(jstDayStart(now) - 30 * DAY),
+    env.DB.prepare("DELETE FROM daily_ingests WHERE day < ?").bind(jstDayStart(now) - 30 * DAY),
+    env.DB.prepare("DELETE FROM daily_staging WHERE checked_for < ?").bind(jstDayStart(now) - 7 * DAY),
     env.DB.prepare("DELETE FROM ingest_events WHERE event_at <= ?").bind(now - 7 * DAY),
     env.DB.prepare("DELETE FROM ingest_failures WHERE observed_at < ?").bind(horizon),
   ];
@@ -57,11 +59,15 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
         usage.operation = "expire";
         await expire(env, now, usage);
         return;
+      // Cloudflare can deliver the previous triggers while the combined schedule propagates.
       case "55 * * * *":
-        usage.target = currentHour;
-        refresh = true;
-        break;
-      case "0,5,10 * * * *": {
+      case "0,5,10 * * * *":
+      case "0,5,10,55 * * * *": {
+        if (minute === 55) {
+          usage.target = currentHour;
+          refresh = true;
+          break;
+        }
         usage.operation = "retry";
         usage.target = currentHour - HOUR;
         // A Worker killed before recording an error also leaves an unpublished hour.

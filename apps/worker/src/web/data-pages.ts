@@ -1,4 +1,4 @@
-import type { Metric, Observation, SnowData, Station } from '@powdercrawl/snow-data/query'
+import { dailyHistoryDefaultDays, dailyHistoryLimitDays, type Metric, type Observation, type SnowData, type Station } from '@powdercrawl/snow-data/query'
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
 import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { areaByName } from '@powdercrawl/snow-data/stations/regions'
@@ -26,12 +26,9 @@ function timestamp(iso: string | null) {
   return new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 19).replace('T', ' ') + ' JST'
 }
 
-function schema(station?: Station) {
+function schema(station?: Station, variables = ['Snow depth', 'Official 24-hour snowfall']) {
   return {
-    variableMeasured: [
-      { '@type': 'PropertyValue', name: 'Snow depth', unitText: 'cm' },
-      { '@type': 'PropertyValue', name: 'Official 24-hour snowfall', unitText: 'cm' },
-    ],
+    variableMeasured: variables.map(name => ({ '@type': 'PropertyValue', name, unitText: 'cm' })),
     ...(station && {
       spatialCoverage: {
         '@type': 'Place', name: station.name, identifier: station.id, address: station.address,
@@ -108,11 +105,36 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       ],
     }
   }
-  const stationRoute = /^\/stations\/(\d{5})(\/hourly)?$/.exec(path)
+  const stationRoute = /^\/stations\/(\d{5})(?:\/(hourly|daily))?$/.exec(path)
   if (stationRoute) {
-    const [, id, hourly] = stationRoute
+    const [, id, interval] = stationRoute
     const stationPath = '/stations/' + id
-    if (hourly) {
+    if (interval === 'daily') {
+      const days = integer(query, 'days', dailyHistoryDefaultDays, dailyHistoryLimitDays)
+      const result = await data.dailyHistory(id, days)
+      if (!result) return null
+      const s = result.station
+      return {
+        title: name(s) + t('の日別積雪履歴', ' daily snow history'),
+        description: t('日本時間の暦日ごとに、日最深積雪と、その日に記録した24時間降雪量の最大値を確認できます。',
+          'Daily maximum snow depth and the highest rolling 24-hour snowfall recorded on each completed day in Japan.'),
+        dataset: schema(s, ['Daily maximum snow depth', 'Daily maximum of rolling 24-hour snowfall']),
+        sections: [
+          { heading: t('取得可能な期間', 'Available observations'), paragraphs: [result.availableFrom && result.availableTo
+            ? result.availableFrom + ' — ' + result.availableTo + ' (JST)'
+            : t('対象期間に保存された日別値はありません。', 'There are no stored daily records in this window.')],
+            links: [7, 14, 30].map(d => link(d + t('日間', ' days'), href(path) + '?days=' + d)) },
+          { heading: t('日別観測値', 'Daily observations'),
+            paragraphs: [t('24時間降雪量の日最大値は、その日を終点とする各24時間のうち、最も多かった降雪量です。集計区間には前日の一部を含むことがあります。',
+              'Each snowfall value is the largest rolling 24-hour total ending on that day. Its measurement window can include part of the previous day.')],
+            table: { headers: [t('対象日（JST）', 'Date (JST)'), t('日最深積雪', 'Maximum snow depth'),
+              t('24時間降雪量の日最大値', 'Maximum 24-hour snowfall'), readTime, published],
+            rows: result.observations.map(o => [o.date, metric(o.snowDepthMax), metric(o.snowfall24hMax), timestamp(o.fetchedAt), timestamp(o.publishedAt)]) } },
+          location(s),
+        ],
+      }
+    }
+    if (interval === 'hourly') {
       const hours = integer(query, 'hours', 72, historyLimitHours)
       const result = await data.history(id, hours)
       if (!result) return null
@@ -133,7 +155,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     }
     const result = await data.latest(id)
     if (!result) return null
-    const { station: s, observation: obs } = result
+    const { station: s, observation: obs, seasonSnowfall } = result
     const metricRow = (label: string, m: Metric) => [
       label, value(m), quality(m), status(m), m.sourceUrl ? link(t('気象庁CSV', 'JMA CSV'), m.sourceUrl) : '—',
     ]
@@ -157,12 +179,21 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     return {
       title: name(s) + t('の最新積雪データ', ' snow observations'),
       description: t('気象庁観測所', 'JMA station ') + id + ' · ' + s.address,
-      dataset: schema(s),
+      dataset: schema(s, ['Snow depth', 'Official 24-hour snowfall', 'Season snowfall total']),
       sections: [
         { heading: t('最新の観測値', 'Latest observations'), table: {
           headers: [t('指標', 'Metric'), t('値', 'Value'), t('品質', 'Quality'), t('鮮度', 'Freshness'), t('出典', 'Source')],
           rows: [metricRow(depth, obs.snowDepth), metricRow(snowfall, obs.snowfall24h)],
-        }, links: [link(t('毎時履歴を読む', 'View hourly history'), href(stationPath + '/hourly')), link(t('地域の24時間降雪量ランキング', 'Regional 24-hour snowfall ranking'), href(regionRanking(s.prefectureId)))] },
+        }, links: [link(t('毎時履歴を読む', 'View hourly history'), href(stationPath + '/hourly')),
+          link(t('日別履歴を読む', 'View daily history'), href(stationPath + '/daily')),
+          link(t('地域の24時間降雪量ランキング', 'Regional 24-hour snowfall ranking'), href(regionRanking(s.prefectureId)))] },
+        { heading: t('シーズン累積降雪量', 'Season snowfall total'),
+          ...(seasonSnowfall ? { table: {
+            headers: [t('起算日（JST）', 'Start date (JST)'), t('集計終了日（JST）', 'Through (JST)'),
+              t('気象庁の累積値', 'JMA total'), readTime, published],
+            rows: [[seasonSnowfall.startDate ?? '—', seasonSnowfall.endDate, metric(seasonSnowfall),
+              timestamp(seasonSnowfall.fetchedAt), timestamp(seasonSnowfall.publishedAt)]],
+          } } : { paragraphs: [t('この観測所のシーズン累積値はまだ取得されていません。', 'No season total is available for this station yet.')] }) },
         { heading: t('積雪深の変化', 'Snow depth change'),
           paragraphs: [t('Powdercrawlが終了時の積雪深から開始時の積雪深を引いて計算します。', 'Powdercrawl calculates the change by subtracting the starting snow depth from the ending snow depth.')],
           table: {

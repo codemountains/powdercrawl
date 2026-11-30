@@ -15,12 +15,12 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '# Powdercrawl', '',
       '> Find your next powder day. Hourly snow depth and official 24-hour snowfall at JMA stations across Japan.',
       '', '## Data', '',
-      '- [Stations](' + origin + '/en/stations.md) — find a station by number, name or region. Each station links to its hourly history.',
+      '- [Stations](' + origin + '/en/stations.md) — find a station by number, name or region. Station pages show the latest season snowfall total and link to hourly and daily history.',
       '- [Regions](' + origin + '/en/regions.md) — browse local observations and follow the link to the regional ranking.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
       '- [日本語の観測所一覧](' + origin + '/stations.md)',
       '', '## Access and interpretation', '',
-      'Append .md to a data page URL or request Accept: text/markdown. Time is shown in JST on the Web. Hourly records are retained for 14 days. Cite the station, reference time, unit and source. Missing data is unknown and rankings exclude stale readings. Station observations describe conditions at the sensor site.',
+      'Append .md to a data page URL or request Accept: text/markdown. Times and dates use JST. Hourly history covers 14 days and daily maxima cover 30 completed days. Cite the station, reference time, unit and source. Missing data is unknown and rankings exclude stale readings. Station observations describe conditions at the sensor site.',
       '', '- [Official JMA source](' + jma + ') — normalized and ranked by Powdercrawl.',
       '- [Definitions and quality](' + origin + '/en/methodology)',
       '- [MCP connection instructions](' + origin + '/en/docs/mcp) — read-only Streamable HTTP at ' + origin + '/mcp',
@@ -33,7 +33,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
     const [ids, regions] = await Promise.all([data.stationIds(), data.regions()])
     const paths = [
       ...guidePaths, '/stations', '/regions', rankingPath,
-      ...ids.flatMap(id => ['/stations/' + id, '/stations/' + id + '/hourly']),
+      ...ids.flatMap(id => ['/stations/' + id, '/stations/' + id + '/hourly', '/stations/' + id + '/daily']),
       ...regions.flatMap(r => ['/regions/' + r.id, regionRanking(r.id)]),
     ]
     const entries = paths.flatMap(target => (['ja', 'en'] as const).map(lang =>

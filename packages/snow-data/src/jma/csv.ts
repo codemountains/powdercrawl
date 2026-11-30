@@ -1,4 +1,4 @@
-import { HOUR, JST, type Kind } from "./source.ts";
+import { DAY, JST, type DailyKind, type Kind } from "./source.ts";
 
 type Cell = string | number | null;
 export type FileRows = Map<string, Cell[]>;
@@ -55,6 +55,22 @@ const decoder = new TextDecoder("shift_jis", { fatal: true, ignoreBOM: false });
 const common = ["観測所番号", "都道府県", "地点", "国際地点番号", ...["年", "月", "日", "時", "分"].map(unit => `現在時刻(${unit})`)];
 
 export function parseCsv(kind: Kind, bytes: ArrayBuffer, hour: number, stations: Set<string>): FileRows {
+  // Midnight rows use the previous calendar day's 24:00; URLs use the new day's 00:00.
+  const date = new Date(hour + JST).toISOString();
+  const previous = new Date(hour + JST - DAY).toISOString();
+  const hourOfDay = date.slice(11, 13);
+  const stamps = [date.slice(0, 10).replaceAll("-", ",") + "," + hourOfDay + ",00,"];
+  if (hourOfDay === "00") stamps.push(previous.slice(0, 10).replaceAll("-", ",") + ",24,00,");
+  return parseRows(kind, bytes, stations, stamps, kind === "snc");
+}
+
+export function parseDailyCsv(kind: DailyKind, bytes: ArrayBuffer, day: number, stations: Set<string>): FileRows {
+  // Official MMDD files identify the completed JST date and leave hour/minute empty.
+  const date = new Date(day + JST).toISOString().slice(0, 10).replaceAll("-", ",");
+  return parseRows(kind, bytes, stations, [date + ",,,", date + ",24,00,"], kind === "mxsnc");
+}
+
+function parseRows(kind: Kind, bytes: ArrayBuffer, stations: Set<string>, stamps: string[], keepWmo: boolean): FileRows {
   const lines = decoder.decode(bytes).trimEnd().split(/\r?\n/);
   const header = lines[0].normalize("NFKC").replace(/\d{1,2}日(?=の)/g, "当日").split(",");
   if (common.some((label, i) => header[i]?.replace("観測時刻", "現在時刻") !== label)
@@ -62,18 +78,12 @@ export function parseCsv(kind: Kind, bytes: ArrayBuffer, hour: number, stations:
     throw new Error(`${kind}: unexpected JMA CSV columns`);
   }
   if (lines.length < 2) throw new Error(`${kind}: empty CSV`);
-  // Midnight rows use the previous calendar day's 24:00; URLs use the new day's 00:00.
-  const date = new Date(hour + JST).toISOString();
-  const previous = new Date(hour + JST - 24 * HOUR).toISOString();
-  const stamp = (iso: string, h: string) => [iso.slice(0, 4), iso.slice(5, 7), iso.slice(8, 10), h, "00"].join(",");
-  const target = stamp(date, date.slice(11, 13));
-  const midnight = date.slice(11, 13) === "00" ? stamp(previous, "24") : undefined;
   const rows: FileRows = new Map();
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
     let timeOffset = 0;
     for (let field = 0; field < 4; field++) timeOffset = line.indexOf(",", timeOffset) + 1;
-    if (!line.startsWith(target + ",", timeOffset) && !(midnight && line.startsWith(midnight + ",", timeOffset))) {
+    if (!stamps.some(stamp => line.startsWith(stamp, timeOffset))) {
       throw new Error(`${kind}: wrong observation time in row ${i}`);
     }
     const id = line.slice(0, 5);
@@ -91,7 +101,7 @@ export function parseCsv(kind: Kind, bytes: ArrayBuffer, hour: number, stations:
     });
     // A JMA surface station may report an observed absence of snow with a blank
     // depth and a valid quality flag. Keep its international number for that distinction.
-    if (kind === "snc") values.push(cells[3] || null);
+    if (keepWmo) values.push(cells[3] || null);
     rows.set(id, values);
   }
   if (!rows.size) throw new Error(`${kind}: no matching stations in national CSV`);
@@ -106,10 +116,19 @@ function measure(file: ParsedFile, id: string, offset: number): SnowMeasurement 
   let state: MetricState = "observed";
   if (file.rows === null) state = "out_of_season";
   else if (quality === 0) state = "not_observed";
-  else if (file.kind === "snc" && value === null && cells?.[2] && quality !== null && [4, 5, 8].includes(quality)) {
+  else if ((file.kind === "snc" || file.kind === "mxsnc") && value === null && cells?.at(-1) && quality !== null && [4, 5, 8].includes(quality)) {
     state = "no_phenomenon";
   } else if (value === null) state = "missing";
   return { value, quality, state };
+}
+
+export function dailySnowRows(stations: Set<string>, maxDepth: ParsedFile, snowfall: ParsedFile) {
+  return Array.from(stations, stationId => {
+    const depth = measure(maxDepth, stationId, 0);
+    // Four fields per period: current value/quality, then daily maximum/quality.
+    const max24h = measure(snowfall, stationId, 14);
+    return [stationId, depth.value, depth.quality, depth.state, max24h.value, max24h.quality, max24h.state];
+  });
 }
 
 export function observationRows(stations: Set<string>, files: ParsedFile[]): NormalizedObservation[] {

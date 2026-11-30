@@ -13,7 +13,7 @@ type Manifest = Partial<Record<Kind, RawVersion | null>>;
 type Loaded = Omit<ParsedFile, "rows"> & { rows: () => ParsedFile["rows"]; version: RawVersion | null };
 
 const maxFileSize = 2 * 1024 * 1024;
-async function readCsv(response: Response): Promise<ArrayBuffer> {
+export async function readCsv(response: Response): Promise<ArrayBuffer> {
   if (!response.body) throw new Error("missing CSV body");
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -37,7 +37,7 @@ async function readCsv(response: Response): Promise<ArrayBuffer> {
   return bytes.buffer;
 }
 
-async function digest(bytes: ArrayBuffer): Promise<string> {
+export async function digest(bytes: ArrayBuffer): Promise<string> {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return Array.from(hash, n => n.toString(16).padStart(2, "0")).join("");
 }

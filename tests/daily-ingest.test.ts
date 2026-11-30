@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { unstable_splitSqlQuery as splitSql } from "wrangler";
+import { DAY, HOUR, JST, dailySourceUrl, jstDayStart } from "@powdercrawl/snow-data/jma/source";
+import { scheduledDaily } from "../apps/worker/src/ingest/daily";
+import { scheduledIngestion } from "../apps/worker/src/ingest/jobs";
+
+const root = new URL("../", import.meta.url);
+const day = Date.parse("2026-11-29T00:00:00+09:00");
+const ids = ["11016", "14163", "20356", "48141"];
+
+test("published midnight migration, daily sources, retries, corrections and retention", async t => {
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: "export default { fetch() { return new Response() } }",
+    d1Databases: ["DB"], r2Buckets: ["RAW"],
+  }));
+  t.after(() => mf.dispose());
+  const db = await mf.getD1Database("DB");
+  const raw = await mf.getR2Bucket("RAW");
+  const env = { DB: db, RAW: raw };
+  async function migration(file: string) {
+    const sql = await readFile(new URL("migrations/" + file, root), "utf8");
+    await db.batch(splitSql(sql).map(statement => db.prepare(statement)));
+  }
+  await db.prepare("CREATE TABLE stations(id TEXT PRIMARY KEY, active INTEGER DEFAULT 1)").run();
+  await db.prepare("CREATE TABLE station_master(id INTEGER PRIMARY KEY)").run();
+  await db.batch(ids.map(id => db.prepare("INSERT INTO stations(id) VALUES(?)").bind(id)));
+  await migration("0001_initial.sql");
+  await migration("0004_web_revision.sql");
+  const midnight = jstDayStart(Date.now()) - DAY;
+  const periods = Array(24).fill(null);
+  periods.splice(12, 4, 4, 8, 11, 5);
+  for (const stamp of [midnight, midnight + HOUR]) {
+    await db.prepare("INSERT INTO ingest_hours VALUES (?,?,?)").bind(stamp, '{"mxsnc":{},"sndall":{}}', stamp).run();
+    await db.prepare(`INSERT INTO observations VALUES ('11016',?,3,8,4,8,'observed','observed',?,?,?)`)
+      .bind(stamp, JSON.stringify({ mxsnc: [6, 8, 17, 5, 8], sndall: periods }), stamp, stamp).run();
+  }
+  await migration("0005_daily.sql");
+  assert.deepEqual((await db.prepare(`SELECT day,source_kind,snow_depth_max,snowfall_24h_max,
+    snowfall_24h_max_quality FROM daily_observations`).all()).results, [{
+    day: midnight - DAY, source_kind: "hourly", snow_depth_max: 6, snowfall_24h_max: 11, snowfall_24h_max_quality: 5,
+  }]);
+  await db.prepare("DELETE FROM daily_observations").run();
+
+  const revision = () => db.prepare("SELECT version FROM web_revision WHERE id=1").first<number>("version");
+  const startingVersion = (await revision())!;
+  let enabled = false;
+  let corrected = false;
+  let oldFile = false;
+  let fetches = 0;
+  const log = t.mock.method(console, "log", () => {});
+  const lastUsage = () => JSON.parse(log.mock.calls.at(-1)!.arguments[0]);
+  const nativeFetch = fetch;
+  t.mock.method(globalThis, "fetch", async (request: string | Request, init?: RequestInit) => {
+    const url = new URL(typeof request === "string" ? request : request.url);
+    if (url.hostname !== "www.data.jma.go.jp") return nativeFetch(request, init);
+    fetches++;
+    const match = /\/(mxsnc|sndall)(\d{4})\.csv$/.exec(url.pathname)!;
+    if (match[2] === "0801") return new Response(null, { status: 404 });
+    assert.equal(match[2], "1129");
+    if (!enabled && match[1] === "sndall") return new Response(null, { status: 503 });
+    const file = await readFile(new URL(`tests/fixtures/jma/20261129-${match[1]}.csv`, root), "latin1");
+    const rows = file.trimEnd().split("\r\n").map(line => {
+      const cells = line.split(",");
+      if (oldFile && cells[0] === "48141") cells[4] = "2025";
+      if (corrected && match[1] === "sndall" && cells[0] === "48141") {
+        cells[35] = "7";
+        cells[36] = "5";
+      }
+      return cells.join(",");
+    });
+    return new Response(Buffer.from(rows.join("\r\n"), "latin1"));
+  });
+  const scheduled = day + DAY + 6.25 * HOUR;
+  const rowsForDay = () => db.prepare(`SELECT station_id,snow_depth_max,snow_depth_max_status,
+    snowfall_24h_max,snowfall_24h_max_quality,source_kind FROM daily_observations WHERE day=? ORDER BY station_id`).bind(day).all();
+  await assert.rejects(scheduledDaily(scheduled, { ...env, RAW_WRITES_ENABLED: "false" }), /R2 operations suspended/);
+  assert.deepEqual([lastUsage().r2Gets, lastUsage().r2Puts, fetches], [0, 0, 0]);
+  const failures = () => db.prepare("SELECT detail FROM ingest_events WHERE outcome='daily_failed' AND observed_at=? ORDER BY event_at")
+    .bind(day).all<{ detail: string }>();
+  assert.match((await failures()).results[0].detail, /RAW_WRITES_ENABLED/);
+  await assert.rejects(scheduledDaily(scheduled, env), /503/);
+  assert.equal((await rowsForDay()).results.length, 0);
+  assert.equal(await revision(), startingVersion);
+  enabled = true;
+  oldFile = true;
+  await assert.rejects(scheduledDaily(scheduled + HOUR / 6, env), /wrong observation time/);
+  assert.deepEqual([lastUsage().r2Gets, lastUsage().r2Puts, lastUsage().fetches], [1, 0, 1]);
+  oldFile = false;
+  await db.prepare(`CREATE TRIGGER fail_daily BEFORE INSERT ON daily_ingests
+    BEGIN SELECT RAISE(ABORT,'interrupted before daily publication'); END`).run();
+  await assert.rejects(scheduledDaily(scheduled + HOUR / 3, env), /interrupted before daily publication/);
+  assert.equal((await rowsForDay()).results.length, 0);
+  assert.equal((await raw.list()).objects.length, 2);
+  assert.equal((await failures()).results.length, 4);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM daily_staging").first("n"), 2);
+  await db.prepare("DROP TRIGGER fail_daily").run();
+  const beforeResume = fetches;
+  await scheduledDaily(scheduled + HOUR / 2, env);
+  assert.equal(fetches, beforeResume);
+  assert.deepEqual([lastUsage().r2Gets, lastUsage().r2Puts], [2, 0]);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM daily_staging").first("n"), 0);
+  const rows = (await rowsForDay()).results;
+  assert.deepEqual(rows.map(r => [r.station_id, r.snow_depth_max, r.snow_depth_max_status]), [
+    ["11016", 3, "observed"], ["14163", null, "no_phenomenon"], ["20356", null, "missing"], ["48141", 1, "observed"],
+  ]);
+  assert.ok(rows.every(row => row.source_kind === "daily"));
+  assert.equal(rows[0].snowfall_24h_max, 3);
+  assert.equal((await raw.list()).objects.length, 2);
+  assert.equal(await revision(), startingVersion + 1);
+  const successfulFetchCount = fetches;
+  await scheduledDaily(scheduled + HOUR / 2, env);
+  assert.equal(fetches, successfulFetchCount);
+
+  corrected = true;
+  await scheduledDaily(scheduled + DAY + HOUR, env); // tomorrow's check of two days ago
+  assert.deepEqual((await rowsForDay()).results.at(-1), {
+    station_id: "48141", snow_depth_max: 1, snow_depth_max_status: "observed", snowfall_24h_max: 7,
+    snowfall_24h_max_quality: 5, source_kind: "daily",
+  });
+  assert.equal(await revision(), startingVersion + 2);
+  assert.equal((await raw.list()).objects.length, 3);
+  await scheduledDaily(scheduled + 6 * (DAY + HOUR), env); // seventh day's final correction check
+  assert.deepEqual([lastUsage().r2Gets, lastUsage().r2Puts, lastUsage().fetches], [0, 0, 2]);
+  assert.equal(await revision(), startingVersion + 2);
+  assert.equal((await raw.list()).objects.length, 3);
+
+  await scheduledIngestion("17 18 * * *", day + 30 * DAY + 3 * HOUR, env);
+  assert.equal((await rowsForDay()).results.length, 4);
+  await scheduledIngestion("17 18 * * *", day + 31 * DAY + 3 * HOUR, env);
+  assert.equal((await rowsForDay()).results.length, 0);
+  assert.equal(await db.prepare("SELECT day FROM daily_ingests WHERE day=?").bind(day).first(), null);
+
+  const summerDay = Date.UTC(2026, 7, 1) - JST;
+  await scheduledDaily(summerDay + DAY + 6.25 * HOUR, env);
+  const summer = await db.prepare("SELECT DISTINCT snow_depth_max_status,snowfall_24h_max_status FROM daily_observations WHERE day=?")
+    .bind(summerDay).all();
+  assert.deepEqual(summer.results, [{ snow_depth_max_status: "out_of_season", snowfall_24h_max_status: "out_of_season" }]);
+  assert.match(dailySourceUrl("mxsnc", summerDay), /mxsnc0801\.csv$/);
+});

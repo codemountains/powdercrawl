@@ -1,6 +1,8 @@
 import type { Env } from "./env";
 import { refreshStations } from "./ingest/station-master";
 import { scheduledIngestion } from "./ingest/jobs";
+import { scheduledDaily } from "./ingest/daily";
+import { scheduledSeason } from "./ingest/season";
 import { serveMcp } from "./mcp/mcp";
 import { createWebApp } from "./web";
 
@@ -16,10 +18,17 @@ export default {
     return web.fetch(request, env, ctx);
   },
   async scheduled(event, env) {
-    if (event.cron === "32 18 * * SUN") {
+    const { cron, scheduledTime } = event;
+    if (cron === "32 18 * * SUN") {
       await refreshStations(env.DB);
       return;
     }
-    await scheduledIngestion(event.cron, event.scheduledTime, env);
+    if (cron === "15,25,35,45 0-3,20-23 * * *") {
+      // UTC 20:xx is 05:xx JST. The next seven hours each check one completed JST day.
+      if (new Date(scheduledTime).getUTCHours() === 20) await scheduledSeason(scheduledTime, env);
+      else await scheduledDaily(scheduledTime, env);
+      return;
+    }
+    await scheduledIngestion(cron, scheduledTime, env);
   },
 } satisfies ExportedHandler<Env>;

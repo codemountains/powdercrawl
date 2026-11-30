@@ -12,7 +12,7 @@ async function publish(db: D1Database, hour: number, attempt: number, usage: Usa
     'SELECT digest FROM hourly_snowfall_ingests WHERE observed_at=?').bind(hour).all<{ digest: string | null }>());
   usage.fetches++;
   // The timestamp is encoded in this URL only. A redirect could select another hour.
-  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(25_000) });
+  const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(25_000) });
   if (!response.ok) {
     await response.body?.cancel();
     throw new Error('AMeDAS map: HTTP ' + response.status);

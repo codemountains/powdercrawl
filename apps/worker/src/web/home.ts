@@ -26,7 +26,7 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
     { name: 'Cursor', icon: 'cursor' },
     { name: t('その他のMCPクライアント', 'Other MCP clients'), icon: 'terminal' },
   ] as const
-  const clientMark = (icon: typeof clients[number]['icon']) => '<span class="client-mark ' + icon + '">' + homeIcon(icon) + '</span>'
+  const clientMark = (icon: typeof clients[number]['icon']) => '<span class="client-mark">' + homeIcon(icon) + '</span>'
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl')
   const cards = home.resources.map(resource => `<section class="resource">
       <div class="resource-icon">${homeIcon(resource.icon)}</div>
@@ -34,9 +34,7 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
       ${resource.paragraphs.map(text => '<p>' + escapeHtml(text) + '</p>').join('')}
       <div class="resource-links">${resource.links.map(anchor).join('')}</div>
     </section>`).join('')
-  return `<div class="landing-frame">
-    <div class="landing-hero">
-      <img class="ridgeline" src="/powder-ridgeline.webp" width="1500" height="500" alt="">
+  return `<div class="landing-hero">
       <div class="hero-content">
         <a class="data-source" href="${localPath('/methodology', lang)}">${homeIcon('layers')}${t('気象庁の積雪観測データ', 'Snow observations from JMA')}</a>
         <h1>${escapeHtml(home.titleLines[0])}<span>${escapeHtml(home.titleLines[1])}</span></h1>
@@ -59,6 +57,5 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
         <div class="station-examples"><span>${t('観測所の例', 'Try a station')}</span>${home.examples.map(anchor).join('')}</div>
       </div>
     </div>
-    <div class="resource-grid">${cards}</div>
-  </div>`
+    <div class="wrap resource-grid">${cards}</div>`
 }

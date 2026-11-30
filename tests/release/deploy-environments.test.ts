@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { unstable_readConfig as readConfig } from 'wrangler';
+
+for (const [env, worker, namespace] of [
+  ['', 'powdercrawl-staging', '843072'],
+  ['production', 'powdercrawl-production', '843071'],
+]) {
+  test(`Wrangler resolves the deployment resources for ${worker}`, () => {
+    const config = readConfig({ config: 'wrangler.jsonc', env });
+    assert.equal(config.name, worker);
+    assert.deepEqual(config.d1_databases, [{ binding: 'DB', database_name: worker }]);
+    assert.deepEqual(config.r2_buckets, [{ binding: 'RAW', bucket_name: `${worker}-raw` }]);
+    assert.equal(config.ratelimits.find(limit => limit.name === 'REQUEST_LIMIT')?.namespace_id, namespace);
+  });
+}

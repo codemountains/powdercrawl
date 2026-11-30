@@ -129,7 +129,7 @@ export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) 
 
 if (import.meta.main) {
   try {
-    if (process.argv.length !== 3) throw new Error("Usage: node scripts/release-probe.mjs URL");
+    if (process.argv.length !== 3) throw new Error("Usage: node scripts/release/probe.mjs URL");
     const rows = await runReleaseProbe(process.argv[2], fetch, row => console.log(JSON.stringify(row)));
     if (rows.some(row => !row.ok)) process.exitCode = 1;
   } catch (error) {

@@ -1,5 +1,5 @@
-import type { Metric, Observation, SnowData, Station } from '../data/query'
-import { areaByName } from '../data/regions'
+import type { Metric, Observation, SnowData, Station } from '@powdercrawl/snow-data/query'
+import { areaByName } from '@powdercrawl/snow-data/stations/regions'
 import { link, localPath, rankingPath, regionRanking, type Cell, type Locale, type Page, type Section } from './model'
 
 const freshLabels: Record<string, [string, string]> = {

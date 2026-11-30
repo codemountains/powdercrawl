@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": ["apps/worker", "packages/snow-data"],
   "engines": {
     "node": ">=24"
   },
@@ -12,20 +13,15 @@
     "check": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "build": "wrangler deploy --dry-run --outdir dist",
-    "test:e2e": "node scripts/e2e.mjs",
-    "test:replay": "node --import tsx scripts/replay.mjs",
+    "test:e2e": "node tests/scenarios/e2e.mjs",
+    "test:replay": "node --import tsx tests/scenarios/replay.mjs",
     "types": "wrangler types --include-runtime=false --strict-vars=false --include-main-module=false"
-  },
-  "dependencies": {
-    "@modelcontextprotocol/server": "2.4.0",
-    "agents": "0.34.1",
-    "fflate": "0.8.3",
-    "hono": "4.13.23",
-    "zod": "4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261129.1",
     "@modelcontextprotocol/client": "2.4.0",
+    "@powdercrawl/snow-data": "0.1.0",
+    "fflate": "0.8.3",
     "miniflare": "5.20261127.1-beta",
     "tsx": "4.23.15",
     "typescript": "7.0.2",

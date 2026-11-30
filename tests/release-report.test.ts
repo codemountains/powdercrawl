@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { releaseReport } from "../scripts/release-report.mjs";
+import { releaseReport } from "../scripts/release/report.mjs";
 
 const query = (rowsRead: number) => ({ operation: "query.history", rowsRead, rowsWritten: 0 });
 const revision = { operation: "web.cache_revision", rowsRead: 1, rowsWritten: 0 };

@@ -1,4 +1,4 @@
-import { HOUR } from "./csv";
+import { HOUR } from "@powdercrawl/snow-data/jma/source";
 import { count, emptyUsage, ingestHour, type IngestEnv, type Usage } from "./store";
 
 const MINUTE = HOUR / 60;

@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { canBeSuspended, HOUR, kinds, observationRows, parseCsv, sourceUrl } from "../src/ingest/csv";
-import { ingestHour } from "../src/ingest/store";
-import { scheduledIngestion } from "../src/ingest/jobs";
+import { canBeSuspended, HOUR, kinds, sourceUrl } from "@powdercrawl/snow-data/jma/source";
+import { observationRows, parseCsv } from "@powdercrawl/snow-data/jma/csv";
+import { ingestHour } from "../apps/worker/src/ingest/store";
+import { scheduledIngestion } from "../apps/worker/src/ingest/jobs";
 
 const midnight = Date.parse("2026-11-30T00:00:00+09:00");
 const stations = new Set(["11016", "20356", "48141"]);

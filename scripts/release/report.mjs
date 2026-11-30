@@ -235,7 +235,7 @@ export async function releaseReport(traceRecords, probeRecords) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    if (process.argv.length !== 4) throw new Error("Usage: node scripts/release-report.mjs TRACE_NDJSON PROBE_JSONL");
+    if (process.argv.length !== 4) throw new Error("Usage: node scripts/release/report.mjs TRACE_NDJSON PROBE_JSONL");
     const report = await releaseReport(records(process.argv[2], "trace"), records(process.argv[3], "probe"));
     console.log(JSON.stringify(report, null, 2));
   } catch (error) {

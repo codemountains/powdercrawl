@@ -1,4 +1,5 @@
-import { jma, link, localPath, rankingPath, type Locale, type Page } from './model'
+import { jma } from '@powdercrawl/snow-data/jma/source'
+import { link, localPath, rankingPath, type Locale, type Page } from './model'
 
 export const guidePaths = ['/', '/docs', '/docs/mcp', '/methodology', '/terms', '/privacy', '/rankings']
 

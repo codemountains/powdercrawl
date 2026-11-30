@@ -1,6 +1,6 @@
 // Run with tsx; pass the official ame_master.zip and snow_master.zip, in that order.
 import { readFile } from 'node:fs/promises';
-import { joinStationMasters, masterDigest, masterSource } from '../src/data/master';
+import { joinStationMasters, masterDigest, masterSource } from '@powdercrawl/snow-data/stations/master';
 
 const paths = process.argv.slice(2);
 if (paths.length !== 2) throw new Error('Expected ame_master.zip and snow_master.zip');

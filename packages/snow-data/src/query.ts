@@ -1,8 +1,7 @@
-import { HOUR, sourceUrl } from '../ingest/csv';
-import { areaByName, type Language } from './regions';
-import type { StationRecord } from './master';
+import { HOUR, jma as source, sourceUrl } from './jma/source.ts';
+import { areaByName, type Language } from './stations/regions.ts';
+import type { StationRecord } from './stations/master.ts';
 
-const source = 'https://www.data.jma.go.jp/stats/data/mdrr/';
 const retention = 336 * HOUR;
 const observedColumns = `o.observed_at,o.fetched_at,o.published_at,o.snow_depth,o.snow_depth_quality,
   o.snow_depth_status,o.snowfall_24h,o.snowfall_24h_quality,o.snowfall_24h_status`;

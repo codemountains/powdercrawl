@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { releaseBudget } from '../scripts/release-budget.mjs';
+import { releaseBudget } from '../scripts/release/budget.mjs';
 
-const example = () => JSON.parse(readFileSync(new URL('../scripts/release-budget.example.json', import.meta.url), 'utf8'));
+const example = () => JSON.parse(readFileSync(new URL('../scripts/release/budget.example.json', import.meta.url), 'utf8'));
 
 test('5,000 uncached queries include session traffic, non-query work and other account usage', () => {
   const report = releaseBudget(example());

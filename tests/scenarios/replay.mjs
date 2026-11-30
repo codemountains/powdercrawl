@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { SnowData } from "../src/data/query.ts";
-import { localWorker } from "./local-worker.mjs";
+import { SnowData } from "@powdercrawl/snow-data/query";
+import { localWorker } from "../support/local-worker.mjs";
 
 const directory = process.argv[2];
 if (!directory) throw new Error("Pass the directory containing YYYYMMDDHH00-kind.csv files.");

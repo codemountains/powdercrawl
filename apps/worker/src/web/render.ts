@@ -1,5 +1,6 @@
+import { jma } from '@powdercrawl/snow-data/jma/source'
 import { css } from './style'
-import { jma, link, localPath, type Cell, type Link, type Locale, type Page, type Section } from './model'
+import { link, localPath, type Cell, type Link, type Locale, type Page, type Section } from './model'
 
 export function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)

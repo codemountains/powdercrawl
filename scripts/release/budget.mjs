@@ -94,7 +94,7 @@ export function releaseBudget(input) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    if (process.argv.length !== 3) throw new Error('Usage: node scripts/release-budget.mjs INPUT_JSON');
+    if (process.argv.length !== 3) throw new Error('Usage: node scripts/release/budget.mjs INPUT_JSON');
     const report = releaseBudget(JSON.parse(await readFile(process.argv[2], 'utf8')));
     console.log(JSON.stringify(report, null, 2));
     if (!report.normalDay.within80Percent || !report.recoveryDay.within80Percent) process.exitCode = 1;

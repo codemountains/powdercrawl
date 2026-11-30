@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cacheable, freshnessWindow } from '../src/web/cache'
-import { createWebApp } from '../src/web'
-import { preferredFormat } from '../src/web/http'
-import { renderPage } from '../src/web/render'
-import { discovery } from '../src/web/discovery'
-import { guidePaths } from '../src/web/guide'
-import { link } from '../src/web/model'
-import type { SnowData } from '../src/data/query'
+import { cacheable, freshnessWindow } from '../apps/worker/src/web/cache'
+import { createWebApp } from '../apps/worker/src/web'
+import { preferredFormat } from '../apps/worker/src/web/http'
+import { renderPage } from '../apps/worker/src/web/render'
+import { discovery } from '../apps/worker/src/web/discovery'
+import { guidePaths } from '../apps/worker/src/web/guide'
+import { link } from '../apps/worker/src/web/model'
+import type { SnowData } from '@powdercrawl/snow-data/query'
 
 const origin = 'https://powder.example'
 const app = createWebApp()
@@ -107,7 +107,7 @@ test('sitemap includes fixed localized station, history and regional ranking URL
 })
 
 test('station history distinguishes no snow phenomenon, zero and missing in both formats and languages', async t => {
-  const { SnowData } = await import('../src/data/query')
+  const { SnowData } = await import('@powdercrawl/snow-data/query')
   const station = { id: '48141', name: '白馬', nameEn: 'Hakuba', kana: 'ハクバ', address: '白馬村',
     prefecture: '長野県', prefectureId: 'nagano', region: '中部地方', regionId: 'chubu',
     latitude: 36.7, longitude: 137.86, elevation: 703, url: origin + '/stations/48141' }
@@ -135,7 +135,7 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
 })
 
 test('station directory follows the MCP limit and offset and preserves filters when paging', async t => {
-  const { SnowData } = await import('../src/data/query')
+  const { SnowData } = await import('@powdercrawl/snow-data/query')
   const search = t.mock.method(SnowData.prototype, 'search', async () => ({ total: 50, stations: [] }))
   assert.equal((await get('/stations')).status, 200)
   assert.deepEqual(search.mock.calls[0].arguments[0], { query: '', region: undefined, limit: 20, offset: 0 })

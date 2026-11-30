@@ -1,6 +1,7 @@
 const paths = {
   terminal: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m6.5 9 3 3-3 3m6 0h4"/>',
   globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m15.5 15.5 5 5"/>',
   forward: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   pause: '<path d="M8 5v14m8-14v14" stroke-width="2.5"/>',

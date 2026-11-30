@@ -1,5 +1,6 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
-import { homeIcon, renderHome } from './home'
+import { renderHome } from './home'
+import { renderHomeHeader } from './home-header'
 import { anchor as a, escapeHtml } from './html'
 import { css } from './style'
 import { link, localPath, type Cell, type Link, type Locale, type Page, type Section } from './model'
@@ -83,8 +84,10 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const nav = [l('観測所', 'Stations', '/stations'), l('地域', 'Regions', '/regions'), l('ランキング', 'Rankings', '/rankings')]
   const mcp = l('MCP接続', 'Connect via MCP', '/docs/mcp')
   const footer = [docs, mcp, method, l('利用条件', 'Terms', '/terms'), l('プライバシー', 'Privacy', '/privacy')]
-  const language = '<a class="lang" lang="' + otherLang + '" hreflang="' + otherLang + '" href="' + escapeHtml(alternate) + '">' +
-    (page.home ? homeIcon('globe') : '') + t('English', '日本語') + '</a>'
+  const header = page.home ? renderHomeHeader(lang, alternate) :
+    '<header><div class="wrap"><a class="brand" href="' + localPath('/', lang) + '"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg">' +
+    '<img src="/powdercrawl-icon.png" width="32" height="32" alt=""></picture>Powdercrawl</a><nav aria-label="' + t('メインナビゲーション', 'Main navigation') + '">' + nav.map(a).join('') +
+    '<a class="lang" lang="' + otherLang + '" hreflang="' + otherLang + '" href="' + escapeHtml(alternate) + '">' + t('English', '日本語') + '</a></nav></div></header>'
   const main = page.home ? renderHome(page.home, page.description, lang) :
     '<div class="intro"><div class="wrap"><h1>' + escapeHtml(page.title) + '</h1><p>' + escapeHtml(page.description) + '</p></div></div><div class="wrap">' +
     page.sections.map(renderSection).join('') + '<section aria-label="' + t('形式と参照先', 'Formats and references') + '">' + links(formats) + '</section></div>'
@@ -93,11 +96,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
     '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style>' +
-    (page.home ? '<link rel="stylesheet" href="/home.css">' : '') + '<script type="application/ld+json">' +
-    json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a><header><div class="wrap"><a class="brand" href="' +
-    localPath('/', lang) + '"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg">' +
-    '<img src="/powdercrawl-icon.png" width="32" height="32" alt=""></picture>Powdercrawl</a><nav aria-label="' + t('メインナビゲーション', 'Main navigation') + '">' + nav.map(a).join('') +
-    (page.home ? '</nav><div class="header-tools">' + language + '<a class="mcp-link" href="' + mcp.href + '" aria-label="' + mcp.label + '">' + homeIcon('terminal') + 'MCP</a></div>' : language + '</nav>') +
-    '</div></header><main id="main">' + main + '</main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
+    (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-header.css"><link rel="stylesheet" href="/home-resources.css">' : '') + '<script type="application/ld+json">' +
+    json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a>' + header + '<main id="main">' + main + '</main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
     links(page.home ? [...footer, ...formats] : footer) + '</div></footer></body></html>'
 }

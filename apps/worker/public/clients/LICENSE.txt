@@ -23,6 +23,6 @@ SOFTWARE.
 Icon source: Lobe Icons by LobeHub
 https://github.com/lobehub/lobe-icons/tree/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-svg/icons
 
-The files chatgpt.svg, claude.svg and cursor.svg are distributed from the
-upstream files openai.svg, claude.svg and cursor.svg, respectively.
+The file chatgpt.svg is distributed from the upstream file openai.svg.
+The files claude.svg, cursor.svg and github.svg retain their upstream names.
 The brand marks belong to their respective owners.

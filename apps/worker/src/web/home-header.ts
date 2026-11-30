@@ -14,7 +14,9 @@ export function renderHomeHeader(lang: Locale, alternate: string) {
   ].map(anchor).join('')
   const altLang = t('en', 'ja')
   const language = `<a class="home-language" lang="${altLang}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${homeIcon('globe')}${t('English', '日本語')}</a>`
+  const github = `<a href="https://github.com/codemountains/powdercrawl" aria-label="${t('Powdercrawl の GitHub リポジトリ', 'Powdercrawl on GitHub')}"><img src="/clients/github.svg" alt="" width="16" height="16">GitHub</a>`
   const mcp = `<a class="home-mcp" href="${path('/docs/mcp')}">${t('MCP接続', 'Connect via MCP')}</a>`
+  const actions = language + github + mcp
   const navLabel = t('メインナビゲーション', 'Main navigation')
   return `<div class="home-notice">
     <div class="home-header-frame"><p>
@@ -28,10 +30,10 @@ export function renderHomeHeader(lang: Locale, alternate: string) {
         <picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg"><img src="/powdercrawl-icon.png" width="28" height="28" alt=""></picture>Powdercrawl
       </a>
       <nav class="home-desktop-nav" aria-label="${navLabel}">${navigation}</nav>
-      <div class="home-header-actions">${language}${mcp}</div>
+      <div class="home-header-actions">${actions}</div>
       <details class="home-mobile-nav">
         <summary aria-label="${t('ナビゲーションメニュー', 'Navigation menu')}"><span aria-hidden="true"></span></summary>
-        <nav aria-label="${navLabel}">${navigation}${language}${mcp}</nav>
+        <nav aria-label="${navLabel}">${navigation}${actions}</nav>
       </details>
     </div>
   </header>`

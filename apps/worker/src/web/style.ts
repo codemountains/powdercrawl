@@ -1,4 +1,5 @@
 export const css = `
+@font-face{font-family:Geist;src:url("/fonts/geist-powdercrawl-550.woff2") format("woff2");font-style:normal;font-weight:550;font-display:swap}
 :root{color-scheme:light;--ink:#152f38;--muted:#49616a;--accent:#07596b;--line:#bdcfd3;--wash:#ecf4f5;--paper:#fcfefd;font:100%/1.65 "Source Sans 3","Hiragino Sans",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
 *{box-sizing:border-box}
 body{margin:0}
@@ -11,7 +12,7 @@ a:hover{text-decoration-thickness:2px}
 header{border-top:4px solid var(--accent);border-bottom:1px solid var(--line)}
 header .wrap,.foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 header .wrap{min-height:4.3rem;padding-block:.6rem}
-.brand{display:inline-flex;align-items:center;gap:.35rem;color:var(--ink);font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-size:1.65rem;font-weight:820;letter-spacing:-.065em;text-decoration:none}
+.brand{display:inline-flex;align-items:center;gap:.35rem;color:var(--ink);font-family:Geist,Arial,sans-serif;font-size:1.55rem;font-weight:550;letter-spacing:-.035em;text-decoration:none}
 .brand img{display:block}
 nav,.pills{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.4rem}
 nav a{font-size:.95rem;font-weight:600;color:var(--ink);text-decoration:none}

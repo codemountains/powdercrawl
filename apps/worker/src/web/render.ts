@@ -88,9 +88,11 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
     title + '</title><meta name="description" content="' + escapeHtml(description) + '"><link rel="canonical" href="' + escapeHtml(canonical) + '">' + hreflangs +
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
+    '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
     '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style><script type="application/ld+json">' +
     json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a><header><div class="wrap"><a class="brand" href="' +
-    localPath('/', lang) + '">Powdercrawl</a><nav aria-label="' + t('メインナビゲーション', 'Main navigation') + '">' + nav.map(a).join('') +
+    localPath('/', lang) + '"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg">' +
+    '<img src="/powdercrawl-icon.png" width="32" height="32" alt=""></picture>Powdercrawl</a><nav aria-label="' + t('メインナビゲーション', 'Main navigation') + '">' + nav.map(a).join('') +
     '<a class="lang" lang="' + otherLang + '" hreflang="' + otherLang + '" href="' + escapeHtml(alternate) + '">' + t('English', '日本語') +
     '</a></nav></div></header><main id="main"><div class="intro' + (page.home ? ' hero' : '') + '"><div class="wrap"><h1>' +
     escapeHtml(page.title) + '</h1><p>' + escapeHtml(page.description) + '</p></div></div><div class="wrap">' + sections +

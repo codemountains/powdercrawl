@@ -11,7 +11,8 @@ a:hover{text-decoration-thickness:2px}
 header{border-top:4px solid var(--accent);border-bottom:1px solid var(--line)}
 header .wrap,.foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 header .wrap{min-height:4.3rem;padding-block:.6rem}
-.brand{color:var(--ink);font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-size:1.65rem;font-weight:820;letter-spacing:-.065em;text-decoration:none}
+.brand{display:inline-flex;align-items:center;gap:.35rem;color:var(--ink);font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-size:1.65rem;font-weight:820;letter-spacing:-.065em;text-decoration:none}
+.brand img{display:block}
 nav,.pills{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.4rem}
 nav a{font-size:.95rem;font-weight:600;color:var(--ink);text-decoration:none}
 nav a:hover{text-decoration:underline}

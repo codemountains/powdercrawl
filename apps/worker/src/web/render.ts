@@ -87,6 +87,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const footer = [docs, l('MCP接続', 'Connect via MCP', '/docs/mcp'), method, l('利用条件', 'Terms', '/terms'), l('プライバシー', 'Privacy', '/privacy')]
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
     title + '</title><meta name="description" content="' + escapeHtml(description) + '"><link rel="canonical" href="' + escapeHtml(canonical) + '">' + hreflangs +
+    '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style><script type="application/ld+json">' +
     json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a><header><div class="wrap"><a class="brand" href="' +
     localPath('/', lang) + '">Powdercrawl</a><nav aria-label="' + t('メインナビゲーション', 'Main navigation') + '">' + nav.map(a).join('') +

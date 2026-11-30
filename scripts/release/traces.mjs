@@ -13,7 +13,8 @@ function usageMessage(source) {
   const counters = Object.fromEntries(counterNames.filter(key => Number.isFinite(message[key]))
     .map(key => [key, message[key]]));
   const outcome = ['ok', 'failed'].includes(message.outcome) ? message.outcome : undefined;
-  return { operation: message.operation, ...counters, ...(outcome ? { outcome } : {}) };
+  return { operation: message.operation, ...counters, ...(outcome ? { outcome } : {}),
+    ...(message.usageComplete === false ? { usageComplete: false } : {}) };
 }
 
 export function invocationTrace(events) {

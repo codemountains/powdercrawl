@@ -2,11 +2,15 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
 import { SnowData } from "@powdercrawl/snow-data/query";
-import type { Env } from "./env";
+import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from "@powdercrawl/snow-data/query/filters";
+import { historyLimitHours } from "@powdercrawl/snow-data/query/hourly-time";
+import type { Env } from "../env";
 
 const language = z.enum(["ja", "en"]).optional().describe("Language for citation URLs (default ja)");
 const stationId = z.string().regex(/^\d{5}$/).describe("JMA station number from search_stations");
-const region = z.string().min(1).max(100).optional().describe("Region or prefecture name or slug. Omit for all Japan.");
+const region = z.string().min(1).max(maxRegionLength).optional().describe("Region or prefecture name or slug. Omit for all Japan.");
+const queryLength = `Up to ${maxStationQueryLength} UTF-16 code units after NFKC normalization and trimming.`;
+const stationQuery = z.string().refine(input => normalizeStationQuery(input) !== null, queryLength).describe(queryLength);
 const limit = z.int().min(1).max(100).default(20);
 const citation = { url: z.url(), source: z.url() };
 const station = z.object({
@@ -40,7 +44,7 @@ function serverFor(db: D1Database, origin: string) {
   server.registerTool("search_stations", {
     description: "Find Japanese snow observation stations by number, name or area for powder skiing and snowboarding. Use the station number for subsequent observations.",
     annotations: readOnly,
-    inputSchema: z.object({ query: z.string().max(100).optional(), region, limit, offset: z.int().min(0).default(0), lang: language }),
+    inputSchema: z.object({ query: stationQuery.optional(), region, limit, offset: z.int().min(0).default(0), lang: language }),
     outputSchema: z.object({ stations: z.array(station), total: z.number(), ...citation }),
   }, async ({ lang, ...filters }) => result(await data(lang).search(filters)));
 
@@ -53,7 +57,7 @@ function serverFor(db: D1Database, origin: string) {
   server.registerTool("get_observation_history", {
     description: "Read hourly snow depth and official 24-hour snowfall for a station over the last 1–336 hours (default 72). Gaps are explicit. Useful for tracing changes ahead of a backcountry trip.",
     annotations: readOnly,
-    inputSchema: z.object({ station_id: stationId, hours: z.int().min(1).max(336).default(72), lang: language }),
+    inputSchema: z.object({ station_id: stationId, hours: z.int().min(1).max(historyLimitHours).default(72), lang: language }),
     outputSchema: z.object({ station, observations: z.array(observation), availableFrom: time, availableTo: time, hours: z.int(), ...citation }),
   }, async ({ station_id, hours, lang }) => result(await data(lang).history(station_id, hours)));
 

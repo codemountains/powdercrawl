@@ -19,9 +19,13 @@ test("Shift_JIS products, 24:00 JST, quality and upstream suspension", () => {
     kind, rows: parseCsv(kind, Uint8Array.from(fixtures.get(kind)!).buffer, midnight, stations), fetchedAt: midnight,
   }));
   const rows = observationRows(stations, files);
-  assert.deepEqual(rows.find(row => row[0] === "11016")?.slice(1, 7), [2, 8, 3, 8, "observed", "observed"]);
-  assert.deepEqual(rows.find(row => row[0] === "48141")?.slice(1, 3), [0, 8]);
-  assert.deepEqual(rows.find(row => row[0] === "20356")?.slice(1, 7), [null, 1, null, 1, "missing", "missing"]);
+  const wakkanai = rows.find(row => row.stationId === "11016")!;
+  assert.deepEqual(wakkanai.snowDepth, { value: 2, quality: 8, state: "observed" });
+  assert.deepEqual(wakkanai.snowfall24h, { value: 3, quality: 8, state: "observed" });
+  assert.deepEqual(rows.find(row => row.stationId === "48141")?.snowDepth, { value: 0, quality: 8, state: "observed" });
+  const missing = rows.find(row => row.stationId === "20356")!;
+  assert.deepEqual(missing.snowDepth, { value: null, quality: 1, state: "missing" });
+  assert.deepEqual(missing.snowfall24h, { value: null, quality: 1, state: "missing" });
   assert.throws(() => parseCsv("preall", Uint8Array.from(fixtures.get("preall")!).buffer, midnight + HOUR, stations), /wrong observation time/);
   assert.throws(() => parseCsv("snc", Uint8Array.from(fixtures.get("snc")!).buffer, midnight, new Set(["00000"])), /no matching stations/);
   assert.match(sourceUrl("snc", midnight), /snc00_202611300000\.csv$/);
@@ -29,7 +33,7 @@ test("Shift_JIS products, 24:00 JST, quality and upstream suspension", () => {
   const summer = Date.parse("2026-08-01T12:00:00+09:00");
   assert.equal(canBeSuspended("sndall", summer), true);
   assert.equal(canBeSuspended("preall", summer), false);
-  assert.equal(observationRows(stations, files.map(f => ({ ...f, rows: f.kind === "snc" ? null : f.rows })))[0][5], "out_of_season");
+  assert.equal(observationRows(stations, files.map(f => ({ ...f, rows: f.kind === "snc" ? null : f.rows })))[0].snowDepth.state, "out_of_season");
 });
 
 test("an observed absence of snow has null depth and retains JMA quality", () => {
@@ -50,7 +54,8 @@ test("an observed absence of snow has null depth and retains JMA quality", () =>
       { kind: "snc", rows: parseCsv("snc", bytes, midnight, ids), fetchedAt: midnight },
       { kind: "sndall", rows: new Map(), fetchedAt: midnight },
     ]);
-    assert.deepEqual([row[1], row[2], row[5], row[6]], [null, Number(quality), expected, "missing"]);
+    assert.deepEqual(row.snowDepth, { value: null, quality: Number(quality), state: expected });
+    assert.equal(row.snowfall24h.state, "missing");
   }
 });
 
@@ -84,10 +89,14 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
     data = data.replaceAll("2026,11,29,24,00", time);
     if (correction && kind === "snc") {
       data = data.split("\r\n").map(row => {
-        if (!row.startsWith("48141,")) return row;
+        if (!row.startsWith("48141,") && !row.startsWith("20356,")) return row;
         const cells = row.split(",");
-        cells[9] = "7";
-        cells[10] = "5";
+        if (cells[0] === "48141") {
+          cells[9] = "7";
+          cells[10] = "5";
+        } else {
+          cells[10] = "0";
+        }
         return cells.join(",");
       }).join("\r\n");
     }
@@ -97,13 +106,40 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   await assert.rejects(scheduledIngestion("55 * * * *", midnight + 55 * 60_000, env), /503/);
   assert.equal(await db.prepare("SELECT count(*) FROM observations").first("count(*)"), 0);
   assert.equal((await raw.list()).objects.length, 7);
+  await t.test("a failed D1 error record keeps the upstream error and known usage", async t => {
+    await db.prepare(`CREATE TRIGGER reject_failure BEFORE INSERT ON ingest_events
+      WHEN NEW.outcome='failed' BEGIN SELECT RAISE(ABORT, 'cannot record failure'); END`).run();
+    const log = t.mock.method(console, "log", () => {});
+    try {
+      await assert.rejects(scheduledIngestion("55 * * * *", midnight + 55 * 60_000, env), /gust: JMA HTTP 503/);
+      assert.equal(log.mock.callCount(), 1);
+      const usage = JSON.parse(log.mock.calls[0].arguments[0]);
+      assert.equal(usage.operation, "hourly");
+      assert.equal(usage.outcome, "failed");
+      assert.equal(usage.usageComplete, false);
+      assert.ok(usage.rowsRead >= stations.size);
+      assert.equal(usage.d1Statements, 2);
+      assert.equal(usage.fetches, 1);
+    } finally {
+      await db.prepare("DROP TRIGGER reject_failure").run();
+    }
+  });
   unavailable = false;
   requested.length = 0;
   // Fail inside the D1 batch after all eight objects reached R2. Both observation
   // inserts and the publication event must roll back with the failed manifest write.
   await db.prepare(`CREATE TRIGGER fail_publication BEFORE INSERT ON ingest_hours
     BEGIN SELECT RAISE(ABORT, 'interrupted before publication'); END`).run();
-  await assert.rejects(scheduledIngestion("0,5,10 * * * *", midnight + HOUR, env), /interrupted before publication/);
+  await t.test("a rejected publication keeps earlier reads and the subsequent failure record's writes", async t => {
+    const log = t.mock.method(console, "log", () => {});
+    await assert.rejects(scheduledIngestion("0,5,10 * * * *", midnight + HOUR, env), /interrupted before publication/);
+    assert.equal(log.mock.callCount(), 1);
+    const usage = JSON.parse(log.mock.calls[0].arguments[0]);
+    assert.equal(usage.usageComplete, false);
+    assert.equal(usage.operation, "retry");
+    assert.equal(usage.outcome, "failed");
+    assert.ok(usage.rowsRead >= stations.size && usage.rowsWritten > 0);
+  });
   assert.deepEqual(requested, ["gust"]);
   assert.equal((await raw.list()).objects.length, 8);
   assert.equal(await db.prepare("SELECT count(*) n FROM observations").first("n"), 0);
@@ -119,8 +155,23 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   correction = true;
   const revised = await ingestHour(env, midnight, true);
   assert.equal(revised.r2Puts, 1);
-  const read = () => db.prepare("SELECT snow_depth,snow_depth_quality FROM observations WHERE station_id='48141' AND observed_at=?").bind(midnight).first();
-  assert.deepEqual(await read(), { snow_depth: 7, snow_depth_quality: 5 });
+  await t.test("D1 preserves both snow measurements and per-product extras", async () => {
+    const select = db.prepare(`SELECT snow_depth, snow_depth_quality, snow_depth_status,
+      snowfall_24h, snowfall_24h_quality, snowfall_24h_status FROM observations WHERE station_id=? AND observed_at=?`);
+    assert.deepEqual(await select.bind("48141", midnight).first(), {
+      snow_depth: 7, snow_depth_quality: 5, snow_depth_status: "observed",
+      snowfall_24h: 1, snowfall_24h_quality: 8, snowfall_24h_status: "observed",
+    });
+    assert.deepEqual(await select.bind("20356", midnight).first(), {
+      snow_depth: null, snow_depth_quality: 0, snow_depth_status: "not_observed",
+      snowfall_24h: null, snowfall_24h_quality: 1, snowfall_24h_status: "missing",
+    });
+    const extras = await db.prepare("SELECT extras FROM observations WHERE station_id=? AND observed_at=?")
+      .bind("48141", midnight).first<string>("extras");
+    const products = JSON.parse(extras!);
+    assert.deepEqual(Object.keys(products).sort(), kinds.filter(kind => kind !== "snc").sort());
+    assert.deepEqual(products.gust, [12.4, 8, "北", 8, 12, 55, 8]);
+  });
 
   // Simulate a day with three missing hours across midnight. Recovery should select oldest first.
   const now = midnight + 2 * HOUR;
@@ -147,7 +198,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   assert.equal(await db.prepare("SELECT attempts FROM ingest_failures WHERE observed_at=?").bind(now).first("attempts"), 4);
 
   await scheduledIngestion("17 18 * * *", midnight + 14 * 24 * HOUR, env);
-  assert.equal(await read(), null);
+  assert.equal(await db.prepare("SELECT 1 FROM observations WHERE station_id='48141' AND observed_at=?").bind(midnight).first(), null);
   assert.equal(await db.prepare("SELECT count(*) n FROM observations").first("n"), 3);
   assert.ok(Number(await db.prepare("SELECT count(*) n FROM ingest_failures WHERE expired=1").first("n")) > 0);
 });

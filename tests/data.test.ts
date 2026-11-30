@@ -5,9 +5,12 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { unzipSync, zipSync } from 'fflate';
 import { applyMigrations } from './support/migrations.mjs';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { cacheKey } from '../apps/worker/src/web/cache';
 import { joinStationMasters } from '@powdercrawl/snow-data/stations/master';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import { refreshStations } from '../apps/worker/src/ingest/station-master';
+import { releaseReport } from '../scripts/release/report.mjs';
+import { invocationTrace } from '../scripts/release/traces.mjs';
 
 test('official master joins and atomic weekly refresh', async t => {
   const archives = await Promise.all(['ame','snow'].map(kind => readFile(new URL(`./fixtures/master/${kind}_master.zip`, import.meta.url))));
@@ -64,6 +67,59 @@ async function database(t: test.TestContext) {
   await applyMigrations(db);
   return db;
 }
+
+test('weekly master refresh reports usage once for updates, unchanged archives and failures', async t => {
+  const db = await database(t);
+  const archives = await Promise.all(['ame', 'snow'].map(kind =>
+    readFile(new URL(`./fixtures/master/${kind}_master.zip`, import.meta.url))));
+  let unavailable = false;
+  const original = fetch;
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+    if (url.hostname !== 'www.jma.go.jp') return original(input, init);
+    const snow = url.pathname.endsWith('/snow_master.zip');
+    if (snow && unavailable) return new Response(null, { status: 503 });
+    return new Response(archives[snow ? 1 : 0]);
+  });
+  const log = t.mock.method(console, 'log', () => {});
+  assert.equal((await refreshStations(db)).changed, true);
+  assert.equal((await refreshStations(db)).changed, false);
+  unavailable = true;
+  await assert.rejects(refreshStations(db), /JMA snow_master returned 503/);
+  unavailable = false;
+  await db.prepare("UPDATE station_master SET digest=''").run();
+  await db.prepare("CREATE TRIGGER reject_refresh BEFORE UPDATE ON station_master BEGIN SELECT RAISE(ABORT, 'refresh interrupted'); END").run();
+  await assert.rejects(refreshStations(db), /refresh interrupted/);
+
+  const measurements = log.mock.calls.map(call => JSON.parse(call.arguments[0]));
+  assert.deepEqual(measurements.map(row => [row.operation, row.outcome, row.fetches, row.files, row.d1Statements]), [
+    ['station_master', 'ok', 2, 2, 4], ['station_master', 'ok', 2, 2, 1],
+    ['station_master', 'failed', 2, 1, 0], ['station_master', 'failed', 2, 2, 1],
+  ]);
+  const [updated, unchanged, offline, aborted] = measurements;
+  assert.ok(updated.rowsWritten > 0 && updated.stations === 2);
+  assert.equal(unchanged.rowsWritten, 0);
+  assert.equal(offline.rowsRead, 0);
+  assert.ok(aborted.rowsRead > 0);
+  assert.ok(measurements.every(row => Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0));
+
+  const traces = measurements.map(row => invocationTrace([
+    { $metadata: { type: 'cf-worker-event' }, timestamp: 1,
+      $workers: { eventType: 'scheduled', event: { cron: '32 18 * * SUN' }, outcome: row.outcome === 'ok' ? 'ok' : 'exception' } },
+    { $metadata: { type: 'cf-worker-log' }, source: { message: JSON.stringify(row) } },
+  ]));
+  const report = await releaseReport(traces, []);
+  assert.deepEqual(report.groups.map(group => [group.activity, group.samples, group.usageSamples]), [
+    ['updated', 1, 1], ['unchanged', 1, 1], ['failed', 2, 1],
+  ]);
+  assert.equal(report.coverage.incompleteUsage, 1);
+  assert.equal(report.groups[2].usage.rowsRead, aborted.rowsRead);
+
+  // An unavailable console must not replace the original upstream failure.
+  log.mock.mockImplementation(() => { throw new Error('logging interrupted'); });
+  unavailable = true;
+  await assert.rejects(refreshStations(db), /JMA snow_master returned 503/);
+});
 
 test('shared station search, freshness boundaries, gaps, quality, ties and retention', async t => {
   const db = await database(t);
@@ -133,4 +189,42 @@ test('shared station search, freshness boundaries, gaps, quality, ties and reten
   await assert.rejects(repo.history(naganoIds[0],337), RangeError);
   await assert.rejects(repo.rankings({limit:101}), RangeError);
   await assert.rejects(repo.rankings({region:'unmapped'}), RangeError);
+});
+
+test('Web cache keys change with the query results at each hourly time boundary', async t => {
+  const db = await database(t);
+  const observedAt = Date.UTC(2026, 10, 30);
+  const station = '48141';
+  const origin = 'https://powder.example';
+  await db.prepare(`INSERT INTO observations
+    (station_id,observed_at,snow_depth_status,snowfall_24h,snowfall_24h_quality,snowfall_24h_status,extras,fetched_at,published_at)
+    VALUES(?,?,'missing',7,8,'observed','{}',?,?)`).bind(station, observedAt, observedAt, observedAt).run();
+  const dataAt = (now: number) => new SnowData(db, origin, 'ja', now);
+  const keyAt = async (path: string, now: number) =>
+    (await cacheKey({ DB: db } as Env, new URL(path, origin), 'html', now)).url;
+
+  const latestPath = '/stations/' + station;
+  const freshEnd = observedAt + 90 * 60_000;
+  const stateAt = async (now: number) => (await dataAt(now).latest(station))?.observation.snowfall24h.freshness;
+  assert.equal(await stateAt(freshEnd), 'fresh');
+  assert.equal(await stateAt(freshEnd + 1), 'delayed');
+  assert.equal(await keyAt(latestPath, freshEnd - 1), await keyAt(latestPath, freshEnd));
+  assert.notEqual(await keyAt(latestPath, freshEnd), await keyAt(latestPath, freshEnd + 1));
+
+  const rankedThrough = observedAt + 120 * 60_000;
+  const rankingsPath = '/rankings/snowfall/24h';
+  assert.equal((await dataAt(rankedThrough).rankings()).eligible, 1);
+  assert.equal((await dataAt(rankedThrough + 1).rankings()).eligible, 0);
+  assert.notEqual(await keyAt(rankingsPath, rankedThrough), await keyAt(rankingsPath, rankedThrough + 1));
+
+  const nextPublication = observedAt + HOUR + 55 * 60_000;
+  const lastHour = async (now: number) => (await dataAt(now).history(station, 1))?.observations[0].observedAt;
+  assert.equal(await lastHour(nextPublication - 1), new Date(observedAt).toISOString());
+  assert.equal(await lastHour(nextPublication), new Date(observedAt + HOUR).toISOString());
+  assert.notEqual(await keyAt(latestPath + '/hourly', nextPublication - 1), await keyAt(latestPath + '/hourly', nextPublication));
+
+  const expires = observedAt + 14 * 24 * HOUR;
+  assert.equal(await stateAt(expires - 1), 'stale');
+  assert.equal(await stateAt(expires), 'missing');
+  assert.notEqual(await keyAt(latestPath, expires - 1), await keyAt(latestPath, expires));
 });

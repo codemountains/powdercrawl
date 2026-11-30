@@ -1,8 +1,11 @@
-import { HOUR, jma as source, sourceUrl } from './jma/source.ts';
-import { areaByName, type Language } from './stations/regions.ts';
-import type { StationRecord } from './stations/master.ts';
+import { HOUR, jma as source, sourceUrl } from '../jma/source.ts';
+import { expectedObservationHour, historyLimitHours, hourlyFreshness, retainedAfter } from './hourly-time.ts';
+import { areaByName, type Language } from '../stations/regions.ts';
+import type { StationRecord } from '../stations/master.ts';
+import { normalizeStationQuery, resolveRegionFilter } from './filters.ts';
+import type { MetricState } from '../jma/csv.ts';
+export type { MetricState } from '../jma/csv.ts';
 
-const retention = 336 * HOUR;
 const observedColumns = `o.observed_at,o.fetched_at,o.published_at,o.snow_depth,o.snow_depth_quality,
   o.snow_depth_status,o.snowfall_24h,o.snowfall_24h_quality,o.snowfall_24h_status`;
 const reference = `WITH ref AS (SELECT MAX(observed_at) AS hour FROM observations
@@ -14,7 +17,6 @@ export interface Station {
   regionId: string; region: string; prefectureId: string; prefecture: string; url: string;
 }
 export type Freshness = 'fresh' | 'delayed' | 'stale' | 'missing' | 'out_of_season' | 'not_observed';
-export type MetricState = 'observed' | 'missing' | 'out_of_season' | 'not_observed' | 'no_phenomenon';
 export interface Metric {
   value: number | null; quality: number | null; unit: 'cm'; state: MetricState; freshness: Freshness; sourceUrl: string | null;
 }
@@ -37,9 +39,7 @@ function metric(kind: 'snc' | 'sndall', value: number | null, quality: number | 
   let freshness: Freshness;
   if (state === 'out_of_season' || state === 'not_observed' || state === 'missing') freshness = state;
   else if (hour === null) freshness = 'missing';
-  else if (now - hour <= 90 * 60_000) freshness = 'fresh';
-  else if (now - hour <= 120 * 60_000) freshness = 'delayed';
-  else freshness = 'stale';
+  else freshness = hourlyFreshness(hour, now);
   return { value, quality, unit: 'cm', state, freshness, sourceUrl: hasRow && hour !== null && state !== 'out_of_season' ? sourceUrl(kind, hour) : null };
 }
 
@@ -57,9 +57,8 @@ function integer(value: number, min: number, max: number, field: string) {
   return value;
 }
 function areaId(region?: string) {
-  if (region == null || /^(全国|日本|japan|all)$/i.test(region.trim())) return undefined;
-  const area = areaByName(region);
-  if (!area || region.length > 100) throw new RangeError('Unknown region');
+  const area = resolveRegionFilter(region);
+  if (!area) throw new RangeError('Unknown region');
   return area.id;
 }
 function areaFilter(regionId: string | undefined, param: number) {
@@ -111,8 +110,8 @@ export class SnowData {
   } = {}) {
     integer(limit, 1, 100, 'limit');
     integer(offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
-    if (query.length > 100) throw new RangeError('Search text is too long');
-    const text = query.trim().normalize('NFKC');
+    const text = normalizeStationQuery(query);
+    if (text === null) throw new RangeError('Search text is too long');
     const regionId = areaId(region);
     const params: unknown[] = [];
     let where = ' FROM stations s WHERE s.active=1';
@@ -157,7 +156,7 @@ export class SnowData {
     return this.read<Joined>(operation, `${reference}
       SELECT s.*, ${observedColumns},ref.hour FROM stations s CROSS JOIN ref
       LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour
-      WHERE s.active=1 AND ${filter} ORDER BY s.id`, [this.now - retention, this.now, id]);
+      WHERE s.active=1 AND ${filter} ORDER BY s.id`, [retainedAfter(this.now), this.now, id]);
   }
 
   async latest(id: string) {
@@ -177,24 +176,23 @@ export class SnowData {
   }
 
   async history(id: string, hours = 72) {
-    integer(hours, 1, 336, 'hours');
-    // Till :55, the previous full hour is the most recent scheduled publication.
+    integer(hours, 1, historyLimitHours, 'hours');
     // Include an already-collected current hour, without anchoring the window to stale data.
-    const expected = Math.floor((this.now - 55 * 60_000) / HOUR) * HOUR;
-    const retainedAfter = this.now - retention;
+    const expected = expectedObservationHour(this.now);
+    const cutoff = retainedAfter(this.now);
     const endSql = 'max(?3,coalesce((SELECT max(observed_at) FROM observations WHERE observed_at<=?2),?3))';
     const sql = `WITH span AS (SELECT ${endSql} AS end_hour)
       SELECT s.*,span.end_hour AS hour,${observedColumns} FROM stations s CROSS JOIN span
       LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at BETWEEN span.end_hour-?4 AND span.end_hour
       AND o.observed_at>?5 WHERE s.id=?1 AND s.active=1 ORDER BY o.observed_at`;
-    const rows = await this.read<Joined>('history', sql, [id, this.now, expected, (hours - 1) * HOUR, retainedAfter]);
+    const rows = await this.read<Joined>('history', sql, [id, this.now, expected, (hours - 1) * HOUR, cutoff]);
     if (!rows.length) return null;
     const station = this.station(rows[0]);
     const end = rows[0].hour!;
     const times = new Map(rows.filter(row => row.observed_at !== null).map(row => [row.observed_at, row]));
     const observations = [];
     for (let hour = end - (hours - 1) * HOUR; hour <= end; hour += HOUR) {
-      if (hour > retainedAfter) observations.push(observation(times.get(hour), hour, this.now));
+      if (hour > cutoff) observations.push(observation(times.get(hour), hour, this.now));
     }
     const available = [...times.keys()];
     return { station, hours, observations, availableFrom: stamp(available[0]), availableTo: stamp(available.at(-1)),
@@ -204,7 +202,7 @@ export class SnowData {
   async rankings({ region, limit = 20 }: {region?: string; limit?: number} = {}) {
     integer(limit, 1, 100, 'limit');
     const id = areaId(region);
-    const params: unknown[] = [this.now - retention, this.now];
+    const params: unknown[] = [retainedAfter(this.now), this.now];
     if (id) params.push(id);
     // Window functions re-read temporary tables several times in D1. Read the
     // nationwide snapshot once, then rank only the eligible stations in memory.
@@ -215,7 +213,7 @@ export class SnowData {
       WHERE s.active=1 ${areaFilter(id, 3)}`, params);
     const total = rows.length;
     const hour = rows[0]?.hour ?? null;
-    const candidates = hour === null || this.now - hour > 120 * 60_000 ? [] :
+    const candidates = hour === null || hourlyFreshness(hour, this.now) === 'stale' ? [] :
       rows.filter(row => row.snowfall_24h !== null && row.snowfall_24h_status === 'observed'
         && (row.snowfall_24h_quality === 8 || row.snowfall_24h_quality === 5))
         .sort((a, b) => b.snowfall_24h! - a.snowfall_24h! || a.id.localeCompare(b.id));

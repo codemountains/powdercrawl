@@ -1,7 +1,7 @@
 import type { Env } from "./env";
 import { refreshStations } from "./ingest/station-master";
 import { scheduledIngestion } from "./ingest/jobs";
-import { serveMcp } from "./mcp";
+import { serveMcp } from "./mcp/mcp";
 import { createWebApp } from "./web";
 
 const web = createWebApp();

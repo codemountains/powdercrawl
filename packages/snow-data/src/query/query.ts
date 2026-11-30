@@ -143,7 +143,8 @@ function stationFilter({ query = '', region }: StationFilters) {
   if (text) {
     params.push(text, queryKana(text), areaByName(text)?.id ?? '');
     where += ` AND (instr(s.id,?1)>0 OR instr(s.name,?1)>0 OR instr(s.kana,?2)>0
-      OR instr(lower(s.name_en),lower(?1))>0 OR s.prefecture_id=?3 OR s.region_id=?3)`;
+      OR instr(lower(s.name_en),lower(?1))>0 OR instr(s.address,?1)>0
+      OR s.prefecture_id=?3 OR s.region_id=?3)`;
   }
   if (regionId) {
     params.push(regionId);

@@ -51,7 +51,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     if (section.search === undefined) return ''
     const region = section.searchRegion ? '<input type="hidden" name="region" value="' + escapeHtml(section.searchRegion) + '">' : ''
     return '<form role="search" method="get" action="' + localPath('/stations', lang) + '"><label for="station-query">' +
-      t('観測所名・番号・地域', 'Station name, number or region') + '</label><div class="fields"><input type="search" id="station-query" name="q" placeholder="' +
+      t('観測所名・番号・地域・所在地', 'Station name, number, region or address') + '</label><div class="fields"><input type="search" id="station-query" name="q" placeholder="' +
       t('例　白馬、長野県', 'e.g. Hakuba, Nagano') + '" value="' + escapeHtml(section.search) + '">' + region + '<button type="submit">' + t('検索', 'Search') + '</button></div></form>'
   }
   const renderSection = (section: Section) => {
@@ -99,7 +99,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
     '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style>' +
-    (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-header.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css"><script defer src="/home-header.js"></script><script defer src="/home-chat.js"></script>' : '') + '<script type="application/ld+json">' +
+    (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-header.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css"><script defer src="/home-header.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script>' : '') + '<script type="application/ld+json">' +
     json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a>' + header + '<main id="main">' + main + '</main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
     footer + '</div></footer></body></html>'
 }

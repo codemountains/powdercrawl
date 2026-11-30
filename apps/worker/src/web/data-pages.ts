@@ -93,7 +93,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const stations = await data.listStations({ query: term, region })
     return {
       title: t('積雪観測所一覧', 'Snow station directory'),
-      description: t('観測所名、番号、または地域で日本の積雪観測所を探せます。', 'Find snow stations across Japan by name, number or region.'),
+      description: t('観測所名、番号、地域名や所在地から日本の積雪観測所を探せます。', 'Find snow stations across Japan by station name, number, region or Japanese address.'),
       dataset: schema(),
       sections: [
         { search: term, searchRegion: region, links: [link(t('地域から探す', 'Browse by region'), href('/regions'))] },

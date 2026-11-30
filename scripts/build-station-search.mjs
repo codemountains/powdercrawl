@@ -1,0 +1,57 @@
+import { readFile, readdir, rm } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import * as pagefind from 'pagefind';
+import { areaByName, areaSearchNames } from '@powdercrawl/snow-data/stations/regions';
+import { localPath } from '../apps/worker/src/web/model.ts';
+
+// Apply the same migrations as a new deployment, including future station additions or retirements.
+const migrations = new URL('../migrations/', import.meta.url);
+const db = new DatabaseSync(':memory:');
+const files = (await readdir(migrations)).filter(file => file.endsWith('.sql')).sort();
+for (const file of files) db.exec(await readFile(new URL(file, migrations), 'utf8'));
+const stations = db.prepare('SELECT * FROM stations WHERE active = 1 ORDER BY id').all();
+db.close();
+
+function municipality(address) {
+  // JMA addresses start with a district and town/village, a city, or a Tokyo ward.
+  const town = address.match(/^[^市区]+?市?郡(.+?[町村])/)?.[1];
+  return town ?? address.match(/^(.+?[市区])/)?.[1] ?? address;
+}
+
+function checkErrors({ errors }) {
+  if (errors.length) throw new Error(errors.join('\n'));
+}
+
+try {
+  const created = await pagefind.createIndex();
+  checkErrors(created);
+  for (const station of stations) {
+    const prefecture = areaByName(station.prefecture_id);
+    const town = municipality(station.address);
+    const hiragana = station.kana.replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    const content = [
+      station.id, station.name, station.kana, hiragana, station.name_en, town, station.address,
+      ...areaSearchNames(station.prefecture_id), ...areaSearchNames(station.region_id),
+    ].join(' ').normalize('NFKC');
+    for (const language of ['ja', 'en']) {
+      checkErrors(await created.index.addCustomRecord({
+        url: localPath('/stations/' + station.id, language),
+        language,
+        content,
+        meta: {
+          title: language === 'ja' ? station.name : station.name_en,
+          location: language === 'ja' ? prefecture.ja + town : town + ', ' + prefecture.en,
+          elevation: String(station.elevation),
+        },
+      }));
+    }
+  }
+  const outputPath = fileURLToPath(new URL('../apps/worker/public/pagefind/', import.meta.url));
+  // Pagefind retains obsolete fragments in an existing output directory.
+  await rm(outputPath, { recursive: true, force: true });
+  checkErrors(await created.index.writeFiles({ outputPath }));
+  console.log(`Indexed ${stations.length} snow stations in Japanese and English.`);
+} finally {
+  await pagefind.close();
+}

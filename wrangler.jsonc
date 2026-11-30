@@ -2,6 +2,10 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "powdercrawl-staging",
   "main": "apps/worker/src/index.ts",
+  "build": {
+    "command": "npm run build:search",
+    "watch_dir": ["migrations", "scripts/build-station-search.mjs", "packages/snow-data/src/stations/regions.ts", "apps/worker/src/web/model.ts"]
+  },
   "assets": { "directory": "./apps/worker/public" },
   "compatibility_date": "2026-11-27",
   "compatibility_flags": ["nodejs_compat"],

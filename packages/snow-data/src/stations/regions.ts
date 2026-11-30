@@ -36,3 +36,7 @@ for (const name of ['関西', '関西地方', 'kansai']) aliases.set(name, regio
 export function areaByName(name: string): Area | undefined {
   return aliases.get(name.trim().normalize('NFKC').toLowerCase());
 }
+
+export function areaSearchNames(id: string): string[] {
+  return [...aliases].filter(([, area]) => area.id === id).map(([name]) => name);
+}

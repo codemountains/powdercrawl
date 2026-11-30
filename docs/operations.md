@@ -25,9 +25,9 @@ node -e 'const h=Math.floor(Date.now()/3600000)-1; const q=new URLSearchParams({
 - JST 03:17 に14日の毎時値と7日の取得失敗記録を整理し、上流の取得期限を越えた欠落を記録する。毎週月曜 JST 03:32 に気象庁の2種類のマスターを突き合わせ、有効な積雪観測所を更新する。過去の観測行と地点番号の対応は保持する。
 - 月間のR2使用量が予算に近づいたら検証用の再生を終了する。通常収集だけで超過を見込む場合、`RAW_WRITES_ENABLED` を文字列 `false` に設定する。R2の読み書きを停止し、対象時刻の失敗をD1に記録する。再開後は24時間以内の欠落を欠落補完処理が拾う。
 
-## Cloudflareでの検証
+## GitHub Actionsからデプロイする
 
-マージ後、デプロイ指示を受けてから検証環境を用意する。専用D1のIDを対象環境の `d1_databases[].database_id` に設定し、同じ環境に対して `wrangler d1 migrations apply DB --remote` を実行する。Raw用バケットは非公開のR2 Standardを使う。`raw/` を対象に、専用バケットで以下のルールを設定・確認する。
+初回はデプロイ先のCloudflareアカウントで `workers.dev` サブドメインを登録し、専用D1 `powdercrawl` と非公開のR2 Standardバケット `powdercrawl-raw` を用意する。Wranglerはリポジトリの設定にある名前でこれらを参照する。バケットの `raw/` 配下には14日で削除するルールを設定する。
 
 ```sh
 npx wrangler r2 bucket lifecycle add powdercrawl-raw expire-raw raw/ --expire-days 14
@@ -35,6 +35,19 @@ npx wrangler r2 bucket lifecycle list powdercrawl-raw
 ```
 
 過剰照会対策の初期設定は1接続元につき1分120リクエスト。Cloudflareの拠点ごとの概算制限で、超過時は HTTP 429 と `Retry-After` を返す。検証前に Wrangler のレート制限名前空間がアカウント内で専用であることを確認する。
+
+GitHubの **Settings → Environments** で `production` を作成し、デプロイを許可するブランチに `main` を指定する。次の2件をEnvironment secretsに登録する。
+
+| Secret | 設定する値 |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | D1とR2を用意したCloudflareアカウントのID |
+| `CLOUDFLARE_API_TOKEN` | 同じアカウントでWorkerのデプロイ、D1の更新、R2バケットの参照ができるAPIトークン。初回はWorkerの作成権限も必要。[Cloudflareの設定手順](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) |
+
+デプロイ指示を受けたら、マージ後にGitHubの **Actions → Deploy → Run workflow** で `main` を選んで実行する。CLIでは `gh workflow run deploy.yml --ref main` を使う。
+
+ワークフローは選択時点のコミットで型チェック・テスト・ビルド・E2Eを実行する。すべて成功したら、D1に未適用のマイグレーションを順に適用し、WorkerとCronトリガーをデプロイする。実行結果と公開URLは `deploy` ジョブのログで確認できる。
+
+## Cloudflareでの検証
 
 ### 実測する項目
 

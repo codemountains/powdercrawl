@@ -13,8 +13,8 @@ type Manifest = Partial<Record<Kind, RawVersion | null>>;
 type Loaded = Omit<ParsedFile, "rows"> & { rows: () => ParsedFile["rows"]; version: RawVersion | null };
 
 const maxFileSize = 2 * 1024 * 1024;
-export async function readCsv(response: Response): Promise<ArrayBuffer> {
-  if (!response.body) throw new Error("missing CSV body");
+export async function readJmaBody(response: Response): Promise<ArrayBuffer> {
+  if (!response.body) throw new Error("missing JMA response body");
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -24,7 +24,7 @@ export async function readCsv(response: Response): Promise<ArrayBuffer> {
     size += value.byteLength;
     if (size > maxFileSize) {
       await reader.cancel();
-      throw new Error("JMA CSV exceeds size limit");
+      throw new Error("JMA response exceeds size limit");
     }
     chunks.push(value);
   }
@@ -37,7 +37,7 @@ export async function readCsv(response: Response): Promise<ArrayBuffer> {
   return bytes.buffer;
 }
 
-export async function digest(bytes: ArrayBuffer): Promise<string> {
+export async function digest(bytes: BufferSource): Promise<string> {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return Array.from(hash, n => n.toString(16).padStart(2, "0")).join("");
 }
@@ -72,7 +72,7 @@ async function loadFile(
     }
     throw new Error(`${kind}: JMA HTTP ${response.status}`);
   }
-  const bytes = await readCsv(response);
+  const bytes = await readJmaBody(response);
   const sha256 = await digest(bytes);
   const oldVersion = previous?.[kind];
   if (oldVersion?.sha256 === sha256) {

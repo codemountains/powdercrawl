@@ -1,6 +1,6 @@
 import { expectedSeasonDate, parseSeason, seasonSourceUrl, type SeasonReading } from '@powdercrawl/snow-data/jma/season';
 import { canBeSuspended } from '@powdercrawl/snow-data/jma/source';
-import { digest, readCsv, type IngestEnv } from './store';
+import { digest, readJmaBody, type IngestEnv } from './store';
 import { emptyUsage, measureCron, measureD1, type Usage } from './usage';
 
 interface SeasonFile {
@@ -39,7 +39,7 @@ async function loadSeason(env: IngestEnv, endDate: string, publishedDigest: stri
     }
     throw new Error('smsnd: JMA HTTP ' + response.status);
   }
-  const bytes = await readCsv(response);
+  const bytes = await readJmaBody(response);
   const sha256 = await digest(bytes);
   if (sha256 === publishedDigest) return null;
   const readings = parseSeason(bytes, endDate, stations);

@@ -1,4 +1,5 @@
 import { DAY, HOUR, jstDayStart, jma as source, sourceUrl } from '../jma/source.ts';
+import { hourlySnowfallSourceUrl, type HourlySnowfallReading } from '../jma/hourly-snowfall.ts';
 import { expectedObservationHour, historyLimitHours, hourlyFreshness, retainedAfter } from './hourly-time.ts';
 import { dailyHistoryDefaultDays, dailyHistoryLimitDays, dailyObservation, jstDate, type DailyRow } from './daily.ts';
 import { seasonSnowfall, seasonSnowfallSql, type SeasonSnowfallRow } from './season.ts';
@@ -13,6 +14,8 @@ const observedColumns = `o.observed_at,o.fetched_at,o.published_at,o.snow_depth,
   o.snow_depth_status,o.snowfall_24h,o.snowfall_24h_quality,o.snowfall_24h_status`;
 const reference = `WITH ref AS (SELECT MAX(observed_at) AS hour FROM observations
   WHERE observed_at > ?1 AND observed_at <= ?2)`;
+const latestSnowfallHour = '(SELECT max(observed_at) FROM hourly_snowfall_ingests WHERE observed_at > ?1 AND observed_at <= ?2 AND digest IS NOT NULL)';
+const snowfallColumns = `f.value, f.quality, f.state, f.fetched_at AS snowfall_fetched_at, f.published_at AS snowfall_published_at`;
 export const snowDepthChangeHours = [72, 168] as const;
 
 export interface Station {
@@ -35,7 +38,26 @@ interface ObservedRow {
   snowfall_24h: number | null; snowfall_24h_quality: number | null; snowfall_24h_status: Status;
 }
 type Joined = StationRecord & ObservedRow & { hour: number | null };
+type SnowfallRow = Omit<HourlySnowfallReading, 'state'> & {
+  state: HourlySnowfallReading['state'] | null;
+  snowfall_fetched_at: number | null;
+  snowfall_published_at: number | null;
+};
 const stamp = (epoch: number | null | undefined) => epoch == null ? null : new Date(epoch).toISOString();
+
+type HourlySnowfall = Metric & {
+  qualitySystem: 'amedas_aqc'; observedAt: string | null; fetchedAt: string | null; publishedAt: string | null;
+};
+
+function hourlySnowfall(row: SnowfallRow, hour: number | null, now: number): HourlySnowfall {
+  const state = row.state ?? 'missing';
+  return {
+    value: row.value, quality: row.quality, unit: 'cm', state, qualitySystem: 'amedas_aqc',
+    freshness: hour === null ? 'missing' : state === 'observed' ? hourlyFreshness(hour, now) : state,
+    observedAt: stamp(hour), fetchedAt: stamp(row.snowfall_fetched_at), publishedAt: stamp(row.snowfall_published_at),
+    sourceUrl: row.state !== null && hour !== null ? hourlySnowfallSourceUrl(hour) : null,
+  };
+}
 
 function metric(kind: 'snc' | 'sndall', value: number | null, quality: number | null,
   status: Status, hour: number | null, now: number, hasRow: boolean): Metric {
@@ -242,8 +264,15 @@ export class SnowData {
         ? observedDepthSpan(rows, startHour, this.now) : null;
       return { hours, ...change, unit: 'cm' as const, start, end, observedSpan };
     });
+    // The AMeDAS map can publish before the CSV. Keep the CSV comparison times intact
+    // and never carry a previous hour's snowfall into a newer CSV observation.
+    const [snow] = await this.read<SnowfallRow & { hour: number | null }>('latest',
+      `WITH target AS (SELECT max(hour) AS hour FROM (SELECT ${latestSnowfallHour} AS hour UNION ALL SELECT ?3))
+       SELECT target.hour, ${snowfallColumns} FROM target LEFT JOIN hourly_snowfall f
+       ON f.station_id=?4 AND f.observed_at=target.hour`, [cutoff, this.now, row.hour, id]);
     const [season] = await this.read<SeasonSnowfallRow>('latest', seasonSnowfallSql, [id]);
-    return { station, observation: current, snowDepthChanges, seasonSnowfall: seasonSnowfall(season, this.now), source, url: station.url };
+    return { station, observation: { ...current, snowfall1h: hourlySnowfall(snow, snow.hour, this.now) },
+      snowDepthChanges, seasonSnowfall: seasonSnowfall(season, this.now), source, url: station.url };
   }
 
   async region(id: string) {
@@ -263,22 +292,20 @@ export class SnowData {
     // Include an already-collected current hour, without anchoring the window to stale data.
     const expected = expectedObservationHour(this.now);
     const cutoff = retainedAfter(this.now);
-    const endSql = 'max(?3,coalesce((SELECT max(observed_at) FROM observations WHERE observed_at<=?2),?3))';
-    const sql = `WITH span AS (SELECT ${endSql} AS end_hour)
-      SELECT s.*,span.end_hour AS hour,${observedColumns} FROM stations s CROSS JOIN span
-      LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at BETWEEN span.end_hour-?4 AND span.end_hour
-      AND o.observed_at>?5 WHERE s.id=?1 AND s.active=1 ORDER BY o.observed_at`;
-    const rows = await this.read<Joined>('history', sql, [id, this.now, expected, (hours - 1) * HOUR, cutoff]);
+    const sql = `WITH RECURSIVE span AS (SELECT max(?3, coalesce(${latestSnowfallHour}, ?3),
+      coalesce((SELECT max(observed_at) FROM observations WHERE observed_at<=?2), ?3)) AS end_hour),
+      slots(hour, remaining) AS (SELECT end_hour, ?4 FROM span
+        UNION ALL SELECT hour-?5, remaining-1 FROM slots WHERE remaining>1 AND hour-?5>?1)
+      SELECT s.*,slots.hour,${observedColumns},${snowfallColumns} FROM stations s CROSS JOIN slots
+      LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=slots.hour
+      LEFT JOIN hourly_snowfall f ON f.station_id=s.id AND f.observed_at=slots.hour
+      WHERE s.id=?6 AND s.active=1 ORDER BY slots.hour`;
+    const rows = await this.read<Joined & SnowfallRow>('history', sql, [cutoff, this.now, expected, hours, HOUR, id]);
     if (!rows.length) return null;
     const station = this.station(rows[0]);
-    const end = rows[0].hour!;
-    const times = new Map(rows.filter(row => row.observed_at !== null).map(row => [row.observed_at, row]));
-    const observations = [];
-    for (let hour = end - (hours - 1) * HOUR; hour <= end; hour += HOUR) {
-      if (hour > cutoff) observations.push(observation(times.get(hour), hour, this.now));
-    }
-    const available = [...times.keys()];
-    return { station, hours, observations, availableFrom: stamp(available[0]), availableTo: stamp(available.at(-1)),
+    const observations = rows.map(row => ({ ...observation(row, row.hour, this.now), snowfall1h: hourlySnowfall(row, row.hour, this.now) }));
+    const available = rows.filter(row => row.observed_at !== null || row.snowfall_published_at !== null);
+    return { station, hours, observations, availableFrom: stamp(available[0]?.hour), availableTo: stamp(available.at(-1)?.hour),
       source, url: station.url + '/hourly' + (hours === 72 ? '' : '?hours=' + hours) };
   }
 

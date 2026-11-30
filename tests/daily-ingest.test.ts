@@ -38,6 +38,7 @@ test("published midnight migration, daily sources, retries, corrections and rete
       .bind(stamp, JSON.stringify({ mxsnc: [6, 8, 17, 5, 8], sndall: periods }), stamp, stamp).run();
   }
   await migration("0005_daily.sql");
+  await migration("0007_hourly_snowfall.sql");
   assert.deepEqual((await db.prepare(`SELECT day,source_kind,snow_depth_max,snowfall_24h_max,
     snowfall_24h_max_quality FROM daily_observations`).all()).results, [{
     day: midnight - DAY, source_kind: "hourly", snow_depth_max: 6, snowfall_24h_max: 11, snowfall_24h_max_quality: 5,

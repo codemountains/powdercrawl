@@ -1,5 +1,6 @@
 import { DAY, HOUR, jstDayStart } from "@powdercrawl/snow-data/jma/source";
 import { retainedAfter } from "@powdercrawl/snow-data/query/hourly-time";
+import { scheduledHourlySnowfall } from "./hourly-snowfall";
 import { ingestHour, type IngestEnv } from "./store";
 import { measureCron, measureD1, type CronUsage, type Usage } from "./usage";
 
@@ -22,6 +23,8 @@ async function expire(env: IngestEnv, now: number, usage: Usage) {
       ON CONFLICT(observed_at) DO UPDATE SET expired = 1 WHERE expired = 0`).bind(horizon, HOUR, before, now),
     env.DB.prepare("DELETE FROM observations WHERE observed_at <= ?").bind(retainedAfter(now)),
     env.DB.prepare("DELETE FROM ingest_hours WHERE observed_at <= ?").bind(retainedAfter(now)),
+    env.DB.prepare("DELETE FROM hourly_snowfall WHERE observed_at <= ?").bind(retainedAfter(now)),
+    env.DB.prepare("DELETE FROM hourly_snowfall_ingests WHERE observed_at <= ?").bind(retainedAfter(now)),
     env.DB.prepare("DELETE FROM daily_observations WHERE day < ?").bind(jstDayStart(now) - 30 * DAY),
     env.DB.prepare("DELETE FROM daily_ingests WHERE day < ?").bind(jstDayStart(now) - 30 * DAY),
     env.DB.prepare("DELETE FROM daily_staging WHERE checked_for < ?").bind(jstDayStart(now) - 7 * DAY),
@@ -46,6 +49,9 @@ async function backfillTarget(env: IngestEnv, now: number, usage: Usage) {
 }
 
 export function scheduledIngestion(cron: string, now: number, env: IngestEnv): Promise<void> {
+  if (cron === "7,20,27,30,40,47,50,54 * * * *" && [7, 27, 47, 54].includes(new Date(now).getUTCMinutes())) {
+    return scheduledHourlySnowfall(now, env.DB);
+  }
   return measureCron("hourly", usage => runIngestion(cron, now, env, usage));
 }
 
@@ -80,6 +86,7 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
         break;
       }
       case "20,30,40,50 * * * *":
+      case "7,20,27,30,40,47,50,54 * * * *":
         usage.operation = "backfill";
         usage.target = await backfillTarget(env, now, usage);
         if (usage.target === undefined) {

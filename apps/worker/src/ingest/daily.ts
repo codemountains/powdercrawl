@@ -1,6 +1,6 @@
 import { dailySnowRows, parseDailyCsv } from "@powdercrawl/snow-data/jma/csv";
 import { canBeSuspended, dailySourceUrl, DAY, HOUR, jstDayStart, type DailyKind } from "@powdercrawl/snow-data/jma/source";
-import { digest, readCsv, type IngestEnv } from "./store";
+import { digest, readJmaBody, type IngestEnv } from "./store";
 import { measureCron, measureD1, type CronUsage } from "./usage";
 
 type Manifest = Record<DailyKind, string | null>;
@@ -40,7 +40,7 @@ async function download(check: Check, kind: DailyKind, previousHash: string | nu
     }
     throw new Error(`${kind}: daily JMA HTTP ${response.status}`);
   }
-  const bytes = await readCsv(response);
+  const bytes = await readJmaBody(response);
   const rows = parseDailyCsv(kind, bytes, day, stations);
   const hash = await digest(bytes);
   await stage(hash);

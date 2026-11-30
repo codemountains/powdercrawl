@@ -15,6 +15,7 @@ const seasonCheck = today + 5 * HOUR + 15 * 60_000 - (now < today + 5 * HOUR + 1
 const seasonalDate = jstDate(seasonCheck - DAY);
 const dailyDates = [jstDate(today - DAY), jstDate(today - 2 * DAY)];
 const dailyCron = "15,25,35,45 0-3,20-23 * * *";
+const snowfallCron = "7,20,27,30,40,47,50,54 * * * *";
 const threeDaysAgo = recent - 72 * HOUR;
 const sevenDaysAgo = recent - 168 * HOUR;
 const snowDepths = new Map([[sevenDaysAgo, 65], [threeDaysAgo, 19], [recent - 2 * HOUR, 31], [recent, 47]]);
@@ -22,11 +23,21 @@ const origin = "http://localhost";
 const observed = new Map();
 let correct = false;
 let correctDaily = false;
+let correctHourlySnow = false;
 
 // Shift the fixture's ASCII timestamps without re-encoding the original Shift_JIS
 // fields. Distinct numbers make cross-format or cached-hour mixups observable.
 async function jma(request) {
   const path = new URL(request.url).pathname;
+  const map = path.match(/^\/bosai\/amedas\/data\/map\/(\d{4})(\d\d)(\d\d)(\d\d)0000\.json$/);
+  if (map) {
+    const [, year, month, day, hour] = map;
+    const time = Date.UTC(+year, +month - 1, +day, +hour - 9);
+    const data = JSON.parse(await readFile(new URL("../fixtures/jma/202611300000-amedas.json", import.meta.url), "utf8"));
+    const snowfall = new Map([[recent - 2 * HOUR, 0], [recent - HOUR, 1], [recent, correctHourlySnow ? 5 : 6]]);
+    data["48141"].snow1h = [snowfall.get(time), time === recent - HOUR ? 1 : 0];
+    return Response.json(data);
+  }
   const daily = path.match(/\/(mxsnc|sndall|smsnd_sm)(\d{4})\.csv$/);
   if (daily) {
     const kind = daily[1] === "smsnd_sm" ? "smsnd" : daily[1];
@@ -136,7 +147,12 @@ try {
   assert.equal((await client.callTool({ name: "search_stations", arguments: { query: tooLong } })).isError, true);
   assert.equal((await runtime.dispatchFetch(origin + "/stations?" + new URLSearchParams({ q: tooLong }))).status, 400);
   const args = { station_id: stations[0].id };
-  assert.equal((await call("get_latest_observations", args)).seasonSnowfall, null);
+  const beforeSnow = await call("get_latest_observations", args);
+  assert.equal(beforeSnow.seasonSnowfall, null);
+  assert.equal(beforeSnow.observation.snowfall1h.value, null);
+  for (const time of [recent - 2 * HOUR, recent - HOUR, recent]) {
+    await scheduled(snowfallCron, time + 54 * 60_000);
+  }
   await scheduled(dailyCron, seasonCheck);
   await scheduled(dailyCron, today - DAY + 6 * HOUR + 15 * 60_000);
   await scheduled(dailyCron, today + 6 * HOUR + 15 * 60_000);
@@ -148,6 +164,12 @@ try {
   assert.equal(latest.observation.snowDepth.value, observed.get("snc" + recent));
   assert.equal(latest.observation.snowDepth.quality, 8);
   assert.equal(latest.observation.snowfall24h.value, 23);
+  const snowfall = latest.observation.snowfall1h;
+  assert.equal(snowfall.value, 6);
+  assert.equal(snowfall.qualitySystem, "amedas_aqc");
+  assert.equal(snowfall.quality, 0);
+  assert.equal(Date.parse(snowfall.observedAt), recent);
+  assert.ok(snowfall.fetchedAt && snowfall.publishedAt);
   assert.equal(Date.parse(latest.observation.observedAt), recent);
   assert.deepEqual(latest.snowDepthChanges.map(({ hours, value, unit }) => [hours, value, unit]), [
     [72, 28, "cm"], [168, -18, "cm"],
@@ -166,7 +188,7 @@ try {
   assert.deepEqual(enLatest.snowDepthChanges, latest.snowDepthChanges);
   const changeValues = ["+28 cm", "-18 cm", ...latest.snowDepthChanges.map(c => c.start.snowDepth.sourceUrl)];
   const seasonValues = ["68 cm", seasonalDate, latest.seasonSnowfall.sourceUrl, "/48141/daily"];
-  await formats(latest.url, ["白馬", "47 cm", "23 cm", "3日前比", "7日前比", "準正常値・注意", ...changeValues, ...seasonValues], ["5 (準正常値・注意)"]);
+  await formats(latest.url, ["白馬", "47 cm", "6 cm", snowfall.sourceUrl, "23 cm", "3日前比", "7日前比", "準正常値・注意", ...changeValues, ...seasonValues], ["5 (準正常値・注意)"]);
   await formats(enLatest.url, ["Hakuba", "3-day change", "7-day change", "quasi-normal, caution", ...changeValues, ...seasonValues], ["5 (quasi-normal, caution)"]);
 
   const sapporo = await call("get_latest_observations", { station_id: "14163" });
@@ -191,7 +213,15 @@ try {
   assert.equal(history.hours, 72);
   assert.equal(history.observations.length, 72);
   assert.deepEqual(history.observations.slice(-3).map(o => o.snowDepth.value), [31, null, 47]);
-  await formats(history.url, ["白馬", "31 cm", "47 cm"]);
+  assert.deepEqual(history.observations.slice(-4).map(o => o.snowfall1h.value), [null, 0, 1, 6]);
+  const threeHours = await call("get_observation_history", { ...args, hours: 3 });
+  assert.deepEqual(threeHours.observations.map(o => o.snowfall1h.quality), [0, 1, 0]);
+  assert.equal(threeHours.observations.reduce((total, o) => total + o.snowfall1h.value, 0), 7);
+  await formats(history.url, ["白馬", "31 cm", "47 cm", "6 cm", snowfall.sourceUrl]);
+  correctHourlySnow = true;
+  await scheduled(snowfallCron, recent + HOUR + 7 * 60_000);
+  assert.equal((await call("get_latest_observations", args)).observation.snowfall1h.value, 5);
+  await formats(history.url, ["5 cm", snowfall.sourceUrl], ["6 cm"]);
 
   for (const lang of ["ja", "en"]) {
     const daily = await call("get_observation_history", { ...args, interval: "daily", lang });

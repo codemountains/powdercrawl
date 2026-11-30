@@ -15,9 +15,7 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-${{ github.ref }}-${{ inputs.environment }}
-  cancel-in-progress: false
+concurrency: deploy-${{ github.ref }}-${{ inputs.environment }}
 
 jobs:
   check:
@@ -39,11 +37,12 @@ jobs:
       - run: npm ci
       - name: Apply D1 migrations and deploy the Worker
         env:
-          DEPLOY_ENV: ${{ inputs.environment }}
+          # Staging uses the top-level Wrangler configuration.
+          CLOUDFLARE_ENV: ${{ inputs.environment == 'production' && 'production' || '' }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           : "${CLOUDFLARE_ACCOUNT_ID:?Set the CLOUDFLARE_ACCOUNT_ID secret}"
           : "${CLOUDFLARE_API_TOKEN:?Set the CLOUDFLARE_API_TOKEN secret}"
-          npx wrangler d1 migrations apply DB --remote --force --env "$DEPLOY_ENV"
-          npx wrangler deploy --env "$DEPLOY_ENV"
+          npx wrangler d1 migrations apply DB --remote --force
+          npx wrangler deploy

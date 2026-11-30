@@ -1,12 +1,12 @@
 // Exercise the built Worker with isolated, in-memory D1/R2. No remote bindings.
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { unstable_readConfig as readConfig } from "wrangler";
 import { applyMigrations } from "./migrations.mjs";
 
 export async function localWorker(outboundService) {
   const root = new URL("../../", import.meta.url);
-  const config = readConfig({ config: fileURLToPath(new URL("wrangler.jsonc", root)), env: "production" });
+  const config = JSON.parse(await readFile(new URL("wrangler.jsonc", root), "utf8"));
   const runtime = new Miniflare(convertV4MiniflareOptions({
     rootPath: fileURLToPath(root), scriptPath: "dist/index.js",
     modules: true, compatibilityDate: config.compatibility_date,

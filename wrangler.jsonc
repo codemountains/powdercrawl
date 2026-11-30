@@ -1,27 +1,24 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "powdercrawl-local",
+  "name": "powdercrawl-staging",
   "main": "apps/worker/src/index.ts",
   "assets": { "directory": "./apps/worker/public" },
   "compatibility_date": "2026-11-27",
   "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "powdercrawl-staging" }],
+  "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-staging-raw" }],
+  "version_metadata": { "binding": "WORKER_VERSION" },
+  "ratelimits": [{ "name": "REQUEST_LIMIT", "namespace_id": "843072", "simple": { "limit": 120, "period": 60 } }],
+  "vars": { "RAW_WRITES_ENABLED": "true" },
   "triggers": {
     "crons": ["0,5,10,55 * * * *", "7,20,27,30,40,47,50,54 * * * *", "15,25,35,45 0-3,20-23 * * *", "17 18 * * *", "32 18 * * SUN"]
   },
   "observability": { "enabled": true },
   "env": {
-    "staging": {
-      "name": "powdercrawl-staging",
-      "d1_databases": [{ "binding": "DB", "database_name": "powdercrawl-staging" }],
-      "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-staging-raw" }],
-      "version_metadata": { "binding": "WORKER_VERSION" },
-      "ratelimits": [{ "name": "REQUEST_LIMIT", "namespace_id": "843072", "simple": { "limit": 120, "period": 60 } }],
-      "vars": { "RAW_WRITES_ENABLED": "true" }
-    },
     "production": {
-      "name": "powdercrawl",
-      "d1_databases": [{ "binding": "DB", "database_name": "powdercrawl" }],
-      "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-raw" }],
+      "name": "powdercrawl-production",
+      "d1_databases": [{ "binding": "DB", "database_name": "powdercrawl-production" }],
+      "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-production-raw" }],
       "version_metadata": { "binding": "WORKER_VERSION" },
       "ratelimits": [{ "name": "REQUEST_LIMIT", "namespace_id": "843071", "simple": { "limit": 120, "period": 60 } }],
       "vars": { "RAW_WRITES_ENABLED": "true" }

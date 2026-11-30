@@ -10,7 +10,7 @@ npm run db:local
 npm run dev
 ```
 
-`db:local` と `dev` は本番と同じバインディング名を使い、`--local` でローカルのD1とR2に接続する。
+`db:local` と `dev` はステージングの設定を使い、`--local` でローカルのD1とR2を利用する。
 
 `http://localhost:8787` で日本語のトップページ、`/en` で英語版、`/mcp` で読み取り専用の MCP サーバーに接続できる。マイグレーションは気象庁の積雪観測所マスターも登録する。直前の正時のアメダス1時間降雪量と毎時CSVをローカルに取り込むには、Wrangler のスケジュールテスト用URLを使う。
 
@@ -26,7 +26,7 @@ for (const [cron, minute] of [["7,20,27,30,40,47,50,54 * * * *", 54], ["0,5,10,5
 JS
 ```
 
-`npm run check` で型チェック、`npm test` で収集・照会・配信のテストを行う。`npm run build` は本番設定で Wrangler の dry-run を実行し、`npm run test:e2e` はその出力を隔離したローカル Worker で起動する。E2E では実CSVから抽出したフィクスチャを現在の時刻に合わせ、Cron、D1、R2、日英の Web ページと MCP クライアントを通して同じ数値を照合する。開発用 DB に試験値を書き込むことはない。
+`npm run check` で型チェック、`npm test` で収集・照会・配信のテストを行う。`npm run build` はステージング設定で Wrangler の dry-run を実行し、`npm run test:e2e` はその出力を隔離したローカル Worker で起動する。E2E では実CSVから抽出したフィクスチャを現在の時刻に合わせ、Cron、D1、R2、日英の Web ページと MCP クライアントを通して同じ数値を照合する。開発用 DB に試験値を書き込むことはない。
 
 ## 収集と復旧
 
@@ -40,16 +40,16 @@ JS
 
 ## GitHub Actionsからデプロイする
 
-ステージングと本番は同じコードと収集スケジュールを使い、以下のリソースを環境ごとに持つ。
+Wrangler の既定のデプロイ先はステージング。本番を選ぶと、ワークフローは `CLOUDFLARE_ENV=production` を設定する。両環境は同じコードと収集スケジュールを使う。
 
 | 環境 | Worker・D1 データベースの名前 | R2 バケット | レート制限の名前空間ID |
 | --- | --- | --- | --- |
 | `staging` | `powdercrawl-staging` | `powdercrawl-staging-raw` | `843072` |
-| `production` | `powdercrawl` | `powdercrawl-raw` | `843071` |
+| `production` | `powdercrawl-production` | `powdercrawl-production-raw` | `843071` |
 
 各環境は5件のCronトリガーを使う。Workers Free の上限はアカウントあたり5件なので、両環境をFreeで同時に稼働させる場合は、5枠ずつ空きのある別々のCloudflareアカウントを使う。同じアカウントで両環境を稼働させるには計10枠が必要。[Cloudflare Workers のアカウント上限](https://developers.cloudflare.com/workers/platform/limits/#account-plan-limits)
 
-初回は対象のCloudflareアカウントで `workers.dev` サブドメインを登録し、表の名前でD1と非公開のR2 Standardバケットを用意する。すでに本番で使っているD1とバケットはそのまま利用できる。各バケットの `raw/` 配下には14日で削除するルールを設定する。次はステージングの例。本番では本番アカウントの認証情報とバケット名 `powdercrawl-raw` を使う。
+初回は対象のCloudflareアカウントで `workers.dev` サブドメインを登録し、表の名前でD1と非公開のR2 Standardバケットを用意する。各バケットの `raw/` 配下には14日で削除するルールを設定する。次はステージングの例。本番では本番アカウントの認証情報とバケット名 `powdercrawl-production-raw` を使う。
 
 ```sh
 npx wrangler r2 bucket lifecycle add powdercrawl-staging-raw expire-raw raw/ --expire-days 14

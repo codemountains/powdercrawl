@@ -8,11 +8,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "wrangler dev --env production --local --test-scheduled",
-    "db:local": "wrangler d1 migrations apply DB --env production --local",
+    "dev": "wrangler dev --local --test-scheduled",
+    "db:local": "wrangler d1 migrations apply DB --local",
     "check": "tsc --noEmit",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
-    "build": "wrangler deploy --env production --dry-run --outdir dist",
+    "build": "wrangler deploy --dry-run --outdir dist",
     "test:e2e": "node tests/scenarios/e2e.mjs",
     "test:replay": "node --import tsx tests/scenarios/replay.mjs",
     "types": "wrangler types --include-runtime=false --strict-vars=false --include-main-module=false"

@@ -40,7 +40,11 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
       return {
         title: t('降雪量ランキング', 'Snowfall rankings'),
         description: t('全国・地方・都道府県の観測所を、気象庁の公式24時間降雪量で比較します。', 'Compare official 24-hour snowfall from JMA stations across Japan, by region or by prefecture.'),
-        sections: [{ links: [rankings, regions, methodology] }],
+        dataView: { schemaType: 'CollectionPage' },
+        sections: [{
+          heading: t('対象地域', 'Choose an area'),
+          links: [l('全国のランキング', 'National ranking', rankingPath), regions],
+        }],
       }
     case '/docs':
       return {

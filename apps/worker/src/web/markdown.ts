@@ -1,0 +1,50 @@
+import type { Cell, Link, Locale, Page } from './model'
+
+function mdText(text: string) {
+  return text.replace(/\\/g, '\\\\').replace(/[\[\]*_|<>]/g, '\\$&').replace(/[\r\n]+/g, ' ')
+}
+
+export function renderMarkdown(page: Page, url: URL, lang: Locale, references: Link[]) {
+  const mdLink = ({ label, href }: Link) => {
+    const target = new URL(href, url).href.replace(/[()<>|]/g, c => '%' + c.charCodeAt(0).toString(16))
+    return '[' + mdText(label) + '](' + target + ')'
+  }
+  const mdCell = (cell: Cell): string => {
+    if (typeof cell === 'string') return mdText(cell)
+    if ('href' in cell) return mdLink(cell)
+    switch (cell.kind) {
+      case 'time': return mdText(cell.label)
+      case 'parts': return cell.parts.map(mdCell).join('')
+      case 'reading': {
+        const parts = [mdText(cell.value)]
+        if (cell.freshness) parts.push((lang === 'ja' ? '鮮度 ' : 'Freshness ') + mdText(cell.freshness))
+        if (cell.quality) parts.push((lang === 'ja' ? '品質 ' : 'Quality ') + mdText(cell.quality))
+        if (cell.source) parts.push(mdLink(cell.source))
+        return parts.join(' · ')
+      }
+    }
+  }
+  const inlineLinks = (items: Link[]) => items.map(mdLink).join(' · ')
+  const lines = ['# ' + mdText(page.title), '', mdText(page.description), '']
+  if (page.dataView) {
+    lines.push(inlineLinks(references), '')
+    for (const fact of page.dataView.facts ?? []) lines.push('- ' + mdText(fact.label) + ': ' + mdCell(fact.value))
+    if (page.dataView.facts?.length) lines.push('')
+    if (page.dataView.navigation) lines.push(inlineLinks(page.dataView.navigation), '')
+  }
+  for (const section of page.sections) {
+    if (section.heading) lines.push('#'.repeat(section.headingLevel ?? 2) + ' ' + mdText(section.heading), '')
+    for (const p of section.paragraphs ?? []) lines.push(mdText(p), '')
+    if (section.controls) lines.push(inlineLinks(section.controls), '')
+    if (section.table) {
+      const { headers, rows } = section.table
+      const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |'
+      lines.push(row(headers.map(mdText)), row(headers.map(() => '---')))
+      rows.forEach(cells => lines.push(row(cells.map(mdCell))))
+      lines.push('')
+    }
+    lines.push(...(section.links ?? []).map(item => '- ' + mdLink(item)), '')
+  }
+  if (!page.dataView) lines.push(inlineLinks(references), '')
+  return lines.join('\n')
+}

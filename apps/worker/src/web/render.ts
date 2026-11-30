@@ -2,11 +2,26 @@ import { jma } from '@powdercrawl/snow-data/jma/source'
 import { renderHome } from './home'
 import { renderHomeHeader } from './home-header'
 import { anchor as a, escapeHtml } from './html'
+import { renderMarkdown } from './markdown'
+import { linkList, renderCell, renderSection } from './sections'
 import { css } from './style'
-import { link, localPath, type Cell, type Link, type Locale, type Page, type Section } from './model'
+import { link, localPath, type Link, type Locale, type Page } from './model'
 
-function mdText(text: string) {
-  return text.replace(/\\/g, '\\\\').replace(/[\[\]*_|<>]/g, '\\$&').replace(/[\r\n]+/g, ' ')
+function renderMain(page: Page, lang: Locale, formats: Link[]) {
+  if (page.home) return renderHome(page.home, page.description, lang)
+  const heading = '<h1>' + escapeHtml(page.title) + '</h1><p>' + escapeHtml(page.description) + '</p>'
+  const sections = page.sections.map(section => renderSection(section, page, lang)).join('')
+  if (!page.dataView) {
+    return '<div class="intro"><div class="wrap">' + heading + '</div></div><div class="wrap">' + sections +
+      '<section aria-label="' + (lang === 'ja' ? '形式と参照先' : 'Formats and references') + '">' + linkList(formats) + '</section></div>'
+  }
+  const { facts, navigation } = page.dataView
+  const context = facts?.length ? '<dl class="data-facts">' + facts.map(({ label, value }) =>
+    '<div><dt>' + escapeHtml(label) + '</dt><dd>' + renderCell(value, lang) + '</dd></div>').join('') + '</dl>' : ''
+  const views = navigation?.length ? '<nav class="data-views" aria-label="' + (lang === 'ja' ? '関連するデータ' : 'Related data') + '">' +
+    linkList(navigation, 'data-controls') + '</nav>' : ''
+  return '<div class="data-intro wrap"><div class="data-heading"><div>' + heading + '</div>' +
+    linkList(formats, 'data-references') + '</div>' + context + views + '</div><div class="wrap data-sections">' + sections + '</div>'
 }
 
 export function renderPage(page: Page, path: string, url: URL, lang: Locale, markdown: boolean) {
@@ -18,62 +33,18 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const alternate = localPath(path, otherLang) + url.search
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang))
   const method = l('指標と品質', 'Metrics and quality', '/methodology')
-  const source = link(t('気象庁「最新の気象データ」', 'Latest weather data from JMA'), jma)
-  const formats = [
-    link(markdown ? 'HTML' : 'Markdown', markdown ? here + url.search : mdPath),
-    ...(page.dataset ? [method, source] : []),
-  ]
-  const mdLink = ({ label, href }: Link) => {
-    const target = new URL(href, url).href.replace(/[()<>]/g, c => '%' + c.charCodeAt(0).toString(16))
-    return '[' + mdText(label) + '](' + target + ')'
-  }
-  const mdCell = (cell: Cell) => typeof cell === 'string' ? mdText(cell) : mdLink(cell)
-  if (markdown) {
-    const lines = ['# ' + mdText(page.title), '', mdText(page.description), '']
-    for (const section of page.sections) {
-      if (section.heading) lines.push('#'.repeat(section.headingLevel ?? 2) + ' ' + mdText(section.heading), '')
-      for (const p of section.paragraphs ?? []) lines.push(mdText(p), '')
-      if (section.table) {
-        const { headers, rows } = section.table
-        const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |'
-        lines.push(row(headers.map(mdText)), row(headers.map(() => '---')))
-        rows.forEach(cells => lines.push(row(cells.map(mdCell))))
-        lines.push('')
-      }
-      lines.push(...(section.links ?? []).map(item => '- ' + mdLink(item)), '')
-    }
-    lines.push(formats.map(mdLink).join(' · '), '')
-    return lines.join('\n')
-  }
+  const formatLink = markdown
+    ? link(page.dataView ? t('この条件のHTML', 'HTML for this view') : 'HTML', here + url.search)
+    : link(page.dataView ? t('Markdownで読む', 'Read as Markdown') : 'Markdown', mdPath)
+  const formats = page.dataView ? [formatLink, method] : [formatLink]
+  if (markdown) return renderMarkdown(page, url, lang, formats)
 
-  const links = (items: Link[]) => '<ul class="pills">' + items.map(item => '<li>' + a(item) + '</li>').join('') + '</ul>'
-  const search = (section: Section) => {
-    if (section.search === undefined) return ''
-    const region = section.searchRegion ? '<input type="hidden" name="region" value="' + escapeHtml(section.searchRegion) + '">' : ''
-    return '<form role="search" method="get" action="' + localPath('/stations', lang) + '"><label for="station-query">' +
-      t('観測所名・番号・地域・所在地', 'Station name, number, region or address') + '</label><div class="fields"><input type="search" id="station-query" name="q" placeholder="' +
-      t('例　白馬、長野県', 'e.g. Hakuba, Nagano') + '" value="' + escapeHtml(section.search) + '">' + region + '<button type="submit">' + t('検索', 'Search') + '</button></div></form>'
-  }
-  const renderSection = (section: Section) => {
-    const level = section.headingLevel ?? 2
-    const heading = section.heading ? `<h${level}>${escapeHtml(section.heading)}</h${level}>` : ''
-    const paragraphs = (section.paragraphs ?? []).map(p => '<p>' + escapeHtml(p) + '</p>').join('')
-    let table = ''
-    if (section.table) {
-      const { headers, rows } = section.table
-      const heads = headers.map(title => '<th scope="col">' + escapeHtml(title) + '</th>').join('')
-      const body = rows.map(cells => '<tr>' + cells.map(cell => '<td>' + (typeof cell === 'string' ? escapeHtml(cell) : a(cell)) + '</td>').join('') + '</tr>').join('')
-      table = '<div class="scroll" tabindex="0" role="region" aria-label="' + escapeHtml(section.heading ?? page.title) +
-        '"><table><thead><tr>' + heads + '</tr></thead><tbody>' + body + '</tbody></table></div>'
-    }
-    return '<section>' + heading + paragraphs + search(section) + table + (section.links?.length ? links(section.links) : '') + '</section>'
-  }
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': page.dataset ? 'Dataset' : page.home ? 'WebSite' : 'WebPage',
+    '@type': page.dataView?.schemaType ?? (page.dataset ? 'Dataset' : page.home ? 'WebSite' : 'WebPage'),
     name: page.home ? 'Powdercrawl' : page.title,
     description: page.description,
-    url: canonical,
+    url: page.dataView ? canonical + url.search : canonical,
     inLanguage: lang,
     ...(page.dataset ? { isBasedOn: jma, creator: { '@type': 'Organization', name: 'Powdercrawl' }, ...page.dataset } : {}),
   }
@@ -91,15 +62,13 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '<header><div class="wrap"><a class="brand" href="' + localPath('/', lang) + '"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg">' +
     '<img src="/powdercrawl-icon.png" width="32" height="32" alt=""></picture>Powdercrawl</a><nav aria-label="' + t('メインナビゲーション', 'Main navigation') + '">' + nav.map(a).join('') +
     '<a class="lang" lang="' + otherLang + '" hreflang="' + otherLang + '" href="' + escapeHtml(alternate) + '">' + t('English', '日本語') + '</a></nav></div></header>'
-  const main = page.home ? renderHome(page.home, page.description, lang) :
-    '<div class="intro"><div class="wrap"><h1>' + escapeHtml(page.title) + '</h1><p>' + escapeHtml(page.description) + '</p></div></div><div class="wrap">' +
-    page.sections.map(renderSection).join('') + '<section aria-label="' + t('形式と参照先', 'Formats and references') + '">' + links(formats) + '</section></div>'
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
     title + '</title><meta name="description" content="' + escapeHtml(description) + '"><link rel="canonical" href="' + escapeHtml(canonical) + '">' + hreflangs +
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
     '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style>' +
+    (page.dataView ? '<link rel="stylesheet" href="/data-pages.css">' : '') +
     (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-header.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css"><script defer src="/home-header.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script>' : '') + '<script type="application/ld+json">' +
-    json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a>' + header + '<main id="main">' + main + '</main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
+    json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a>' + header + '<main id="main">' + renderMain(page, lang, formats) + '</main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
     footer + '</div></footer></body></html>'
 }

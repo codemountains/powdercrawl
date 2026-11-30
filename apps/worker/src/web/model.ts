@@ -12,17 +12,24 @@ export function regionRanking(id: string) {
 export interface Link {
   label: string
   href: string
+  current?: boolean
 }
 
 export function link(label: string, href: string): Link {
   return { label, href }
 }
 
-export type Cell = string | Link
+export type Cell =
+  | string
+  | Link
+  | { kind: 'time'; iso: string; label: string }
+  | { kind: 'reading'; value: string; freshness?: string; quality?: string; source?: Link }
+  | { kind: 'parts'; parts: Cell[] }
 
 export interface Table {
   headers: string[]
   rows: Cell[][]
+  rowHeader?: number
 }
 
 export interface Section {
@@ -30,6 +37,7 @@ export interface Section {
   headingLevel?: 2 | 3 | 4
   paragraphs?: string[]
   links?: Link[]
+  controls?: Link[]
   table?: Table
   search?: string
   searchRegion?: string
@@ -61,5 +69,10 @@ export interface Page {
   description: string
   sections: Section[]
   dataset?: Record<string, unknown>
+  dataView?: {
+    facts?: Array<{ label: string; value: Cell }>
+    navigation?: Link[]
+    schemaType?: 'Dataset' | 'CollectionPage'
+  }
   home?: HomeContent
 }

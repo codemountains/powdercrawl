@@ -17,6 +17,12 @@ const station = { id: '48141', name: '白馬', nameEn: 'Hakuba', kana: 'ハク�
   prefecture: '長野県', prefectureId: 'nagano', region: '中部地方', regionId: 'chubu',
   latitude: 36.7, longitude: 137.86, elevation: 703, url: origin + '/stations/48141' }
 
+function structuredData(html: string) {
+  const json = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1]
+  assert.ok(json, 'JSON-LD script')
+  return JSON.parse(json)
+}
+
 test('content negotiation respects media specificity, quality and the md suffix', async () => {
   for (const [accept, format] of [
     ['*/*', 'html'], ['text/html;q=.1, text/markdown', 'markdown'],
@@ -65,9 +71,7 @@ test('both landing pages expose localized station search and discovery links in 
   for (const prefix of ['', '/en']) {
     const home = prefix || '/'
     const html = await (await get(home)).text()
-    const structuredData = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1]
-    assert.ok(structuredData)
-    const website = JSON.parse(structuredData)
+    const website = structuredData(html)
     assert.equal(website['@type'], 'WebSite')
     assert.equal(website.name, 'Powdercrawl')
     const popupId = html.match(/<button\b[^>]*\bpopovertarget="([^"]+)"/)?.[1]
@@ -184,7 +188,7 @@ test('the bilingual landing pages serve both sample conversations without JavaSc
 test('data representation escapes JMA text and query text in markup and JSON-LD', () => {
   const url = new URL(origin + '/stations?q=%3Cscript%3E')
   const station = '</script><script>alert(1)</script> | **'
-  const page = { title: station, description: 'JMA', dataset: {}, sections: [
+  const page = { title: station, description: 'JMA', dataset: {}, dataView: { facts: [{ label: 'Query', value: station }] }, sections: [
     { search: '" onfocus="bad', table: { headers: ['Station'], rows: [[link(station, '/stations/48141')]] } },
   ] }
   const html = renderPage(page, '/stations', url, 'ja', false)
@@ -223,6 +227,44 @@ test('sitemap includes fixed localized station, history and regional ranking URL
   }
 })
 
+test('indexes describe collections and reproduce station search conditions in both formats', async t => {
+  const { SnowData } = await import('@powdercrawl/snow-data/query')
+  t.mock.method(SnowData.prototype, 'listStations', async () => [])
+  t.mock.method(SnowData.prototype, 'regions', async () => [])
+  const term = '小谷村'
+  const query = '?' + new URLSearchParams({ q: term, region: 'chubu' })
+  for (const prefix of ['', '/en']) {
+    for (const path of ['/regions', '/rankings']) {
+      const schema = structuredData(await (await get(prefix + path)).text())
+      assert.equal(schema['@type'], 'CollectionPage', path)
+      assert.equal(schema.variableMeasured, undefined)
+    }
+    const path = prefix + '/stations'
+    const response = await get(path + query)
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow')
+    const html = await response.text()
+    const schema = structuredData(html)
+    assert.equal(schema['@type'], 'CollectionPage')
+    assert.equal(schema.variableMeasured, undefined)
+    assert.equal(schema.url, origin + path + query)
+    assert.ok(html.includes('href="' + schema.isBasedOn + '"'))
+    assert.ok(html.includes('<link rel="canonical" href="' + origin + path + '"'))
+    const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1]
+    assert.ok(main)
+    const beforeRows = main.split('<table')[0]
+    assert.ok(beforeRows.includes('href="' + path + '.md' + escapeHtml(query) + '"'))
+    assert.ok(beforeRows.includes('href="' + prefix + '/methodology"'))
+    const visible = main.replace(/<[^>]+>/g, '')
+    const md = await (await get(path + '.md' + query)).text()
+    for (const text of [visible, md]) {
+      assert.ok(text.includes(term), 'visible search term')
+      assert.ok(text.includes(prefix ? 'Chubu' : '中部地方'), 'selected area')
+      assert.ok(text.includes(prefix ? 'No stations match' : '該当する観測所はありません'))
+    }
+    assert.ok(md.split('\n|')[0].includes('](' + origin + path + query + ')'))
+  }
+})
+
 test('station history distinguishes no snow phenomenon, zero and missing in both formats and languages', async t => {
   const { SnowData } = await import('@powdercrawl/snow-data/query')
   const fresh = { state: 'observed', value: 0, unit: 'cm', quality: 8, freshness: 'fresh', sourceUrl: null } as const
@@ -249,9 +291,41 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
       const response = await get(prefix + '/stations/48141/hourly?hours=3', { accept })
       assert.equal(response.status, 200)
       const body = await response.text()
-      for (const value of [prefix ? 'Official 1-hour snowfall' : '公式1時間降雪量', none, '0 cm', '3 cm', origin + '/hourly-source/1',
-        'AQC 0 ' + (prefix ? '(normal)' : '(正常値)'), 'AQC 4 ' + (prefix ? '(insufficient data)' : '(資料不足値)'),
-        '— · ' + missing + ' · AQC 6', normal, '— · ' + missing + ' · ' + unreported]) assert.ok(body.includes(value), value)
+      const hourly = prefix ? 'Official 1-hour snowfall' : '公式1時間降雪量'
+      assert.ok(body.includes(hourly))
+      const isHtml = accept === 'text/html'
+      if (isHtml) {
+        const dataset = structuredData(body)
+        assert.equal(dataset['@type'], 'Dataset')
+        assert.equal(dataset.spatialCoverage.identifier, station.id)
+        assert.equal(dataset.temporalCoverage, observations[0].observedAt + '/' + observations[2].observedAt)
+        assert.deepEqual(dataset.variableMeasured.map((v: { name: string }) => v.name),
+          ['Snow depth', 'Official 1-hour snowfall', 'Official 24-hour snowfall'])
+        assert.ok(dataset.variableMeasured.every((v: { unitText: string }) => v.unitText === 'cm'))
+        assert.ok(dataset.isBasedOn.includes('https://www.jma.go.jp/bosai/amedas/'))
+        assert.match(body, /<caption\b[^>]*>[^<]+<\/caption>/)
+        assert.match(body, /<th\b[^>]*scope="row"/)
+        assert.match(body, /<th\b[^>]*scope="col"/)
+      }
+      const rows = isHtml ? body.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/g) ?? [] : body.split('\n')
+      const expectedRows = [
+        [none, '0 cm', normal, 'AQC 0 ' + (prefix ? '(normal)' : '(正常値)')],
+        ['0 cm', '3 cm', 'AQC 4 ' + (prefix ? '(insufficient data)' : '(資料不足値)')],
+        [missing, unreported, 'AQC 6'],
+      ]
+      for (const [i, values] of expectedRows.entries()) {
+        const source = origin + '/hourly-source/' + i
+        const row = rows.find(row => row.includes(source))
+        assert.ok(row, source)
+        const linkLabel = isHtml
+          ? [...row.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].find(m => m[1] === source)?.[2]
+          : [...row.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].find(m => m[2] === source)?.[1]
+        assert.ok(linkLabel, 'labeled source link')
+        assert.doesNotMatch(linkLabel, /\d+ cm|AQC/)
+        if (isHtml) assert.ok(row.includes('datetime="' + observations[i].observedAt + '"'))
+        const text = row.replace(/<[^>]+>/g, '')
+        for (const value of values) assert.ok(text.includes(value), value)
+      }
     }
   }
 })
@@ -281,14 +355,20 @@ test('station details show signed changes, exact JST comparison times, source li
       for (const accept of ['text/html', 'text/markdown']) {
         const response = await get(prefix + '/stations/48141', { accept })
         assert.equal(response.status, 200)
-        const body = await response.text()
+        const responseText = await response.text()
+        const body = accept === 'text/html' ? responseText.split(/<main\b/)[1] : responseText
         const start = body.indexOf(prefix ? 'Snow depth change' : '積雪深の変化')
         const end = body.indexOf(prefix ? 'Observation and update times' : '観測と更新')
         assert.ok(start >= 0 && end > start)
         const tables = body.slice(start, end)
-        for (const text of [...values, ...labels]) assert.ok(tables.includes(text), text)
+        const cells = accept === 'text/html' ? tables.match(/<(?:td|th)\b[^>]*>[\s\S]*?<\/(?:td|th)>/g) ?? [] : tables.split('|')
+        for (const text of [...values, ...labels]) {
+          const parts = text.split(' · ')
+          if (parts.length === 1) assert.ok(tables.includes(text), text)
+          else assert.ok(cells.some(cell => parts.every(part => cell.includes(part))), text)
+        }
         for (const text of absent) assert.ok(!tables.includes(text), text)
-        assert.doesNotMatch(tables, /0 cmと仮定|assumed 0 cm| · [0-8] \(| · 正常値| · normal|資料なし|unreported|欠測 · 欠測|missing · missing/)
+        assert.doesNotMatch(tables, /0 cmと仮定|assumed 0 cm|[0-8] \(|(?<!準)正常値|(?<!quasi-)\bnormal\b|資料なし|unreported|欠測 · 欠測|missing · missing/)
         const details = body.slice(0, start)
         assert.ok(details.includes(prefix ? 'Official 1-hour snowfall' : '公式1時間降雪量'))
         for (const text of ['4 cm', 'AQC 1 ' + (prefix ? '(quasi-normal, caution)' : '(準正常値・注意)'),

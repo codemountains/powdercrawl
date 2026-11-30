@@ -245,6 +245,14 @@ try {
   const threeHours = await call("get_observation_history", { ...args, hours: 3 });
   assert.deepEqual(threeHours.observations.map(o => o.snowfall1h.quality), [0, 1, 0]);
   assert.equal(threeHours.observations.reduce((total, o) => total + o.snowfall1h.value, 0), 7);
+  const citedHistory = await runtime.dispatchFetch(threeHours.url, { headers: { accept: "text/markdown" } });
+  assert.equal(citedHistory.status, 200);
+  const historyMarkdown = await citedHistory.text();
+  assert.ok(historyMarkdown.split("\n|")[0].includes("](" + threeHours.url + ")"));
+  for (const { snowfall1h } of threeHours.observations) {
+    const row = historyMarkdown.split("\n").find(line => line.startsWith("|") && line.includes(snowfall1h.sourceUrl));
+    assert.ok(row?.includes(snowfall1h.value + " cm") && row.includes("AQC " + snowfall1h.quality));
+  }
   await formats(history.url, ["白馬", "31 cm", "47 cm", "6 cm", snowfall.sourceUrl]);
   correctHourlySnow = true;
   await scheduled(snowfallCron, recent + HOUR + 7 * 60_000);

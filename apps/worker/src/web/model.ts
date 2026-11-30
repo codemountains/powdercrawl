@@ -27,6 +27,7 @@ export interface Table {
 
 export interface Section {
   heading?: string
+  headingLevel?: 2 | 3 | 4
   paragraphs?: string[]
   links?: Link[]
   table?: Table
@@ -34,10 +35,31 @@ export interface Section {
   searchRegion?: string
 }
 
+export interface HomeContent {
+  titleLines: [string, string]
+  chat: {
+    note: string
+    scenes: Array<{
+      title: string
+      question: string
+      answer: string
+      ranking?: Array<{ station: string; cm: number }>
+      recommendation?: string
+    }>
+  }
+  faq: {
+    heading: string
+    groups: Array<{
+      title: string
+      items: Array<{ question: string; answer: string; link?: Link }>
+    }>
+  }
+}
+
 export interface Page {
   title: string
   description: string
   sections: Section[]
   dataset?: Record<string, unknown>
-  home?: boolean
+  home?: HomeContent
 }

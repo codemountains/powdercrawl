@@ -8,6 +8,9 @@ import { runReleaseProbe } from "../../scripts/release/probe.mjs";
 const HOUR = 3_600_000;
 const now = Date.now();
 const recent = Math.floor(now / HOUR) * HOUR;
+const threeDaysAgo = recent - 72 * HOUR;
+const sevenDaysAgo = recent - 168 * HOUR;
+const snowDepths = new Map([[sevenDaysAgo, 65], [threeDaysAgo, 19], [recent - 2 * HOUR, 31], [recent, 47]]);
 const origin = "http://localhost";
 const observed = new Map();
 let correct = false;
@@ -21,7 +24,7 @@ async function jma(request) {
   const fixture = new URL(`../fixtures/jma/202611300000-${kind}.csv`, import.meta.url);
   const file = await readFile(fixture, "latin1");
   const stamp = Date.UTC(+year, +month - 1, +day, +hour - 9);
-  const value = kind === "snc" ? (stamp === recent ? 47 : 31) : (correct ? 29 : 23);
+  const value = kind === "snc" ? snowDepths.get(stamp) : (correct ? 29 : 23);
   const rows = file.trimEnd().split(/\r?\n/);
   for (let index = 1; index < rows.length; index++) {
     const cells = rows[index].split(",");
@@ -29,6 +32,15 @@ async function jma(request) {
     if (cells[0] === "48141" && (kind === "snc" || kind === "sndall")) {
       cells[kind === "snc" ? 9 : 33] = String(value);
       observed.set(kind + stamp, value);
+      if (kind === "snc" && stamp === threeDaysAgo) {
+        cells[10] = correct ? "1" : "5";
+        if (correct) cells[9] = "";
+      }
+    }
+    // Wakkanai recorded 2 cm at each earlier hour, then its latest reading went missing.
+    if (cells[0] === "11016" && kind === "snc" && stamp === recent) {
+      cells[9] = "";
+      cells[10] = "1";
     }
     rows[index] = cells.join(",");
   }
@@ -40,10 +52,10 @@ const client = new Client({ name: "powdercrawl-acceptance", version: "1.0" });
 try {
   const count = await db.prepare("SELECT COUNT(*) AS n FROM stations WHERE active=1").first("n");
   assert.ok(count > 300);
-  for (const hour of [recent - 2 * HOUR, recent]) {
+  for (const hour of snowDepths.keys()) {
     await scheduled("55 * * * *", hour + 55 * 60_000);
   }
-  assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), 2 * count);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), snowDepths.size * count);
   const transport = new StreamableHTTPClientTransport(new URL("/mcp", origin), {
     fetch: (url, init) => runtime.dispatchFetch(url.toString(), init),
   });
@@ -58,7 +70,7 @@ try {
     assert.ok(!result.isError, JSON.stringify(result.content));
     return result.structuredContent;
   }
-  async function formats(url, expected) {
+  async function formats(url, expected, absent = []) {
     for (const accept of ["text/html", "text/markdown"]) {
       const response = await runtime.dispatchFetch(url, { headers: { accept } });
       assert.equal(response.status, 200, url);
@@ -75,6 +87,7 @@ try {
       }
       assert.ok(hit, "No cache hit for " + url + " " + accept);
       for (const needle of expected) assert.ok(body.includes(String(needle)), url + " expected " + needle);
+      for (const needle of absent) assert.ok(!body.includes(needle), url + " unexpectedly contains " + needle);
     }
   }
   const { stations } = await call("search_stations", { query: "白馬" });
@@ -103,13 +116,42 @@ try {
   assert.equal(latest.observation.snowDepth.quality, 8);
   assert.equal(latest.observation.snowfall24h.value, 23);
   assert.equal(Date.parse(latest.observation.observedAt), recent);
-  await formats(latest.url, ["白馬", "47 cm", "23 cm"]);
+  assert.deepEqual(latest.snowDepthChanges.map(({ hours, value, unit }) => [hours, value, unit]), [
+    [72, 28, "cm"], [168, -18, "cm"],
+  ]);
+  for (const change of latest.snowDepthChanges) {
+    const start = recent - change.hours * HOUR;
+    assert.equal(change.zeroAssumedAt, null);
+    assert.equal(change.observedSpan, null);
+    assert.equal(Date.parse(change.start.observedAt), start);
+    assert.equal(change.start.snowDepth.value, snowDepths.get(start));
+    assert.equal(change.start.snowDepth.quality, change.hours === 72 ? 5 : 8);
+    assert.equal(change.end.observedAt, latest.observation.observedAt);
+    assert.deepEqual(change.end.snowDepth, latest.observation.snowDepth);
+  }
+  const enLatest = await call("get_latest_observations", { ...args, lang: "en" });
+  assert.deepEqual(enLatest.snowDepthChanges, latest.snowDepthChanges);
+  const changeValues = ["+28 cm", "-18 cm", ...latest.snowDepthChanges.map(c => c.start.snowDepth.sourceUrl)];
+  await formats(latest.url, ["白馬", "47 cm", "23 cm", "3日前比", "7日前比", "準正常値・注意", ...changeValues], ["5 (準正常値・注意)"]);
+  await formats(enLatest.url, ["Hakuba", "3-day change", "7-day change", "quasi-normal, caution", ...changeValues], ["5 (quasi-normal, caution)"]);
 
   const sapporo = await call("get_latest_observations", { station_id: "14163" });
   assert.equal(sapporo.observation.snowDepth.state, "no_phenomenon");
   assert.equal(sapporo.observation.snowDepth.value, null);
   assert.equal(sapporo.observation.snowDepth.quality, 8);
-  await formats(sapporo.url, ["札幌", "現象なし"]);
+  assert.deepEqual(sapporo.snowDepthChanges.map(c => c.value), [null, null]);
+  await formats(sapporo.url, ["札幌", "現象なし", "算出不可"]);
+
+  const wakkanai = await call("get_latest_observations", { station_id: "11016" });
+  const endMissing = wakkanai.snowDepthChanges[0];
+  assert.equal(endMissing.end.snowDepth.state, "missing");
+  assert.equal(endMissing.end.snowDepth.value, null);
+  assert.equal(endMissing.zeroAssumedAt, "end");
+  assert.equal(endMissing.value, -2);
+  assert.equal(endMissing.observedSpan.value, 0);
+  assert.equal(Date.parse(endMissing.observedSpan.start.observedAt), threeDaysAgo);
+  assert.equal(Date.parse(endMissing.observedSpan.end.observedAt), recent - 2 * HOUR);
+  await formats(wakkanai.url, ["稚内", "-2 cm（参考値）", "欠測", "観測で確認できた変化"], ["欠測（0 cmと仮定）"]);
 
   const history = await call("get_observation_history", args);
   assert.equal(history.hours, 72);
@@ -142,7 +184,10 @@ try {
   await formats(en.url, ["Nagano", "Hakuba", "23 cm"]);
 
   const probe = await runReleaseProbe(origin, async (url, init) => {
-    const response = await runtime.dispatchFetch(url.href, init);
+    // The release probe is a separate client from the acceptance-test browser.
+    const probeHeaders = new Headers(init.headers);
+    probeHeaders.set("cf-connecting-ip", "192.0.2.2");
+    const response = await runtime.dispatchFetch(url.href, { ...init, headers: probeHeaders });
     const headers = new Headers(response.headers);
     headers.set("cf-ray", "ABCDEF0123456789-NRT");
     return new Response(response.body, { status: response.status, headers });
@@ -172,8 +217,29 @@ try {
   const revised = await call("get_rankings", { region: "nagano" });
   assert.equal(revised.rows[0].observation.snowfall24h.value, 29);
   await formats(ranking.url, ["白馬", "29 cm"]);
-  assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), 2 * count);
-  console.log("Passed: scheduled ingestion, 4 MCP tools, 72-hour history, Nagano ranking, JA/EN HTML and Markdown, same-hour correction, release probe.");
+  await formats(latest.url, ["29 cm", "+28 cm", "-18 cm"]);
+  // A correction at the older endpoint must invalidate the cached comparison.
+  await scheduled("55 * * * *", threeDaysAgo + 55 * 60_000);
+  const correctedLatest = await call("get_latest_observations", args);
+  const [threeDay, sevenDay] = correctedLatest.snowDepthChanges;
+  assert.equal(threeDay.value, 47);
+  assert.equal(threeDay.zeroAssumedAt, "start");
+  assert.equal(threeDay.start.snowDepth.state, "missing");
+  assert.equal(threeDay.start.snowDepth.value, null);
+  const twoHoursAgo = history.observations.at(-3);
+  assert.deepEqual(threeDay.observedSpan, {
+    value: 16,
+    start: { observedAt: twoHoursAgo.observedAt, snowDepth: twoHoursAgo.snowDepth },
+    end: threeDay.end,
+  });
+  assert.deepEqual(sevenDay, latest.snowDepthChanges[1]);
+  const correctedEn = await call("get_latest_observations", { ...args, lang: "en" });
+  assert.deepEqual(correctedEn.snowDepthChanges, correctedLatest.snowDepthChanges);
+  const observedChange = ["+16 cm", "-18 cm", twoHoursAgo.snowDepth.sourceUrl];
+  await formats(latest.url, ["+47 cm（参考値）", "欠測", "観測で確認できた変化", ...observedChange], ["欠測（0 cmと仮定）", "1 (資料なし)"]);
+  await formats(enLatest.url, ["+47 cm (estimate)", "missing", "Change between available observations", ...observedChange], ["missing (assumed 0 cm)", "1 (unreported)"]);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), snowDepths.size * count);
+  console.log("Passed: scheduled ingestion, 4 MCP tools, 72-hour history, 3-/7-day snow depth changes, Nagano ranking, JA/EN HTML and Markdown, corrections, release probe.");
 } finally {
   await client.close();
   await runtime.dispose();

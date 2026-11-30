@@ -137,6 +137,23 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const metricRow = (label: string, m: Metric) => [
       label, value(m), quality(m), status(m), m.sourceUrl ? link(t('気象庁CSV', 'JMA CSV'), m.sourceUrl) : '—',
     ]
+    const endpoint = ({ observedAt, snowDepth }: Pick<Observation, 'observedAt' | 'snowDepth'>): Cell => {
+      const reading = snowDepth.state === 'observed' || snowDepth.state === 'no_phenomenon' ? value(snowDepth) : status(snowDepth)
+      const parts = [timestamp(observedAt), reading]
+      const code = snowDepth.quality
+      const note = code !== null && code >= 2 && code <= 5 ? qualityLabels[code] : undefined
+      if (note) parts.push(tr(note))
+      const label = parts.join(' · ')
+      return snowDepth.sourceUrl ? link(label, snowDepth.sourceUrl) : label
+    }
+    const signedChange = (value: number) => (value > 0 ? '+' : '') + value + ' cm'
+    const observedRows = result.snowDepthChanges.flatMap(({ hours, observedSpan }) => {
+      if (!observedSpan) return []
+      return [[
+        t(hours / 24 + '日間のうち', 'Within ' + hours / 24 + ' days'),
+        signedChange(observedSpan.value), endpoint(observedSpan.start), endpoint(observedSpan.end),
+      ]]
+    })
     return {
       title: name(s) + t('の最新積雪データ', ' snow observations'),
       description: t('気象庁観測所', 'JMA station ') + id + ' · ' + s.address,
@@ -146,6 +163,20 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
           headers: [t('指標', 'Metric'), t('値', 'Value'), t('品質', 'Quality'), t('鮮度', 'Freshness'), t('出典', 'Source')],
           rows: [metricRow(depth, obs.snowDepth), metricRow(snowfall, obs.snowfall24h)],
         }, links: [link(t('毎時履歴を読む', 'View hourly history'), href(stationPath + '/hourly')), link(t('地域の24時間降雪量ランキング', 'Regional 24-hour snowfall ranking'), href(regionRanking(s.prefectureId)))] },
+        { heading: t('積雪深の変化', 'Snow depth change'),
+          paragraphs: [t('Powdercrawlが終了時の積雪深から開始時の積雪深を引いて計算します。', 'Powdercrawl calculates the change by subtracting the starting snow depth from the ending snow depth.')],
+          table: {
+            headers: [t('比較期間', 'Period'), t('変化量', 'Change'), t('開始時の積雪深', 'Starting snow depth'), t('終了時の積雪深', 'Ending snow depth')],
+            rows: result.snowDepthChanges.map(change => [
+              t(change.hours / 24 + '日前比', change.hours / 24 + '-day change'),
+              change.value === null ? t('算出不可', 'Unavailable') : signedChange(change.value) + (change.zeroAssumedAt ? t('（参考値）', ' (estimate)') : ''),
+              endpoint(change.start), endpoint(change.end),
+            ]),
+          } },
+        ...(observedRows.length ? [{ heading: t('観測で確認できた変化', 'Change between available observations'),
+          paragraphs: [t('対象期間内の最初と最後の有効な観測値を使って、その2時点間の積雪深の変化を示します。', 'The change covers the first and last valid snow depth readings available within each period.')],
+          table: { headers: [t('対象期間', 'Period'), t('実測値の差', 'Observed change'), t('最初の実測', 'First reading'), t('最後の実測', 'Last reading')], rows: observedRows },
+        }] : []),
         { heading: t('観測と更新', 'Observation and update times'), table: { headers: [refTime, readTime, published], rows: [updated(obs)] } }, location(s),
       ],
     }

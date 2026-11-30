@@ -34,7 +34,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
         title: t('Powdercrawlの使い方', 'Using Powdercrawl'),
         description: t('行き先の近くにある観測所を探し、積雪の推移や周辺の降雪量を調べられます。', 'Find a station near your destination and check how snow depth and snowfall have changed.'),
         sections: [
-          { heading: t('観測所から調べる', 'Start with a station'), paragraphs: [t('観測所名、番号、地方または都道府県で検索してください。地点ページに最新の積雪深と過去24時間の降雪量を掲載しています。毎時履歴は72時間が初期表示で、最大14日まで指定できます。', 'Search by station name, number, region or prefecture. Each station page shows the latest snow depth and snowfall over the preceding 24 hours. Hourly history defaults to 72 hours and extends to 14 days.')], links: [stations, regions] },
+          { heading: t('観測所から調べる', 'Start with a station'), paragraphs: [t('観測所名、番号、地方または都道府県で検索してください。地点ページでは最新の積雪深とその3日前・7日前からの変化、過去24時間の降雪量を確認できます。毎時履歴は72時間が初期表示で、最大14日まで指定できます。', 'Search by station name, number, region or prefecture. Each station page shows the latest snow depth, how it has changed over 3 and 7 days, and snowfall over the preceding 24 hours. Hourly history defaults to 72 hours and extends to 14 days.')], links: [stations, regions] },
           { heading: t('降雪量を比べる', 'Compare snowfall'), paragraphs: [t('全国または地域のランキングから、同じ基準時刻の降雪量を比較できます。', 'Use national and regional rankings to compare snowfall at the same reference time.')], links: [rankings, methodology] },
           { heading: t('AIで読む', 'Read with AI'), paragraphs: [t('データページのURLに .md を付けるか、Accept: text/markdown を指定するとMarkdownで取得できます。引用には観測所名、観測時刻、単位、出典とページのURLを添えてください。', 'Append .md to a data page URL or send Accept: text/markdown. Cite the station, observation time, unit, source and page URL.')], links: [mcp] },
         ],
@@ -49,7 +49,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
             headers: ['Tool', t('用途', 'Use')],
             rows: [
               ['search_stations', t('名前・番号・地域から観測所を探す', 'Find stations by name, number or region')],
-              ['get_latest_observations', t('地点の積雪深と公式24時間降雪量を確認する', 'Retrieve station snow depth and official 24-hour snowfall')],
+              ['get_latest_observations', t('地点の積雪深、3日前・7日前からの積雪深の変化、公式24時間降雪量を確認する', 'Retrieve station snow depth, 3-day and 7-day snow depth changes, and official 24-hour snowfall')],
               ['get_observation_history', t('毎時値を取得する（既定72時間、最大336時間）', 'Retrieve hourly records (default 72 hours, maximum 336)')],
               ['get_rankings', t('全国または地域で降雪量を比較する（既定20件、最大100件）', 'Rank snowfall nationally or regionally (default 20 results, maximum 100)')],
             ],
@@ -66,10 +66,15 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
           { heading: t('積雪深の「現象なし」', 'Snow depth marked “No snow phenomenon”'), paragraphs: [
             t('気象台などで積雪が観測されなかった場合、気象庁は積雪深を「--」と記録します。一部の地点では、積雪が1 cm未満の場合にもこの記号を使います。Powdercrawlでは「現象なし」と表示し、数値として報告された0 cmや欠測と区別します。', 'At meteorological observatories, JMA may record “--” when no snow cover is observed. Some stations also use this symbol for snow cover under 1 cm. Powdercrawl displays this as “No snow phenomenon” and preserves numeric zero and missing readings separately.'),
           ], links: [link(t('気象庁「雪の状況」凡例', 'JMA snow observation legend'), jma + 'snc_rct/legend.html')] },
+          { heading: t('3日前・7日前からの積雪深の変化', '3-day and 7-day snow depth changes'), paragraphs: [
+            t('Powdercrawlは最新の基準時刻と、その72時間前・168時間前の積雪深を観測所ごとに比較します。終了時の値から開始時の値を引いてcmで示します。品質8・5の観測値を使用し、品質5には注意を添えます。', 'Powdercrawl compares snow depth at the latest reference time with snow depth exactly 72 or 168 hours earlier at the same station. The change is the ending depth minus the starting depth in centimetres. Readings with JMA quality code 8 or 5 qualify. Quality 5 carries a caution.'),
+            t('保持期間内で開始時と終了時の一方が欠測で、もう一方に有効な観測値がある場合は、欠測側を0 cmと仮定した参考値を示します。「現象なし」、季節休止、観測対象外、品質不足の数値はこの仮定の対象外です。両時点とも欠測なら期間全体の変化量は算出不可です。', 'For periods within the retention window, if one endpoint is missing and the other has a valid reading, an estimate assumes 0 cm at the missing endpoint. The assumption excludes “No snow phenomenon”, seasonal suspensions, inapplicable measurements and numeric readings with insufficient quality. If both endpoints are missing, the change for the full period is unavailable.'),
+            t('開始時または終了時が欠測でも、保持期間内の比較で有効な観測値が2時点以上あれば、最初と最後の実測値の差を「観測で確認できた変化」として示します。', 'When either endpoint is missing, two or more valid readings within the retained comparison period can still show the change between the first and last available observations.'),
+          ] },
           { heading: t('気象庁の品質コード', 'JMA quality codes'), table: { headers: [t('コード', 'Code'), t('意味', 'Meaning')], rows: [
             ['8', t('正常値', 'Normal')], ['5', t('準正常値。注記付きで順位に採用', 'Quasi-normal. Eligible with a caution')], ['4', t('資料不足値', 'Insufficient data')], ['3', t('疑問値', 'Questionable')], ['2', t('利用不適値', 'Unsuitable')], ['1', t('資料なし・未報告', 'Absent or unreported')], ['0', t('統計しない', 'Not calculated')],
           ] } },
-          { heading: t('鮮度・欠測・順位', 'Freshness, gaps and ranking'), paragraphs: [t('観測から90分以内を通常、90分超120分以内を遅延、120分超を期限切れとします。欠測・観測対象外・季節休止はそれぞれ区別します。0 cmは有効な観測値です。', 'A reading is fresh through 90 minutes, delayed above 90 through 120 minutes and stale above 120 minutes. Missing observations, inapplicable measurements and seasonal suspensions are identified separately. An observed zero is a valid value.'), t('最新の同一基準時刻で有効な品質8・5の降雪量を比較し、同値は同順位とします。欠測、期限切れ、その他の品質は順位から除きます。', 'Rankings compare valid quality 8 and 5 snowfall totals at the latest common reference time. Equal totals share a rank. Missing, stale and other-quality values are excluded.'), t('毎時データは直近14日を保持し、欠けた値は推定しません。', 'Hourly records cover the most recent 14 days. Gaps remain visible.')], links: [link(t('気象庁のCSV仕様', 'JMA CSV documentation'), jma + 'docs/csv_dl_readme.html')] },
+          { heading: t('鮮度・欠測・順位', 'Freshness, gaps and ranking'), paragraphs: [t('観測から90分以内を通常、90分超120分以内を遅延、120分超を期限切れとします。欠測・観測対象外・季節休止はそれぞれ区別します。0 cmは有効な観測値です。', 'A reading is fresh through 90 minutes, delayed above 90 through 120 minutes and stale above 120 minutes. Missing observations, inapplicable measurements and seasonal suspensions are identified separately. An observed zero is a valid value.'), t('最新の同一基準時刻で有効な品質8・5の降雪量を比較し、同値は同順位とします。欠測、期限切れ、その他の品質は順位から除きます。', 'Rankings compare valid quality 8 and 5 snowfall totals at the latest common reference time. Equal totals share a rank. Missing, stale and other-quality values are excluded.'), t('毎時履歴は直近14日を保持し、欠測した時刻もそのまま表示します。', 'Hourly records cover the most recent 14 days. Gaps remain visible.')], links: [link(t('気象庁のCSV仕様', 'JMA CSV documentation'), jma + 'docs/csv_dl_readme.html')] },
         ],
       }
     case '/terms':

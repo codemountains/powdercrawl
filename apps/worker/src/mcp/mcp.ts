@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
-import { SnowData } from "@powdercrawl/snow-data/query";
+import { SnowData, snowDepthChangeHours } from "@powdercrawl/snow-data/query";
 import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from "@powdercrawl/snow-data/query/filters";
 import { historyLimitHours } from "@powdercrawl/snow-data/query/hourly-time";
 import type { Env } from "../env";
@@ -28,6 +28,15 @@ const time = z.string().nullable().describe("ISO 8601 timestamp with timezone, w
 const observation = z.object({
   observedAt: time, fetchedAt: time, publishedAt: time, snowDepth: metric, snowfall24h: metric,
 });
+const depthEndpoint = z.object({ observedAt: time, snowDepth: metric });
+const depthChange = z.object({
+  hours: z.literal(snowDepthChangeHours), value: z.number().nullable(), unit: z.literal("cm"),
+  start: depthEndpoint, end: depthEndpoint,
+  zeroAssumedAt: z.enum(["start", "end"]).nullable()
+    .describe("Endpoint treated as 0 cm for this estimate. Its original reading remains missing."),
+  observedSpan: z.object({ value: z.number(), start: depthEndpoint, end: depthEndpoint }).nullable()
+    .describe("Net change in cm between the first and last valid readings available within a period with a missing endpoint. Cite their actual times."),
+});
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 function result<T extends object>(data: T | null) {
@@ -49,9 +58,9 @@ function serverFor(db: D1Database, origin: string) {
   }, async ({ lang, ...filters }) => result(await data(lang).search(filters)));
 
   server.registerTool("get_latest_observations", {
-    description: "Look up the latest station snow depth and official 24-hour snowfall. Cite the Web page and report observation time, quality and freshness alongside each value.",
+    description: "Read the latest station snow depth, official 24-hour snowfall and 3-day and 7-day snow depth changes. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page, observation time, quality and freshness. Flag quality 5.",
     annotations: readOnly, inputSchema: z.object({ station_id: stationId, lang: language }),
-    outputSchema: z.object({ station, observation, ...citation }),
+    outputSchema: z.object({ station, observation, snowDepthChanges: z.array(depthChange), ...citation }),
   }, async ({ station_id, lang }) => result(await data(lang).latest(station_id)));
 
   server.registerTool("get_observation_history", {

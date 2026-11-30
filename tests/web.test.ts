@@ -53,6 +53,7 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
   assert.equal(await head.text(), '')
   assert.equal((await get('/en/unknown')).status, 404)
   assert.equal((await get('/stations/48141/hourly?hours=337')).status, 400)
+  assert.equal((await get('/stations/48141/daily?days=31')).status, 400)
   assert.equal((await get('/rankings/snowfall/24h?limit=0')).status, 400)
   const canonical = await get('/en/rankings/snowfall/24h.md?region=nagano&limit=100')
   assert.equal(canonical.status, 308)
@@ -80,6 +81,8 @@ test('edge cache admits only supported data paths and query variants', () => {
     return cacheable(url.pathname, url)
   }
   assert.ok(canCache('/stations/48141/hourly?hours=336'))
+  assert.ok(canCache('/stations/48141/daily?days=30'))
+  assert.ok(!canCache('/stations/48141/daily?days=31'))
   assert.ok(canCache('/regions/nagano/rankings/snowfall/24h?limit=100'))
   assert.ok(!canCache('/stations?q=Hakuba'))
   assert.ok(!canCache('/stations/48141/hourly?hours=1234'))
@@ -90,7 +93,7 @@ test('sitemap includes fixed localized station, history and regional ranking URL
   const data = { stationIds: async () => ['48141'], regions: async () => [{ id: 'nagano' }] } as unknown as SnowData
   const xml = await (await discovery('/sitemap.xml', origin, data))!.text()
   for (const prefix of ['', '/en']) {
-    for (const path of ['/stations/48141', '/stations/48141/hourly', '/regions/nagano', '/regions/nagano/rankings/snowfall/24h']) {
+    for (const path of ['/stations/48141', '/stations/48141/hourly', '/stations/48141/daily', '/regions/nagano', '/regions/nagano/rankings/snowfall/24h']) {
       assert.ok(xml.includes('<loc>' + origin + prefix + path + '</loc>'))
     }
   }
@@ -138,6 +141,7 @@ test('station details show signed changes, exact JST comparison times, source li
   const threeDayStart = endpoint(26, 16, 5)
   const latest: NonNullable<Awaited<ReturnType<SnowData['latest']>>> = {
     station, observation: { ...end, snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null }, source: origin, url: station.url,
+    seasonSnowfall: null,
     snowDepthChanges: [
       { hours: 72, unit: 'cm', value: 12, start: threeDayStart, end, zeroAssumedAt: null, observedSpan: null },
       { hours: 168, unit: 'cm', value: -9, start: endpoint(22, 37, 8), end, zeroAssumedAt: null, observedSpan: null },

@@ -21,6 +21,10 @@
 
 `zeroAssumedAt` が `start` または `end` のとき、期間全体の差は該当する端点の欠測を0 cmと仮定した参考値で、端点の観測値は `null` のまま返す。仮定を使わない場合は `zeroAssumedAt` が `null` になる。`observedSpan` がある場合、その `value` は `observedSpan.start` から `observedSpan.end` までの実測に基づく差（cm）であり、この2時点の日時を添えて利用する。
 
+`get_latest_observations` の `seasonSnowfall` は気象庁のシーズン累積降雪量、起算日、集計終了日、品質、鮮度、出典を返す。収集前は `null`。
+
+`get_observation_history` は既定で毎時履歴を返す。`interval: "daily"` と `days`（既定7、1〜30）を指定すると、JSTの対象日ごとの `snowDepthMax` と `snowfall24hMax` を古い順に返す。記録のない日も保持し、数値を `null` とする。`availableFrom`・`availableTo` は指定期間内に保存された最初・最後のJST日付。指標の意味は[日別履歴とシーズン累積降雪量](data-methodology.md#日別履歴とシーズン累積降雪量)を参照。
+
 ### 共通仕様
 
 - Transport: Streamable HTTP

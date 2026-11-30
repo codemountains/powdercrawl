@@ -37,7 +37,7 @@ async function sourceValues(time, kind, column) {
 
 try {
   const skipped = new Set([slots[0], slots[18], slots[21]]);
-  for (const time of slots.filter(t => !skipped.has(t))) await scheduled("55 * * * *", time + 55 * 60_000);
+  for (const time of slots.filter(t => !skipped.has(t))) await scheduled("0,5,10,55 * * * *", time + 55 * 60_000);
   for (const [index, target] of [...skipped].entries()) {
     await scheduled("20,30,40,50 * * * *", end + (20 + 10 * index) * 60_000);
     assert.ok(await db.prepare("SELECT 1 FROM ingest_hours WHERE observed_at=?").bind(target).first());
@@ -64,7 +64,7 @@ try {
     ]);
     assert.ok(Buffer.from(saved).equals(upstream), "Raw bytes differ: " + key);
   }
-  await scheduled("55 * * * *", latest);
+  await scheduled("0,5,10,55 * * * *", latest);
   assert.equal((await raw.list()).objects.length, 192);
 
   // Reuse the complete measured day, including ancillary readings, to fill the

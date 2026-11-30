@@ -2,14 +2,15 @@ import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 
-const queries = ["search", "latest", "history", "rankings"];
+const queries = ["search", "latest", "history", "dailyHistory", "rankings"];
 const protocols = ["initialize", "notifications/initialized", "tools/list", "stream"];
 const cronOperations = new Map([
   ["55 * * * *", "hourly"], ["0,5,10 * * * *", "retry"],
+  ["0,5,10,55 * * * *", "hourly_or_retry"], ["15,25,35,45 0-3,20-23 * * *", "season_or_daily"],
   ["20,30,40,50 * * * *", "backfill_or_correction"],
   ["17 18 * * *", "expire"], ["32 18 * * SUN", "station_master"],
 ]);
-const ingestOperations = ["hourly", "retry", "backfill", "correction", "expire"];
+const ingestOperations = ["hourly", "retry", "backfill", "correction", "expire", "daily", "season"];
 const scheduledOperations = [...ingestOperations, "station_master"];
 const counters = ["rowsRead", "rowsWritten", "r2Gets", "r2Puts", "bytesStored"];
 const usageLogNames = new Set([...scheduledOperations, "web.cache_revision",

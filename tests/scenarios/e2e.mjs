@@ -151,6 +151,7 @@ try {
   for (const station of slice.stations) assert.ok(sliceMd.includes(station.url));
   for (const [query, canonicalText, expected] of [
     ["　".repeat(100) + "Ｈａｋｕｂａ ", "Hakuba", "48141"],
+    ["妙高", "妙高", "54816"],
     ["㍿".repeat(25), "株式会社".repeat(25), "この条件に該当する観測所はありません。"],
   ]) {
     const search = await call("search_stations", { query });

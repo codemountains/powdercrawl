@@ -20,7 +20,86 @@ async function serveHome(page: Page) {
       assert.equal(response.status, 200)
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: await response.text() })
     }
+    if (route.request().isNavigationRequest() && /^\/(en\/)?stations(?:\/\d{5})?$/.test(url.pathname)) {
+      return route.fulfill({ contentType: 'text/html', body: '<title>Stations</title>' })
+    }
     return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) })
+  })
+}
+
+test('the Japanese search finds a station by municipality and opens the selected option', async t => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 667 } })
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.goto(origin)
+  const query = page.locator('#station-query')
+  await query.fill('妙高')
+  const station = page.getByRole('option', { name: /関山/ })
+  await station.waitFor()
+  assert.match(await station.innerText(), /新潟県妙高市/)
+  assert.match(await station.innerText(), /350\s*m/i)
+  await query.press('ArrowDown')
+  assert.equal(await station.getAttribute('aria-selected'), 'true')
+  assert.equal(await query.getAttribute('aria-activedescendant'), await station.getAttribute('id'))
+  await query.press('Enter')
+  await page.waitForURL(origin + '/stations/54816')
+})
+
+test('the English search accepts readings, station numbers and romanized prefixes', async t => {
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 667 } })
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.goto(origin + '/en')
+  const query = page.locator('#station-query')
+  const hakuba = page.getByRole('option', { name: /Hakuba/ })
+  for (const term of ['はくば', '４８１４１', 'haku']) {
+    await query.fill(term)
+    await hakuba.waitFor()
+    assert.match(await hakuba.innerText(), /白馬村, Nagano/)
+    assert.match(await hakuba.innerText(), /703\s*m/i)
+    if (term !== 'haku') {
+      await query.press('Escape')
+      await hakuba.waitFor({ state: 'hidden' })
+    }
+  }
+  await hakuba.tap()
+  await page.waitForURL(origin + '/en/stations/48141')
+})
+
+test('IME composition dismisses an active suggestion and shows matches after committing', async t => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.goto(origin)
+  const query = page.locator('#station-query')
+  await query.fill('白馬')
+  const hakuba = page.getByRole('option', { name: /白馬/ })
+  await hakuba.waitFor()
+  await query.press('ArrowDown')
+  await query.dispatchEvent('compositionstart')
+  await query.fill('妙高')
+  await hakuba.waitFor({ state: 'hidden' })
+  await query.dispatchEvent('keydown', { key: 'Enter', isComposing: true, keyCode: 229 })
+  await query.dispatchEvent('compositionend', { data: '妙高' })
+  await page.getByRole('option', { name: /関山/ }).waitFor()
+})
+
+for (const mode of ['suggestions visible', 'index unavailable', 'JavaScript disabled'] as const) {
+  test(`Enter opens the full station directory with ${mode}`, async t => {
+    const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' })
+    t.after(() => page.close())
+    await serveHome(page)
+    if (mode === 'index unavailable') await page.route('**/pagefind/**', route => route.abort())
+    await page.goto(origin + '/en')
+    const query = page.locator('#station-query')
+    const failed = mode === 'index unavailable' ? page.waitForEvent('requestfailed', {
+      predicate: request => request.url().includes('/pagefind/'),
+    }) : undefined
+    await query.fill('Hakuba')
+    if (mode === 'suggestions visible') await page.getByRole('option', { name: /Hakuba/ }).waitFor()
+    await failed
+    await query.press('Enter')
+    await page.waitForURL(origin + '/en/stations?q=Hakuba')
   })
 }
 

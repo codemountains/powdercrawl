@@ -67,7 +67,7 @@ function serverFor(db: D1Database, origin: string) {
   const data = (lang?: "ja" | "en") => new SnowData(db, origin, lang);
 
   server.registerTool("search_stations", {
-    description: "Find Japanese snow observation stations by number, name or area for powder skiing and snowboarding. Use the station number for subsequent observations.",
+    description: "Find Japanese snow observation stations by number, name, region or Japanese address for powder skiing and snowboarding. Use the station number for subsequent observations.",
     annotations: readOnly,
     inputSchema: z.object({ query: stationQuery.optional(), region, limit, offset: z.int().min(0).default(0), lang: language }),
     outputSchema: z.object({ stations: z.array(station), total: z.number(), ...citation }),

@@ -23,6 +23,10 @@
 
 `get_latest_observations` の `seasonSnowfall` は気象庁のシーズン累積降雪量、起算日、集計終了日、品質、鮮度、出典を返す。収集前は `null`。
 
+観測所の最新値の `observation.snowfall1h` と毎時履歴の `observations[].snowfall1h` は[公式1時間降雪量](data-methodology.md#公式1時間降雪量)を返す。値 `value` の単位はcm。終了時刻 `observedAt`、取得時刻 `fetchedAt`、公開時刻 `publishedAt`、出典 `sourceUrl`、品質 `quality`、状態 `state`、鮮度 `freshness` はこの指標のものを使う。最新値では積雪深の基準時刻と異なる場合がある。`qualitySystem` は `amedas_aqc`。未取得や欠測時の値は `null`。
+
+「白馬で直近3時間に何cm降ったか」には、`search_stations` で白馬を選び、`get_observation_history` に `station_id: "48141", hours: 3` を指定する。[合計できる条件](data-methodology.md#公式1時間降雪量)を満たす3件の `snowfall1h.value` を足し、対象の時間帯を添える。
+
 `get_observation_history` は既定で毎時履歴を返す。`interval: "daily"` と `days`（既定7、1〜30）を指定すると、JSTの対象日ごとの `snowDepthMax` と `snowfall24hMax` を古い順に返す。記録のない日も保持し、数値を `null` とする。`availableFrom`・`availableTo` は指定期間内に保存された最初・最後のJST日付。指標の意味は[日別履歴とシーズン累積降雪量](data-methodology.md#日別履歴とシーズン累積降雪量)を参照。
 
 ### 共通仕様

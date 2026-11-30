@@ -11,7 +11,8 @@ if (!directory) throw new Error("Pass the directory containing YYYYMMDDHH00-kind
 const hour = 3_600_000;
 const day = 24 * hour;
 const stamp = time => new Date(time + 9 * hour).toISOString().slice(0, 16).replace(/[-T:]/g, "");
-const slots = (await readdir(directory)).flatMap(name => {
+const files = new Set(await readdir(directory));
+const slots = [...files].flatMap(name => {
   const match = name.match(/^(\d{4})(\d\d)(\d\d)(\d\d)00-snc\.csv$/);
   return match ? [Date.UTC(+match[1], +match[2] - 1, +match[3], +match[4] - 9)] : [];
 }).sort((a, b) => a - b).slice(-24);
@@ -19,12 +20,31 @@ assert.equal(slots.length, 24);
 assert.equal(slots.at(-1) - slots[0], 23 * hour);
 const end = slots.at(-1);
 const latest = end + 55 * 60_000;
+const amedasHours = slots.filter(time => files.has(stamp(time) + "-amedas.json")).length;
+assert.ok(amedasHours === 0 || amedasHours === 24, "Supply AMeDAS maps for all 24 replay hours");
+const combinedCron = "7,20,27,30,40,47,50,54 * * * *";
 const { runtime, db, scheduled } = await localWorker(async request => {
   const path = new URL(request.url).pathname;
+  const map = path.match(/^\/bosai\/amedas\/data\/map\/(\d{12})00\.json$/);
+  if (map) return new Response(await readFile(join(directory, map[1] + "-amedas.json")));
   const [, kind, timestamp] = path.match(/\/(\w+)00_(\d+)\.csv$/) ?? [];
   assert.ok(kind, path);
   return new Response(await readFile(join(directory, timestamp + "-" + kind + ".csv")));
 });
+
+async function verifySnowfall(time, stationCount) {
+  const upstream = JSON.parse(await readFile(join(directory, stamp(time) + "-amedas.json"), "utf8"));
+  const { results } = await db.prepare("SELECT station_id,value,quality,state FROM hourly_snowfall WHERE observed_at=?").bind(time).all();
+  assert.equal(results.length, stationCount);
+  for (const row of results) {
+    const tuple = upstream[row.station_id]?.snow1h;
+    const quality = tuple?.[1] ?? null;
+    const value = [0, 1, 4].includes(quality) ? tuple[0] : null;
+    const inapplicable = tuple && (quality === null || quality === 7);
+    const state = value !== null ? "observed" : inapplicable ? "not_observed" : "missing";
+    assert.deepEqual([row.value, row.quality, row.state], [value, quality, state], stamp(time) + " " + row.station_id);
+  }
+}
 
 async function sourceValues(time, kind, column) {
   const file = await readFile(join(directory, stamp(time) + "-" + kind + ".csv"));
@@ -37,10 +57,18 @@ async function sourceValues(time, kind, column) {
 
 try {
   const skipped = new Set([slots[0], slots[18], slots[21]]);
-  for (const time of slots.filter(t => !skipped.has(t))) await scheduled("0,5,10,55 * * * *", time + 55 * 60_000);
+  for (const time of slots.filter(t => !skipped.has(t))) {
+    if (amedasHours) await scheduled(combinedCron, time + 54 * 60_000);
+    await scheduled("0,5,10,55 * * * *", time + 55 * 60_000);
+  }
+  const recoveryMinutes = [27, 47, 87];
   for (const [index, target] of [...skipped].entries()) {
-    await scheduled("20,30,40,50 * * * *", end + (20 + 10 * index) * 60_000);
+    await scheduled(combinedCron, end + (20 + 10 * index) * 60_000);
     assert.ok(await db.prepare("SELECT 1 FROM ingest_hours WHERE observed_at=?").bind(target).first());
+    if (amedasHours) {
+      await scheduled(combinedCron, end + recoveryMinutes[index] * 60_000);
+      assert.ok(await db.prepare("SELECT digest FROM hourly_snowfall_ingests WHERE observed_at=?").bind(target).first("digest"));
+    }
   }
   const n = await db.prepare("SELECT count(*) AS n FROM stations WHERE active=1").first("n");
   for (const time of slots) {
@@ -52,6 +80,7 @@ try {
       assert.deepEqual([row.snow_depth, row.snow_depth_quality], depth.get(row.station_id) ?? [null, null]);
       assert.deepEqual([row.snowfall_24h, row.snowfall_24h_quality], snow.get(row.station_id) ?? [null, null]);
     }
+    if (amedasHours) await verifySnowfall(time, n);
   }
   const raw = await runtime.getR2Bucket("RAW");
   const objects = (await raw.list()).objects;
@@ -77,12 +106,29 @@ try {
         .bind(i * day, slots[0], end),
       db.prepare("INSERT INTO ingest_hours SELECT observed_at-?1,manifest,published_at FROM ingest_hours WHERE observed_at BETWEEN ?2 AND ?3")
         .bind(i * day, slots[0], end),
+      ...(amedasHours ? [
+        db.prepare(`INSERT INTO hourly_snowfall(station_id,observed_at,value,quality,state,fetched_at,published_at)
+          SELECT station_id,observed_at-?1,value,quality,state,fetched_at-?1,published_at-?1
+          FROM hourly_snowfall WHERE observed_at BETWEEN ?2 AND ?3`).bind(i * day, slots[0], end),
+        db.prepare(`INSERT INTO hourly_snowfall_ingests(observed_at,source_url,digest,last_attempt_at)
+          SELECT observed_at-?1,source_url,digest,last_attempt_at-?1 FROM hourly_snowfall_ingests
+          WHERE observed_at BETWEEN ?2 AND ?3`).bind(i * day, slots[0], end),
+      ] : []),
     ]);
   }
   await scheduled("17 18 * * *", latest);
   const size = await db.prepare("SELECT count(*) AS n, min(observed_at) AS oldest FROM observations").all();
   assert.equal(size.results[0].n, n * 336);
   assert.equal(size.results[0].oldest, end - 335 * hour);
+  let snowfallRows = 0;
+  if (amedasHours) {
+    const retained = await db.prepare("SELECT count(*) AS n, min(observed_at) AS oldest FROM hourly_snowfall").first();
+    assert.equal(retained.n, n * 336);
+    assert.equal(retained.oldest, end - 335 * hour);
+    const retainedHours = await db.prepare("SELECT count(*) AS n,min(observed_at) AS oldest FROM hourly_snowfall_ingests").first();
+    assert.deepEqual(retainedHours, { n: 336, oldest: end - 335 * hour });
+    snowfallRows = retained.n;
+  }
 
   const query = new SnowData(db, "http://localhost", "ja", latest);
   const reads = {};
@@ -99,9 +145,11 @@ try {
   const history = await profile("history", () => query.history("48141", 336));
   assert.equal(history.observations.length, 336);
   assert.ok(history.observations.every(item => item.publishedAt));
+  if (amedasHours) assert.ok(history.observations.every(item => item.snowfall1h.publishedAt && item.snowfall1h.observedAt === item.observedAt));
   const projectedQueryReadsPerDay = 2000 * reads.ranking + 1000 * (reads.search + reads.latest + reads.history);
   console.log(JSON.stringify({
     verifiedHours: 24, restored: [...skipped].map(stamp), stations: n, rawFiles: objects.length,
+    verifiedHourlySnowfallHours: amedasHours, hourlySnowfallRowsAfterDay15: snowfallRows,
     rawBytes: objects.reduce((sum, entry) => sum + entry.size, 0), rowsAfterDay15: size.results[0].n,
     d1BytesAfterExpiry: size.meta.size_after, logicalReadsPerUncachedQuery: reads,
     projectedQueryReadsPerDay,

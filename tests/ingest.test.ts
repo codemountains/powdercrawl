@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { unstable_splitSqlQuery as splitSql } from "wrangler";
 import { canBeSuspended, HOUR, kinds, sourceUrl } from "@powdercrawl/snow-data/jma/source";
 import { observationRows, parseCsv } from "@powdercrawl/snow-data/jma/csv";
 import { ingestHour } from "../apps/worker/src/ingest/store";
@@ -69,9 +70,10 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   const raw = await mf.getR2Bucket("RAW");
   const env = { DB: db, RAW: raw };
   await db.prepare("CREATE TABLE stations (id TEXT PRIMARY KEY, active INTEGER DEFAULT 1)").run();
-  for (const file of ["0001_initial.sql", "0005_daily.sql"]) {
+  await db.prepare("CREATE TABLE station_master(id INTEGER PRIMARY KEY)").run();
+  for (const file of ["0001_initial.sql", "0004_web_revision.sql", "0005_daily.sql", "0007_hourly_snowfall.sql"]) {
     const migration = await readFile(new URL("migrations/" + file, root), "utf8");
-    for (const sql of migration.replace(/^--.*$/gm, "").split(";").filter(s => s.trim())) await db.prepare(sql).run();
+    await db.batch(splitSql(migration).map(sql => db.prepare(sql)));
   }
   await db.batch([...stations].map(id => db.prepare("INSERT INTO stations(id) VALUES (?)").bind(id)));
 
@@ -199,8 +201,54 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   assert.deepEqual(requested, []);
   assert.equal(await db.prepare("SELECT attempts FROM ingest_failures WHERE observed_at=?").bind(now).first("attempts"), 4);
 
+  await t.test("hourly snowfall publishes, retries and corrects independently of CSVs", async t => {
+    const cron = "7,20,27,30,40,47,50,54 * * * *";
+    const published = () => db.prepare("SELECT version FROM web_revision").first("version");
+    const select = db.prepare("SELECT value,quality,state FROM hourly_snowfall WHERE station_id=? AND observed_at=?");
+    let enabled = false;
+    let amount = 0;
+    const fallback = fetch;
+    t.mock.method(globalThis, "fetch", async (input: string | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      if (url.hostname !== "www.jma.go.jp") return fallback(input, init);
+      if (!enabled) return new Response(null, { status: 404 });
+      return Response.json({ "48141": { snow1h: [amount, 0] }, "20356": { snow1h: [0, 6] } });
+    });
+    const before = Number(await published());
+    await assert.rejects(scheduledIngestion(cron, midnight + 54 * 60_000, env), /404/);
+    assert.equal(await published(), before);
+    assert.equal(await db.prepare("SELECT count(*) n FROM observations WHERE observed_at=?").bind(midnight).first("n"), 3);
+    enabled = true;
+    const retry = midnight + HOUR + 7 * 60_000;
+    await scheduledIngestion(cron, retry, env);
+    assert.equal(await published(), before + 1);
+    assert.deepEqual(await select.bind("48141", midnight).first(), { value: 0, quality: 0, state: "observed" });
+    assert.deepEqual(await select.bind("20356", midnight).first(), { value: null, quality: 6, state: "missing" });
+    assert.deepEqual(await select.bind("11016", midnight).first(), { value: null, quality: null, state: "missing" });
+    const source = await db.prepare("SELECT source_url FROM hourly_snowfall_ingests WHERE observed_at=?")
+      .bind(midnight).first("source_url");
+    assert.equal(source, "https://www.jma.go.jp/bosai/amedas/data/map/20261130000000.json");
+    await scheduledIngestion(cron, retry, env);
+    assert.equal(await published(), before + 1);
+    amount = 4;
+    await Promise.all([scheduledIngestion(cron, retry, env), scheduledIngestion(cron, retry, env)]);
+    assert.equal(await published(), before + 2);
+    assert.deepEqual(await select.bind("48141", midnight).first(), { value: 4, quality: 0, state: "observed" });
+
+    // A new failed backfill stays eligible next hour without blocking the next missed slot.
+    enabled = false;
+    await assert.rejects(scheduledIngestion(cron, midnight + 27 * 60_000, env), /404/);
+    enabled = true;
+    await scheduledIngestion(cron, midnight + 47 * 60_000, env);
+    assert.deepEqual(await select.bind("48141", midnight - 22 * HOUR).first(), { value: 4, quality: 0, state: "observed" });
+    await scheduledIngestion(cron, midnight + 54 * 60_000 + HOUR, env);
+    assert.deepEqual(await select.bind("48141", midnight + HOUR).first(), { value: 4, quality: 0, state: "observed" });
+  });
+
   await scheduledIngestion("17 18 * * *", midnight + 14 * 24 * HOUR, env);
   assert.equal(await db.prepare("SELECT 1 FROM observations WHERE station_id='48141' AND observed_at=?").bind(midnight).first(), null);
   assert.equal(await db.prepare("SELECT count(*) n FROM observations").first("n"), 3);
+  assert.equal(await db.prepare("SELECT min(observed_at) h FROM hourly_snowfall").first("h"), midnight + HOUR);
+  assert.equal(await db.prepare("SELECT min(observed_at) h FROM hourly_snowfall_ingests").first("h"), midnight + HOUR);
   assert.ok(Number(await db.prepare("SELECT count(*) n FROM ingest_failures WHERE expired=1").first("n")) > 0);
 });

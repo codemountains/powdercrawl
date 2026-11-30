@@ -110,10 +110,13 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
     fresh,
     { ...fresh, state: 'missing', value: null, quality: 1, freshness: 'missing' },
   ] as const
-  const observations = states.map((snowDepth, index) => ({
-    observedAt: new Date(Date.UTC(2026, 10, 30, index)).toISOString(),
-    fetchedAt: null, publishedAt: null, snowDepth, snowfall24h: fresh,
-  }))
+  const observations = states.map((snowDepth, index) => {
+    const observedAt = new Date(Date.UTC(2026, 10, 30, index)).toISOString()
+    return { observedAt, fetchedAt: null, publishedAt: null, snowDepth, snowfall24h: fresh,
+      snowfall1h: { ...(index === 2 ? states[2] : fresh), observedAt, fetchedAt: observedAt, publishedAt: observedAt,
+        value: [0, 3, null][index], quality: [0, 4, 6][index], qualitySystem: 'amedas_aqc', sourceUrl: origin + '/hourly-source/' + index },
+    }
+  })
   t.mock.method(SnowData.prototype, 'history', async () => ({
     station, observations, availableFrom: observations[0].observedAt, availableTo: observations[2].observedAt, hours: 3,
   }))
@@ -125,7 +128,9 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
       const response = await get(prefix + '/stations/48141/hourly?hours=3', { accept })
       assert.equal(response.status, 200)
       const body = await response.text()
-      for (const value of [none, '0 cm', normal, '— · ' + missing + ' · ' + unreported]) assert.ok(body.includes(value))
+      for (const value of [prefix ? 'Official 1-hour snowfall' : '公式1時間降雪量', none, '0 cm', '3 cm', origin + '/hourly-source/1',
+        'AQC 0 ' + (prefix ? '(normal)' : '(正常値)'), 'AQC 4 ' + (prefix ? '(insufficient data)' : '(資料不足値)'),
+        '— · ' + missing + ' · AQC 6', normal, '— · ' + missing + ' · ' + unreported]) assert.ok(body.includes(value), value)
     }
   }
 })
@@ -140,7 +145,9 @@ test('station details show signed changes, exact JST comparison times, source li
   const end = endpoint(29, 28, 8)
   const threeDayStart = endpoint(26, 16, 5)
   const latest: NonNullable<Awaited<ReturnType<SnowData['latest']>>> = {
-    station, observation: { ...end, snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null }, source: origin, url: station.url,
+    station, observation: { ...end, snowfall1h: { ...end.snowDepth, value: 4, quality: 1, qualitySystem: 'amedas_aqc',
+      observedAt: '2026-11-29T16:00:00.000Z', fetchedAt: '2026-11-29T16:10:00.000Z', publishedAt: '2026-11-29T16:11:00.000Z', sourceUrl: origin + '/hourly-source' },
+      snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null }, source: origin, url: station.url,
     seasonSnowfall: null,
     snowDepthChanges: [
       { hours: 72, unit: 'cm', value: 12, start: threeDayStart, end, zeroAssumedAt: null, observedSpan: null },
@@ -162,6 +169,10 @@ test('station details show signed changes, exact JST comparison times, source li
         for (const text of absent) assert.ok(!tables.includes(text), text)
         assert.doesNotMatch(tables, /0 cmと仮定|assumed 0 cm| · [0-8] \(| · 正常値| · normal|資料なし|unreported|欠測 · 欠測|missing · missing/)
         const details = body.slice(0, start)
+        assert.ok(details.includes(prefix ? 'Official 1-hour snowfall' : '公式1時間降雪量'))
+        for (const text of ['4 cm', 'AQC 1 ' + (prefix ? '(quasi-normal, caution)' : '(準正常値・注意)'),
+          '2026-11-30 01:00:00 JST', origin + '/hourly-source']) assert.ok(details.includes(text), text)
+        assert.ok(body.slice(end).includes('2026-11-30 01:10:00 JST') && body.slice(end).includes('2026-11-30 01:11:00 JST'))
         assert.ok(details.includes(prefix ? '8 (normal)' : '8 (正常値)'))
         if (latest.observation.snowDepth.quality === 1) assert.ok(details.includes(prefix ? '1 (unreported)' : '1 (資料なし)'))
       }

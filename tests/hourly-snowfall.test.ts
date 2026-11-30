@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { hourlySnowfallSourceUrl, parseHourlySnowfall } from '@powdercrawl/snow-data/jma/hourly-snowfall';
+
+const bytes = (data: unknown) => new TextEncoder().encode(JSON.stringify(data)).buffer;
+
+test('official AMeDAS map reports measured zero separately from missing and unused elements', async () => {
+  const hour = Date.parse('2026-11-30T00:00:00+09:00');
+  assert.equal(hourlySnowfallSourceUrl(hour), 'https://www.jma.go.jp/bosai/amedas/data/map/20261130000000.json');
+  assert.throws(() => hourlySnowfallSourceUrl(hour + 60_000), /whole observation hour/);
+  const fixture = await readFile(new URL('./fixtures/jma/202611300000-amedas.json', import.meta.url));
+  const stations = new Set(['48141', '20356', '11001', '11111']);
+  const rows = parseHourlySnowfall(Uint8Array.from(fixture).buffer, stations);
+  assert.deepEqual([...rows], [
+    ['48141', { value: 0, quality: 0, state: 'observed' }],
+    ['20356', { value: null, quality: 6, state: 'missing' }],
+    ['11001', { value: null, quality: null, state: 'not_observed' }],
+    ['11111', { value: null, quality: null, state: 'missing' }],
+  ]);
+});
+
+test('map quality flags use the AMeDAS scale and missing readings are never replaced by zeros', () => {
+  const station = '48141';
+  const parse = (quality: number | null, value: number | null = 2) =>
+    parseHourlySnowfall(bytes({ [station]: { snow1h: [value, quality] } }), new Set([station])).get(station);
+  for (const quality of [0, 1, 4]) {
+    assert.deepEqual(parse(quality), { value: 2, quality, state: 'observed' });
+    assert.deepEqual(parse(quality, null), { value: null, quality, state: 'missing' });
+  }
+  for (const quality of [2, 3, 5, 6]) assert.deepEqual(parse(quality), { value: null, quality, state: 'missing' });
+  for (const quality of [7, null]) assert.deepEqual(parse(quality), { value: null, quality, state: 'not_observed' });
+});
+
+test('rejects invalid maps and changed tuple schemas but preserves individual station gaps', () => {
+  const stations = new Set(['48141']);
+  for (const data of [[], {}, { '48141': { snow: [3, 0] } }, { '48141': null }]) {
+    assert.throws(() => parseHourlySnowfall(bytes(data), stations));
+  }
+  for (const tuple of [[1], [-1, 0], [1.5, 0], ['2', 0], [0, 8], [0, '0']]) {
+    assert.throws(() => parseHourlySnowfall(bytes({ '48141': { snow1h: tuple } }), stations));
+  }
+  const partial = { '48141': { snow: [1, 0] }, '11016': { snow1h: [0, 0] } };
+  assert.throws(() => parseHourlySnowfall(bytes(partial), stations), /No matching/);
+  assert.deepEqual(parseHourlySnowfall(bytes(partial), new Set(['48141', '11016'])).get('48141'),
+    { value: null, quality: null, state: 'missing' });
+});

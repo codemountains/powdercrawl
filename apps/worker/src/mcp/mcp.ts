@@ -28,6 +28,14 @@ const time = z.string().nullable().describe("ISO 8601 timestamp with timezone, w
 const observation = z.object({
   observedAt: time, fetchedAt: time, publishedAt: time, snowDepth: metric, snowfall24h: metric,
 });
+const stationObservation = observation.extend({
+  snowfall1h: metric.extend({
+    observedAt: time.describe("End of the one-hour snowfall period. Cite this time for snowfall1h."),
+    fetchedAt: time, publishedAt: time,
+    qualitySystem: z.literal("amedas_aqc"),
+    quality: z.number().nullable().describe("AMeDAS AQC flag: 0 normal, 1 quasi-normal (qualify when citing), 4 insufficient data. Other flags have no reportable value."),
+  }).describe("Official JMA snowfall in centimetres over the hour ending at this metric’s observedAt. A missing value is unknown."),
+});
 const date = z.iso.date().describe("Calendar date in Japan (JST)");
 const dailyObservation = z.object({
   date, observedAt: time, fetchedAt: time, publishedAt: time, snowDepthMax: metric,
@@ -66,13 +74,13 @@ function serverFor(db: D1Database, origin: string) {
   }, async ({ lang, ...filters }) => result(await data(lang).search(filters)));
 
   server.registerTool("get_latest_observations", {
-    description: "Read the latest station snow depth, official 24-hour snowfall, season snowfall total with its accumulation dates, and 3-day and 7-day snow depth changes. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page, observation time, quality and freshness. Flag quality 5.",
+    description: "Read the latest station snow depth, official 1-hour and 24-hour snowfall, season snowfall total with its accumulation dates, and 3-day and 7-day snow depth changes. Cite snowfall1h with its own observation time and AMeDAS quality. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page, observation time, quality and freshness. Flag quasi-normal values.",
     annotations: readOnly, inputSchema: z.object({ station_id: stationId, lang: language }),
-    outputSchema: z.object({ station, observation, snowDepthChanges: z.array(depthChange), seasonSnowfall, ...citation }),
+    outputSchema: z.object({ station, observation: stationObservation, snowDepthChanges: z.array(depthChange), seasonSnowfall, ...citation }),
   }, async ({ station_id, lang }) => result(await data(lang).latest(station_id)));
 
   server.registerTool("get_observation_history", {
-    description: "Trace station snow history ahead of a backcountry trip. Hourly history covers the last 1–336 hours (default 72). For daily history, set interval to daily and request 1–30 completed JST days (default 7). Daily rows give maximum snow depth and the maximum rolling 24-hour snowfall during each day. Gaps are explicit.",
+    description: "Read hourly snow depth and official 1-hour and 24-hour snowfall for the last 1–336 hours (default 72). For a period total, sum snowfall1h only if every consecutive hour has a numeric reading with AMeDAS quality 0 or 1. Flag quality 1 and report any gaps. For daily history, set interval to daily and request 1–30 completed JST days (default 7). Daily rows give maximum snow depth and the maximum rolling 24-hour snowfall during each day.",
     annotations: readOnly,
     inputSchema: z.object({
       station_id: stationId, interval: z.enum(["hourly", "daily"]).default("hourly"),
@@ -82,7 +90,7 @@ function serverFor(db: D1Database, origin: string) {
     }).refine(input => input.interval === "daily" ? input.hours === undefined : input.days === undefined,
       "Use days with daily history and hours with hourly history."),
     outputSchema: z.object({
-      station, observations: z.array(z.union([observation, dailyObservation])),
+      station, observations: z.array(z.union([stationObservation, dailyObservation])),
       availableFrom: z.string().nullable(), availableTo: z.string().nullable(),
       interval: z.literal("daily").optional(), hours: z.int().optional(), days: z.int().optional(), ...citation,
     }),

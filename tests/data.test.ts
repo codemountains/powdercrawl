@@ -191,6 +191,33 @@ test('shared station search, freshness boundaries, gaps, quality, ties and reten
   await assert.rejects(repo.rankings({region:'unmapped'}), RangeError);
 });
 
+test('AMeDAS snowfall keeps its own hour and never fills a missing hour with an older value', async t => {
+  const db = await database(t);
+  const station = '48141';
+  const now = Date.UTC(2026, 10, 30, 12);
+  const data = new SnowData(db, 'https://powder.example', 'ja', now);
+  await db.batch([
+    db.prepare('INSERT INTO hourly_snowfall_ingests VALUES (?,?,?,?)').bind(now, 'test-source', 'test-digest', now),
+    db.prepare('INSERT INTO hourly_snowfall VALUES (?,?,2,0,\'observed\',?,?)').bind(station, now, now, now),
+  ]);
+  const beforeCsv = await data.latest(station);
+  assert.equal(beforeCsv.observation.observedAt, null);
+  assert.equal(beforeCsv.observation.snowfall1h.observedAt, new Date(now).toISOString());
+  assert.equal(beforeCsv.observation.snowfall1h.value, 2);
+  const history = await data.history(station, 1);
+  assert.equal(history.availableTo, beforeCsv.observation.snowfall1h.observedAt);
+  assert.deepEqual(history.observations[0].snowfall1h, beforeCsv.observation.snowfall1h);
+
+  const next = now + HOUR;
+  await db.prepare(`INSERT INTO observations
+    (station_id,observed_at,snow_depth_status,snowfall_24h_status,extras,fetched_at,published_at)
+    VALUES(?,?,'missing','missing','{}',?,?)`).bind(station, next, next, next).run();
+  const gap = (await new SnowData(db, 'https://powder.example', 'ja', next).latest(station)).observation.snowfall1h;
+  assert.equal(gap.observedAt, new Date(next).toISOString());
+  assert.equal(gap.value, null);
+  assert.equal(gap.sourceUrl, null);
+});
+
 test('station depth changes compare exact endpoints in the retained national snapshot', async t => {
   const db = await database(t);
   const station = '48141';

@@ -113,14 +113,23 @@ try {
       assert.equal(response.status, 200, url);
       assert.ok(response.headers.get("content-type").startsWith(accept));
       assert.equal(response.headers.get("x-powdercrawl-cache"), "miss");
-      const body = await response.text();
+      let body = await response.text();
       // Cache.put runs in waitUntil. Wait for that write to become visible.
       let hit = false;
       for (let attempt = 0; attempt < 10 && !hit; attempt++) {
         await delay(20);
         const cached = await runtime.dispatchFetch(url, { headers: { accept } });
-        hit = cached.headers.get("x-powdercrawl-cache") === "hit";
-        assert.equal(await cached.text(), body);
+        const cache = cached.headers.get("x-powdercrawl-cache");
+        const nextBody = await cached.text();
+        hit = cache === "hit";
+        if (hit) {
+          assert.equal(nextBody, body);
+        } else {
+          // The freshness window may have rolled over since the previous miss.
+          assert.equal(cache, "miss");
+          assert.equal(cached.status, 200, url);
+          body = nextBody;
+        }
       }
       assert.ok(hit, "No cache hit for " + url + " " + accept);
       for (const needle of expected) assert.ok(body.includes(String(needle)), url + " expected " + needle);

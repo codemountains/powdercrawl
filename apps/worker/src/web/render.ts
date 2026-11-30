@@ -1,10 +1,8 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
+import { homeIcon, renderHome } from './home'
+import { anchor as a, escapeHtml } from './html'
 import { css } from './style'
 import { link, localPath, type Cell, type Link, type Locale, type Page, type Section } from './model'
-
-export function escapeHtml(text: string) {
-  return text.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
-}
 
 function mdText(text: string) {
   return text.replace(/\\/g, '\\\\').replace(/[\[\]*_|<>]/g, '\\$&').replace(/[\r\n]+/g, ' ')
@@ -48,7 +46,6 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     return lines.join('\n')
   }
 
-  const a = ({ label, href }: Link) => '<a href="' + escapeHtml(href) + '">' + escapeHtml(label) + '</a>'
   const links = (items: Link[]) => '<ul class="pills">' + items.map(item => '<li>' + a(item) + '</li>').join('') + '</ul>'
   const search = (section: Section) => {
     if (section.search === undefined) return ''
@@ -57,7 +54,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
       t('観測所名・番号・地域', 'Station name, number or region') + '</label><div class="fields"><input type="search" id="station-query" name="q" placeholder="' +
       t('例　白馬、長野県', 'e.g. Hakuba, Nagano') + '" value="' + escapeHtml(section.search) + '">' + region + '<button type="submit">' + t('検索', 'Search') + '</button></div></form>'
   }
-  const sections = page.sections.map(section => {
+  const renderSection = (section: Section) => {
     const heading = section.heading ? '<h2>' + escapeHtml(section.heading) + '</h2>' : ''
     const paragraphs = (section.paragraphs ?? []).map(p => '<p>' + escapeHtml(p) + '</p>').join('')
     let table = ''
@@ -69,7 +66,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
         '"><table><thead><tr>' + heads + '</tr></thead><tbody>' + body + '</tbody></table></div>'
     }
     return '<section>' + heading + paragraphs + search(section) + table + (section.links?.length ? links(section.links) : '') + '</section>'
-  }).join('')
+  }
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': page.dataset ? 'Dataset' : page.home ? 'WebSite' : 'WebPage',
@@ -84,18 +81,23 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const description = page.description + t(' 日本の新雪を探すための積雪観測データ。', ' Japanese snow observations for powder hunting.')
   const hreflangs = (['ja', 'en'] as const).map(language => '<link rel="alternate" hreflang="' + language + '" href="' + escapeHtml(url.origin + localPath(path, language)) + '">').join('')
   const nav = [l('観測所', 'Stations', '/stations'), l('地域', 'Regions', '/regions'), l('ランキング', 'Rankings', '/rankings')]
-  const footer = [docs, l('MCP接続', 'Connect via MCP', '/docs/mcp'), method, l('利用条件', 'Terms', '/terms'), l('プライバシー', 'Privacy', '/privacy')]
+  const mcp = l('MCP接続', 'Connect via MCP', '/docs/mcp')
+  const footer = [docs, mcp, method, l('利用条件', 'Terms', '/terms'), l('プライバシー', 'Privacy', '/privacy')]
+  const language = '<a class="lang" lang="' + otherLang + '" hreflang="' + otherLang + '" href="' + escapeHtml(alternate) + '">' +
+    (page.home ? homeIcon('globe') : '') + t('English', '日本語') + '</a>'
+  const main = page.home ? renderHome(page.home, page.description, lang) :
+    '<div class="intro"><div class="wrap"><h1>' + escapeHtml(page.title) + '</h1><p>' + escapeHtml(page.description) + '</p></div></div><div class="wrap">' +
+    page.sections.map(renderSection).join('') + '<section aria-label="' + t('形式と参照先', 'Formats and references') + '">' + links(formats) + '</section></div>'
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
     title + '</title><meta name="description" content="' + escapeHtml(description) + '"><link rel="canonical" href="' + escapeHtml(canonical) + '">' + hreflangs +
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
-    '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style><script type="application/ld+json">' +
+    '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style>' +
+    (page.home ? '<link rel="stylesheet" href="/home.css">' : '') + '<script type="application/ld+json">' +
     json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a><header><div class="wrap"><a class="brand" href="' +
     localPath('/', lang) + '"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg">' +
     '<img src="/powdercrawl-icon.png" width="32" height="32" alt=""></picture>Powdercrawl</a><nav aria-label="' + t('メインナビゲーション', 'Main navigation') + '">' + nav.map(a).join('') +
-    '<a class="lang" lang="' + otherLang + '" hreflang="' + otherLang + '" href="' + escapeHtml(alternate) + '">' + t('English', '日本語') +
-    '</a></nav></div></header><main id="main"><div class="intro' + (page.home ? ' hero' : '') + '"><div class="wrap"><h1>' +
-    escapeHtml(page.title) + '</h1><p>' + escapeHtml(page.description) + '</p></div></div><div class="wrap">' + sections +
-    '<section aria-label="' + t('形式と参照先', 'Formats and references') + '">' + links(formats) + '</section></div></main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
-    links(footer) + '</div></footer></body></html>'
+    (page.home ? '</nav><div class="header-tools">' + language + '<a class="mcp-link" href="' + mcp.href + '" aria-label="' + mcp.label + '">' + homeIcon('terminal') + 'MCP</a></div>' : language + '</nav>') +
+    '</div></header><main id="main">' + main + '</main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
+    links(page.home ? [...footer, ...formats] : footer) + '</div></footer></body></html>'
 }

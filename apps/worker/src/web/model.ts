@@ -34,10 +34,21 @@ export interface Section {
   searchRegion?: string
 }
 
+export interface HomeContent {
+  titleLines: [string, string]
+  examples: Link[]
+  resources: Array<{
+    icon: 'stations' | 'ranking' | 'terminal'
+    heading: string
+    paragraphs: string[]
+    links: Link[]
+  }>
+}
+
 export interface Page {
   title: string
   description: string
   sections: Section[]
   dataset?: Record<string, unknown>
-  home?: boolean
+  home?: HomeContent
 }

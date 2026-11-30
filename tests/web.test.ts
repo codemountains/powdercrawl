@@ -40,7 +40,7 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
       assert.match(body, /application\/ld\+json/)
       assert.match(body, /hreflang="en"/)
       assert.match(body, /<link rel="canonical"/)
-      assert.match(body, /<main id="main">/)
+      assert.match(body, /<main\b[^>]*\bid="main"/)
     }
   }
   const html = await get('/docs')
@@ -58,6 +58,30 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
   const canonical = await get('/en/rankings/snowfall/24h.md?region=nagano&limit=100')
   assert.equal(canonical.status, 308)
   assert.equal(canonical.headers.get('location'), origin + '/en/regions/nagano/rankings/snowfall/24h.md?limit=100')
+})
+
+test('both landing pages expose localized station search and discovery links in the server response', async () => {
+  for (const prefix of ['', '/en']) {
+    const home = prefix || '/'
+    const html = await (await get(home)).text()
+    const form = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g)?.find(markup =>
+      markup.slice(0, markup.indexOf('>')).includes('action="' + prefix + '/stations"'))
+    assert.ok(form, 'station search on ' + home)
+    assert.match(form, /method="get"/i)
+    assert.match(form, /<input\b[^>]*\bname="q"/)
+    assert.match(form, /<button\b[^>]*\btype="submit"/)
+
+    const markdownPath = prefix + '/.md'
+    assert.ok(html.includes('href="' + markdownPath + '"'))
+    const response = await get(markdownPath)
+    assert.equal(response.headers.get('content-type'), 'text/markdown; charset=utf-8')
+    const markdown = await response.text()
+    for (const path of ['/stations', '/regions', '/rankings/snowfall/24h', '/docs/mcp']) {
+      const target = prefix + path
+      assert.ok(html.includes('href="' + target + '"'), target)
+      assert.ok(markdown.includes('](' + origin + target + ')'), target)
+    }
+  }
 })
 
 test('data representation escapes JMA text and query text in markup and JSON-LD', () => {

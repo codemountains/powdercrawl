@@ -21,7 +21,6 @@ nav a:hover{text-decoration:underline}
 main{padding-bottom:4rem;min-height:65vh}
 .intro{background:var(--wash);border-bottom:1px solid var(--line);padding:clamp(2.2rem,5vw,4.6rem) 0 clamp(2rem,4vw,3.5rem)}
 .intro h1{margin:0;letter-spacing:-.045em;line-height:1.25;font-size:clamp(1.9rem,4.5vw,3.3rem);text-wrap:balance}
-.hero h1{font-size:clamp(2.3rem,6vw,4.9rem);line-height:1.18}
 .intro p{margin:1.1rem 0 0;color:var(--muted);max-width:52rem;font-size:1.075rem}
 section{margin-top:2.25rem}
 section p{max-width:55rem}

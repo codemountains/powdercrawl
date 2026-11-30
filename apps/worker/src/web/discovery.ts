@@ -2,7 +2,7 @@ import { jma } from '@powdercrawl/snow-data/jma/source'
 import type { SnowData } from '@powdercrawl/snow-data/query'
 import { guidePaths } from './guide'
 import { localPath, rankingPath, regionRanking } from './model'
-import { escapeHtml } from './render'
+import { escapeHtml } from './html'
 
 export async function discovery(path: string, origin: string, data: SnowData) {
   if (path === '/robots.txt') {

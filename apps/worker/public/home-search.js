@@ -1,4 +1,5 @@
 const input = document.querySelector('#station-query')
+const submitButton = input.form.querySelector('[type="submit"]')
 const list = document.querySelector('#station-suggestions')
 const status = document.querySelector('#station-search-status')
 const japanese = document.documentElement.lang === 'ja'
@@ -101,8 +102,17 @@ function scheduleSuggestions(openingKey) {
   timer = setTimeout(showSuggestions, 100, query, revision, openingKey)
 }
 
+function syncSubmitButton() {
+  submitButton.disabled = !input.validity.valid
+}
+
+syncSubmitButton()
+window.addEventListener('pageshow', syncSubmitButton)
 input.addEventListener('focus', () => scheduleSuggestions())
-input.addEventListener('input', () => scheduleSuggestions())
+input.addEventListener('input', () => {
+  syncSubmitButton()
+  scheduleSuggestions()
+})
 input.addEventListener('blur', closeSuggestions)
 input.addEventListener('compositionstart', () => {
   composing = true

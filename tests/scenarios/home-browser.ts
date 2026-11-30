@@ -103,6 +103,48 @@ for (const mode of ['suggestions visible', 'index unavailable', 'JavaScript disa
   })
 }
 
+for (const [path, language, name, term] of [
+  ['/', 'Japanese', '検索', '白馬'],
+  ['/en', 'English', 'Search', 'Hakuba'],
+]) {
+  test(`the ${language} submit button follows the search field and opens the directory`, async t => {
+    const page = await browser.newPage()
+    t.after(() => page.close())
+    await serveHome(page)
+    await page.goto(origin + path)
+    const query = page.locator('#station-query')
+    const submit = page.getByRole('button', { name, exact: true })
+    assert.ok(await submit.isDisabled())
+    await query.fill(' 　')
+    assert.ok(await submit.isDisabled())
+    await query.fill(term)
+    assert.ok(await submit.isEnabled())
+    await query.clear()
+    assert.ok(await submit.isDisabled())
+    await query.fill(term)
+    await submit.click()
+    const prefix = path === '/' ? '' : path
+    await page.waitForURL(origin + prefix + '/stations?' + new URLSearchParams({ q: term }))
+  })
+}
+
+test('without JavaScript an empty search stays on the homepage and a valid button click submits', async t => {
+  const page = await browser.newPage({ javaScriptEnabled: false })
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.goto(origin)
+  const query = page.locator('#station-query')
+  for (const term of ['', ' 　']) {
+    await query.fill(term)
+    await query.press('Enter')
+    assert.equal(page.url(), origin + '/')
+    assert.ok(await query.evaluate(input => input.matches(':invalid')))
+  }
+  await query.fill('妙高')
+  await page.getByRole('button', { name: '検索', exact: true }).click()
+  await page.waitForURL(origin + '/stations?' + new URLSearchParams({ q: '妙高' }))
+})
+
 test('Tab leaves the mobile menu unobscured and Escape restores the toggle focus', async t => {
   const page = await browser.newPage({ viewport: { width: 375, height: 568 } })
   t.after(() => page.close())

@@ -41,7 +41,7 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
       <form class="station-search" role="search" method="get" action="${path('/stations')}" data-query-limit="${maxStationQueryLength}">
         ${homeIcon('search')}
         <label class="visually-hidden" for="station-query">${t('観測所名・番号・所在地・地域', 'Station name, number, address or region')}</label>
-        <input type="search" id="station-query" name="q" autocomplete="off" placeholder="${t('観測所名・番号・地名で検索', 'Search by station, number or place')}">
+        <input type="search" id="station-query" name="q" autocomplete="off" required pattern=".*\\S.*" placeholder="${t('観測所名・番号・地名で検索', 'Search by station, number or place')}">
         <button class="send-query" type="submit" aria-label="${t('検索', 'Search')}">${homeIcon('forward')}</button>
         <div id="station-suggestions" class="station-dropdown" role="listbox" aria-label="${t('観測所の候補', 'Station suggestions')}" hidden></div>
         <p id="station-search-status" class="visually-hidden" role="status"></p>

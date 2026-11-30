@@ -84,6 +84,12 @@ main { min-height: 0; padding: 0; }
   box-shadow: inset 0 1px 0 #ffffff38, inset 0 -2px 2px #00415c26, 0 2px 3px #153b4d14;
 }
 .send-query:hover { background: #086b90; }
+.send-query:disabled, .station-search input:invalid + .send-query {
+  background: #e7ebed;
+  color: #69747a;
+  box-shadow: none;
+  pointer-events: none;
+}
 .connect { display: inline-flex; flex-direction: column; align-items: center; }
 .connect-trigger { gap: .55rem; min-height: 2.5rem; padding: .35rem .75rem .35rem .45rem; background: #eee; color: var(--ink); }
 .connect-trigger:hover, .connect:has(:popover-open) .connect-trigger { background: #e6e6e6; }

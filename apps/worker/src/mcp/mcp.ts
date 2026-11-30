@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
 import { SnowData } from "@powdercrawl/snow-data/query";
-import type { Env } from "./env";
+import type { Env } from "../env";
 
 const language = z.enum(["ja", "en"]).optional().describe("Language for citation URLs (default ja)");
 const stationId = z.string().regex(/^\d{5}$/).describe("JMA station number from search_stations");

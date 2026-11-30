@@ -19,5 +19,8 @@ jobs:
       - run: npm run types -- --check
       - run: npm run check
       - run: npm test
-      - run: npm run build
+      - name: Build production and staging
+        run: |
+          CLOUDFLARE_ENV=production npm run build
+          CLOUDFLARE_ENV='' npm run build
       - run: npm run test:e2e

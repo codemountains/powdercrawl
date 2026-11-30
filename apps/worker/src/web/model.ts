@@ -19,17 +19,25 @@ export function link(label: string, href: string): Link {
   return { label, href }
 }
 
+export interface Quantity {
+  kind: 'quantity'
+  value: number
+  unit: 'cm'
+}
+
 export type Cell =
   | string
   | Link
+  | Quantity
   | { kind: 'time'; iso: string; label: string }
-  | { kind: 'reading'; value: string; freshness?: string; quality?: string; source?: Link }
+  | { kind: 'reading'; value: string | Quantity; freshness?: string; quality?: string; source?: Link }
   | { kind: 'parts'; parts: Cell[] }
 
 export interface Table {
   headers: string[]
   rows: Cell[][]
   rowHeader?: number
+  presentation?: 'latest'
 }
 
 export interface Section {
@@ -70,6 +78,7 @@ export interface Page {
   sections: Section[]
   dataset?: Record<string, unknown>
   dataView?: {
+    heading?: { subject: string; label: string }
     facts?: Array<{ label: string; value: Cell }>
     navigation?: Link[]
     schemaType?: 'Dataset' | 'CollectionPage'

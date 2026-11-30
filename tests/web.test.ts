@@ -303,6 +303,8 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
           ['Snow depth', 'Official 1-hour snowfall', 'Official 24-hour snowfall'])
         assert.ok(dataset.variableMeasured.every((v: { unitText: string }) => v.unitText === 'cm'))
         assert.ok(dataset.isBasedOn.includes('https://www.jma.go.jp/bosai/amedas/'))
+        assert.match(body, /class="quantity-number">0<\/span> <span class="quantity-unit">cm<\/span>/)
+        for (const state of [none, missing]) assert.ok(body.includes('class="reading-state">' + state + '</span>'))
         assert.match(body, /<caption\b[^>]*>[^<]+<\/caption>/)
         assert.match(body, /<th\b[^>]*scope="row"/)
         assert.match(body, /<th\b[^>]*scope="col"/)
@@ -351,6 +353,7 @@ test('station details show signed changes, exact JST comparison times, source li
   }
   t.mock.method(SnowData.prototype, 'latest', async () => latest)
   async function check(values: string[], ja: string[], en: string[], absent: string[] = []) {
+    const textAndLinks = (markup: string) => markup.replace(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/g, ' $1 ').replace(/<[^>]+>/g, '')
     for (const [prefix, labels] of [['', ja], ['/en', en]] as const) {
       for (const accept of ['text/html', 'text/markdown']) {
         const response = await get(prefix + '/stations/48141', { accept })
@@ -361,15 +364,16 @@ test('station details show signed changes, exact JST comparison times, source li
         const end = body.indexOf(prefix ? 'Observation and update times' : '観測と更新')
         assert.ok(start >= 0 && end > start)
         const tables = body.slice(start, end)
-        const cells = accept === 'text/html' ? tables.match(/<(?:td|th)\b[^>]*>[\s\S]*?<\/(?:td|th)>/g) ?? [] : tables.split('|')
-        for (const text of [...values, ...labels]) {
-          const parts = text.split(' · ')
-          if (parts.length === 1) assert.ok(tables.includes(text), text)
-          else assert.ok(cells.some(cell => parts.every(part => cell.includes(part))), text)
+        const text = textAndLinks(tables)
+        const cells = accept === 'text/html' ? (tables.match(/<(?:td|th)\b[^>]*>[\s\S]*?<\/(?:td|th)>/g) ?? []).map(textAndLinks) : tables.split('|')
+        for (const expected of [...values, ...labels]) {
+          const parts = expected.split(' · ')
+          if (parts.length === 1) assert.ok(text.includes(expected), expected)
+          else assert.ok(cells.some(cell => parts.every(part => cell.includes(part))), expected)
         }
-        for (const text of absent) assert.ok(!tables.includes(text), text)
+        for (const unexpected of absent) assert.ok(!text.includes(unexpected), unexpected)
         assert.doesNotMatch(tables, /0 cmと仮定|assumed 0 cm|[0-8] \(|(?<!準)正常値|(?<!quasi-)\bnormal\b|資料なし|unreported|欠測 · 欠測|missing · missing/)
-        const details = body.slice(0, start)
+        const details = textAndLinks(body.slice(0, start))
         assert.ok(details.includes(prefix ? 'Official 1-hour snowfall' : '公式1時間降雪量'))
         for (const text of ['4 cm', 'AQC 1 ' + (prefix ? '(quasi-normal, caution)' : '(準正常値・注意)'),
           '2026-11-30 01:00:00 JST', origin + '/hourly-source']) assert.ok(details.includes(text), text)

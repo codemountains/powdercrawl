@@ -13,10 +13,11 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, references: L
     if (typeof cell === 'string') return mdText(cell)
     if ('href' in cell) return mdLink(cell)
     switch (cell.kind) {
+      case 'quantity': return cell.value + ' ' + cell.unit
       case 'time': return mdText(cell.label)
       case 'parts': return cell.parts.map(mdCell).join('')
       case 'reading': {
-        const parts = [mdText(cell.value)]
+        const parts = [mdCell(cell.value)]
         if (cell.freshness) parts.push((lang === 'ja' ? '鮮度 ' : 'Freshness ') + mdText(cell.freshness))
         if (cell.quality) parts.push((lang === 'ja' ? '品質 ' : 'Quality ') + mdText(cell.quality))
         if (cell.source) parts.push(mdLink(cell.source))

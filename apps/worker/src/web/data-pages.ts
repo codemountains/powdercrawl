@@ -4,7 +4,7 @@ import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { masterSource } from '@powdercrawl/snow-data/stations/master'
 import { areaByName } from '@powdercrawl/snow-data/stations/regions'
-import { link, localPath, rankingPath, regionRanking, type Cell, type Locale, type Page, type Section } from './model'
+import { link, localPath, rankingPath, regionRanking, type Cell, type Locale, type Page, type Quantity, type Section } from './model'
 
 const freshLabels: Record<Metric['freshness'], [string, string]> = {
   fresh: ['通常', 'fresh'], delayed: ['遅延', 'delayed'], stale: ['期限切れ', 'stale'],
@@ -71,10 +71,10 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
   const elevation = t('標高', 'Elevation')
   const query = url.searchParams
   const status = (m: Metric) => tr(freshLabels[m.freshness])
-  const value = (m: Metric) => {
+  const value = (m: Metric): Quantity | string => {
     if (m.state === 'no_phenomenon') return t('現象なし', 'No snow phenomenon')
     if (m.state !== 'observed') return tr(freshLabels[m.state])
-    return m.value === null ? tr(freshLabels.missing) : m.value + ' ' + m.unit
+    return m.value === null ? tr(freshLabels.missing) : { kind: 'quantity', value: m.value, unit: m.unit }
   }
   const quality = (m: Metric) => {
     if (m.quality === null) return '—'
@@ -159,7 +159,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
         description: t('日本時間の暦日ごとに、日最深積雪と、その日に記録した24時間降雪量の最大値を確認できます。',
           'Daily maximum snow depth and the highest rolling 24-hour snowfall recorded on each completed day in Japan.'),
         dataset: schema(['Daily maximum snow depth', 'Daily maximum of rolling 24-hour snowfall'], s, coverage(result.availableFrom, result.availableTo)),
-        dataView: { navigation, facts: [
+        dataView: { heading: { subject: name(s), label: t('日別積雪履歴', 'Daily snow history') }, navigation, facts: [
           ...stationFacts(s),
           { label: t('表示期間', 'Requested window'), value: days + t('日間', days === 1 ? ' day' : ' days') },
           { label: t('取得済みの期間（JST）', 'Available dates (JST)'), value: availablePeriod(result.availableFrom, result.availableTo) },
@@ -188,7 +188,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
           ...schema(['Snow depth', 'Official 1-hour snowfall', 'Official 24-hour snowfall'], s, coverage(result.availableFrom, result.availableTo)),
           isBasedOn: hourlySources,
         },
-        dataView: { navigation, facts: [
+        dataView: { heading: { subject: name(s), label: t('毎時積雪履歴', 'Hourly snow history') }, navigation, facts: [
           ...stationFacts(s),
           { label: t('表示期間', 'Requested window'), value: hours + t('時間', hours === 1 ? ' hour' : ' hours') },
           { label: t('取得済みの期間', 'Available observations'), value: availablePeriod(result.availableFrom, result.availableTo) },
@@ -208,8 +208,8 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const result = await data.latest(id)
     if (!result) return null
     const { station: s, observation: obs, seasonSnowfall } = result
-    const metricRow = (label: string, m: Metric, observedAt: string | null) => [
-      label, value(m), timestamp(observedAt), quality(m), status(m), m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—',
+    const metricRow = (label: string, m: Metric, observedAt: string | null): Cell[] => [
+      label, { kind: 'reading', value: value(m) }, timestamp(observedAt), quality(m), status(m), m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—',
     ]
     const endpoint = ({ observedAt, snowDepth }: Pick<Observation, 'observedAt' | 'snowDepth'>): Cell => {
       const reading = snowDepth.state === 'observed' || snowDepth.state === 'no_phenomenon' ? value(snowDepth) : status(snowDepth)
@@ -235,12 +235,13 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
         ...schema(['Snow depth', 'Official 1-hour snowfall', 'Official 24-hour snowfall', 'Season snowfall total', 'Snow depth change'], s),
         isBasedOn: hourlySources,
       },
-      dataView: { navigation, facts: [
+      dataView: { heading: { subject: name(s), label: t('最新の積雪データ', 'Latest snow observations') }, navigation, facts: [
         ...stationFacts(s),
         { label: refTime, value: updateTimes(obs.snowfall1h.observedAt, obs.observedAt) },
       ] },
       sections: [
         { heading: t('最新の観測値', 'Latest observations'), table: {
+          presentation: 'latest',
           headers: [t('指標', 'Metric'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('鮮度', 'Freshness'), t('出典', 'Source')],
           rows: [metricRow(depth, obs.snowDepth, obs.observedAt),
             metricRow(hourlySnowfall, obs.snowfall1h, obs.snowfall1h.observedAt),
@@ -303,6 +304,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       description: t('地域内の積雪深と公式24時間降雪量を、同じ基準時刻で表示します。', 'Snow depth and official 24-hour snowfall at the same reference time across this area.'),
       dataset: schema(['Snow depth', 'Official 24-hour snowfall'], result.name, result.observedAt),
       dataView: {
+        heading: { subject: result.name, label: t('地域の積雪観測', 'Regional snow observations') },
         facts: [
           { label: regionLabel, value: result.name },
           { label: t('観測所数', 'Stations'), value: String(result.stations.length) },
@@ -333,6 +335,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       description: t('気象庁の公式24時間降雪量を同じ観測時刻で比較します。同じ降雪量は同順位です。', 'Stations ordered by official JMA 24-hour snowfall at one observation time. Equal totals share a rank.'),
       dataset: schema(['Official 24-hour snowfall'], name, result.observedAt),
       dataView: {
+        heading: { subject: name, label: t('24時間降雪量ランキング', '24-hour snowfall ranking') },
         facts: [
           { label: regionLabel, value: name },
           { label: refTime, value: timestamp(result.observedAt) },
@@ -355,7 +358,12 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
           { ...link(t('上位20件', 'Top 20'), href(path)), current: limit === 20 },
           { ...link(t('上位100件', 'Top 100'), href(path) + '?limit=100'), current: limit === 100 },
         ],
-        table: { rowHeader: 1, headers: [t('順位', 'Rank'), stationLabel, t('都道府県', 'Prefecture'), snowfall, published], rows: result.rows.map(({ rank, station, observation }) => [String(rank), stationLink(station), regionLink(station), metric(observation.snowfall24h), timestamp(observation.publishedAt)]) },
+        table: {
+          rowHeader: 1, headers: [t('順位', 'Rank'), stationLabel, snowfall, t('都道府県', 'Prefecture'), published],
+          rows: result.rows.map(({ rank, station, observation }) => [
+            String(rank), stationLink(station), metric(observation.snowfall24h), regionLink(station), timestamp(observation.publishedAt),
+          ]),
+        },
       }],
     }
   }

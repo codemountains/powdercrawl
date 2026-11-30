@@ -132,8 +132,11 @@ try {
         }
       }
       assert.ok(hit, "No cache hit for " + url + " " + accept);
-      for (const needle of expected) assert.ok(body.includes(String(needle)), url + " expected " + needle);
-      for (const needle of absent) assert.ok(!body.includes(needle), url + " unexpectedly contains " + needle);
+      const content = accept === "text/html"
+        ? body.replace(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/g, " $1 ").replace(/<[^>]+>/g, "")
+        : body;
+      for (const needle of expected) assert.ok(content.includes(String(needle)), url + " expected " + needle);
+      for (const needle of absent) assert.ok(!content.includes(needle), url + " unexpectedly contains " + needle);
     }
   }
   const { stations } = await call("search_stations", { query: "白馬" });

@@ -9,6 +9,8 @@ export function renderCell(cell: Cell, lang: Locale): string {
   if (typeof cell === 'string') return escapeHtml(cell)
   if ('href' in cell) return anchor(cell)
   switch (cell.kind) {
+    case 'quantity': return '<span class="quantity"><span class="quantity-number">' + cell.value +
+      '</span> <span class="quantity-unit">' + cell.unit + '</span></span>'
     case 'time': return '<time datetime="' + escapeHtml(cell.iso) + '">' + escapeHtml(cell.label) + '</time>'
     case 'parts': return cell.parts.map(part => renderCell(part, lang)).join('')
     case 'reading': {
@@ -16,7 +18,10 @@ export function renderCell(cell: Cell, lang: Locale): string {
       if (cell.freshness) notes.push((lang === 'ja' ? '鮮度 ' : 'Freshness ') + escapeHtml(cell.freshness))
       if (cell.quality) notes.push((lang === 'ja' ? '品質 ' : 'Quality ') + escapeHtml(cell.quality))
       if (cell.source) notes.push(anchor(cell.source))
-      return '<strong class="reading-value">' + escapeHtml(cell.value) + '</strong>' +
+      const value = typeof cell.value === 'string'
+        ? '<span class="reading-state">' + escapeHtml(cell.value) + '</span>'
+        : renderCell(cell.value, lang)
+      return '<strong class="reading-value">' + value + '</strong>' +
         (notes.length ? '<small class="reading-notes">' + notes.join(' · ') + '</small>' : '')
     }
   }
@@ -45,7 +50,8 @@ export function renderSection(section: Section, page: Page, lang: Locale) {
       return page.dataView && i === rowHeader ? '<th scope="row">' + content + '</th>' : '<td>' + content + '</td>'
     }).join('') + '</tr>').join('')
     const caption = page.dataView ? '<caption>' + title + '</caption>' : ''
-    table = '<div class="scroll" tabindex="0" role="region" aria-label="' + title + '"><table>' + caption +
+    const tableClass = section.table.presentation === 'latest' ? ' class="latest-readings"' : ''
+    table = '<div class="scroll" tabindex="0" role="region" aria-label="' + title + '"><table' + tableClass + '>' + caption +
       '<thead><tr>' + heads + '</tr></thead><tbody>' + body + '</tbody></table></div>'
   }
   const controls = section.controls?.length ? linkList(section.controls, 'data-controls') : ''

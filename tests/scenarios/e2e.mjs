@@ -2,14 +2,13 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { readFile } from "node:fs/promises";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { localWorker } from "./local-worker.mjs";
-import { runReleaseProbe } from "./release-probe.mjs";
+import { localWorker } from "../support/local-worker.mjs";
+import { runReleaseProbe } from "../../scripts/release/probe.mjs";
 
 const HOUR = 3_600_000;
 const now = Date.now();
 const recent = Math.floor(now / HOUR) * HOUR;
 const origin = "http://localhost";
-const fixture = "tests/fixtures/jma/202611300000-";
 const observed = new Map();
 let correct = false;
 
@@ -19,7 +18,8 @@ async function jma(request) {
   const match = new URL(request.url).pathname.match(/\/(\w+)00_(\d{4})(\d\d)(\d\d)(\d\d)00\.csv$/);
   assert.ok(match, request.url);
   const [, kind, year, month, day, hour] = match;
-  const file = await readFile(fixture + kind + ".csv", "latin1");
+  const fixture = new URL(`../fixtures/jma/202611300000-${kind}.csv`, import.meta.url);
+  const file = await readFile(fixture, "latin1");
   const stamp = Date.UTC(+year, +month - 1, +day, +hour - 9);
   const value = kind === "snc" ? (stamp === recent ? 47 : 31) : (correct ? 29 : 23);
   const rows = file.trimEnd().split(/\r?\n/);

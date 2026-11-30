@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { unzipSync, zipSync } from 'fflate';
-import { unstable_splitSqlQuery as splitSql } from 'wrangler';
-import { SnowData } from '../src/data/query';
-import { refreshStations, joinStationMasters } from '../src/data/master';
-import { HOUR } from '../src/ingest/csv';
+import { applyMigrations } from './support/migrations.mjs';
+import { SnowData } from '@powdercrawl/snow-data/query';
+import { joinStationMasters } from '@powdercrawl/snow-data/stations/master';
+import { HOUR } from '@powdercrawl/snow-data/jma/source';
+import { refreshStations } from '../apps/worker/src/ingest/station-master';
 
 test('official master joins and atomic weekly refresh', async t => {
-  const archives = await Promise.all(['ame','snow'].map(kind => readFile(`tests/fixtures/master/${kind}_master.zip`)));
+  const archives = await Promise.all(['ame','snow'].map(kind => readFile(new URL(`./fixtures/master/${kind}_master.zip`, import.meta.url))));
   const joined = joinStationMasters(...archives);
   assert.deepEqual(joined.stations.map(site => [site.id, site.snow_id, site.name_en]), [
     ['48141','48920','Hakuba'], ['74182','74900','Kochi'],
@@ -60,10 +61,7 @@ async function database(t: test.TestContext) {
   }));
   t.after(() => mf.dispose());
   const db = await mf.getD1Database('DB');
-  for (const name of (await readdir('migrations')).filter(name => name.endsWith('.sql')).sort()) {
-    const sql = await readFile('migrations/' + name, 'utf8');
-    await db.batch(splitSql(sql).map(statement => db.prepare(statement)));
-  }
+  await applyMigrations(db);
   return db;
 }
 

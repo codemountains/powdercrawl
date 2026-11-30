@@ -11,5 +11,5 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*.ts", "worker-configuration.d.ts"]
+  "include": ["apps/worker/src/**/*.ts", "packages/snow-data/src/**/*.ts", "worker-configuration.d.ts"]
 }

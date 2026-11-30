@@ -1,0 +1,16 @@
+{
+  "name": "@powdercrawl/snow-data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./query": "./src/query.ts",
+    "./jma/source": "./src/jma/source.ts",
+    "./jma/csv": "./src/jma/csv.ts",
+    "./stations/master": "./src/stations/master.ts",
+    "./stations/regions": "./src/stations/regions.ts"
+  },
+  "dependencies": {
+    "fflate": "0.8.3"
+  }
+}

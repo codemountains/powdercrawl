@@ -1,5 +1,5 @@
 import type { Env } from "./env";
-import { refreshStations } from "./data/master";
+import { refreshStations } from "./ingest/station-master";
 import { scheduledIngestion } from "./ingest/jobs";
 import { serveMcp } from "./mcp";
 import { createWebApp } from "./web";

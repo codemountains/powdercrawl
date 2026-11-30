@@ -50,9 +50,9 @@ npx wrangler r2 bucket lifecycle list powdercrawl-raw
 
 ```sh
 mkdir -p .tmp/release
-node scripts/release-probe.mjs "$POWDERCRAWL_URL" > .tmp/release/probes.jsonl
-node scripts/release-traces.mjs "$POWDERCRAWL_WORKER" "$FROM" "$TO" > .tmp/release/traces.jsonl
-node scripts/release-report.mjs .tmp/release/traces.jsonl .tmp/release/probes.jsonl > .tmp/release/report.json
+node scripts/release/probe.mjs "$POWDERCRAWL_URL" > .tmp/release/probes.jsonl
+node scripts/release/traces.mjs "$POWDERCRAWL_WORKER" "$FROM" "$TO" > .tmp/release/traces.jsonl
+node scripts/release/report.mjs .tmp/release/traces.jsonl .tmp/release/probes.jsonl > .tmp/release/report.json
 ```
 
 1. プローブは長野の観測所検索、白馬の最新値・336時間履歴、全国ランキング100件を照会する。Webでは日英それぞれHTML・Markdownで同じURLを2回ずつ読む。MCPでは接続とツール一覧を取得し、4ツールを呼ぶ。各HTTPの結果を1行ずつ記録し、失敗時には終了コード1を返す。
@@ -62,7 +62,7 @@ node scripts/release-report.mjs .tmp/release/traces.jsonl .tmp/release/probes.js
 
 ### 5,000照会/日の無料枠を試算する
 
-[入力例](../scripts/release-budget.example.json)を `.tmp/release/budget-input.json` にコピーし、架空の数値を次の実測値に置き換える。
+[入力例](../scripts/release/budget.example.json)を `.tmp/release/budget-input.json` にコピーし、架空の数値を次の実測値に置き換える。
 
 | 入力 | 使用する値 |
 | --- | --- |
@@ -72,7 +72,7 @@ node scripts/release-report.mjs .tmp/release/traces.jsonl .tmp/release/probes.js
 | `recoveryDaysIn30Days`・`measurementNote` | 30日間に想定する復旧日数、計測期間、数値の出典、MCP接続頻度の根拠。 |
 
 ```sh
-node scripts/release-budget.mjs .tmp/release/budget-input.json > .tmp/release/budget-report.json
+node scripts/release/budget.mjs .tmp/release/budget-input.json > .tmp/release/budget-report.json
 ```
 
 通常日・復旧日の使用率と、照会比率を保ったまま80%・100%枠内で処理できる最大照会件数を確認する。終了コードは予算内が0、80%超過が1、入力不備が2。公開の判断には、CPU、実CSVとの一致、欠落復元、期限削除の実測結果も使う。

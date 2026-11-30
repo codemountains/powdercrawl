@@ -1,5 +1,4 @@
 export type Locale = 'ja' | 'en'
-export const jma = 'https://www.data.jma.go.jp/stats/data/mdrr/'
 export const rankingPath = '/rankings/snowfall/24h'
 
 export function localPath(path: string, lang: Locale) {

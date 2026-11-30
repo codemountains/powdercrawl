@@ -135,7 +135,7 @@ test('shared station search, freshness boundaries, gaps, quality, ties and reten
   assert.equal((await data().search({ region: 'nagano', offset: 200 })).total, nagano.length);
   const page = await data().search({ region: '長野県', offset: 2, limit: 3 });
   assert.deepEqual(page.stations, nagano.slice(2, 5));
-  assert.equal(page.url, 'https://powder.example/stations?region=nagano&limit=3&offset=2');
+  assert.equal(page.url, 'https://powder.example/stations?region=nagano');
   assert.equal((await data().rankings({ region:'長野県' })).observedAt, null);
   assert.equal((await data().latest('48141')).observation.snowDepth.value, null);
   assert.equal(await data().latest('00000'), null);

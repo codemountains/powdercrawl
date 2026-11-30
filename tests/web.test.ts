@@ -335,19 +335,3 @@ test('station details show signed changes, exact JST comparison times, source li
     ['-16 cm（参考値）', '2026-11-30 00:00:00 JST · 欠測', '算出不可'],
     ['-16 cm (estimate)', '2026-11-30 00:00:00 JST · missing', 'Unavailable'])
 })
-
-test('station directory follows the MCP limit and offset and preserves filters when paging', async t => {
-  const { SnowData } = await import('@powdercrawl/snow-data/query')
-  const search = t.mock.method(SnowData.prototype, 'search', async () => ({ total: 50, stations: [] }))
-  assert.equal((await get('/stations')).status, 200)
-  assert.deepEqual(search.mock.calls[0].arguments[0], { query: '', region: undefined, limit: 20, offset: 0 })
-  const md = await get('/en/stations.md?q=Nagano&limit=5&offset=7')
-  assert.equal(md.status, 200)
-  assert.deepEqual(search.mock.calls[1].arguments[0], { query: 'Nagano', region: undefined, limit: 5, offset: 7 })
-  const body = await md.text()
-  assert.ok(body.includes('[Previous page](' + origin + '/en/stations?q=Nagano&limit=5&offset=2)'))
-  assert.ok(body.includes('[Next page](' + origin + '/en/stations?q=Nagano&limit=5&offset=12)'))
-  for (const query of ['offset=-1', 'offset=1.5', 'limit=0', 'limit=101', 'offset=9007199254740992']) {
-    assert.equal((await get('/stations?' + query)).status, 400)
-  }
-})

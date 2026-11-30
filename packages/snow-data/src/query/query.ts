@@ -132,6 +132,26 @@ function queryKana(input: string) {
   return input.replace(/[ぁ-ゖ]/g, letter => String.fromCharCode(letter.charCodeAt(0) + 0x60));
 }
 
+type StationFilters = { query?: string; region?: string };
+
+function stationFilter({ query = '', region }: StationFilters) {
+  const text = normalizeStationQuery(query);
+  if (text === null) throw new RangeError('Search text is too long');
+  const regionId = areaId(region);
+  const params: string[] = [];
+  let where = ' FROM stations s WHERE s.active=1';
+  if (text) {
+    params.push(text, queryKana(text), areaByName(text)?.id ?? '');
+    where += ` AND (instr(s.id,?1)>0 OR instr(s.name,?1)>0 OR instr(s.kana,?2)>0
+      OR instr(lower(s.name_en),lower(?1))>0 OR s.prefecture_id=?3 OR s.region_id=?3)`;
+  }
+  if (regionId) {
+    params.push(regionId);
+    where += areaFilter(regionId, params.length);
+  }
+  return { where, params, text, regionId };
+}
+
 export class SnowData {
   readonly db: D1Database;
   readonly base: string;
@@ -168,25 +188,16 @@ export class SnowData {
     };
   }
 
-  async search({ query = '', region, limit = 20, offset = 0 }: {
-    query?: string; region?: string; limit?: number; offset?: number;
-  } = {}) {
+  async listStations(filters: StationFilters = {}) {
+    const { where, params } = stationFilter(filters);
+    const rows = await this.read<StationRecord>('search', 'SELECT s.*' + where + ' ORDER BY s.id', params);
+    return rows.map(row => this.station(row));
+  }
+
+  async search({ limit = 20, offset = 0, ...filters }: StationFilters & { limit?: number; offset?: number } = {}) {
     integer(limit, 1, 100, 'limit');
     integer(offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
-    const text = normalizeStationQuery(query);
-    if (text === null) throw new RangeError('Search text is too long');
-    const regionId = areaId(region);
-    const params: unknown[] = [];
-    let where = ' FROM stations s WHERE s.active=1';
-    if (text) {
-      params.push(text, queryKana(text), areaByName(text)?.id ?? '');
-      where += ` AND (instr(s.id,?1)>0 OR instr(s.name,?1)>0 OR instr(s.kana,?2)>0
-        OR instr(lower(s.name_en),lower(?1))>0 OR s.prefecture_id=?3 OR s.region_id=?3)`;
-    }
-    if (regionId) {
-      params.push(regionId);
-      where += areaFilter(regionId, params.length);
-    }
+    const { where, params, text, regionId } = stationFilter(filters);
     const result = await this.db.batch<StationRecord & { total: number }>([
       this.db.prepare('SELECT COUNT(*) AS total' + where).bind(...params),
       this.db.prepare('SELECT s.*' + where + ' ORDER BY s.id LIMIT ? OFFSET ?').bind(...params, limit, offset),
@@ -195,8 +206,6 @@ export class SnowData {
     const url = new URL(this.base + '/stations');
     if (text) url.searchParams.set('q', text);
     if (regionId) url.searchParams.set('region', regionId);
-    if (limit !== 20) url.searchParams.set('limit', String(limit));
-    if (offset) url.searchParams.set('offset', String(offset));
     return { total: result[0].results[0].total, stations: result[1].results.map(row => this.station(row)), url: url.href, source };
   }
 

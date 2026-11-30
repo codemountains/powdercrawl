@@ -17,11 +17,11 @@ const amedasQualityLabels: Record<number, [string, string]> = {
   2: ['品質上の理由で非表示', 'withheld for quality'], 3: ['品質上の理由で非表示', 'withheld for quality'],
   4: ['資料不足値', 'insufficient data'], 5: ['休止中', 'suspended'], 6: ['欠測', 'missing'], 7: ['観測対象外', 'not observed'],
 }
-function integer(params: URLSearchParams, name: string, defaultValue: number, max: number, min = 1) {
+function integer(params: URLSearchParams, name: string, defaultValue: number, max: number) {
   const input = params.get(name)
   if (input === null) return defaultValue
   const value = Number(input)
-  if (!/^\d+$/.test(input) || !Number.isSafeInteger(value) || value < min || value > max) throw new RangeError(name)
+  if (!/^\d+$/.test(input) || !Number.isSafeInteger(value) || value < 1 || value > max) throw new RangeError(name)
   return value
 }
 
@@ -90,16 +90,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
   if (path === '/stations') {
     const term = (query.get('q') ?? '').trim()
     const region = query.get('region') || undefined
-    const limit = integer(query, 'limit', 20, 100)
-    const page = integer(query, 'page', 1, 10000)
-    const offset = integer(query, 'offset', (page - 1) * limit, Number.MAX_SAFE_INTEGER, 0)
-    const result = await data.search({ query: term, region, offset, limit })
-    const pageLink = (nextOffset: number) => {
-      const params = new URLSearchParams(query)
-      params.delete('page')
-      params.set('offset', String(nextOffset))
-      return href(path) + '?' + params
-    }
+    const stations = await data.listStations({ query: term, region })
     return {
       title: t('積雪観測所一覧', 'Snow station directory'),
       description: t('観測所名、番号、または地域で日本の積雪観測所を探せます。', 'Find snow stations across Japan by name, number or region.'),
@@ -107,13 +98,9 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       sections: [
         { search: term, searchRegion: region, links: [link(t('地域から探す', 'Browse by region'), href('/regions'))] },
         {
-          heading: t('検索結果', 'Search results') + ' (' + result.total + ')',
-          paragraphs: result.stations.length === 0 ? [t('この条件に該当する観測所はありません。', 'No stations match this query.')] : [],
-          table: { headers: [stationLabel, t('都道府県', 'Prefecture'), elevation], rows: result.stations.map(s => [stationLink(s), regionLink(s), s.elevation + ' m']) },
-          links: [
-            ...(offset > 0 ? [link(t('前のページ', 'Previous page'), pageLink(Math.max(0, offset - limit)))] : []),
-            ...(offset + limit < result.total ? [link(t('次のページ', 'Next page'), pageLink(offset + limit))] : []),
-          ],
+          heading: t('検索結果', 'Search results') + ' (' + stations.length + ')',
+          paragraphs: stations.length === 0 ? [t('この条件に該当する観測所はありません。', 'No stations match this query.')] : [],
+          table: { headers: [stationLabel, t('都道府県', 'Prefecture'), elevation], rows: stations.map(s => [stationLink(s), regionLink(s), s.elevation + ' m']) },
         },
       ],
     }

@@ -7,7 +7,7 @@ import { renderPage } from '../apps/worker/src/web/render'
 import { discovery } from '../apps/worker/src/web/discovery'
 import { guidePaths } from '../apps/worker/src/web/guide'
 import { link } from '../apps/worker/src/web/model'
-import type { SnowData } from '@powdercrawl/snow-data/query'
+import type { Metric, SnowData } from '@powdercrawl/snow-data/query'
 
 const origin = 'https://powder.example'
 const app = createWebApp()
@@ -126,37 +126,63 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
 
 test('station details show signed changes, exact JST comparison times, source links and endpoint quality', async t => {
   const { SnowData } = await import('@powdercrawl/snow-data/query')
-  const endpoint = (day: number, value: number | null, quality: number) => ({
+  const endpoint = (day: number, value: number | null, quality: number, state: Metric['state'] = 'observed') => ({
     observedAt: new Date(Date.UTC(2026, 10, day, 15)).toISOString(),
-    snowDepth: { value, unit: 'cm', quality, state: value === null ? 'no_phenomenon' : 'observed',
-      freshness: day === 29 ? 'fresh' : 'stale', sourceUrl: origin + '/sources/' + day },
+    snowDepth: { value, unit: 'cm', quality, state, freshness: state === 'missing' ? 'missing' : day === 29 ? 'fresh' : 'stale',
+      sourceUrl: origin + '/sources/' + day } satisfies Metric,
   })
   const end = endpoint(29, 28, 8)
-  const latest = {
-    station, observation: { ...end, snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null },
+  const threeDayStart = endpoint(26, 16, 5)
+  const latest: NonNullable<Awaited<ReturnType<SnowData['latest']>>> = {
+    station, observation: { ...end, snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null }, source: origin, url: station.url,
     snowDepthChanges: [
-      { hours: 72, unit: 'cm', value: 12 as number | null, start: endpoint(26, 16, 5), end },
-      { hours: 168, unit: 'cm', value: -9 as number | null, start: endpoint(22, 37, 8), end },
+      { hours: 72, unit: 'cm', value: 12, start: threeDayStart, end, zeroAssumedAt: null, observedSpan: null },
+      { hours: 168, unit: 'cm', value: -9, start: endpoint(22, 37, 8), end, zeroAssumedAt: null, observedSpan: null },
     ],
   }
   t.mock.method(SnowData.prototype, 'latest', async () => latest)
-  async function check(values: string[], ja: string[], en: string[]) {
+  async function check(values: string[], ja: string[], en: string[], absent: string[] = []) {
     for (const [prefix, labels] of [['', ja], ['/en', en]] as const) {
       for (const accept of ['text/html', 'text/markdown']) {
         const response = await get(prefix + '/stations/48141', { accept })
         assert.equal(response.status, 200)
         const body = await response.text()
         for (const text of [...values, ...labels]) assert.ok(body.includes(text), text)
+        for (const text of absent) assert.ok(!body.includes(text), text)
       }
     }
   }
   await check([
     '+12 cm', '-9 cm', '2026-11-27 00:00:00 JST', '2026-11-23 00:00:00 JST', '2026-11-30 00:00:00 JST',
     origin + '/sources/26', origin + '/sources/22', origin + '/sources/29',
-  ], ['3日前比', '7日前比', '5 (準正常値・注意)'], ['3-day change', '7-day change', '5 (quasi-normal, caution)'])
-  latest.snowDepthChanges[0] = { hours: 72, unit: 'cm', value: 0, start: endpoint(26, 28, 8), end }
-  latest.snowDepthChanges[1] = { hours: 168, unit: 'cm', value: null, start: endpoint(22, null, 8), end }
-  await check(['0 cm'], ['算出不可', '現象なし'], ['Unavailable', 'No snow phenomenon'])
+  ], ['3日前比', '7日前比', '5 (準正常値・注意)'], ['3-day change', '7-day change', '5 (quasi-normal, caution)'],
+  ['参考値', '(estimate)', '観測で確認できた変化', 'Change between available observations'])
+  const [threeDays, sevenDays] = latest.snowDepthChanges
+  latest.snowDepthChanges = [
+    { ...threeDays, value: 0, start: endpoint(26, 28, 8) },
+    { ...sevenDays, value: null, start: endpoint(22, null, 8, 'no_phenomenon') },
+  ]
+  await check(['0 cm'], ['算出不可', '現象なし'], ['Unavailable', 'No snow phenomenon'], ['参考値', '(estimate)'])
+
+  const midPeriod = endpoint(27, 19, 5)
+  latest.snowDepthChanges = [
+    { ...threeDays, value: 28, start: endpoint(26, null, 1, 'missing'), zeroAssumedAt: 'start',
+      observedSpan: { start: midPeriod, end, value: 9 } },
+    { ...sevenDays, value: 28, start: endpoint(22, 0, 8) },
+  ]
+  await check(['+9 cm', '2026-11-28 00:00:00 JST', origin + '/sources/27'],
+    ['+28 cm（参考値）', '2026-11-27 00:00:00 JST · 欠測（0 cmと仮定）', '観測で確認できた変化', '2026-11-23 00:00:00 JST · 0 cm · 8 (正常値)'],
+    ['+28 cm (estimate)', '2026-11-27 00:00:00 JST · missing (assumed 0 cm)', 'Change between available observations', '2026-11-23 00:00:00 JST · 0 cm · 8 (normal)'])
+
+  const missingEnd = endpoint(29, null, 1, 'missing')
+  latest.observation.snowDepth = missingEnd.snowDepth
+  latest.snowDepthChanges = [
+    { ...threeDays, value: -16, end: missingEnd, zeroAssumedAt: 'end', observedSpan: { start: threeDayStart, end: midPeriod, value: 3 } },
+    { ...sevenDays, start: endpoint(22, null, 1, 'missing'), end: missingEnd, value: null, observedSpan: { start: endpoint(23, 30, 8), end: midPeriod, value: -11 } },
+  ]
+  await check(['+3 cm', '-11 cm', '2026-11-24 00:00:00 JST', '2026-11-28 00:00:00 JST'],
+    ['-16 cm（参考値）', '2026-11-30 00:00:00 JST · 欠測（0 cmと仮定）', '算出不可'],
+    ['-16 cm (estimate)', '2026-11-30 00:00:00 JST · missing (assumed 0 cm)', 'Unavailable'])
 })
 
 test('station directory follows the MCP limit and offset and preserves filters when paging', async t => {

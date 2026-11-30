@@ -19,6 +19,8 @@
 
 `get_latest_observations` の `snowDepthChanges` は期間（`hours`）、積雪深の差（`value`、cm）、比較に使う2時点（`start`・`end`）を返す。各時点には対象の観測時刻と積雪深の値・品質・状態・出典を含む。算出不可の場合は差を `null` とする。
 
+`zeroAssumedAt` が `start` または `end` のとき、期間全体の差は該当する端点の欠測を0 cmと仮定した参考値で、端点の観測値は `null` のまま返す。仮定を使わない場合は `zeroAssumedAt` が `null` になる。`observedSpan` がある場合、その `value` は `observedSpan.start` から `observedSpan.end` までの実測に基づく差（cm）であり、この2時点の日時を添えて利用する。
+
 ### 共通仕様
 
 - Transport: Streamable HTTP

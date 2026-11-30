@@ -137,13 +137,23 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const metricRow = (label: string, m: Metric) => [
       label, value(m), quality(m), status(m), m.sourceUrl ? link(t('気象庁CSV', 'JMA CSV'), m.sourceUrl) : '—',
     ]
-    const endpoint = ({ observedAt, snowDepth }: Pick<Observation, 'observedAt' | 'snowDepth'>): Cell => {
-      const reading = snowDepth.value === null && snowDepth.state !== 'no_phenomenon' ? status(snowDepth) : value(snowDepth)
+    const endpoint = ({ observedAt, snowDepth }: Pick<Observation, 'observedAt' | 'snowDepth'>, assumedZero = false): Cell => {
+      let reading = value(snowDepth)
+      if (assumedZero) reading = t('欠測（0 cmと仮定）', 'missing (assumed 0 cm)')
+      else if (snowDepth.value === null && snowDepth.state !== 'no_phenomenon') reading = status(snowDepth)
       const parts = [timestamp(observedAt), reading]
       if (snowDepth.quality !== null) parts.push(quality(snowDepth))
       const label = parts.join(' · ')
       return snowDepth.sourceUrl ? link(label, snowDepth.sourceUrl) : label
     }
+    const signedChange = (value: number) => (value > 0 ? '+' : '') + value + ' cm'
+    const observedRows = result.snowDepthChanges.flatMap(({ hours, observedSpan }) => {
+      if (!observedSpan) return []
+      return [[
+        t(hours / 24 + '日間のうち', 'Within ' + hours / 24 + ' days'),
+        signedChange(observedSpan.value), endpoint(observedSpan.start), endpoint(observedSpan.end),
+      ]]
+    })
     return {
       title: name(s) + t('の最新積雪データ', ' snow observations'),
       description: t('気象庁観測所', 'JMA station ') + id + ' · ' + s.address,
@@ -159,10 +169,14 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
             headers: [t('比較期間', 'Period'), t('変化量', 'Change'), t('開始時の積雪深', 'Starting snow depth'), t('終了時の積雪深', 'Ending snow depth')],
             rows: result.snowDepthChanges.map(change => [
               t(change.hours / 24 + '日前比', change.hours / 24 + '-day change'),
-              change.value === null ? t('算出不可', 'Unavailable') : (change.value > 0 ? '+' : '') + change.value + ' ' + change.unit,
-              endpoint(change.start), endpoint(change.end),
+              change.value === null ? t('算出不可', 'Unavailable') : signedChange(change.value) + (change.zeroAssumedAt ? t('（参考値）', ' (estimate)') : ''),
+              endpoint(change.start, change.zeroAssumedAt === 'start'), endpoint(change.end, change.zeroAssumedAt === 'end'),
             ]),
           } },
+        ...(observedRows.length ? [{ heading: t('観測で確認できた変化', 'Change between available observations'),
+          paragraphs: [t('対象期間内の最初と最後の有効な観測値を使って、その2時点間の積雪深の変化を示します。', 'The change covers the first and last valid snow depth readings available within each period.')],
+          table: { headers: [t('対象期間', 'Period'), t('実測値の差', 'Observed change'), t('最初の実測', 'First reading'), t('最後の実測', 'Last reading')], rows: observedRows },
+        }] : []),
         { heading: t('観測と更新', 'Observation and update times'), table: { headers: [refTime, readTime, published], rows: [updated(obs)] } }, location(s),
       ],
     }

@@ -53,9 +53,41 @@ function observation(row: ObservedRow | undefined, hour: number | null, now: num
   };
 }
 
-function usableDepth(reading: Metric): reading is Metric & { value: number } {
-  return reading.state === 'observed' && (reading.quality === 8 || reading.quality === 5)
-    && reading.value !== null && Number.isFinite(reading.value);
+function usableDepth(value: number | null, status: Status, quality: number | null): value is number {
+  return status === 'observed' && (quality === 8 || quality === 5) && value !== null && Number.isFinite(value);
+}
+
+function depthChange(start: Metric, end: Metric, retained: boolean): { value: number | null; zeroAssumedAt: 'start' | 'end' | null } {
+  const from = start.value;
+  const to = end.value;
+  const validStart = usableDepth(from, start.state, start.quality);
+  const validEnd = usableDepth(to, end.state, end.quality);
+  if (validStart && validEnd) return { value: to - from, zeroAssumedAt: null };
+  if (retained && missingDepth(start) && validEnd) {
+    return { value: to, zeroAssumedAt: 'start' };
+  }
+  if (retained && missingDepth(end) && validStart) {
+    return { value: 0 - from, zeroAssumedAt: 'end' };
+  }
+  return { value: null, zeroAssumedAt: null };
+}
+
+function missingDepth(reading: Metric) {
+  return reading.state === 'missing' && reading.value === null;
+}
+
+function observedDepthSpan(rows: Joined[], startHour: number, now: number) {
+  const valid = (row: Joined) => row.observed_at !== null && row.observed_at >= startHour
+    && usableDepth(row.snow_depth, row.snow_depth_status, row.snow_depth_quality);
+  // The range query returns one row per observed hour in ascending order.
+  const first = rows.find(valid);
+  const last = rows.findLast(valid);
+  if (!first || !last || first === last) return null;
+  const point = (row: Joined) => ({
+    observedAt: new Date(row.observed_at!).toISOString(),
+    snowDepth: observation(row, row.observed_at, now).snowDepth,
+  });
+  return { value: last.snow_depth! - first.snow_depth!, start: point(first), end: point(last) };
 }
 
 function integer(value: number, min: number, max: number, field: string) {
@@ -158,25 +190,54 @@ export class SnowData {
     return [...counts].map(([id, count]) => ({ id, name: areaByName(id)![this.lang], count }));
   }
 
-  async latest(id: string) {
-    // Look up the three endpoints by the station/time primary key in one snapshot.
+  private async latestRows(id: string) {
+    const cutoff = retainedAfter(this.now);
+    const params = [cutoff, this.now, id, ...snowDepthChangeHours.map(hours => hours * HOUR)];
     const rows = await this.read<Joined>('latest', `${reference}, offsets(ms) AS (VALUES (0),(?4),(?5))
       SELECT s.*, ${observedColumns},ref.hour FROM stations s CROSS JOIN ref CROSS JOIN offsets
-      LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour-offsets.ms
+      LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour-offsets.ms AND o.observed_at>?1
+      WHERE s.active=1 AND s.id=?3`, params);
+    const endHour = rows[0]?.hour;
+    if (endHour == null) return rows;
+    const missingAt = (hour: number) => {
+      const sample = rows.find(row => row.observed_at === hour);
+      return !sample || (sample.snow_depth_status === 'missing' && sample.snow_depth === null);
+    };
+    const missingEnd = missingAt(endHour);
+    const needsSpan = snowDepthChangeHours.some(hours => {
+      const startHour = endHour - hours * HOUR;
+      return startHour > cutoff && (missingEnd || missingAt(startHour));
+    });
+    if (!needsSpan) return rows;
+
+    // Re-read the national reference, station and whole 7-day window together.
+    // An intervening correction or new publication is reflected in the entire response.
+    return this.read<Joined>('latest', `${reference}
+      SELECT s.*, ${observedColumns},ref.hour FROM stations s CROSS JOIN ref
+      LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at BETWEEN ref.hour-?4 AND ref.hour
         AND o.observed_at>?1
-      WHERE s.active=1 AND s.id=?3`,
-    [retainedAfter(this.now), this.now, id, ...snowDepthChangeHours.map(hours => hours * HOUR)]);
+      WHERE s.active=1 AND s.id=?3 ORDER BY o.observed_at`,
+    [cutoff, this.now, id, Math.max(...snowDepthChangeHours) * HOUR]);
+  }
+
+  async latest(id: string) {
+    const rows = await this.latestRows(id);
     const [row] = rows;
     if (!row) return null;
     const station = this.station(row);
     const sampleAt = (hour: number | null) => observation(rows.find(sample => sample.observed_at === hour), hour, this.now);
     const current = sampleAt(row.hour);
     const end = { observedAt: current.observedAt, snowDepth: current.snowDepth };
+    const cutoff = retainedAfter(this.now);
     const snowDepthChanges = snowDepthChangeHours.map(hours => {
-      const previous = sampleAt(row.hour === null ? null : row.hour - hours * HOUR);
+      const startHour = row.hour === null ? null : row.hour - hours * HOUR;
+      const previous = sampleAt(startHour);
       const start = { observedAt: previous.observedAt, snowDepth: previous.snowDepth };
-      const value = usableDepth(start.snowDepth) && usableDepth(end.snowDepth) ? end.snowDepth.value - start.snowDepth.value : null;
-      return { hours, value, unit: 'cm' as const, start, end };
+      const retained = startHour !== null && startHour > cutoff;
+      const change = depthChange(start.snowDepth, end.snowDepth, retained);
+      const observedSpan = retained && (missingDepth(start.snowDepth) || missingDepth(end.snowDepth))
+        ? observedDepthSpan(rows, startHour, this.now) : null;
+      return { hours, ...change, unit: 'cm' as const, start, end, observedSpan };
     });
     return { station, observation: current, snowDepthChanges, source, url: station.url };
   }

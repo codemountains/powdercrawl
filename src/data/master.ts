@@ -148,8 +148,13 @@ export async function refreshStations(db: D1Database) {
   const started = Date.now();
   const [ame, snow] = await Promise.all(archives.map(download));
   const digest = await masterDigest([ame, snow]);
-  const previous = await db.prepare('SELECT digest FROM station_master WHERE id=1').first<string>('digest');
-  if (previous === digest) return { changed: false };
+  const lookup = await db.prepare('SELECT digest FROM station_master WHERE id=1').all<{ digest: string }>();
+  const usage = { operation: 'station_master', rowsRead: lookup.meta.rows_read, rowsWritten: 0,
+    fetches: archives.length, d1Statements: 1, r2Gets: 0, r2Puts: 0, bytesStored: 0 };
+  if (lookup.results[0]?.digest === digest) {
+    console.log(JSON.stringify(usage));
+    return { changed: false };
+  }
   const { version, stations } = joinStationMasters(ame, snow);
   const json = JSON.stringify(stations);
   const columns = Object.keys(stations[0]);
@@ -169,8 +174,11 @@ export async function refreshStations(db: D1Database) {
     db.prepare(`UPDATE stations SET active=0 WHERE active=1 AND id NOT IN
       (SELECT json_extract(value,'$.id') FROM json_each(?1)) AND ${guard}`).bind(json, digest, started),
   ]);
-  const rowsWritten = writes.reduce((sum, query) => sum + query.meta.rows_written, 0);
-  console.log(JSON.stringify({ operation: 'station_master', version, stations: stations.length,
-    rowsRead: writes.reduce((sum, query) => sum + query.meta.rows_read, 0), rowsWritten }));
-  return { changed: rowsWritten > 0 };
+  for (const { meta } of writes) {
+    usage.d1Statements++;
+    usage.rowsRead += meta.rows_read;
+    usage.rowsWritten += meta.rows_written;
+  }
+  console.log(JSON.stringify({ ...usage, version, stations: stations.length }));
+  return { changed: usage.rowsWritten > 0 };
 }

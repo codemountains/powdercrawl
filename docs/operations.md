@@ -44,6 +44,39 @@ npx wrangler r2 bucket lifecycle list powdercrawl-raw
 4. 15日目に、期限削除前後のD1容量・追加/削除課金行数とR2の保存量を記録する。全照会がキャッシュ未命中の場合も含め、通常日・復旧日それぞれでランキング2,000件、他3経路各1,000件の日次負荷を試算する。各枠の残量を1件あたりの消費量で割り、最初に上限に達する件数を算出する。
 5. 実測日、サンプル数、中央値・p95・最大値、失敗数、他用途の使用量、30日換算の前提と結果を記録する。実行種別ごとのCPU p95が8 ms以下、CPU上限による失敗が0件、各枠の使用率が80%以下であることを確認して公開を判断する。詳細は[MVP実装計画の公開判定](implementation-plan.md#cloudflare無料枠での公開判定)を参照。
 
+### 照会とWorker実行を照合する
+
+次のコマンドは検証環境ができてから実行する。`POWDERCRAWL_URL` に検証先のオリジン、`POWDERCRAWL_WORKER` にデプロイしたWorker名を設定する。ログの取得には `CLOUDFLARE_ACCOUNT_ID` と、対象アカウントの `Workers Observability Write` または `Observability Write` 権限を持つ `CLOUDFLARE_API_TOKEN` が必要。`FROM` と `TO` は照会とCronを含むISO 8601の日時（タイムゾーン付き）とする。[Workers LogsのQuery API](https://developers.cloudflare.com/api/resources/workers/subresources/observability/subresources/telemetry/methods/query/)
+
+```sh
+mkdir -p .tmp/release
+node scripts/release-probe.mjs "$POWDERCRAWL_URL" > .tmp/release/probes.jsonl
+node scripts/release-traces.mjs "$POWDERCRAWL_WORKER" "$FROM" "$TO" > .tmp/release/traces.jsonl
+node scripts/release-report.mjs .tmp/release/traces.jsonl .tmp/release/probes.jsonl > .tmp/release/report.json
+```
+
+1. プローブは長野の観測所検索、白馬の最新値・336時間履歴、全国ランキング100件を照会する。Webでは日英それぞれHTML・Markdownで同じURLを2回ずつ読む。MCPでは接続とツール一覧を取得し、4ツールを呼ぶ。各HTTPの結果を1行ずつ記録し、失敗時には終了コード1を返す。
+2. レポートはCloudflareのRay IDで照合する。`groups` の `cpuMs` はWorkerのCPU、`wallMs` はWorkerの経過時間、`probeElapsedMs` はクライアントが応答ヘッダーを受け取るまでの時間（すべてms）。キャッシュは応答の `hit`・`miss`・`bypass` を使う。検索条件付きURLは `bypass`。履歴などで `miss` が採れなかった場合は、次の観測値公開後に再測定する。
+3. `coverage` で失敗・未照合・CPU欠測を確認する。各グループの `usageSamples` は必要な課金カウンタを取得できた実行数。`samples` に満たない集計は部分値として扱う。CPU時間欠測時のp95は取得できたサンプルだけから計算する。公開判定には対象の全実行種別の計測をそろえる。
+4. 15日間の検証ではログ保持期間内に毎日書き出し、ファイル名にUTC日付を付けて保存する。通常日・復旧日の比較には、それぞれUTCの丸1日を含む時間範囲を取得し、`cronDays` の実行件数と課金行数をダッシュボードと照合する。2026年12月1日からFreeのログはアカウント合計0.5 GB/日、保持期間7日。ログが取り込み上限に達した日の使用量は、欠落を確認してから採用する。[Cloudflare Observabilityの利用枠](https://developers.cloudflare.com/observability/pricing/)
+
+### 5,000照会/日の無料枠を試算する
+
+[入力例](../scripts/release-budget.example.json)を `.tmp/release/budget-input.json` にコピーし、架空の数値を次の実測値に置き換える。
+
+| 入力 | 使用する値 |
+| --- | --- |
+| `queries` | 操作別に、成功したWebの未命中・バイパスとMCPの `maxRowsReadPerRequest` の最大値。1照会あたりのWorkersリクエスト数には、想定する接続頻度でMCPの初期化・通知・一覧・ストリームも加える。 |
+| `normalDay`・`recoveryDay` | 照会を除く各日のWorkers実行数、D1読み書き行数、R2 Class A・B操作数。`cronDays` の合計とCloudflareの計測を照合する。 |
+| `powdercrawlStorage`・`otherAccountUsage` | 15日目の期限処理前後を含むD1のピーク容量（バイト）、R2の30日保存量（GB-month）、同じアカウントの他用途の使用量。 |
+| `recoveryDaysIn30Days`・`measurementNote` | 30日間に想定する復旧日数、計測期間、数値の出典、MCP接続頻度の根拠。 |
+
+```sh
+node scripts/release-budget.mjs .tmp/release/budget-input.json > .tmp/release/budget-report.json
+```
+
+通常日・復旧日の使用率と、照会比率を保ったまま80%・100%枠内で処理できる最大照会件数を確認する。終了コードは予算内が0、80%超過が1、入力不備が2。公開の判断には、CPU、実CSVとの一致、欠落復元、期限削除の実測結果も使う。
+
 ### ローカルでの規模試験
 
 `YYYYMMDDHH00-識別子.csv` 形式の実ファイルを連続24時間分そろえ、`npm run build` 後に `npm run test:replay -- /path/to/csv` を実行する。3時点の取りこぼしを通常の補完処理で回復し、全地点の積雪深・公式24時間降雪量と品質コードを元ファイルに照合する。次に同日分の実測行を隔離したD1内で15日規模に展開し、期限削除・履歴境界・最大件数の照会コストを確認する。

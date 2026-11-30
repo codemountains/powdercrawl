@@ -4,6 +4,8 @@
 
 ## 技術スタック
 
+初回公開の実行基盤はCloudflareに決定した。Freeプランで公開できるかは、[実環境での計測](operations.md#cloudflareでの検証)で判断する。
+
 - TypeScriptを開発言語とし、Cloudflare Workersで実行する。
 - HonoでHTML・Markdownのルーティングと配信を実装する。`/mcp` はMCP TypeScript SDKとCloudflareの `createMcpHandler` を使い、ステートレスなStreamable HTTPで提供する。
 - CSV収集、正規化、集計もTypeScriptで実装する。HTML、Markdown、MCPでデータ取得と集計ロジックを共有する。

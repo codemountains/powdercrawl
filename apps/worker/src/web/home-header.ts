@@ -15,8 +15,7 @@ export function renderHomeHeader(lang: Locale, alternate: string) {
   const altLang = t('en', 'ja')
   const language = `<a class="home-language" lang="${altLang}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${homeIcon('globe')}${t('English', '日本語')}</a>`
   const github = `<a href="https://github.com/codemountains/powdercrawl" aria-label="${t('Powdercrawl の GitHub リポジトリ', 'Powdercrawl on GitHub')}"><img src="/clients/github.svg" alt="" width="16" height="16">GitHub</a>`
-  const mcp = `<a class="home-mcp" href="${path('/docs/mcp')}">${t('MCP接続', 'Connect via MCP')}</a>`
-  const actions = language + github + mcp
+  const actions = language + github
   const navLabel = t('メインナビゲーション', 'Main navigation')
   return `<div class="home-notice">
     <div class="home-header-frame"><p>

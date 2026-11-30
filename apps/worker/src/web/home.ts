@@ -8,6 +8,10 @@ const paths = {
   terminal: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m6.5 9 3 3-3 3m6 0h4"/>',
   globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
+  chat: '<path d="M20 11a8 8 0 0 1-8 8c-1.4 0-2.6-.3-3.7-.8L4 20l1.2-4A8 8 0 1 1 20 11Z"/><path d="M8 10h8m-8 3h5"/>',
+  spark: '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M5.6 18.4 18.4 5.6"/>',
+  cursor: '<path d="m4 3 5.4 17 3.8-6.2 6.8-2.5L4 3Z"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
 }
 
 export function homeIcon(name: keyof typeof paths) {
@@ -16,6 +20,14 @@ export function homeIcon(name: keyof typeof paths) {
 
 export function renderHome(home: HomeContent, description: string, lang: Locale) {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const clients = [
+    { name: 'ChatGPT', icon: 'chat' },
+    { name: 'Claude', icon: 'spark' },
+    { name: 'Cursor', icon: 'cursor' },
+    { name: t('その他のMCPクライアント', 'Other MCP clients'), icon: 'terminal' },
+  ] as const
+  const clientMark = (icon: typeof clients[number]['icon']) => '<span class="client-mark ' + icon + '">' + homeIcon(icon) + '</span>'
+  const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl')
   const cards = home.resources.map(resource => `<section class="resource">
       <div class="resource-icon">${homeIcon(resource.icon)}</div>
       <h2>${escapeHtml(resource.heading)}</h2>
@@ -29,6 +41,15 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
         <a class="data-source" href="${localPath('/methodology', lang)}">${homeIcon('layers')}${t('気象庁の積雪観測データ', 'Snow observations from JMA')}</a>
         <h1>${escapeHtml(home.titleLines[0])}<span>${escapeHtml(home.titleLines[1])}</span></h1>
         <p class="hero-description">${escapeHtml(description).replace(/(。|\. )(?=.)/g, '$1<br>')}</p>
+        <div class="connect">
+          <button class="connect-trigger" type="button" popovertarget="connect-options">
+            <span class="client-stack" aria-hidden="true">${clients.slice(0, 3).map(client => clientMark(client.icon)).join('')}</span>
+            ${connectLabel}${homeIcon('chevron')}
+          </button>
+          <ul id="connect-options" popover="auto" aria-label="${t('接続先', 'Connection options')}">
+            ${clients.map(client => '<li><button type="button" disabled>' + clientMark(client.icon) + escapeHtml(client.name) + '</button></li>').join('')}
+          </ul>
+        </div>
         <form class="station-search" role="search" method="get" action="${localPath('/stations', lang)}">
           ${homeIcon('search')}
           <label class="visually-hidden" for="station-query">${t('観測所名・番号・地域', 'Station name, number or region')}</label>

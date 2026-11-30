@@ -94,6 +94,70 @@ h1 span { display: block; color: #d9490d; }
   text-wrap: balance;
 }
 :lang(ja) .hero-description { word-break: auto-phrase; }
+.connect { display: inline-flex; flex-direction: column; align-items: center; margin-top: 1.15rem; }
+.connect-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .45rem .85rem .45rem .65rem;
+  min-height: 2.75rem;
+  border: 1px solid #d9dfdd;
+  border-radius: .65rem;
+  background: #f5f7f6;
+  color: var(--ink);
+  font-size: .9375rem;
+}
+.connect-trigger:hover, .connect:has(:popover-open) .connect-trigger { background: #eaf0ee; }
+.connect-trigger > .icon { width: .9rem; height: .9rem; }
+.connect:has(:popover-open) .connect-trigger > .icon { transform: rotate(180deg); }
+.client-stack, .client-mark { display: inline-flex; align-items: center; }
+.client-mark {
+  justify-content: center;
+  flex: none;
+  width: 1.65rem;
+  height: 1.65rem;
+  border: 1px solid #d4dfdd;
+  border-radius: 50%;
+  background: white;
+  color: #263635;
+}
+.client-mark .icon { width: .95rem; height: .95rem; }
+.client-mark.spark { background: #fdf1ea; color: #ad4d24; }
+.client-mark.terminal { background: #edf5f4; color: #296669; }
+.client-stack .client-mark + .client-mark { margin-inline-start: -.45rem; }
+#connect-options {
+  position: absolute;
+  inset: auto;
+  width: min(16rem, calc(100vw - 2rem));
+  max-height: min(16rem, 50vh);
+  overflow-y: auto;
+  margin: 3.15rem 0 0;
+  padding: .35rem;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: #fff;
+  box-shadow: 0 8px 24px #162a2524, 0 2px 5px #162a250a;
+}
+@supports (position-area: bottom) {
+  #connect-options { position: fixed; position-area: bottom center; margin: .35rem 0; position-try-fallbacks: flip-block; }
+}
+#connect-options li:last-child { margin-top: .2rem; padding-top: .2rem; border-top: 1px solid var(--line); }
+#connect-options button {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  width: 100%;
+  padding: .45rem .55rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 550;
+  text-align: start;
+  cursor: default;
+  opacity: 1;
+}
 .station-search {
   display: flex;
   align-items: center;
@@ -210,4 +274,13 @@ footer { padding: 0; background: #fafbf9; }
   .station-search { gap: .4rem; }
   .station-search > .icon { margin-inline-start: .25rem; width: 1.05rem; }
   .station-search button { min-width: 0; padding-inline: .75rem; }
+}
+@media (max-width: 22.5rem) {
+  header .wrap { padding-inline: .45rem; }
+  header nav { margin-inline: -.45rem; }
+  .header-tools { gap: .35rem; }
+  .brand { font-size: 1.1rem; }
+  .landing-hero { padding-inline: .65rem; }
+  .connect-trigger { gap: .35rem; font-size: .875rem; }
+  .client-stack .client-mark { width: 1.4rem; height: 1.4rem; }
 }

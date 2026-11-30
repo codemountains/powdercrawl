@@ -64,6 +64,14 @@ test('both landing pages expose localized station search and discovery links in 
   for (const prefix of ['', '/en']) {
     const home = prefix || '/'
     const html = await (await get(home)).text()
+    const popupId = html.match(/<button\b[^>]*\bpopovertarget="([^"]+)"/)?.[1]
+    assert.ok(popupId, 'connection dropdown on ' + home)
+    const options = html.match(/<ul\b[^>]*\bpopover="auto"[^>]*>[\s\S]*?<\/ul>/)?.[0]
+    assert.ok(options?.includes('id="' + popupId + '"'))
+    assert.ok(html.includes(prefix ? 'Connect Powdercrawl' : 'Powdercrawl に接続'))
+    assert.doesNotMatch(options, /<a\b|\bonclick=/)
+    for (const button of options.matchAll(/<button\b[^>]*>/g)) assert.match(button[0], /\bdisabled\b/)
+    assert.ok(options.includes('ChatGPT'))
     const form = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g)?.find(markup =>
       markup.slice(0, markup.indexOf('>')).includes('action="' + prefix + '/stations"'))
     assert.ok(form, 'station search on ' + home)

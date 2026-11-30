@@ -1,5 +1,6 @@
 import { observationRows, parseCsv, type ParsedFile } from "@powdercrawl/snow-data/jma/csv";
 import { canBeSuspended, kinds, sourceUrl, type Kind } from "@powdercrawl/snow-data/jma/source";
+import type { Env } from "../env";
 import { emptyUsage, measureD1, type Usage } from "./usage";
 
 export type IngestEnv = Pick<Env, "DB" | "RAW"> & { RAW_WRITES_ENABLED?: string };

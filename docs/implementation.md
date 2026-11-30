@@ -13,7 +13,7 @@
 
 ## リポジトリ構成
 
-- `apps/worker/` はWeb・MCPの配信、Cronによる観測値の取り込みと観測所マスターの更新を担う。ルートの `wrangler.jsonc` を使い、1つのWorkerとしてデプロイする。
+- `apps/worker/` はWeb・MCPの配信、Cronによる観測値の取り込みと観測所マスターの更新を担う。ルートの `wrangler.jsonc` を使い、ステージングと本番それぞれに1つのWorkerとしてデプロイする。[環境ごとのリソースとデプロイ手順](operations.md#github-actionsからデプロイする)
 - `packages/snow-data/` はD1の照会、気象庁CSV・アメダスJSONの解析と出典URLの生成、観測所マスターの結合を提供する。Worker・初期データ生成・実データの再生試験から同じ実装を利用する。
 - `scripts/release/` には公開判定用のCLI、`tests/scenarios/` にはE2Eと再生試験、`tests/support/` にはローカルWorkerの起動やD1の初期化に使うコードを置く。実行手順は[開発と公開判定](operations.md)を参照。
 

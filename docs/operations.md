@@ -10,6 +10,8 @@ npm run db:local
 npm run dev
 ```
 
+`db:local` と `dev` は本番と同じバインディング名を使い、`--local` でローカルのD1とR2に接続する。
+
 `http://localhost:8787` で日本語のトップページ、`/en` で英語版、`/mcp` で読み取り専用の MCP サーバーに接続できる。マイグレーションは気象庁の積雪観測所マスターも登録する。直前の正時のアメダス1時間降雪量と毎時CSVをローカルに取り込むには、Wrangler のスケジュールテスト用URLを使う。
 
 ```sh
@@ -24,7 +26,7 @@ for (const [cron, minute] of [["7,20,27,30,40,47,50,54 * * * *", 54], ["0,5,10,5
 JS
 ```
 
-`npm run check` で型チェック、`npm test` で収集・照会・配信のテストを行う。`npm run build` は Wrangler の dry-run であり、`npm run test:e2e` はその出力を隔離したローカル Worker で起動する。E2E では実CSVから抽出したフィクスチャを現在の時刻に合わせ、Cron、D1、R2、日英の Web ページと MCP クライアントを通して同じ数値を照合する。開発用 DB に試験値を書き込むことはない。
+`npm run check` で型チェック、`npm test` で収集・照会・配信のテストを行う。`npm run build` は本番設定で Wrangler の dry-run を実行し、`npm run test:e2e` はその出力を隔離したローカル Worker で起動する。E2E では実CSVから抽出したフィクスチャを現在の時刻に合わせ、Cron、D1、R2、日英の Web ページと MCP クライアントを通して同じ数値を照合する。開発用 DB に試験値を書き込むことはない。
 
 ## 収集と復旧
 
@@ -38,25 +40,37 @@ JS
 
 ## GitHub Actionsからデプロイする
 
-初回はデプロイ先のCloudflareアカウントで `workers.dev` サブドメインを登録し、専用D1 `powdercrawl` と非公開のR2 Standardバケット `powdercrawl-raw` を用意する。Wranglerはリポジトリの設定にある名前でこれらを参照する。バケットの `raw/` 配下には14日で削除するルールを設定する。
+ステージングと本番は同じコードと収集スケジュールを使い、以下のリソースを環境ごとに持つ。
+
+| 環境 | Worker・D1 データベースの名前 | R2 バケット | レート制限の名前空間ID |
+| --- | --- | --- | --- |
+| `staging` | `powdercrawl-staging` | `powdercrawl-staging-raw` | `843072` |
+| `production` | `powdercrawl` | `powdercrawl-raw` | `843071` |
+
+各環境は5件のCronトリガーを使う。Workers Free の上限はアカウントあたり5件なので、両環境をFreeで同時に稼働させる場合は、5枠ずつ空きのある別々のCloudflareアカウントを使う。同じアカウントで両環境を稼働させるには計10枠が必要。[Cloudflare Workers のアカウント上限](https://developers.cloudflare.com/workers/platform/limits/#account-plan-limits)
+
+初回は対象のCloudflareアカウントで `workers.dev` サブドメインを登録し、表の名前でD1と非公開のR2 Standardバケットを用意する。すでに本番で使っているD1とバケットはそのまま利用できる。各バケットの `raw/` 配下には14日で削除するルールを設定する。次はステージングの例。本番では本番アカウントの認証情報とバケット名 `powdercrawl-raw` を使う。
 
 ```sh
-npx wrangler r2 bucket lifecycle add powdercrawl-raw expire-raw raw/ --expire-days 14
-npx wrangler r2 bucket lifecycle list powdercrawl-raw
+npx wrangler r2 bucket lifecycle add powdercrawl-staging-raw expire-raw raw/ --expire-days 14
+npx wrangler r2 bucket lifecycle list powdercrawl-staging-raw
 ```
 
-過剰照会対策の初期設定は1接続元につき1分120リクエスト。Cloudflareの拠点ごとの概算制限で、超過時は HTTP 429 と `Retry-After` を返す。検証前に Wrangler のレート制限名前空間がアカウント内で専用であることを確認する。
+過剰照会対策の初期設定は1接続元につき1分120リクエスト。Cloudflareの拠点ごとの概算制限で、超過時は HTTP 429 と `Retry-After` を返す。初回は表の名前空間IDが対象アカウントの他の用途で使われていないことを確認する。
 
-GitHubの **Settings → Environments** で `production` を作成し、デプロイを許可するブランチに `main` を指定する。次の2件をEnvironment secretsに登録する。
+GitHubの **Settings → Environments** で `staging` と `production` を用意し、それぞれデプロイを許可するブランチに `main` を指定する。各Environmentのsecretsに、その環境の認証情報を登録する。
 
 | Secret | 設定する値 |
 | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID` | D1とR2を用意したCloudflareアカウントのID |
 | `CLOUDFLARE_API_TOKEN` | 同じアカウントでWorkerのデプロイ、D1の更新、R2バケットの参照ができるAPIトークン。初回はWorkerの作成権限も必要。[Cloudflareの設定手順](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) |
 
-デプロイ指示を受けたら、マージ後にGitHubの **Actions → Deploy → Run workflow** で `main` を選んで実行する。CLIでは `gh workflow run deploy.yml --ref main` を使う。
+デプロイ指示を受けたら、マージ後にGitHubの **Actions → Deploy → Run workflow** でブランチ `main` と対象の `environment` を選ぶ。既定の環境は `staging`。CLIでは対象に応じて次のコマンドのいずれかを実行する。
 
-ワークフローは選択時点のコミットで型チェック・テスト・ビルド・E2Eを実行する。すべて成功したら、D1に未適用のマイグレーションを順に適用し、WorkerとCronトリガーをデプロイする。実行結果と公開URLは `deploy` ジョブのログで確認できる。
+- ステージングにデプロイするには `gh workflow run deploy.yml --ref main -f environment=staging` を使う。
+- 本番にデプロイするには `gh workflow run deploy.yml --ref main -f environment=production` を使う。
+
+CIは選択時点のコミットで型チェック、テスト、両環境のWrangler dry-run、ローカルE2Eを実行する。すべて成功したら、選択した環境のD1に未適用のマイグレーションを順に適用し、同じ環境のWorkerとCronトリガーをデプロイする。実行結果と公開URLは `deploy` ジョブのログで確認できる。
 
 ## Cloudflareでの検証
 
@@ -70,7 +84,7 @@ GitHubの **Settings → Environments** で `production` を作成し、デプ�
 
 ### 照会とWorker実行を照合する
 
-次のコマンドは検証環境ができてから実行する。`POWDERCRAWL_URL` に検証先のオリジン、`POWDERCRAWL_WORKER` にデプロイしたWorker名を設定する。ログの取得には `CLOUDFLARE_ACCOUNT_ID` と、対象アカウントの `Workers Observability Write` または `Observability Write` 権限を持つ `CLOUDFLARE_API_TOKEN` が必要。`FROM` と `TO` は照会とCronを含むISO 8601の日時（タイムゾーン付き）とする。[Workers LogsのQuery API](https://developers.cloudflare.com/api/resources/workers/subresources/observability/subresources/telemetry/methods/query/)
+次のコマンドはステージングへのデプロイ後に実行する。`POWDERCRAWL_URL` にステージングのオリジン、`POWDERCRAWL_WORKER` に `powdercrawl-staging` を設定する。ログの取得にはステージングの `CLOUDFLARE_ACCOUNT_ID` と、対象アカウントの `Workers Observability Write` または `Observability Write` 権限を持つ `CLOUDFLARE_API_TOKEN` が必要。`FROM` と `TO` は照会とCronを含むISO 8601の日時（タイムゾーン付き）とする。[Workers LogsのQuery API](https://developers.cloudflare.com/api/resources/workers/subresources/observability/subresources/telemetry/methods/query/)
 
 ```sh
 mkdir -p .tmp/release

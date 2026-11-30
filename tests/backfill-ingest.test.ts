@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test, { type TestContext } from 'node:test';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
+import { runBackfill } from '../scripts/backfill/run.mjs';
+import { applyMigrations } from './support/migrations.mjs';
+
+const midnight = Date.parse('2026-11-30T00:00:00+09:00');
+const fixture = (name: string) => readFile(new URL('./fixtures/jma/' + name, import.meta.url));
+
+async function setup(t: TestContext, respond: (url: URL) => Promise<Response> | Response) {
+  const runtime = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: 'export default {}', d1Databases: ['DB'], r2Buckets: ['RAW'],
+  }));
+  t.after(() => runtime.dispose());
+  const db = await runtime.getD1Database('DB');
+  const raw = await runtime.getR2Bucket('RAW');
+  await applyMigrations(db);
+  const original = fetch;
+  const requests: URL[] = [];
+  t.mock.method(globalThis, 'fetch', (input: string | Request, init?: RequestInit) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.hostname !== 'www.data.jma.go.jp') return original(input, init);
+    requests.push(url);
+    return respond(url);
+  });
+  async function run(dataset: string, targets: number[]) {
+    const results: { stamp: string; status: string; detail: string }[] = [];
+    const totals = await runBackfill({ DB: db, RAW: raw }, dataset, targets, (result: typeof results[number]) => results.push(result));
+    return { totals, results };
+  }
+  return { db, raw, requests, run };
+}
+
+test('manual hourly backfill publishes later targets after a failure and skips a published hour', async t => {
+  const { db, raw, requests, run } = await setup(t, async url => {
+    const [, kind, stamp] = /\/(\w+)00_(\d{12})\.csv$/.exec(url.pathname)!;
+    if (stamp === '202611292300') return new Response(null, { status: 404 });
+    assert.equal(stamp, '202611300000');
+    return new Response(await fixture(stamp + '-' + kind + '.csv'));
+  });
+  const now = midnight + 3 * DAY;
+  t.mock.method(Date, 'now', () => now);
+  const { totals, results } = await run('hourly', [midnight - HOUR, midnight]);
+  assert.deepEqual(totals, { completed: 1, skipped: 0, failed: 1 });
+  assert.deepEqual(results.map(({ stamp, status }) => [stamp, status]), [
+    ['2026-11-29T23:00', 'failed'], ['2026-11-30T00:00', 'completed'],
+  ]);
+  assert.match(results[0].detail, /404/);
+  assert.equal(await db.prepare('SELECT observed_at FROM ingest_hours').first('observed_at'), midnight);
+  assert.equal(await db.prepare('SELECT snow_depth FROM observations WHERE observed_at=? AND station_id=?')
+    .bind(midnight, '48141').first('snow_depth'), 0);
+  assert.equal((await raw.list()).objects.length, 8);
+  const before = requests.length;
+  assert.deepEqual((await run('hourly', [midnight])).totals, { completed: 0, skipped: 1, failed: 0 });
+  assert.equal(requests.length, before);
+  const expired = await run('hourly', [now - 14 * DAY]);
+  assert.equal(expired.results[0].status, 'failed');
+  assert.match(expired.results[0].detail, /exceeds the backfill window/);
+  assert.equal(requests.length, before);
+});
+
+test('summer daily HTTP 404 is a suspension only within the published availability window', async t => {
+  const today = Date.parse('2026-08-20T00:00:00+09:00');
+  const { db, run } = await setup(t, () => new Response(null, { status: 404 }));
+  t.mock.method(Date, 'now', () => today + 12 * HOUR);
+  const old = today - 8 * DAY;
+  const recent = today - 7 * DAY;
+  const unavailable = await run('daily', [old]);
+  assert.equal(unavailable.results[0].status, 'failed');
+  assert.match(unavailable.results[0].detail, /404/);
+  assert.equal(await db.prepare('SELECT 1 FROM daily_ingests WHERE day=?').bind(old).first(), null);
+  const suspended = await run('daily', [recent]);
+  assert.equal(suspended.results[0].status, 'completed');
+  assert.match(suspended.results[0].detail, /季節休止 2件/);
+  assert.equal(await db.prepare('SELECT snow_depth_max_status FROM daily_observations WHERE day=? AND station_id=?')
+    .bind(recent, '48141').first('snow_depth_max_status'), 'out_of_season');
+});
+
+test('manual season range preserves the newest total and leaves older days unrequested', async t => {
+  const { db, raw, requests, run } = await setup(t, async url => {
+    assert.match(url.pathname, /smsnd_sm1129\.csv$/);
+    return new Response(await fixture('20261129-smsnd.csv'));
+  });
+  t.mock.method(Date, 'now', () => midnight + DAY);
+  const { totals, results } = await run('season', [midnight - 2 * DAY, midnight - DAY]);
+  assert.deepEqual(totals, { completed: 1, skipped: 1, failed: 0 });
+  assert.deepEqual(results.map(({ stamp, status }) => [stamp, status]), [
+    ['2026-11-29', 'completed'], ['2026-11-28', 'skipped'],
+  ]);
+  assert.equal(requests.length, 1);
+  assert.equal((await raw.list()).objects.length, 1);
+  assert.equal(await db.prepare('SELECT end_date FROM season_publication').first('end_date'), '2026-11-29');
+});

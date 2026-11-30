@@ -1,0 +1,53 @@
+name: Backfill JMA CSV
+run-name: Backfill ${{ inputs.dataset }} CSV in ${{ inputs.environment }}
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 保存先
+        type: choice
+        required: true
+        default: staging
+        options: [staging, production]
+      dataset:
+        description: 毎時・日別・シーズン累積
+        type: choice
+        required: true
+        default: hourly
+        options: [hourly, daily, season]
+      start:
+        description: '開始（JST） 毎時 YYYY-MM-DDTHH:00、日別・累積 YYYY-MM-DD'
+        type: string
+        required: true
+      end:
+        description: '終了（JST、対象に含む） 開始と同じ形式'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  backfill:
+    if: github.ref == 'refs/heads/main' && (inputs.environment == 'staging' || inputs.environment == 'production')
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency: backfill-${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: 期間を指定してCSVを取り込む
+        env:
+          BACKFILL_ENVIRONMENT: ${{ inputs.environment }}
+          BACKFILL_DATASET: ${{ inputs.dataset }}
+          BACKFILL_START: ${{ inputs.start }}
+          BACKFILL_END: ${{ inputs.end }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node --import tsx scripts/backfill/run.mjs

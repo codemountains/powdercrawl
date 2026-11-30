@@ -1,0 +1,69 @@
+import { appendFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
+import { JST, jstDayStart, kinds } from '@powdercrawl/snow-data/jma/source';
+import { ingestDay } from '../../apps/worker/src/ingest/daily.ts';
+import { ingestSeason } from '../../apps/worker/src/ingest/season.ts';
+import { ingestHour } from '../../apps/worker/src/ingest/store.ts';
+import { emptyUsage } from '../../apps/worker/src/ingest/usage.ts';
+import { planRange } from './range.ts';
+
+export async function runBackfill(env, dataset, targets, onResult) {
+  const expectedFiles = { hourly: kinds.length, daily: 2, season: 1 }[dataset];
+  const totals = { completed: 0, skipped: 0, failed: 0 };
+  // Only the most recent season total is served. Try the newest date first.
+  for (const target of dataset === 'season' ? targets.toReversed() : targets) {
+    const stamp = new Date(target + JST).toISOString().slice(0, dataset === 'hourly' ? 16 : 10);
+    const usage = emptyUsage();
+    let status;
+    let detail;
+    try {
+      // The oldest slot can expire while the remote session is starting.
+      const now = Date.now();
+      planRange(dataset, stamp, stamp, now);
+      if (dataset === 'hourly') await ingestHour(env, target, false, usage);
+      else if (dataset === 'daily') await ingestDay(env, target, jstDayStart(now), usage);
+      else await ingestSeason(env, stamp, false, usage);
+
+      if (usage.fetches === 0 && usage.r2Gets === 0) {
+        status = 'skipped';
+        detail = dataset === 'season' ? '同日または新しい集計日を保存済み' : '保存済み';
+      } else {
+        status = 'completed';
+        detail = `CSV ${usage.files}件を確認`;
+        if (usage.files < expectedFiles) detail += `、季節休止 ${expectedFiles - usage.files}件`;
+      }
+    } catch (error) {
+      status = 'failed';
+      detail = error instanceof Error ? error.message : String(error);
+    }
+    totals[status]++;
+    await onResult({ stamp, status, detail });
+    if (usage.fetches && targets.length > 1) await delay(1000);
+  }
+  return totals;
+}
+
+async function main() {
+  const { BACKFILL_ENVIRONMENT: environment, BACKFILL_DATASET: dataset, BACKFILL_START: start, BACKFILL_END: end } = process.env;
+  const targets = planRange(dataset, start, end);
+  const { openRemotePlatform } = await import('./platform.mjs');
+  const platform = await openRemotePlatform(environment);
+  try {
+    const summary = process.env.GITHUB_STEP_SUMMARY;
+    const report = async message => {
+      // Indent each output line as plain text in the GitHub step summary.
+      const line = message.replace(/[\r\n]+/g, ' ');
+      console.log(line);
+      if (summary) await appendFile(summary, '    ' + line + '\n');
+    };
+    await report(`${environment} / ${dataset} / ${start} ～ ${end} JST`);
+    const totals = await runBackfill(platform.env, dataset, targets, ({ stamp, status, detail }) =>
+      report(`${stamp} JST  ${status}  ${detail}`));
+    await report(`完了 ${totals.completed}、保存済み ${totals.skipped}、失敗 ${totals.failed}`);
+    if (totals.failed) process.exitCode = 1;
+  } finally {
+    await platform.dispose();
+  }
+}
+
+if (import.meta.main) await main();

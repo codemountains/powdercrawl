@@ -41,6 +41,22 @@ JS
 - 観測所マスターの自動更新は一時停止中。初回はD1マイグレーションに含まれるマスターを使う。再開するには `wrangler.jsonc` の `triggers.crons` に `32 18 * * SUN`（月曜03:32 JST）を追加し、再デプロイする。その際は更新されたマスターを[観測所候補の索引](implementation.md#技術スタック)にも反映する。現在はマイグレーションからビルド時に生成している。
 - 月間のR2使用量が予算に近づいたら検証用の再生を終了する。通常収集だけで超過を見込む場合、`RAW_WRITES_ENABLED` を文字列 `false` に設定する。R2の読み書きを停止し、対象時刻の失敗をD1に記録する。再開後は24時間以内の欠落を欠落補完処理が拾う。
 
+## GitHub Actionsで過去のCSVを取得する
+
+**Actions → Backfill JMA CSV → Run workflow** でブランチ `main` を選ぶ。`environment` は取得先の `staging`（既定）または `production`、`dataset` は `hourly`・`daily`・`season` から選ぶ。GitHub Actionsのランナーが、選択した環境のD1とR2にリモートバインディングで接続し、観測値とCSV原本を保存する。実行には対象環境のマイグレーション適用済みD1、R2、および環境別のCloudflare認証情報を使う。[環境とSecretsの設定](#github-actionsからデプロイする)
+
+`start` と `end` は日本時間で両方を指定する。毎時は `YYYY-MM-DDTHH:00`（例 `2026-12-01T05:00`）、日別・シーズン累積は `YYYY-MM-DD`。1時点だけなら両方に同じ値を指定する。毎時CSVは通常、対象正時の50分過ぎに更新される。[対象期間と取得項目](data-collection.md#全国一括csvの手動取得)
+
+たとえば日別値をステージングへ取り込むには、次の日付を取得したいJST日付に置き換えて実行する。
+
+```sh
+day=2026-11-30
+gh workflow run backfill.yml --ref main -f environment=staging \
+  -f dataset=daily -f start="$day" -f end="$day"
+```
+
+実行の **Summary** に、指定した各時点の取得件数、季節休止、保存済みによるスキップ、失敗理由が表示される。1時点でも取得に失敗するとジョブは失敗となり、成功分は履歴に残る。同じ期間で再実行すると保存済みの時点を飛ばして欠落を補う。
+
 ## GitHub Actionsからデプロイする
 
 Wrangler の既定のデプロイ先はステージング。本番を選ぶと、ワークフローは `CLOUDFLARE_ENV=production` を設定する。両環境は同じコードと収集スケジュールを使う。

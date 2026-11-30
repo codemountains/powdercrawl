@@ -1,11 +1,11 @@
 import { dailySnowRows, parseDailyCsv } from "@powdercrawl/snow-data/jma/csv";
 import { canBeSuspended, dailySourceUrl, DAY, HOUR, jstDayStart, type DailyKind } from "@powdercrawl/snow-data/jma/source";
 import { digest, readJmaBody, type IngestEnv } from "./store";
-import { measureCron, measureD1, type CronUsage } from "./usage";
+import { measureCron, measureD1, type Usage } from "./usage";
 
 type Manifest = Record<DailyKind, string | null>;
 interface Staged { kind: DailyKind; hash: string | null; fetched_at: number }
-interface Check { env: IngestEnv; usage: CronUsage; day: number; today: number; stations: Set<string> }
+interface Check { env: IngestEnv; usage: Usage; day: number; today: number; stations: Set<string> }
 
 async function download(check: Check, kind: DailyKind, previousHash: string | null | undefined, staged: Staged | undefined) {
   const { day, today, stations, env, usage } = check;
@@ -34,7 +34,7 @@ async function download(check: Check, kind: DailyKind, previousHash: string | nu
   }
   if (!response.ok) {
     await response.body?.cancel();
-    if ((response.status === 404 || response.status === 410) && canBeSuspended(kind, day)) {
+    if ((response.status === 404 || response.status === 410) && day >= today - 7 * DAY && canBeSuspended(kind, day)) {
       await stage(null);
       return { kind, fetchedAt, rows: null, hash: null };
     }
@@ -81,7 +81,7 @@ export function scheduledDaily(now: number, env: IngestEnv) {
     const day = today - daysAgo * DAY;
     usage.target = day;
     try {
-      await checkDay(env, usage, today, day);
+      await ingestDay(env, day, today, usage, true);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       try {
@@ -95,11 +95,11 @@ export function scheduledDaily(now: number, env: IngestEnv) {
   });
 }
 
-async function checkDay(env: IngestEnv, usage: CronUsage, today: number, day: number) {
+export async function ingestDay(env: IngestEnv, day: number, today: number, usage: Usage, checkCorrections = false) {
   const { results: [previous] } = await measureD1(usage, env.DB.prepare(
     "SELECT checked_for,manifest FROM daily_ingests WHERE day=?"
   ).bind(day).all<{ checked_for: number; manifest: string }>());
-  if (previous && previous.checked_for >= today) return;
+  if (previous && (!checkCorrections || previous.checked_for >= today)) return;
   if (env.RAW_WRITES_ENABLED === "false") throw new Error("R2 operations suspended by RAW_WRITES_ENABLED");
   const stationsResult = await measureD1(usage, env.DB.prepare("SELECT id FROM stations WHERE active=1").all<{ id: string }>());
   const stations = new Set(stationsResult.results.map(row => row.id));

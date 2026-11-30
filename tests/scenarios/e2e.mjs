@@ -86,7 +86,8 @@ async function jma(request) {
 const { runtime, db, scheduled } = await localWorker(jma);
 const client = new Client({ name: "powdercrawl-acceptance", version: "1.0" });
 try {
-  const count = await db.prepare("SELECT COUNT(*) AS n FROM stations WHERE active=1").first("n");
+  const { results: activeStations } = await db.prepare("SELECT id, region_id FROM stations WHERE active=1 ORDER BY id").all();
+  const count = activeStations.length;
   assert.ok(count > 300);
   for (const hour of snowDepths.keys()) {
     await scheduled("0,5,10,55 * * * *", hour + 55 * 60_000);
@@ -128,7 +129,24 @@ try {
   }
   const { stations } = await call("search_stations", { query: "白馬" });
   assert.equal(stations[0].id, "48141");
+  const allIds = activeStations.map(station => station.id);
+  const hokkaidoIds = activeStations.filter(station => station.region_id === "hokkaido").map(station => station.id);
+  assert.ok(hokkaidoIds.length > 20);
+  for (const [path, expected] of [
+    ["/stations", allIds],
+    ["/en/stations?region=hokkaido&page=2&limit=5&offset=7", hokkaidoIds],
+  ]) {
+    for (const accept of ["text/html", "text/markdown"]) {
+      const response = await runtime.dispatchFetch(origin + path, { headers: { accept } });
+      assert.equal(response.status, 200, path);
+      const body = await response.text();
+      const ids = Array.from(body.matchAll(/\/stations\/(\d{5})[")]/g), match => match[1]);
+      assert.deepEqual(ids, expected, path + " " + accept);
+      assert.doesNotMatch(body, /次のページ|前のページ|Next page|Previous page/);
+    }
+  }
   const slice = await call("search_stations", { offset: 51, limit: 2, lang: "en" });
+  assert.deepEqual(slice.stations.map(station => station.id), allIds.slice(51, 53));
   const sliceMd = await (await runtime.dispatchFetch(slice.url, { headers: { accept: "text/markdown" } })).text();
   for (const station of slice.stations) assert.ok(sliceMd.includes(station.url));
   for (const [query, canonicalText, expected] of [

@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { readFile } from "node:fs/promises";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { localWorker } from "./local-worker.mjs";
+import { runReleaseProbe } from "./release-probe.mjs";
 
 const HOUR = 3_600_000;
 const now = Date.now();
@@ -112,6 +113,30 @@ try {
   const en = await call("get_rankings", { region: "nagano", lang: "en" });
   await formats(en.url, ["Nagano", "Hakuba", "23 cm"]);
 
+  const probe = await runReleaseProbe(origin, async (url, init) => {
+    const response = await runtime.dispatchFetch(url.href, init);
+    const headers = new Headers(response.headers);
+    headers.set("cf-ray", "ABCDEF0123456789-NRT");
+    return new Response(response.body, { status: response.status, headers });
+  });
+  const webSamples = probe.filter(row => row.surface === "web");
+  assert.equal(webSamples.length, 32);
+  assert.ok(webSamples.some(row => row.cache === "hit"));
+  assert.ok(webSamples.filter(row => row.operation === "search").every(row => row.cache === "bypass"));
+  const mcpOperations = probe.filter(row => row.surface === "mcp" && row.method === "POST").map(row => row.operation);
+  assert.deepEqual(mcpOperations, ["initialize", "notifications/initialized", "tools/list", "search", "latest", "history", "rankings"]);
+  assert.deepEqual(probe.filter(row => !row.ok), []);
+  assert.ok(probe.every(row => row.rayId === "abcdef0123456789"));
+  const unavailable = await runReleaseProbe(origin, async (url, init) => {
+    if (url.pathname !== "/mcp") return new Response(null, { status: 429 });
+    const { id } = JSON.parse(init.body);
+    return Response.json({ jsonrpc: "2.0", id, error: { code: -32603, message: "Unavailable" } });
+  });
+  assert.equal(unavailable.length, 33);
+  assert.ok(unavailable.every(row => !row.ok));
+  assert.equal(unavailable.at(-1).operation, "initialize");
+  assert.equal(unavailable.at(-1).status, 200);
+
   // Re-run the hour after JMA changes the snowfall field. Previous HTML/MD
   // requests have already populated any caches for the same citation URLs.
   correct = true;
@@ -120,7 +145,7 @@ try {
   assert.equal(revised.rows[0].observation.snowfall24h.value, 29);
   await formats(ranking.url, ["白馬", "29 cm"]);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), 2 * count);
-  console.log("Passed: scheduled ingestion, 4 MCP tools, 72-hour history, Nagano ranking, JA/EN HTML and Markdown, same-hour correction.");
+  console.log("Passed: scheduled ingestion, 4 MCP tools, 72-hour history, Nagano ranking, JA/EN HTML and Markdown, same-hour correction, release probe.");
 } finally {
   await client.close();
   await runtime.dispose();

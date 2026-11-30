@@ -1,0 +1,23 @@
+{
+  "measurementNote": "入力形式を示す架空の試算。検証環境の測定日・出典・MCP接続頻度に置き換える。",
+  "queries": {
+    "rankings": { "maxUncachedRowsRead": 700, "workerRequestsPerQuery": 4 },
+    "search": { "maxUncachedRowsRead": 690, "workerRequestsPerQuery": 4 },
+    "latest": { "maxUncachedRowsRead": 6, "workerRequestsPerQuery": 4 },
+    "history": { "maxUncachedRowsRead": 710, "workerRequestsPerQuery": 4 }
+  },
+  "normalDay": {
+    "workerRequests": 200, "d1RowsRead": 100000, "d1RowsWritten": 25000,
+    "r2ClassA": 200, "r2ClassB": 250
+  },
+  "recoveryDay": {
+    "workerRequests": 210, "d1RowsRead": 120000, "d1RowsWritten": 29000,
+    "r2ClassA": 230, "r2ClassB": 290
+  },
+  "recoveryDaysIn30Days": 3,
+  "powdercrawlStorage": { "peakD1Bytes": 60000000, "r2GBMonths": 0.3 },
+  "otherAccountUsage": {
+    "workerRequestsPerDay": 1000, "d1RowsReadPerDay": 50000, "d1RowsWrittenPerDay": 2000,
+    "peakD1Bytes": 40000000, "r2ClassAPer30Days": 10000, "r2ClassBPer30Days": 100000, "r2GBMonths": 1.2
+  }
+}

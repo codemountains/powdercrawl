@@ -255,7 +255,7 @@ test('sitemap includes fixed localized station, history and regional ranking URL
   const data = { stationIds: async () => ['48141'], regions: async () => [{ id: 'nagano' }] } as unknown as SnowData
   const xml = await (await discovery('/sitemap.xml', origin, data))!.text()
   for (const prefix of ['', '/en']) {
-    for (const path of ['/stations/48141', '/stations/48141/hourly', '/stations/48141/daily', '/regions/nagano', '/rankings', '/regions/nagano/rankings/snowfall/24h']) {
+    for (const path of ['/stations/48141', '/stations/48141/hourly', '/stations/48141/daily', '/stations/48141/statistics', '/regions/nagano', '/rankings', '/rankings/snowfall/72h', '/regions/nagano/rankings/snowfall/3h']) {
       assert.ok(xml.includes('<loc>' + origin + prefix + path + '</loc>'))
     }
   }
@@ -415,7 +415,7 @@ test('station details show signed changes, exact JST comparison times, source li
   const latest: NonNullable<Awaited<ReturnType<SnowData['latest']>>> = {
     station, observation: { ...end, snowfall1h: { ...end.snowDepth, value: 4, quality: 1, qualitySystem: 'amedas_aqc',
       observedAt: '2026-11-29T16:00:00.000Z', fetchedAt: '2026-11-29T16:10:00.000Z', publishedAt: '2026-11-29T16:11:00.000Z', sourceUrl: origin + '/hourly-source' },
-      snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null }, source: origin, url: station.url,
+      snowfallPeriods: [{ hours: 3, ...end.snowDepth }], snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null }, source: origin, url: station.url,
     seasonSnowfall: { ...end.snowDepth, startDate: '2026-11-01', endDate: '2026-11-29',
       fetchedAt: end.observedAt, publishedAt: end.observedAt },
     snowDepthChanges: [

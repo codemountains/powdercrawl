@@ -1,13 +1,32 @@
+import { snowfallHours } from '@powdercrawl/snow-data/query'
+
 export type Locale = 'ja' | 'en'
-export const rankingPath = '/rankings/snowfall/24h'
+export function snowfallRankingPath(hours: number, region?: string) {
+  return (region ? '/regions/' + encodeURIComponent(region) : '') + '/rankings/snowfall/' + hours + 'h'
+}
+
+export const rankingPath = snowfallRankingPath(24)
+
+export function matchSnowfallRanking(path: string) {
+  const match = /^(?:\/regions\/([a-z][a-z0-9-]*))?\/rankings\/snowfall\/([1-9]\d?)h$/.exec(path)
+  if (!match) return null
+  const hours = snowfallHours.find(period => period === Number(match[2]))
+  return hours ? { region: match[1], hours } : null
+}
 export const rankingOverviewLimit = 10
 
 export function localPath(path: string, lang: Locale) {
   return lang === 'ja' ? path : path === '/' ? '/en' : '/en' + path
 }
 
+export function canonicalPageUrl(path: string, url: URL, lang: Locale) {
+  const queryDefinesView = path === '/stations/nearby' || path === '/stations/compare'
+    || path === '/observations/search' || /^\/stations\/\d{5}\/statistics$/.test(path)
+  return url.origin + localPath(path, lang) + (queryDefinesView ? url.search : '')
+}
+
 export function regionRanking(id: string) {
-  return '/regions/' + encodeURIComponent(id) + rankingPath
+  return snowfallRankingPath(24, id)
 }
 
 export interface Link {
@@ -61,7 +80,7 @@ export type Table = {
   rowHeader?: number
 } & (
   | { presentation?: 'latest' | 'hourly' | 'daily'; rows: Cell[][] }
-  | { presentation: 'ranking'; rows: Array<[rank: string, station: StationCell, snowfall: Reading, prefecture: Link, published: Cell]> }
+  | { presentation: 'ranking'; periodHours: number; rows: Array<[rank: string, station: StationCell, snowfall: Reading, prefecture: Link, published: Cell]> }
 )
 
 export interface Section {

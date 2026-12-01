@@ -95,7 +95,8 @@ test('guides, legal pages and error pages share the ranking layout on mobile and
           assert.ok(await endpoint.evaluate(el => el.scrollWidth <= el.clientWidth), 'connection URL fits the page')
           const tools = page.getByRole('table', { name: prefix ? 'Read-only tools' : '読み取り専用ツール' })
           assert.deepEqual(await tools.getByRole('rowheader').allTextContents(),
-            ['search_stations', 'get_latest_observations', 'get_observation_history', 'get_rankings'])
+            ['search_stations', 'find_nearby_stations', 'get_latest_observations', 'get_observation_history',
+              'get_rankings', 'compare_stations', 'get_statistics', 'search_observations'])
         }
         if (status >= 400) {
           const directory = page.getByRole('main').getByRole('link', { name: prefix ? 'Station directory' : '観測所一覧' })

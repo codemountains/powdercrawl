@@ -1,7 +1,7 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
-import type { SnowData } from '@powdercrawl/snow-data/query'
+import { snowfallHours, type SnowData } from '@powdercrawl/snow-data/query'
 import { guidePaths } from './guide'
-import { localPath, rankingOverviewLimit, rankingPath, regionRanking } from './model'
+import { localPath, rankingOverviewLimit, rankingPath, snowfallRankingPath } from './model'
 import { escapeHtml } from './html'
 
 export async function discovery(path: string, origin: string, data: SnowData) {
@@ -13,9 +13,9 @@ export async function discovery(path: string, origin: string, data: SnowData) {
   if (path === '/llms.txt') {
     const body = [
       '# Powdercrawl', '',
-      '> Find your next powder snow. Hourly snow depth and official 1-hour and 24-hour snowfall at JMA stations across Japan.',
+      '> Find your next powder snow. Hourly snow depth and official snowfall over 1 to 72 hours at JMA stations across Japan.',
       '', '## Data', '',
-      '- [Stations](' + origin + '/en/stations.md) — find a station by number, name or region. Station pages show the latest season snowfall total and link to hourly and daily history.',
+      '- [Stations](' + origin + '/en/stations.md) — find a station by number, name or region. Station pages show official totals for each snowfall period, the season total and links to hourly history, daily history and snow depth statistics.',
       '- [Regions](' + origin + '/en/regions.md) — browse local observations and follow the link to the regional ranking.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
       '- [Regional ranking directory](' + origin + '/en/rankings.md) — the top ' + rankingOverviewLimit + ' stations nationwide and links to rankings for each area.',
@@ -33,9 +33,9 @@ export async function discovery(path: string, origin: string, data: SnowData) {
   if (path === '/sitemap.xml') {
     const [ids, regions] = await Promise.all([data.stationIds(), data.regions()])
     const paths = [
-      ...guidePaths, '/stations', '/regions', '/rankings', rankingPath,
-      ...ids.flatMap(id => ['/stations/' + id, '/stations/' + id + '/hourly', '/stations/' + id + '/daily']),
-      ...regions.flatMap(r => ['/regions/' + r.id, regionRanking(r.id)]),
+      ...guidePaths, '/stations', '/regions', '/rankings', ...snowfallHours.map(hours => snowfallRankingPath(hours)),
+      ...ids.flatMap(id => ['/stations/' + id, '/stations/' + id + '/hourly', '/stations/' + id + '/daily', '/stations/' + id + '/statistics']),
+      ...regions.flatMap(r => ['/regions/' + r.id, ...snowfallHours.map(hours => snowfallRankingPath(hours, r.id))]),
     ]
     const entries = paths.flatMap(target => (['ja', 'en'] as const).map(lang =>
       '<url><loc>' + escapeHtml(origin + localPath(target, lang)) + '</loc></url>',

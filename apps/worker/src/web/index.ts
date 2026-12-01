@@ -7,7 +7,7 @@ import { dataPage } from './data-pages'
 import { discovery } from './discovery'
 import { guide } from './guide'
 import { conditional, preferredFormat, representation } from './http'
-import { link, localPath, rankingPath, regionRanking, type Locale, type Page } from './model'
+import { canonicalPageUrl, link, localPath, matchSnowfallRanking, snowfallRankingPath, type Locale, type Page } from './model'
 import { renderPage } from './render'
 
 export function createWebApp() {
@@ -29,9 +29,10 @@ export function createWebApp() {
 
     // Redirect the optional query spelling to the same citation URL used by MCP.
     const region = url.searchParams.get('region')
-    const area = region !== null && path === rankingPath ? resolveRegionFilter(region) : undefined
-    if (area) {
-      url.pathname = localPath(area.id ? regionRanking(area.id) : rankingPath, lang) + (explicitMd ? '.md' : '')
+    const ranking = matchSnowfallRanking(path)
+    const area = region !== null && ranking && !ranking.region ? resolveRegionFilter(region) : undefined
+    if (area && ranking) {
+      url.pathname = localPath(snowfallRankingPath(ranking.hours, area.id), lang) + (explicitMd ? '.md' : '')
       url.searchParams.delete('region')
       return c.redirect(url.href, 308)
     }
@@ -64,7 +65,7 @@ export function createWebApp() {
       const errorPage: Page = {
         title: bad ? (ja ? '検索条件を確認してください' : 'Invalid query') : (ja ? 'ページが見つかりません' : 'Page not found'),
         description: bad
-          ? (ja ? '履歴は1〜336時間、ランキングは1〜100件です。地域名と入力値をご確認ください。' : 'History accepts 1–336 hours and rankings accept 1–100 results. Check the area and query values.')
+          ? (ja ? '地域名、観測所番号、対象期間、検索条件の範囲をご確認ください。' : 'Check the area, station numbers, time window and filter bounds.')
           : (ja ? '観測所一覧から地点を検索できます。' : 'Find a station in the station directory.'),
         sections: [{ links: [link(ja ? '観測所一覧' : 'Station directory', localPath('/stations', lang))] }],
       }
@@ -76,7 +77,7 @@ export function createWebApp() {
       'X-Content-Type-Options': 'nosniff',
       'Vary': 'Accept',
       'Cache-Control': status !== 200 ? 'no-store' : page.dataset ? 'public, no-cache, must-revalidate' : 'public, max-age=300',
-      'Link': '<' + url.origin + localPath(path, lang) + '>; rel="canonical"',
+      'Link': '<' + canonicalPageUrl(path, url, lang) + '>; rel="canonical"',
     })
     if (url.search || status !== 200 || format === 'markdown') headers.set('X-Robots-Tag', 'noindex, follow')
     const body = renderPage(page, path, url, lang, format === 'markdown')

@@ -5,7 +5,7 @@ import { anchor as a, escapeHtml, renderCell } from './html'
 import { renderMarkdown } from './markdown'
 import { linkList, renderSection, stationSearch } from './sections'
 import { css } from './style'
-import { link, localPath, type Link, type Locale, type Page } from './model'
+import { canonicalPageUrl, link, localPath, type Link, type Locale, type Page } from './model'
 
 function renderMain(page: Page, lang: Locale, formats: Link[]) {
   if (page.home) return renderHome(page.home, page.description, lang)
@@ -26,7 +26,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   const here = localPath(path, lang)
   const mdPath = (path === '/' ? (lang === 'ja' ? '/.md' : '/en/.md') : here + '.md') + url.search
-  const canonical = url.origin + here
+  const canonical = canonicalPageUrl(path, url, lang)
   const otherLang = lang === 'ja' ? 'en' : 'ja'
   const alternate = localPath(path, otherLang) + url.search
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang))
@@ -42,14 +42,14 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '@type': page.dataView?.schemaType ?? (page.dataset ? 'Dataset' : page.home ? 'WebSite' : 'WebPage'),
     name: page.home ? 'Powdercrawl' : page.title,
     description: page.description,
-    url: page.dataView ? canonical + url.search : canonical,
+    url: page.dataView ? url.origin + here + url.search : canonical,
     inLanguage: lang,
     ...(page.dataset ? { isBasedOn: jma, creator: { '@type': 'Organization', name: 'Powdercrawl' }, ...page.dataset } : {}),
   }
   const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c')
   const title = escapeHtml(page.title) + ' | Powdercrawl'
   const description = page.description + t(' 日本の新雪を探すための積雪観測データ。', ' Japanese snow observations for powder hunting.')
-  const hreflangs = (['ja', 'en'] as const).map(language => '<link rel="alternate" hreflang="' + language + '" href="' + escapeHtml(url.origin + localPath(path, language)) + '">').join('')
+  const hreflangs = (['ja', 'en'] as const).map(language => '<link rel="alternate" hreflang="' + language + '" href="' + escapeHtml(canonicalPageUrl(path, url, language)) + '">').join('')
   const nav = [l('観測所', 'Stations', '/stations'), l('地域', 'Regions', '/regions'), l('ランキング', 'Rankings', '/rankings')]
   const footer = `<ul class="pills">
     <li>${a(l('利用規約', 'Terms of Use', '/terms'))}</li>

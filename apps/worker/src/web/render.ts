@@ -1,10 +1,9 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { renderHome } from './home'
 import { renderHomeHeader } from './home-header'
-import { homeIcon } from './home-icons'
-import { anchor as a, escapeHtml } from './html'
+import { anchor as a, escapeHtml, renderCell } from './html'
 import { renderMarkdown } from './markdown'
-import { linkList, renderCell, renderSection } from './sections'
+import { linkList, renderSection, stationSearch } from './sections'
 import { css } from './style'
 import { link, localPath, type Link, type Locale, type Page } from './model'
 
@@ -16,20 +15,15 @@ function renderMain(page: Page, lang: Locale, formats: Link[]) {
     return '<div class="intro"><div class="wrap">' + heading + '</div></div><div class="wrap">' + sections +
       '<section aria-label="' + (lang === 'ja' ? '形式と参照先' : 'Formats and references') + '">' + linkList(formats) + '</section></div>'
   }
-  const { facts, navigation, heading: dataHeading } = page.dataView
-  const title = dataHeading
-    ? '<span class="view-name">' + escapeHtml(dataHeading.label) + '</span> ' + escapeHtml(dataHeading.subject)
-    : escapeHtml(page.title)
-  const [markdown, methodology] = formats
-  const references = '<div class="data-references"><a href="' + escapeHtml(markdown.href) + '">' + homeIcon('terminal') +
-    escapeHtml(markdown.label) + '</a>' + a(methodology) + '</div>'
+  const { facts, navigation, search } = page.dataView
+  const references = linkList(formats, 'data-references')
   const context = facts?.length ? '<dl class="data-facts">' + facts.map(({ label, value }) =>
     '<div><dt>' + escapeHtml(label) + '</dt><dd>' + renderCell(value, lang) + '</dd></div>').join('') + '</dl>' : ''
-  const views = navigation?.length ? '<nav class="data-views wrap" aria-label="' + (lang === 'ja' ? '関連するデータ' : 'Related data') + '">' +
+  const views = navigation?.length ? '<nav class="data-views" aria-label="' + (lang === 'ja' ? '関連するデータ' : 'Related data') + '">' +
     linkList(navigation, 'data-controls') + '</nav>' : ''
-  return '<div class="data-intro"><div class="wrap data-summary"><div class="data-heading"><h1>' + title + '</h1><p>' +
-    escapeHtml(page.description) + '</p>' + references + '</div>' + context + '</div></div>' + views +
-    '<div class="wrap data-sections">' + sections + '</div>'
+  return '<div class="wrap data-page"><div class="data-heading"><h1>' + escapeHtml(page.title) + '</h1>' +
+    references + '</div><p class="data-description">' + escapeHtml(page.description) + '</p>' +
+    (search ? stationSearch(search, lang) : '') + context + views + '<div class="data-sections">' + sections + '</div></div>'
 }
 
 export function renderPage(page: Page, path: string, url: URL, lang: Locale, markdown: boolean) {

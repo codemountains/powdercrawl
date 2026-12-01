@@ -1,4 +1,4 @@
-import type { Link } from './model'
+import type { Cell, Link, Locale } from './model'
 
 export function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
@@ -6,4 +6,30 @@ export function escapeHtml(text: string) {
 
 export function anchor({ label, href, current }: Link) {
   return '<a href="' + escapeHtml(href) + '"' + (current ? ' aria-current="page"' : '') + '>' + escapeHtml(label) + '</a>'
+}
+
+export function renderCell(cell: Cell, lang: Locale): string {
+  if (typeof cell === 'string') return escapeHtml(cell)
+  if ('href' in cell) return anchor(cell)
+  switch (cell.kind) {
+    case 'quantity': return '<span class="quantity"><span class="quantity-number">' + cell.value +
+      '</span> <span class="quantity-unit">' + cell.unit + '</span></span>'
+    case 'time': return '<time datetime="' + escapeHtml(cell.iso) + '">' + escapeHtml(cell.label) + '</time>'
+    case 'parts': return cell.parts.map(part => renderCell(part, lang)).join('')
+    case 'reading': {
+      const notes = []
+      if (cell.freshness) notes.push((lang === 'ja' ? '鮮度 ' : 'Freshness ') + escapeHtml(cell.freshness))
+      if (cell.quality) notes.push((lang === 'ja' ? '品質 ' : 'Quality ') + escapeHtml(cell.quality))
+      if (cell.source) notes.push(anchor(cell.source))
+      const value = typeof cell.value === 'string'
+        ? '<span class="reading-state">' + escapeHtml(cell.value) + '</span>'
+        : renderCell(cell.value, lang)
+      const reading = '<strong class="reading-value">' + value + '</strong>'
+      if (!notes.length) return reading
+      const info = '<small class="reading-notes">' + notes.join(' · ') + '</small>'
+      if (!cell.collapseNotes) return reading + info
+      const summary = cell.source ? (lang === 'ja' ? '品質・出典' : 'Quality and source') : (lang === 'ja' ? '品質' : 'Quality')
+      return reading + '<details class="reading-details"><summary>' + summary + '</summary>' + info + '</details>'
+    }
+  }
 }

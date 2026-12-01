@@ -186,14 +186,20 @@ test('the bilingual landing pages serve both sample conversations without JavaSc
 })
 
 test('data representation escapes JMA text and query text in markup and JSON-LD', () => {
-  const url = new URL(origin + '/stations?q=%3Cscript%3E')
+  const term = '" onfocus="bad'
+  const url = new URL('/stations', origin)
+  url.searchParams.set('q', term)
   const station = '</script><script>alert(1)</script> | **'
-  const page = { title: station, description: 'JMA', dataset: {}, dataView: { facts: [{ label: 'Query', value: station }] }, sections: [
-    { search: '" onfocus="bad', table: { headers: ['Station'], rows: [[link(station, '/stations/48141')]] } },
-  ] }
+  const page = {
+    title: station, description: 'JMA', dataset: {},
+    dataView: { search: { term }, facts: [{ label: 'Query', value: term }] },
+    sections: [{ table: { headers: ['Station'], rows: [[link(station, '/stations/48141')]] } }],
+  }
   const html = renderPage(page, '/stations', url, 'ja', false)
   assert.ok(!html.includes('</script><script>'))
   assert.ok(!html.includes(' onfocus="bad'))
+  const queryInput = html.match(/<input\b[^>]*\bname="q"[^>]*>/)?.[0]
+  assert.ok(queryInput?.includes('value="&quot; onfocus=&quot;bad"'), 'search input retains the escaped query')
   assert.match(html, /&lt;script&gt;/)
   const md = renderPage(page, '/stations', url, 'ja', true)
   assert.ok(md.includes('https://powder.example/stations/48141'))
@@ -267,16 +273,18 @@ test('indexes describe collections and reproduce station search conditions in bo
 
 test('station history distinguishes no snow phenomenon, zero and missing in both formats and languages', async t => {
   const { SnowData } = await import('@powdercrawl/snow-data/query')
-  const fresh = { state: 'observed', value: 0, unit: 'cm', quality: 8, freshness: 'fresh', sourceUrl: null } as const
+  const fresh = { state: 'observed', value: 0, unit: 'cm', quality: 8, freshness: 'fresh', sourceUrl: origin + '/csv-source' } as const
   const states = [
     { ...fresh, state: 'no_phenomenon', value: null },
     fresh,
     { ...fresh, state: 'missing', value: null, quality: 1, freshness: 'missing' },
   ] as const
   const observations = states.map((snowDepth, index) => {
-    const observedAt = new Date(Date.UTC(2026, 10, 30, index)).toISOString()
-    return { observedAt, fetchedAt: null, publishedAt: null, snowDepth, snowfall24h: fresh,
-      snowfall1h: { ...(index === 2 ? states[2] : fresh), observedAt, fetchedAt: observedAt, publishedAt: observedAt,
+    const time = (minute: number) => new Date(Date.UTC(2026, 10, 30, index, minute)).toISOString()
+    const observedAt = time(0)
+    const snowfall24h = { ...fresh, quality: [5, 8, 8][index], freshness: ['fresh', 'delayed', 'stale'][index] }
+    return { observedAt, fetchedAt: time(1), publishedAt: time(2), snowDepth, snowfall24h,
+      snowfall1h: { ...(index === 2 ? states[2] : fresh), observedAt, fetchedAt: time(3), publishedAt: time(4),
         value: [0, 3, null][index], quality: [0, 4, 6][index], qualitySystem: 'amedas_aqc', sourceUrl: origin + '/hourly-source/' + index },
     }
   })
@@ -309,7 +317,9 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
         assert.match(body, /<th\b[^>]*scope="row"/)
         assert.match(body, /<th\b[^>]*scope="col"/)
       }
-      const rows = isHtml ? body.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/g) ?? [] : body.split('\n')
+      const rows = (isHtml ? body.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/g) ?? [] : body.split('\n'))
+        .filter(row => row.includes(origin + '/hourly-source/'))
+      assert.deepEqual(rows.map(row => Number(row.match(/\/hourly-source\/(\d+)/)?.[1])), [2, 1, 0])
       const expectedRows = [
         [none, '0 cm', normal, 'AQC 0 ' + (prefix ? '(normal)' : '(正常値)')],
         ['0 cm', '3 cm', 'AQC 4 ' + (prefix ? '(insufficient data)' : '(資料不足値)')],
@@ -324,7 +334,23 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
           : [...row.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].find(m => m[2] === source)?.[1]
         assert.ok(linkLabel, 'labeled source link')
         assert.doesNotMatch(linkLabel, /\d+ cm|AQC/)
-        if (isHtml) assert.ok(row.includes('datetime="' + observations[i].observedAt + '"'))
+        if (isHtml) {
+          assert.ok(row.includes('datetime="' + observations[i].observedAt + '"'))
+          const target = row.match(/<button\b[^>]*\bpopovertarget="([^"]+)"/)?.[1]
+          assert.ok(target && row.includes('id="' + target + '"'))
+          const dataCells = row.slice(row.indexOf('</th>'))
+          const warning = prefix ? ['quasi-normal, caution', 'insufficient data', 'stale'] : ['準正常値・注意', '資料不足値', '期限切れ']
+          assert.ok(dataCells.includes(warning[i]))
+          assert.ok(!dataCells.includes(source), 'source details belong in the row popover')
+          for (const time of [observations[i].fetchedAt, observations[i].publishedAt, observations[i].snowfall1h.fetchedAt, observations[i].snowfall1h.publishedAt]) {
+            assert.ok(row.includes('datetime="' + time + '"'), time)
+          }
+        } else {
+          for (const minute of ['01', '02', '03', '04']) {
+            const time = (9 + i).toString().padStart(2, '0') + ':' + minute + ':00 JST'
+            assert.ok(row.includes(time), time)
+          }
+        }
         const text = row.replace(/<[^>]+>/g, '')
         for (const value of values) assert.ok(text.includes(value), value)
       }
@@ -345,7 +371,8 @@ test('station details show signed changes, exact JST comparison times, source li
     station, observation: { ...end, snowfall1h: { ...end.snowDepth, value: 4, quality: 1, qualitySystem: 'amedas_aqc',
       observedAt: '2026-11-29T16:00:00.000Z', fetchedAt: '2026-11-29T16:10:00.000Z', publishedAt: '2026-11-29T16:11:00.000Z', sourceUrl: origin + '/hourly-source' },
       snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null }, source: origin, url: station.url,
-    seasonSnowfall: null,
+    seasonSnowfall: { ...end.snowDepth, startDate: '2026-11-01', endDate: '2026-11-29',
+      fetchedAt: end.observedAt, publishedAt: end.observedAt },
     snowDepthChanges: [
       { hours: 72, unit: 'cm', value: 12, start: threeDayStart, end, zeroAssumedAt: null, observedSpan: null },
       { hours: 168, unit: 'cm', value: -9, start: endpoint(22, 37, 8), end, zeroAssumedAt: null, observedSpan: null },
@@ -360,6 +387,7 @@ test('station details show signed changes, exact JST comparison times, source li
         assert.equal(response.status, 200)
         const responseText = await response.text()
         const body = accept === 'text/html' ? responseText.split(/<main\b/)[1] : responseText
+        if (accept === 'text/html') assert.doesNotMatch(body, /<details class="reading-details"/)
         const start = body.indexOf(prefix ? 'Snow depth change' : '積雪深の変化')
         const end = body.indexOf(prefix ? 'Observation and update times' : '観測と更新')
         assert.ok(start >= 0 && end > start)

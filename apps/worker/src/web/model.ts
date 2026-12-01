@@ -30,14 +30,14 @@ export type Cell =
   | Link
   | Quantity
   | { kind: 'time'; iso: string; label: string }
-  | { kind: 'reading'; value: string | Quantity; freshness?: string; quality?: string; source?: Link }
+  | { kind: 'reading'; value: string | Quantity; freshness?: string; quality?: string; source?: Link; collapseNotes?: boolean; historyNotice?: string }
   | { kind: 'parts'; parts: Cell[] }
 
 export interface Table {
   headers: string[]
   rows: Cell[][]
   rowHeader?: number
-  presentation?: 'latest'
+  presentation?: 'latest' | 'hourly' | 'daily'
 }
 
 export interface Section {
@@ -47,8 +47,6 @@ export interface Section {
   links?: Link[]
   controls?: Link[]
   table?: Table
-  search?: string
-  searchRegion?: string
 }
 
 export interface HomeContent {
@@ -72,13 +70,18 @@ export interface HomeContent {
   }
 }
 
+export interface StationSearch {
+  term: string
+  region?: string
+}
+
 export interface Page {
   title: string
   description: string
   sections: Section[]
   dataset?: Record<string, unknown>
   dataView?: {
-    heading?: { subject: string; label: string }
+    search?: StationSearch
     facts?: Array<{ label: string; value: Cell }>
     navigation?: Link[]
     schemaType?: 'Dataset' | 'CollectionPage'

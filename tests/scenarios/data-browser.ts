@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -24,6 +25,8 @@ before(async () => {
   }))
   db = await runtime.getD1Database('DB')
   await applyMigrations(db)
+  const publishPolicies = await readFile(new URL('../../scripts/release/publish-policies.sql', import.meta.url), 'utf8')
+  await db.prepare(publishPolicies).run()
   await db.prepare(`WITH sample (id, snowfall, quality) AS (VALUES
       ('48141', 0, 5), ('48031', 0, 8), ('11016', 12, 8),
       ('14163', 8, 8), ('54816', 26, 8), ('54841', 26, 8),

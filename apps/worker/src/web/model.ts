@@ -95,6 +95,7 @@ export interface Section {
 
 export interface HomeContent {
   titleLines: [string, string]
+  agentPrompt: string
   chat: {
     note: string
     scenes: Array<{

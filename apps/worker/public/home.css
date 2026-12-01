@@ -91,21 +91,20 @@ main { min-height: 0; padding: 0; }
   pointer-events: none;
 }
 .connect { display: inline-flex; flex-direction: column; align-items: center; }
-.connect-trigger { gap: .55rem; min-height: 2.5rem; padding: .35rem .75rem .35rem .45rem; background: #eee; color: var(--ink); }
+.connect-trigger { gap: .55rem; min-height: 2.5rem; padding: .35rem .75rem; background: #eee; color: var(--ink); }
 .connect-trigger:hover, .connect:has(:popover-open) .connect-trigger { background: #e6e6e6; }
+#connect-logos { display: inline-flex; align-items: center; isolation: isolate; }
+#connect-logos img { display: block; flex: none; width: 1.5rem; height: 1.5rem; border: 1px solid #fff; border-radius: 50%; background: #fff; object-fit: contain; }
+#connect-logos .chatgpt-logo { color-scheme: dark; background: #000; }
+#connect-logos img + img { margin-inline-start: -.2rem; }
+#connect-logos img:nth-child(1) { z-index: 3; }
+#connect-logos img:nth-child(2) { z-index: 2; }
+#connect-logos img:nth-child(3) { z-index: 1; }
 .connect-trigger > .icon { width: .9rem; height: .9rem; color: #656565; }
 .connect:has(:popover-open) .connect-trigger > .icon { transform: rotate(180deg); }
-.client-stack, .client-mark { display: inline-flex; align-items: center; }
-.client-mark { position: relative; justify-content: center; flex: none; width: 1.6rem; height: 1.6rem; border: 1px solid white; border-radius: 50%; background: #242424; }
-.client-mark img { display: block; filter: brightness(0) invert(1); }
-.client-claude { background: #2789ae; }
-.client-stack .client-mark + .client-mark { margin-inline-start: -.58rem; }
-.client-stack .client-chatgpt { z-index: 2; }
-.client-stack .client-claude { z-index: 1; }
-#connect-options {
+#connect-options, #agent-instructions {
   position: absolute;
   inset: auto;
-  width: min(15rem, calc(100vw - 2rem));
   max-height: 50vh;
   overflow: auto;
   margin: 2.8rem 0 0;
@@ -117,11 +116,19 @@ main { min-height: 0; padding: 0; }
   box-shadow: 0 8px 24px #17171716;
 }
 @supports (position-area: bottom) {
-  #connect-options { position: fixed; position-area: bottom center; margin: .3rem 0; position-try-fallbacks: flip-block; }
+  #connect-options, #agent-instructions { position: fixed; position-area: bottom; justify-self: anchor-center; margin: .3rem 0; position-try-fallbacks: flip-block; }
 }
-#connect-options li:last-child { margin-top: .2rem; padding-top: .2rem; border-top: 1px solid var(--line); }
-#connect-options button { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .45rem .6rem; border: 0; background: transparent; color: #555; font-size: .875rem; font-weight: 500; cursor: default; }
-#connect-options button > .icon { width: 1.6rem; }
+#connect-options { width: anchor-size(width); }
+@supports not (width: anchor-size(width)) {
+  .connect .connect-trigger, #connect-options { width: min(18rem, calc(100vw - 3.5rem)); }
+  #connect-options { inset-inline: 0; margin-inline: auto; }
+}
+#agent-setup { display: flex; align-items: center; width: 100%; min-height: 2.5rem; padding: .45rem .6rem; border: 0; background: transparent; color: var(--ink); font-size: .875rem; font-weight: 500; }
+#agent-setup span:not([hidden]) { display: inline-flex; align-items: center; gap: .6rem; }
+#agent-setup:is(:hover, :focus-visible) { background: #edf8fc; }
+#agent-instructions { width: min(23rem, calc(100vw - 2rem)); padding: .875rem; text-align: start; }
+#agent-instructions p { margin: 0 0 .5rem; font-size: .875rem; }
+#agent-prompt { display: block; width: 100%; padding: .55rem; border: 1px solid var(--line); border-radius: .4rem; background: #f8fafb; color: var(--ink); font: .8125rem/1.5 monospace; resize: vertical; }
 
 .station-search {
   position: relative;
@@ -199,6 +206,6 @@ footer { padding: 0; }
   .hero-description { margin-top: .75rem; font-size: 1.125rem; line-height: 1.445; }
   .hero-actions { margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
   .connect { width: min(20rem, calc(100% - 2rem)); }
-  .connect-trigger { width: 100%; }
+  .connect-trigger { width: 100%; gap: .375rem; padding-inline: .5rem; }
   .foot { align-items: flex-start; padding: 1.5rem 1rem; }
 }

@@ -169,14 +169,23 @@ test('both landing pages expose the headline, title, localized station search an
     const website = structuredData(html)
     assert.equal(website['@type'], 'WebSite')
     assert.equal(website.name, 'Powdercrawl')
-    const popupId = html.match(/<button\b[^>]*\bpopovertarget="([^"]+)"/)?.[1]
+    const trigger = html.match(/<button\b[^>]*\bpopovertarget="([^"]+)"[^>]*>[\s\S]*?<\/button>/)
+    const popupId = trigger?.[1]
     assert.ok(popupId, 'connection dropdown on ' + home)
     const options = html.match(/<ul\b[^>]*\bpopover="auto"[^>]*>[\s\S]*?<\/ul>/)?.[0]
     assert.ok(options?.includes('id="' + popupId + '"'))
-    assert.ok(html.includes(prefix ? 'Connect Powdercrawl' : 'Powdercrawl に接続'))
+    const connectLabel = prefix ? 'Connect Powdercrawl' : 'Powdercrawl に接続'
+    assert.ok(trigger[0].includes(connectLabel))
+    const beforeLabel = trigger[0].split(connectLabel)[0]
+    assert.deepEqual([...beforeLabel.matchAll(/<img\b[^>]*\balt="([^"]+)"/g)].map(match => match[1]),
+      ['ChatGPT', 'Claude', 'Grok Bot', 'Muse'])
     assert.doesNotMatch(options, /<a\b|\bonclick=/)
-    for (const button of options.matchAll(/<button\b[^>]*>/g)) assert.match(button[0], /\bdisabled\b/)
-    assert.ok(options.includes('ChatGPT'))
+    const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
+    assert.equal(buttons.length, 1)
+    const [setup] = buttons
+    assert.ok(setup.includes(prefix ? 'Connect with your AI agent' : 'AI エージェントで接続'))
+    assert.match(setup, /<svg\b[^>]*aria-hidden="true"/)
+    assert.doesNotMatch(setup, /\bdisabled\b/)
     const form = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g)?.find(markup =>
       markup.slice(0, markup.indexOf('>')).includes('action="' + prefix + '/stations"'))
     assert.ok(form, 'station search on ' + home)

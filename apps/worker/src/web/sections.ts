@@ -1,7 +1,7 @@
 import { anchor, escapeHtml, renderCell } from './html'
 import { renderHistoryTable } from './history-table'
 import { renderRankingTable } from './ranking-table'
-import { localPath, type Link, type Locale, type Page, type Section, type StationSearch, type Table } from './model'
+import { localPath, type Link, type Locale, type Section, type StationSearch, type Table } from './model'
 
 export function linkList(items: Link[], className = 'pills') {
   return '<ul class="' + className + '">' + items.map(item => '<li>' + anchor(item) + '</li>').join('') + '</ul>'
@@ -23,9 +23,9 @@ function latestMetricColumns({ headers, rows }: Table) {
   }
 }
 
-export function renderSection(section: Section, page: Page, lang: Locale) {
+export function renderSection(section: Section, pageTitle: string, lang: Locale, useDataLayout: boolean) {
   const level = section.headingLevel ?? 2
-  const title = escapeHtml(section.heading ?? page.title)
+  const title = escapeHtml(section.heading ?? pageTitle)
   const history = section.table?.presentation === 'hourly' || section.table?.presentation === 'daily'
   const ranking = section.table?.presentation === 'ranking' ? section.table : undefined
   const hideHeading = history || (ranking && section.controls?.length)
@@ -33,18 +33,18 @@ export function renderSection(section: Section, page: Page, lang: Locale) {
   const paragraphs = (section.paragraphs ?? []).map(p => '<p>' + escapeHtml(p) + '</p>').join('')
   let table = ''
   if (history && section.table) {
-    table = renderHistoryTable(section.table, section.heading ?? page.title, lang)
+    table = renderHistoryTable(section.table, section.heading ?? pageTitle, lang)
   } else if (ranking) {
-    table = renderRankingTable(ranking, section.heading ?? page.title, lang)
+    table = renderRankingTable(ranking, section.heading ?? pageTitle, lang)
   } else if (section.table) {
     const latest = section.table.presentation === 'latest'
     const { headers, rows, rowHeader = 0 } = latest ? latestMetricColumns(section.table) : section.table
     const heads = headers.map(cell => '<th scope="col">' + renderCell(cell, lang) + '</th>').join('')
     const body = rows.map(cells => '<tr>' + cells.map((cell, i) => {
       const content = renderCell(cell, lang)
-      return page.dataView && i === rowHeader ? '<th scope="row">' + content + '</th>' : '<td>' + content + '</td>'
+      return useDataLayout && i === rowHeader ? '<th scope="row">' + content + '</th>' : '<td>' + content + '</td>'
     }).join('') + '</tr>').join('')
-    const caption = page.dataView ? '<caption>' + title + '</caption>' : ''
+    const caption = useDataLayout ? '<caption>' + title + '</caption>' : ''
     const tableClass = latest ? ' class="latest-readings"' : ''
     table = '<div class="scroll" tabindex="0" role="region" aria-label="' + title + '"><table' + tableClass + '>' + caption +
       '<thead><tr>' + heads + '</tr></thead><tbody>' + body + '</tbody></table></div>'

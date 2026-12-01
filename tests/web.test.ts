@@ -67,6 +67,32 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
   assert.equal(canonical.headers.get('location'), origin + '/en/regions/nagano/rankings/snowfall/24h.md?limit=100')
 })
 
+test('methodology attributes official data and service rules to their respective chapters in both formats', async () => {
+  for (const prefix of ['', '/en']) {
+    const headings = prefix
+      ? ['JMA observations and quality information', 'Powdercrawl calculations and display rules']
+      : ['気象庁が公表する観測値と品質情報', 'Powdercrawlの計算・表示ルール']
+    for (const extension of ['', '.md']) {
+      const response = await get(prefix + '/methodology' + extension)
+      assert.equal(response.status, 200)
+      const body = await response.text()
+      const chapters = body.split(extension ? /^## (.+)$/m : /<h2>([^<]+)<\/h2>/)
+      assert.deepEqual(chapters.filter((_, index) => index % 2 === 1), headings)
+      const [, , official, , service] = chapters
+      const subheading = extension ? /^### /m : /<h3>/
+      assert.match(official, subheading)
+      assert.match(service, subheading)
+      assert.match(official, /csv_dl_readme\.html/)
+      assert.doesNotMatch(service, /csv_dl_readme\.html/)
+      assert.match(official, extension
+        ? /^\| 5 \| (?:準正常値|Quasi-normal) \|$/im
+        : /<th scope="row">5<\/th><td>(?:準正常値|Quasi-normal)<\/td>/i)
+      for (const minutes of [90, 120, 100]) assert.match(service, new RegExp(minutes + '\\s*(?:分|minutes)'))
+      assert.match(service, prefix ? /rankings?/i : /ランキング/)
+    }
+  }
+})
+
 test('both landing pages expose localized station search and discovery links in the server response', async () => {
   for (const prefix of ['', '/en']) {
     const home = prefix || '/'

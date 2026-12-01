@@ -1,0 +1,268 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
+import { chromium, type Browser, type Locator, type Page } from 'playwright-core'
+import { DAY, HOUR, JST, dailySourceUrl, jstDayStart, sourceUrl } from '@powdercrawl/snow-data/jma/source'
+import { createWebApp } from '../../apps/worker/src/web'
+import { applyMigrations } from '../support/migrations.mjs'
+
+const origin = 'https://powder.example'
+const assets = new URL('../../apps/worker/public/', import.meta.url)
+const app = createWebApp()
+const hour = Math.floor(Date.now() / HOUR) * HOUR
+const day = jstDayStart(hour) - DAY
+let runtime: Miniflare
+let db: D1Database
+let browser: Browser
+
+before(async () => {
+  browser = await chromium.launch({ channel: 'chrome' })
+  runtime = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: 'export default { fetch() { return new Response() } }', d1Databases: ['DB'],
+  }))
+  db = await runtime.getD1Database('DB')
+  await applyMigrations(db)
+  await db.prepare(`WITH sample (id, snowfall, quality) AS (VALUES
+      ('48141', 0, 5), ('48031', 0, 8), ('11016', 12, 8),
+      ('14163', 8, 8), ('54816', 26, 8), ('54841', 26, 8),
+      ('11061', 22, 8), ('11076', 18, 8), ('11121', 15, 8),
+      ('11176', 6, 8), ('11276', 3, 8))
+    INSERT INTO observations
+    (station_id, observed_at, snow_depth, snow_depth_quality, snow_depth_status, snowfall_24h,
+     snowfall_24h_quality, snowfall_24h_status, extras, fetched_at, published_at)
+    SELECT id, ?, 47, 8, 'observed', snowfall, quality, 'observed', '{}', ?, ? FROM sample`)
+    .bind(hour, hour + 60_000, hour + 120_000).run()
+  await db.prepare(`INSERT INTO hourly_snowfall
+    (station_id, observed_at, value, quality, state, fetched_at, published_at)
+    VALUES ('48141', ?, 3, 0, 'observed', ?, ?)`).bind(hour, hour + 180_000, hour + 240_000).run()
+  await db.prepare(`INSERT INTO daily_observations
+    (station_id, day, snow_depth_max, snow_depth_max_quality, snow_depth_max_status, snowfall_24h_max,
+     snowfall_24h_max_quality, snowfall_24h_max_status, fetched_at, published_at, source_kind)
+    VALUES ('48141', ?, 55, 8, 'observed', 12, 8, 'observed', ?, ?, 'daily')`)
+    .bind(day, day + DAY + 60_000, day + DAY + 120_000).run()
+})
+after(async () => { await Promise.all([runtime?.dispose(), browser?.close()]) })
+
+async function serveData(page: Page) {
+  await page.route(origin + '/**', async route => {
+    const url = new URL(route.request().url())
+    if (route.request().isNavigationRequest()) {
+      const response = await app.request(url.href, {}, { DB: db })
+      return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() })
+    }
+    return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) })
+  })
+}
+
+async function checkDataTable(page: Page, expectedValue: string) {
+  const main = page.getByRole('main')
+  const table = main.getByRole('table', { name: /\S/ }).filter({ hasText: expectedValue }).first()
+  assert.ok(await table.isVisible(), page.url())
+  assert.ok(await table.getByRole('columnheader').count())
+  const markdown = main.getByRole('link', { name: /Markdown/i }).first()
+  assert.ok(await markdown.isVisible())
+  const href = await markdown.getAttribute('href')
+  assert.ok(href)
+  const target = new URL(href, page.url())
+  const current = new URL(page.url())
+  assert.equal(target.pathname, current.pathname + '.md')
+  assert.deepEqual([...target.searchParams].sort(), [...current.searchParams].sort())
+  assert.ok(await markdown.evaluate(link => {
+    const firstTable = link.closest('main')?.querySelector('table')
+    return firstTable && Boolean(link.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING)
+  }), 'Markdown is available before the observation table')
+  assert.ok(await main.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), page.url())
+  return table
+}
+
+async function checkHistory(page: Page, table: Locator, expected: {
+  count: number; time: string; values: number[]; source: string; updated: number[]
+}) {
+  const rows = table.locator('tbody > tr')
+  const times = await rows.locator('th[scope="row"] time.history-time').evaluateAll(nodes => nodes.map(node => node.getAttribute('datetime')))
+  assert.equal(times.length, expected.count)
+  for (let i = 1; i < times.length; i++) assert.ok(times[i - 1]! > times[i]!, 'latest date or hour first')
+  const index = times.indexOf(expected.time)
+  assert.ok(index >= 0, expected.time)
+  const row = rows.nth(index)
+  const values = await row.locator(':scope > td .quantity-number').allTextContents()
+  assert.deepEqual(values, expected.values.map(String))
+  assert.ok(await row.evaluate(el => Array.from((el as HTMLTableRowElement).cells).every(cell => {
+    const bounds = cell.getBoundingClientRect()
+    return bounds.left >= 0 && bounds.right <= window.innerWidth
+  })), 'all history columns fit the viewport')
+  assert.ok(await table.evaluate(el => {
+    const region = el.closest('[role="region"]')
+    return !region || region.clientWidth >= region.scrollWidth
+  }), 'history can be read without scrolling horizontally')
+
+  const button = row.locator('button[popovertarget]').first()
+  const detail = page.locator('div[popover][id="' + await button.getAttribute('popovertarget') + '"]')
+  assert.equal(await detail.isVisible(), false)
+  await button.press('Enter')
+  await detail.waitFor({ state: 'visible' })
+  assert.ok(await detail.locator('a[href="' + expected.source + '"]').isVisible(), 'source for this observation')
+  for (const value of expected.updated) {
+    const iso = new Date(value).toISOString()
+    assert.ok(await detail.locator('time[datetime="' + iso + '"]').first().isVisible(), iso)
+  }
+  await page.keyboard.press('Escape')
+  await detail.waitFor({ state: 'hidden' })
+}
+
+for (const { prefix, name, width } of [
+  { prefix: '', name: '白馬', width: 320 }, { prefix: '/en', name: 'Hakuba', width: 1280 },
+]) {
+  test(`station search at ${width}px and mobile hourly and daily histories work without JavaScript (${name})`, async t => {
+    const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width, height: 800 } })
+    t.after(() => page.close())
+    await serveData(page)
+    await page.goto(origin + prefix + '/stations?region=nagano')
+    const query = page.getByRole('searchbox')
+    await query.fill(name)
+    await query.press('Enter')
+    const results = await checkDataTable(page, name)
+    const filters = new URL(page.url()).searchParams
+    assert.equal(filters.get('region'), 'nagano')
+    assert.equal(filters.get('q'), name)
+    await results.getByRole('link', { name: new RegExp(name) }).click()
+    const station = prefix + '/stations/48141'
+    assert.equal(new URL(page.url()).pathname, station)
+    const latest = await checkDataTable(page, '47 cm')
+    const headers = prefix
+      ? ['Metric', 'Snow depth', 'Official 1-hour snowfall', 'Official 24-hour snowfall']
+      : ['指標', '積雪深', '公式1時間降雪量', '公式24時間降雪量']
+    assert.deepEqual(await latest.getByRole('columnheader').allTextContents(), headers)
+    const fields = prefix ? ['Value', 'Observed', 'Quality', 'Freshness', 'Source'] : ['値', '観測時刻', '品質', '鮮度', '出典']
+    assert.deepEqual(await latest.getByRole('rowheader').allTextContents(), fields)
+    const values = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[0], exact: true }) })
+    assert.deepEqual(await values.getByRole('cell').allTextContents(), ['47 cm', '3 cm', '0 cm'])
+
+    if (width === 320) {
+      const location = page.getByRole('region', { name: '観測地点', exact: true })
+      assert.ok(await location.evaluate(el => el.scrollWidth > el.clientWidth))
+      await location.press('ArrowRight')
+      // Page-side animation callbacks are disabled with JavaScript. Poll from the test process.
+      for (let i = 0; i < 30 && await location.evaluate(el => el.scrollLeft === 0); i++) await delay(30)
+      assert.ok(await location.evaluate(el => el.scrollLeft > 0), 'ArrowRight scrolls the site details')
+    }
+
+    const main = page.getByRole('main')
+    await page.setViewportSize({ width: 320, height: 800 })
+    await main.locator('a[href$="/48141/daily"]').first().click()
+    await main.locator('a[href$="?days=14"]').click()
+    const daily = await checkDataTable(page, '55')
+    const date = new Date(day + JST).toISOString().slice(0, 10)
+    await checkHistory(page, daily, {
+      count: 14, time: date, values: [55, 12],
+      source: dailySourceUrl('mxsnc', day), updated: [day + DAY + 60_000, day + DAY + 120_000],
+    })
+    await main.getByRole('link', { name: /Markdown/i }).first().click()
+    const dayLine = (await page.locator('body').innerText()).split('\n').find(line => line.startsWith('| ' + date + ' |'))
+    assert.ok(dayLine)
+    for (const expected of ['55 cm', '12 cm', dailySourceUrl('mxsnc', day), '00:01:00 JST', '00:02:00 JST']) {
+      assert.ok(dayLine.includes(expected), expected)
+    }
+    await page.goBack()
+    await main.locator('a[href$="/48141/hourly"]').first().click()
+    await main.locator('a[href$="?hours=24"]').first().click()
+    const history = await checkDataTable(page, '47')
+    assert.equal(new URL(page.url()).searchParams.get('hours'), '24')
+    await checkHistory(page, history, {
+      count: 24, time: new Date(hour).toISOString(), values: [47, 3, 0],
+      source: sourceUrl('snc', hour), updated: [hour + 60_000, hour + 120_000, hour + 180_000, hour + 240_000],
+    })
+    const translated = (prefix ? '' : '/en') + '/stations/48141/hourly'
+    await page.locator('header a[hreflang]').click()
+    assert.equal(page.url(), origin + translated + '?hours=24')
+    await checkDataTable(page, '47')
+    await main.getByRole('link', { name: /Markdown/i }).first().click()
+    assert.equal(page.url(), origin + translated + '.md?hours=24')
+    const markdown = await page.locator('body').innerText()
+    assert.match(markdown, /47 cm/)
+    assert.ok(markdown.split('\n|')[0].includes(origin + translated + '?hours=24'))
+  })
+}
+
+test('national and regional rankings show real results and retain citation details on mobile without JavaScript', async t => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } })
+  t.after(() => page.close())
+  await serveData(page)
+  await page.goto(origin + '/en/regions')
+  const regions = await checkDataTable(page, 'Nagano')
+  await regions.getByRole('link', { name: 'Nagano', exact: true }).click()
+  const readings = await checkDataTable(page, '47 cm')
+  const details = readings.locator('details').first()
+  const source = details.getByRole('link', { includeHidden: true })
+  assert.equal(await source.isVisible(), false)
+  await details.locator('summary').press('Enter')
+  assert.equal(await source.isVisible(), true)
+  const main = page.getByRole('main')
+  const ranking = '/regions/nagano/rankings/snowfall/24h'
+  assert.ok(await main.locator('a[href="/en' + ranking + '"]').isVisible())
+  await page.locator('header a[href="/en/rankings"]').click()
+  const preview = await checkDataTable(page, 'Sekiyama')
+  const expected = [
+    [1, '54816'], [1, '54841'], [3, '11061'], [4, '11076'], [5, '11121'], [6, '11016'],
+    [7, '14163'], [8, '11176'], [9, '11276'], [10, '48031'], [10, '48141'],
+  ]
+  const rankedStations = (table: Locator) => table.locator('tbody > tr').evaluateAll(rows => rows.map(row => {
+    const station = row.querySelector<HTMLAnchorElement>('th a[href*="/stations/"]')!
+    return [Number(row.querySelector('td')!.textContent), new URL(station.href).pathname.split('/').at(-1)]
+  }))
+  assert.deepEqual(await rankedStations(preview), expected.slice(0, 10))
+  const national = '/en/rankings/snowfall/24h'
+  await main.locator('a[href="' + national + '"]').first().click()
+  const full = await checkDataTable(page, 'Hakuba')
+  assert.deepEqual(await rankedStations(full), expected)
+  const areas = main.locator('#areas')
+  const areaLink = areas.locator('a[href="/en' + ranking + '"]')
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.locator('header a[href="/en/rankings"]').click()
+    const last = await preview.locator('tbody > tr').nth(9).boundingBox()
+    const section = await areas.boundingBox()
+    assert.ok(last && section && section.y >= last.y + last.height, 'area selector follows all ten results at ' + width + 'px')
+    await areaLink.click()
+    assert.equal(page.url(), origin + '/en' + ranking)
+  }
+  await main.locator('a[href$="?limit=100"]').click()
+  assert.equal(page.url(), origin + '/en' + ranking + '?limit=100')
+  const ranked = await checkDataTable(page, 'Hakuba')
+  assert.deepEqual(await ranked.locator('tbody tr td:first-child').allTextContents(), ['1', '1'])
+  const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText())
+  assert.equal(schema['@type'], 'Dataset')
+  assert.deepEqual(schema.variableMeasured.map((metric: { name: string }) => metric.name), ['Official 24-hour snowfall'])
+  const row = ranked.getByRole('row').filter({ hasText: 'Hakuba' })
+  assert.equal(await row.locator(':scope > th, :scope > td').count(), 3)
+  assert.ok(await ranked.evaluate(el => {
+    const region = el.closest('[role="region"]')
+    return el.getBoundingClientRect().right <= innerWidth && (!region || region.clientWidth >= region.scrollWidth)
+  }), 'rank, station and snowfall fit at 320px')
+  const amount = row.getByRole('button', { name: /0\s*cm/ })
+  assert.match(await amount.innerText(), /0\s*cm/)
+  assert.match(await row.innerText(), /caution|quasi-normal/i)
+  const detail = page.locator('div[popover][id="' + await amount.getAttribute('popovertarget') + '"]')
+  await amount.press('Enter')
+  assert.ok(await detail.isVisible())
+  assert.match(await detail.innerText(), /5.*quasi-normal/i)
+  assert.match(await detail.innerText(), /\bfresh\b/i)
+  const csv = sourceUrl('sndall', hour)
+  assert.ok(await detail.locator('a[href="' + csv + '"]').isVisible())
+  const published = new Date(hour + 120_000).toISOString()
+  assert.ok(await detail.locator('time[datetime="' + published + '"]').isVisible())
+  await page.keyboard.press('Escape')
+  await detail.waitFor({ state: 'hidden' })
+  await page.locator('header a[hreflang]').click()
+  assert.equal(page.url(), origin + ranking + '?limit=100')
+  await checkDataTable(page, '白馬')
+  await main.getByRole('link', { name: /Markdown/i }).first().click()
+  assert.equal(page.url(), origin + ranking + '.md?limit=100')
+  const md = await page.locator('body').innerText()
+  assert.ok(md.split('\n|')[0].includes('](' + origin + ranking + '?limit=100)'))
+  const hakuba = md.split('\n').find(line => line.startsWith('|') && line.includes('/stations/48141'))
+  assert.ok(hakuba)
+  for (const needle of ['0 cm', '5 (準正常値・注意)', csv, '/regions/nagano', '長野県']) assert.ok(hakuba.includes(needle), needle)
+})

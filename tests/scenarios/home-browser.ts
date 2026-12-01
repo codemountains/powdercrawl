@@ -29,6 +29,24 @@ async function serveHome(page: Page, siteOrigin = origin) {
 
 const setupLabel = 'Setup for AI agents'
 
+test('the left logo is in front at each overlap on the connect button', async t => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.goto(origin)
+  const frontLogos = await page.locator('#connect-logos').evaluate(async group => {
+    const logos = [...group.querySelectorAll('img')]
+    await Promise.all(logos.map(logo => logo.decode()))
+    return logos.slice(1).map((rightLogo, index) => {
+      const left = logos[index].getBoundingClientRect()
+      const right = rightLogo.getBoundingClientRect()
+      const x = (left.right + right.left) / 2
+      return document.elementFromPoint(x, left.top + left.height / 2)?.getAttribute('alt')
+    })
+  })
+  assert.deepEqual(frontLogos, ['ChatGPT', 'Claude', 'Grok Bot'])
+})
+
 for (const { siteOrigin, path, viewport, connectLabel } of [
   { siteOrigin: origin, path: '/', viewport: { width: 375, height: 800 }, connectLabel: 'Powdercrawl に接続' },
   { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', viewport: { width: 1280, height: 720 }, connectLabel: 'Connect Powdercrawl' },
@@ -40,7 +58,13 @@ for (const { siteOrigin, path, viewport, connectLabel } of [
     await serveHome(page, siteOrigin)
     await page.goto(siteOrigin + path)
     assert.equal(await page.getByRole('button', { name: setupLabel, exact: true }).count(), 0)
-    await page.getByRole('button', { name: connectLabel, exact: true }).click()
+    const connectButton = page.getByRole('button', { name: connectLabel, exact: true })
+    await connectButton.click()
+    const triggerBox = await connectButton.boundingBox()
+    const menuBox = await page.locator('#connect-options').boundingBox()
+    assert.ok(triggerBox && menuBox)
+    assert.ok(Math.abs(triggerBox.x - menuBox.x) < 1 && Math.abs(triggerBox.width - menuBox.width) < 1,
+      'the dropdown aligns with the connect button')
     const lastItem = page.locator('#connect-options > li:last-child')
     const setup = lastItem.getByRole('button', { name: setupLabel, exact: true })
     const visibleFraction = await setup.evaluate(button => new Promise<number>(resolve => {

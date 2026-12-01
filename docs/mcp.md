@@ -84,4 +84,45 @@ Toolの説明にはパウダースキー、スノーボード、バックカン�
 - 自然言語によるデータ検索・比較・分析に対応する。
 - 自サービスのWebページを情報源として参照できるようにする。
 
+### ステージングの個人用プラグイン
+
+**Powdercrawl (Staging)** は、ステージングの8本の読み取り専用ツールをChatGPTから利用するための個人用プラグイン。接続先のHTTPS URLは [mcp.json](../plugins/powdercrawl/mcp.json) に定義する。通信方式はStreamable HTTP、認証は「なし」を使う。
+
+#### ChatGPT WorkのWeb版で接続する
+
+1. ChatGPTの「プラグイン」で **Powdercrawl Staging MCP** を探す。同じステージングURLに接続済みなら、手順3に進む。初回は「追加」→「カスタムMCPサーバーを追加」を開く。
+2. 名前に **Powdercrawl Staging MCP**、サーバーURLに `mcp.json` の `mcpServers.powdercrawl.url` を入力し、認証は「なし」を選ぶ。接続先とリスクを確認し、「プラグインとして作成」で登録して接続する。
+3. ChatGPT Workで新規チャットを開き、`@` から **Powdercrawl Staging MCP** を選ぶと、下記の質問を試せる。
+
+#### 日英の紹介文・質問例を含む個人用ZIP
+
+Plugin Creatorで **Powdercrawl Staging MCP** のソースから `.app.json` を取得する。`apps` の中からこの接続の `id` を読み取り、個人用プラグイン **Powdercrawl (Staging)** に同じ接続を指定する。
+
+[Powdercrawl スキル](../plugins/powdercrawl/skills/powdercrawl/SKILL.md)の原本は、プラグインのルートにある `skills/powdercrawl/SKILL.md` に置く。エージェント向けの接続・操作手順と質問例は英語で記述する。個人用・公開用の両方のZIPに同じパスで収録し、インストール後のセットアップにも `onboardingSkill` でこのスキルを指定する。Web サイトはビルド時に同じ原本をコピーして `/agent-onboarding/SKILL.md` で配信する。
+
+リポジトリのルートで、確認したApp IDを環境変数 `POWDERCRAWL_APP_ID` に設定して次を実行する。個人用ZIPには既存の接続を参照する `.app.json` が加わる。App IDと個人用ZIPはコミット対象から外す。
+
+```sh
+node scripts/package-chatgpt-plugin.mjs --app-id "$POWDERCRAWL_APP_ID"
+unzip -Z1 .tmp/powdercrawl-staging-personal.zip
+```
+
+Plugin Creatorで個人用プラグイン **Powdercrawl (Staging)** を探す。登録済みならこのZIPで既存のリリースを更新する。接続先URLを含む旧ZIPから切り替える場合は、更新で残る旧サーバー宣言（ファイル一覧の `mcp.json` と `.mcp.json`）を取り除き、更新後の接続先が1件であることを確認する。初回は個人用として登録する。ChatGPT Workのプラグイン一覧を再読み込みし、ステージングMCPが接続済みであることと、個人用プラグインの更新内容を確認する。新規チャットで `@` から **Powdercrawl (Staging)** を選んで質問する。
+
+公開用の形式を確認するには、引数なしで `node scripts/package-chatgpt-plugin.mjs` を実行する。`.tmp/powdercrawl-staging.zip` には接続先URLを定義した `mcp.json` が加わる。ステージング用のパッケージであり、本番の審査・公開は [Issue #11](https://github.com/codemountains/powdercrawl/issues/11) で扱う。
+
+### ChatGPTでの動作確認
+
+| 質問 | 確認する内容 |
+|---|---|
+| 白馬の積雪深は3日前から何cm変わった？ / How has snow depth at Hakuba changed over the past three days? | `search_stations` で白馬（48141）を特定し、`get_latest_observations` の72時間の差を確認する。回答の開始・終了時刻、増減の向き、cmが観測所ページの3日前比と一致する。 |
+| 白馬で直近3時間に降った雪を1時間ごとに教えて。 / How much snow fell each hour at Hakuba over the last three hours? Answer in English and cite the English hourly history. | `get_observation_history` に白馬の番号と `hours: 3` を渡す。各行の公式1時間降雪量（`snowfall1h.value`、cm）と対象区間の終了時刻（`snowfall1h.observedAt`、JST表示）を毎時履歴ページと照合する。欠測は欠測と表示し、各値の出典にはAMeDASの `snowfall1h.sourceUrl` を使う。 |
+| 長野県で過去24時間の降雪量が多い上位3地点は？ / Which three stations in Nagano Prefecture recorded the most snowfall in the past 24 hours? | `get_rankings` に `region: "長野県"`、`period_hours: 24`、`limit: 3` を渡す。地域ランキングの同じ基準時刻で、順位（同順位を含む）・地点・値・単位を照合する。 |
+
+各回答が引用したPowdercrawlのページを開き、ツールが返した `url` と一致することを確認する。英語で質問したときはツールに `lang: "en"` を指定し、回答の引用先が `/en/` 以下の対応する観測所・履歴・ランキングのページであることを確認する。観測値は更新されるので、Webの基準時刻とMCPの観測時刻が異なるときは再度取得して照合する。
+
+欠測を含む3日前比は `zeroAssumedAt` を確認する。欠測側を0 cmと仮定した場合は、その仮定と「参考値」を回答に添える。`value` が `null` の場合は算出不可とする。実測の範囲を併記する場合は `observedSpan` の2時点を示す。
+
+ローカルでは `npm run build` の後に `npm run test:e2e` を実行すると、固定データで欠測・同順位を再現し、MCPと日英のWeb表示を照合できる。
+
 [仕様一覧に戻る](product-spec.md#仕様一覧)

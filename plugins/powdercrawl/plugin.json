@@ -1,0 +1,88 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "powdercrawl",
+  "version": "0.2.1",
+  "description": "Look up snow depth and snowfall across Japan using Japan Meteorological Agency observations.",
+  "repository": "https://github.com/codemountains/powdercrawl",
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/powdercrawl/SKILL.md",
+      "interface": {
+        "displayName": "Powdercrawl (Staging)",
+        "shortDescription": "Snow observations across Japan",
+        "longDescription": "Find out where snow has fallen in Japan. Look up a Japan Meteorological Agency station by name or coordinates, check the latest snow depth, or follow snowfall hour by hour. Compare stations or rank them by snowfall over the past 24 hours. Follow the source links to check the observation times, data quality and values in centimetres.",
+        "category": "Data & Analytics",
+        "websiteURL": "https://powdercrawl-staging.codemountains-dev.workers.dev/en/docs/mcp",
+        "privacyPolicyURL": "https://powdercrawl-staging.codemountains-dev.workers.dev/en/privacy",
+        "termsOfServiceURL": "https://powdercrawl-staging.codemountains-dev.workers.dev/en/terms",
+        "logo": "./assets/powdercrawl-icon.png",
+        "composerIcon": "./assets/powdercrawl-icon.png",
+        "defaultPrompt": [
+          "白馬の積雪深は3日前から何cm変わった？",
+          "長野県で過去24時間の降雪量が多い上位3地点は？",
+          "How much snow fell each hour at Hakuba over the last three hours? Answer in English and cite the English hourly history."
+        ]
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Look up Hakuba by name and check its three-day change in snow depth against the station page at the same observation time.",
+              "prompt": "白馬の積雪深は3日前から何cm変わった？",
+              "tools_triggered": "search_stations, get_latest_observations",
+              "expected_behavior": "Resolve 白馬 to station 48141 and select the snowDepthChanges entry with hours 72. Report the signed change in cm, both endpoint times in JST, and the station link. If zeroAssumedAt is set, label the change as a reference estimate and identify the missing endpoint treated as 0 cm. If observedSpan is available, distinguish its measured change and dates. If value is null, explain that the full change is unavailable."
+            },
+            {
+              "description": "Check the three station rows against the Nagano ranking page for the same 24-hour period and reference time.",
+              "prompt": "長野県で過去24時間の降雪量が多い上位3地点は？",
+              "tools_triggered": "get_rankings",
+              "expected_behavior": "Request Nagano Prefecture with period_hours 24 and limit 3. List each returned station, rank and reading.value in cm in the returned order. Preserve ties, flag a quasi-normal reading (quality 5), and give the common observedAt in JST and the ranking URL. If fewer than three rows qualify, report the available rows."
+            },
+            {
+              "description": "Read the three most recent hourly snowfall observations at Hakuba and check them against the hourly history.",
+              "prompt": "How much snow fell each hour at Hakuba over the last three hours? Answer in English and cite the English hourly history.",
+              "tools_triggered": "search_stations, get_observation_history",
+              "expected_behavior": "Resolve Hakuba to station 48141 and request hours 3 with the hourly interval and lang en. List the end time in JST and snowfall1h.value in cm for each hour, using the metric's observedAt. Report gaps as missing, qualify AMeDAS quality 1, and link to the returned English history page at /en/stations/48141/hourly?hours=3."
+            },
+            {
+              "description": "Compare the two closest stations using their IDs returned by the coordinate search.",
+              "prompt": "Within 50 km of 36.7° N, 137.86° E, which two snow stations are nearest? Compare their snowfall over the last six hours.",
+              "tools_triggered": "find_nearby_stations, compare_stations",
+              "expected_behavior": "Search latitude 36.7, longitude 137.86, radius_km 50 and limit 2. Show the names and distances in km, nearest first. Pass the returned IDs to compare_stations with period_hours 6. Cite the comparison URL and the common observation time in JST, report each snowfall.value in cm, and label missing or qualified readings."
+            },
+            {
+              "description": "Filter Nagano stations by elevation and follow the first result into its 24-hour snow-depth statistics.",
+              "prompt": "長野県の標高1,000 m以上で現在の積雪が最も深い観測所を1つ選んで、直近24時間の平均積雪深と有効な観測数を教えて。",
+              "tools_triggered": "search_observations, get_statistics",
+              "expected_behavior": "Filter Nagano by min_elevation 1000, sort by snow_depth descending, and request limit 1. Use the returned station ID with hours 24. Report the station, elevation in metres, mean in cm, start and end in JST, validCount and expectedCount, and the statistics link. Flag quasi-normal readings if present. If no station qualifies or the mean is null, explain which data are unavailable."
+            }
+          ],
+          "negative": [
+            {
+              "description": "The request is solely for a forecast. Explain that Powdercrawl provides observed snowfall and leave its tools unused.",
+              "prompt": "白馬では来週の土曜日に何cmの降雪が予想されている？"
+            },
+            {
+              "description": "Lift operations are managed by the resort. Refer the user to the resort's operating information and leave Powdercrawl tools unused.",
+              "prompt": "Which lifts are open at Hakuba Happo-One right now?"
+            },
+            {
+              "description": "The request is for historical observations outside the retention period. Explain the hourly limit of 14 days and daily limit of 30 days without calling Powdercrawl or extrapolating a value.",
+              "prompt": "2005年1月3日の白馬の日最深積雪は何cmだった？"
+            }
+          ]
+        },
+        "commerce": false
+      },
+      "publication": {
+        "release_notes": "The bundled skill now explains setup, snow observation lookups, and citations in English.",
+        "translations": {
+          "ja-JP": {
+            "subtitle": "全国の積雪深と降雪量を調べる",
+            "description": "日本のどこに、どれだけ雪が降ったかを気象庁の観測データで調べられます。名前や座標から観測所を探して、最新の積雪深や1時間ごとの降雪量を確認できます。複数地点の比較や、過去24時間の降雪量ランキングにも対応します。参照先のページで観測時刻、データの品質、cm単位の値を確認できます。"
+          }
+        }
+      }
+    }
+  }
+}

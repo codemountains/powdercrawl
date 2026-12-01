@@ -3,5 +3,6 @@ node_modules/
 .tmp/
 dist/
 apps/worker/public/pagefind/
+apps/worker/public/agent-onboarding/SKILL.md
 .dev.vars*
 .env*

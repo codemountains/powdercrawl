@@ -44,7 +44,7 @@ Powdercrawlは、日本で新雪を探すスキーヤー、スノーボーダー
 | [データ収集・更新・保持](data-collection.md) | 気象庁の全国一括CSV・アメダス全国JSONの取得項目、更新時刻、欠落補完、保持期間 |
 | [指標・品質・鮮度](data-methodology.md) | 積雪深と降雪量の計算方法、品質コード、欠測、鮮度判定 |
 | [観測所検索・ランキング](search-and-rankings.md) | 観測所マスター、地理検索、絞り込み、順位付け |
-| [Web配信](web.md) | 公開URL、HTML・Markdown、コンテンツネゴシエーション、検索向けの掲載仕様 |
+| [Web配信](web.md) | 公開URL、HTML・Markdown、コンテンツネゴシエーション、検索向けの掲載仕様、エージェント向けSKILL.mdの配信 |
 | [MCP・ChatGPT連携](mcp.md) | ツール一覧、入出力要件、Streamable HTTP、ChatGPTでの利用 |
 | [技術構成・検証事項](implementation.md) | Cloudflare上の構成、実CSVで確認した範囲、推奨仕様と検証課題 |
 | [開発と公開判定](operations.md) | ローカル起動、収集・復旧、無料枠の検証手順と結果 |

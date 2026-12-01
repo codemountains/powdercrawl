@@ -4,6 +4,7 @@ import { homeFaqContent } from './home-faq'
 import { link, localPath, rankingPath, type Locale, type Page, type Section } from './model'
 
 export const guidePaths = ['/', '/docs', '/docs/mcp', '/methodology', '/terms', '/privacy']
+export const agentSkillPath = '/agent-onboarding/SKILL.md'
 
 export function guide(path: string, lang: Locale, origin: string): Page | null {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
@@ -51,7 +52,8 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
         title: t('MCP接続手順', 'Connect via MCP'),
         description: t('Streamable HTTPに対応したAIクライアントから、登録不要で観測データを照会できます。', 'Connect a Streamable HTTP MCP client to query observations without an account.'),
         sections: [
-          { heading: t('接続先', 'Connection'), paragraphs: [t('クライアントでリモートMCPサーバーを追加し、次のURLとStreamable HTTPを指定してください。認証方式は「なし」を選びます。', 'Add a remote MCP server in your client, enter the URL below, select the Streamable HTTP transport and choose no authentication.'), origin + '/mcp'] },
+          { heading: t('接続先', 'Connection'), paragraphs: [t('クライアントでリモートMCPサーバーを追加し、次のURLとStreamable HTTPを指定してください。認証方式は「なし」を選びます。', 'Add a remote MCP server in your client, enter the URL below, select the Streamable HTTP transport and choose no authentication.'), origin + '/mcp'],
+            links: [link(t('AIエージェント向けの利用手順（英語のSKILL.md）', 'Instructions for AI agents (SKILL.md)'), agentSkillPath)] },
           { heading: t('読み取り専用ツール', 'Read-only tools'), table: {
             headers: ['Tool', t('用途', 'Use')],
             rows: [
@@ -131,7 +133,16 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
       return {
         title: t('プライバシー', 'Privacy'),
         description: t('観測所の検索とデータの閲覧に、アカウントや個人プロフィールは必要ありません。', 'Station searches and observation data are available without an account or personal profile.'),
-        sections: [{ heading: t('リクエストと記録', 'Requests and records'), paragraphs: [t('Powdercrawlは氏名やメールアドレスを求めず、広告や個人向けの行動分析用Cookieを使用しません。検索欄やMCPの入力には観測所名や地域名を指定してください。', 'Powdercrawl does not request your name or email, serve advertising or set behavioural analytics cookies. Use station and region names in queries and MCP inputs.'), t('配信にはCloudflareを利用し、サービス運用のためリクエストを処理します。観測データの取得ログは7日間保持します。', 'Cloudflare processes requests to deliver the service. Logs of observation collection are retained for seven days.')] }],
+        sections: [
+          { heading: t('観測データの照会', 'Observation queries'), paragraphs: [
+            t('ChatGPTなどのMCPクライアントは、使うツールに応じて、観測所名・番号、地域名、期間などの検索条件をPowdercrawlに送ります。近くの観測所を探すときは、指定した緯度・経度と検索半径を送ります。Powdercrawlはこれらの条件で公開観測データを検索し、結果をクライアントに返します。', 'MCP clients such as ChatGPT send Powdercrawl the search criteria used by the selected tool, such as a station name or number, region and time period. For a nearby-station search, the client sends the supplied coordinates and search radius. Powdercrawl uses these inputs to look up public observations and returns the results to the client.'),
+            t('氏名やメールアドレスを入力する必要はありません。Powdercrawlは広告を配信せず、行動分析用Cookieも使用しません。', 'You can use Powdercrawl without providing your name or email address. Powdercrawl does not serve ads or set behavioural analytics cookies.'),
+          ] },
+          { heading: t('配信と記録', 'Delivery and logs'), paragraphs: [
+            t('CloudflareがWebとMCPのリクエストを処理します。Powdercrawlは接続元IPアドレスを使ってリクエスト頻度を制限し、障害の調査や利用状況の把握のためにWorkersの実行ログを利用します。観測データベースには、利用者ごとの検索履歴を保存しません。', 'Cloudflare processes web and MCP requests. Powdercrawl uses the connecting IP address to rate-limit requests and uses Workers logs to investigate errors and monitor service usage. The observations database does not store a search history for individual users.'),
+            t('Powdercrawlが気象庁から観測データを取得した際の処理記録は、データベースに7日間保持します。', 'Powdercrawl keeps database records of its own observation collection jobs from JMA for seven days.'),
+          ] },
+        ],
       }
     default:
       return null

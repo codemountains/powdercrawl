@@ -33,6 +33,34 @@ export async function verifyReadTools(call, runtime, latest) {
     assert.ok(ranking.url.endsWith("/regions/nagano/rankings/snowfall/3h"));
     await citation(ranking.url, [name, "11 cm"], lang);
 
+    const topThree = await call("get_rankings", { region: "nagano", period_hours: 24, limit: 3, lang });
+    const rankingPath = (lang === "ja" ? "" : "/en") + "/regions/nagano/rankings/snowfall/24h?limit=3";
+    assert.equal(topThree.url, new URL(rankingPath, latest.url).href);
+    assert.equal(topThree.hours, 24);
+    assert.equal(topThree.observedAt, latest.observation.observedAt);
+    assert.equal(topThree.eligible, 4);
+    assert.deepEqual(topThree.rows.map(({ rank, station, reading }) => [rank, station.id, reading.value, reading.unit]),
+      [[1, "48141", 23, "cm"], [2, "48031", 17, "cm"], [2, "48061", 17, "cm"]]);
+    const observedJst = new Date(Date.parse(topThree.observedAt) + 9 * 3_600_000).toISOString().slice(0, 19).replace("T", " ") + " JST";
+    for (const format of ["text/html", "text/markdown"]) {
+      const page = await runtime.dispatchFetch(topThree.url, { headers: { accept: format } });
+      assert.equal(page.status, 200);
+      assert.equal(page.headers.get("content-language"), lang);
+      const body = await page.text();
+      assert.ok(body.includes(observedJst), "Ranking page includes the MCP observation time");
+      const html = format === "text/html";
+      const webRows = html ? body.match(/<tr><td>\d+<\/td>.*?<\/tr>/gs) : body.match(/^\| \d+ \|.*$/gm);
+      assert.equal(webRows?.length, topThree.rows.length);
+      for (const [index, { rank, station, reading, observation }] of topThree.rows.entries()) {
+        assert.equal(observation.observedAt, topThree.observedAt);
+        const row = webRows[index];
+        assert.ok(row.startsWith(html ? "<tr><td>" + rank + "</td>" : "| " + rank + " |"));
+        assert.ok(row.includes(station.url) && row.includes(lang === "ja" ? station.name : station.nameEn));
+        assert.ok(row.replace(/<[^>]+>/g, "").includes(reading.value + " " + reading.unit));
+        assert.ok(row.includes(reading.sourceUrl));
+      }
+    }
+
     const nearby = await call("find_nearby_stations", { latitude, longitude, radius_km: 1, limit: 1, lang });
     assert.equal(nearby.stations[0].station.id, id);
     assert.equal(nearby.stations[0].distanceKm, 0);

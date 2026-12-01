@@ -1,6 +1,6 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { snowfallHours, type SnowData } from '@powdercrawl/snow-data/query'
-import { guidePaths } from './guide'
+import { agentSkillPath, guidePaths } from './guide'
 import { localPath, rankingOverviewLimit, rankingPath, snowfallRankingPath } from './model'
 import { escapeHtml } from './html'
 
@@ -19,12 +19,13 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '- [Regions](' + origin + '/en/regions.md) — browse local observations and follow the link to the regional ranking.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
       '- [Regional ranking directory](' + origin + '/en/rankings.md) — the top ' + rankingOverviewLimit + ' stations nationwide and links to rankings for each area.',
-      '- [日本語の観測所一覧](' + origin + '/stations.md)',
+      '- [Station directory in Japanese](' + origin + '/stations.md)',
       '', '## Access and interpretation', '',
       'Append .md to a data page URL or request Accept: text/markdown. Times and dates use JST. Hourly history covers 14 days and daily maxima cover 30 completed days. Cite the station, reference time, unit and source. Missing data is unknown and rankings exclude stale readings. Station observations describe conditions at the sensor site.',
       '', '- [Official JMA source](' + jma + ') — normalized and ranked by Powdercrawl.',
       '- [Definitions and quality](' + origin + '/en/methodology)',
       '- [MCP connection instructions](' + origin + '/en/docs/mcp) — read-only Streamable HTTP at ' + origin + '/mcp',
+      '- [Instructions for AI agents](' + origin + agentSkillPath + ') — connect to Powdercrawl and cite snow observations.',
       '- [Complete public page directory](' + origin + '/sitemap.xml)',
       '- [Terms of use](' + origin + '/en/terms)', '',
     ].join('\n')

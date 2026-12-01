@@ -87,12 +87,25 @@ async function jma(request) {
     }
     rows[index] = cells.join(",");
   }
+  if (kind === "sndall" && stamp === recent) {
+    // Add three eligible Nagano stations for the 24-hour top-three cutoff and tie.
+    for (const [id, amount] of [["48031", 17], ["48061", 17], ["48066", 8]]) {
+      const cells = Array(rows[0].split(",").length).fill("");
+      cells[0] = id;
+      cells.splice(4, 5, year, month, day, hour, "00");
+      cells.splice(33, 2, String(amount), "8");
+      rows.push(cells.join(","));
+    }
+  }
   return new Response(Buffer.from(rows.join("\r\n"), "latin1"));
 }
 
 const { runtime, db, scheduled } = await localWorker(jma);
 const client = new Client({ name: "powdercrawl-acceptance", version: "1.0" });
 try {
+  const skill = await readFile(new URL("../../plugins/powdercrawl/skills/powdercrawl/SKILL.md", import.meta.url));
+  const webSkill = await readFile(new URL("../../apps/worker/public/agent-onboarding/SKILL.md", import.meta.url));
+  assert.deepEqual(webSkill, skill, "The built Web asset contains the bundled plugin skill");
   const { results: activeStations } = await db.prepare("SELECT id, region_id FROM stations WHERE active=1 ORDER BY id").all();
   const count = activeStations.length;
   assert.ok(count > 300);
@@ -298,8 +311,8 @@ try {
   await formats(correctedDaily.url, ["36 cm", "32 cm"]);
 
   const ranking = await call("get_rankings", { region: "nagano" });
-  assert.equal(ranking.eligible, 1);
-  assert.equal(ranking.excluded, ranking.total - 1);
+  assert.equal(ranking.eligible, 4);
+  assert.equal(ranking.excluded, ranking.total - 4);
   assert.equal(ranking.rows[0].rank, 1);
   assert.equal(ranking.rows[0].station.id, "48141");
   assert.equal(ranking.rows[0].observation.snowfall24h.value, 23);

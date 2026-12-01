@@ -3,7 +3,7 @@ import { homeChatContent, homeChatSections } from './home-chat'
 import { homeFaqContent } from './home-faq'
 import { link, localPath, rankingPath, type Locale, type Page, type Section } from './model'
 
-export const guidePaths = ['/', '/docs', '/docs/mcp', '/methodology', '/terms', '/privacy', '/rankings']
+export const guidePaths = ['/', '/docs', '/docs/mcp', '/methodology', '/terms', '/privacy']
 
 export function guide(path: string, lang: Locale, origin: string): Page | null {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
@@ -36,16 +36,6 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
         ],
       }
     }
-    case '/rankings':
-      return {
-        title: t('降雪量ランキング', 'Snowfall rankings'),
-        description: t('全国・地方・都道府県の観測所を、気象庁の公式24時間降雪量で比較します。', 'Compare official 24-hour snowfall from JMA stations across Japan, by region or by prefecture.'),
-        dataView: { schemaType: 'CollectionPage' },
-        sections: [{
-          heading: t('対象地域', 'Choose an area'),
-          links: [l('全国のランキング', 'National ranking', rankingPath), regions],
-        }],
-      }
     case '/docs':
       return {
         title: t('Powdercrawlの使い方', 'Using Powdercrawl'),

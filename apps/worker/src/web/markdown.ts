@@ -1,4 +1,4 @@
-import type { Cell, Link, Locale, Page } from './model'
+import { stationLink, type Cell, type Link, type Locale, type Page } from './model'
 
 function mdText(text: string) {
   return text.replace(/\\/g, '\\\\').replace(/[\[\]*_|<>]/g, '\\$&').replace(/[\r\n]+/g, ' ')
@@ -13,6 +13,7 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, references: L
     if (typeof cell === 'string') return mdText(cell)
     if ('href' in cell) return mdLink(cell)
     switch (cell.kind) {
+      case 'station': return mdLink(stationLink(cell))
       case 'quantity': return cell.value + ' ' + cell.unit
       case 'time': return mdText(cell.label)
       case 'parts': return cell.parts.map(mdCell).join('')

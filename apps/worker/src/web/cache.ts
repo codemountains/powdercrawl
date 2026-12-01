@@ -3,7 +3,7 @@ import { expectedSeasonDate } from '@powdercrawl/snow-data/jma/season'
 import type { Env } from '../env'
 
 export function cacheable(path: string, url: URL) {
-  if (!url.search) return /^(?:\/stations(?:\/\d{5}(?:\/(?:hourly|daily))?)?|\/regions(?:\/[a-z-]+(?:\/rankings\/snowfall\/24h)?)?|\/rankings\/snowfall\/24h)$/.test(path)
+  if (!url.search) return /^(?:\/stations(?:\/\d{5}(?:\/(?:hourly|daily))?)?|\/regions(?:\/[a-z-]+(?:\/rankings\/snowfall\/24h)?)?|\/rankings(?:\/snowfall\/24h)?)$/.test(path)
   if (/^\/stations\/\d{5}\/hourly$/.test(path)) return /^\?hours=(24|72|168|336)$/.test(url.search)
   if (/^\/stations\/\d{5}\/daily$/.test(path)) return /^\?days=(7|14|30)$/.test(url.search)
   return /^(?:\/regions\/[a-z-]+)?\/rankings\/snowfall\/24h$/.test(path) && /^\?limit=(20|100)$/.test(url.search)

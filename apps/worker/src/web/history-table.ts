@@ -1,4 +1,4 @@
-import { escapeHtml, renderCell } from './html'
+import { escapeHtml, readingPopover, renderCell } from './html'
 import type { Cell, Locale, Table } from './model'
 
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -19,7 +19,7 @@ function historyValue(cell: Cell, lang: Locale) {
   const value = typeof cell.value === 'string'
     ? '<span class="reading-state">' + escapeHtml(cell.value) + '</span>'
     : renderCell(cell.value, lang)
-  return value + (cell.historyNotice ? '<small class="history-notice">' + escapeHtml(cell.historyNotice) + '</small>' : '')
+  return value + (cell.notice ? '<small class="reading-notice">' + escapeHtml(cell.notice) + '</small>' : '')
 }
 
 export function renderHistoryTable(table: Table, title: string, lang: Locale) {
@@ -34,13 +34,11 @@ export function renderHistoryTable(table: Table, title: string, lang: Locale) {
     const timeLabel = typeof time === 'object' && 'kind' in time && time.kind === 'time' ? time.label : ''
     const zone = hourly ? '' : ' (JST)'
     const detailLabel = timeLabel + zone + (ja ? 'の詳細' : ' details')
-    const details = values.map((cell, index) => '<div><dt>' + escapeHtml(table.headers[index + 1]) +
-      '</dt><dd>' + renderCell(cell, lang) + '</dd></div>').join('')
-    const info = '<button type="button" class="history-trigger" popovertarget="' + id +
-      '" aria-haspopup="dialog" aria-label="' + escapeHtml(detailLabel) + '">' +
-      shortTime(time, lang) + '</button><div class="history-popover" id="' + id + '" popover="auto" role="dialog" aria-labelledby="' + id +
-      '-title"><p id="' + id + '-title">' + renderCell(time, lang) + zone + (ja ? ' の詳細' : ' details') + '</p><dl>' + details +
-      '</dl><button type="button" popovertarget="' + id + '" popovertargetaction="hide">' + (ja ? '閉じる' : 'Close') + '</button></div>'
+    const info = readingPopover({
+      group: 'history', id, label: detailLabel, triggerHtml: shortTime(time, lang),
+      titleHtml: renderCell(time, lang) + zone + (ja ? ' の詳細' : ' details'),
+      fields: values.map((cell, index) => ({ label: table.headers[index + 1], value: cell })),
+    }, lang)
     const readings = values.slice(0, columns.length - 1).map(cell => '<td>' + historyValue(cell, lang) + '</td>').join('')
     return '<tr><th scope="row">' + info + '</th>' + readings + '</tr>'
   }).join('')
@@ -48,6 +46,6 @@ export function renderHistoryTable(table: Table, title: string, lang: Locale) {
   const hint = ja
     ? (hourly ? '日時' : '日付') + 'を選ぶと、品質・出典・更新時刻を確認できます。'
     : 'Select a ' + (hourly ? 'time' : 'date') + ' to see quality, sources and update times.'
-  return '<p class="history-hint">' + hint + '</p><div class="scroll history-scroll" tabindex="0" role="region" aria-label="' + name + '"><table class="history-readings"><caption>' +
+  return '<p class="table-hint">' + hint + '</p><div class="scroll history-scroll" tabindex="0" role="region" aria-label="' + name + '"><table class="history-readings"><caption>' +
     name + '</caption><thead><tr>' + heads + '</tr></thead><tbody>' + body + '</tbody></table></div>'
 }

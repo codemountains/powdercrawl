@@ -1,5 +1,6 @@
 import { anchor, escapeHtml, renderCell } from './html'
 import { renderHistoryTable } from './history-table'
+import { renderRankingTable } from './ranking-table'
 import { localPath, type Link, type Locale, type Page, type Section, type StationSearch, type Table } from './model'
 
 export function linkList(items: Link[], className = 'pills') {
@@ -26,11 +27,15 @@ export function renderSection(section: Section, page: Page, lang: Locale) {
   const level = section.headingLevel ?? 2
   const title = escapeHtml(section.heading ?? page.title)
   const history = section.table?.presentation === 'hourly' || section.table?.presentation === 'daily'
-  const heading = section.heading ? '<h' + level + (history ? ' class="visually-hidden"' : '') + '>' + title + '</h' + level + '>' : ''
+  const ranking = section.table?.presentation === 'ranking' ? section.table : undefined
+  const hideHeading = history || (ranking && section.controls?.length)
+  const heading = section.heading ? '<h' + level + (hideHeading ? ' class="visually-hidden"' : '') + '>' + title + '</h' + level + '>' : ''
   const paragraphs = (section.paragraphs ?? []).map(p => '<p>' + escapeHtml(p) + '</p>').join('')
   let table = ''
   if (history && section.table) {
     table = renderHistoryTable(section.table, section.heading ?? page.title, lang)
+  } else if (ranking) {
+    table = renderRankingTable(ranking, section.heading ?? page.title, lang)
   } else if (section.table) {
     const latest = section.table.presentation === 'latest'
     const { headers, rows, rowHeader = 0 } = latest ? latestMetricColumns(section.table) : section.table
@@ -45,11 +50,12 @@ export function renderSection(section: Section, page: Page, lang: Locale) {
       '<thead><tr>' + heads + '</tr></thead><tbody>' + body + '</tbody></table></div>'
   }
   let controls = section.controls?.length ? linkList(section.controls, 'data-controls') : ''
-  if (history && controls) {
-    const label = lang === 'ja' ? '期間' : 'Period'
-    controls = '<nav class="history-window" aria-label="' + label + '"><span aria-hidden="true">' +
+  if ((history || ranking) && controls) {
+    const label = ranking ? (lang === 'ja' ? '表示件数' : 'Results') : (lang === 'ja' ? '期間' : 'Period')
+    controls = '<nav class="table-filter" aria-label="' + label + '"><span aria-hidden="true">' +
       label + '</span>' + controls + '</nav>'
   }
-  return '<section>' + heading + paragraphs + controls + table +
+  const id = section.id ? ' id="' + escapeHtml(section.id) + '"' : ''
+  return '<section' + id + '>' + heading + paragraphs + controls + table +
     (section.links?.length ? linkList(section.links) : '') + '</section>'
 }

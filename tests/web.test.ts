@@ -212,6 +212,7 @@ test('edge cache admits only supported data paths and query variants', () => {
     return cacheable(url.pathname, url)
   }
   assert.ok(canCache('/stations/48141/hourly?hours=336'))
+  assert.ok(canCache('/rankings'))
   assert.ok(canCache('/stations/48141/daily?days=30'))
   assert.ok(!canCache('/stations/48141/daily?days=31'))
   assert.ok(canCache('/regions/nagano/rankings/snowfall/24h?limit=100'))
@@ -224,7 +225,7 @@ test('sitemap includes fixed localized station, history and regional ranking URL
   const data = { stationIds: async () => ['48141'], regions: async () => [{ id: 'nagano' }] } as unknown as SnowData
   const xml = await (await discovery('/sitemap.xml', origin, data))!.text()
   for (const prefix of ['', '/en']) {
-    for (const path of ['/stations/48141', '/stations/48141/hourly', '/stations/48141/daily', '/regions/nagano', '/regions/nagano/rankings/snowfall/24h']) {
+    for (const path of ['/stations/48141', '/stations/48141/hourly', '/stations/48141/daily', '/regions/nagano', '/rankings', '/regions/nagano/rankings/snowfall/24h']) {
       assert.ok(xml.includes('<loc>' + origin + prefix + path + '</loc>'))
     }
   }
@@ -236,14 +237,28 @@ test('sitemap includes fixed localized station, history and regional ranking URL
 test('indexes describe collections and reproduce station search conditions in both formats', async t => {
   const { SnowData } = await import('@powdercrawl/snow-data/query')
   t.mock.method(SnowData.prototype, 'listStations', async () => [])
-  t.mock.method(SnowData.prototype, 'regions', async () => [])
+  t.mock.method(SnowData.prototype, 'regions', async () => [
+    { id: 'chubu', name: '中部地方', count: 1 }, { id: 'nagano', name: '長野県', count: 1 },
+  ])
+  t.mock.method(SnowData.prototype, 'rankings', async () => ({ observedAt: null, total: 1, eligible: 0, excluded: 1, rows: [] }))
   const term = '小谷村'
   const query = '?' + new URLSearchParams({ q: term, region: 'chubu' })
   for (const prefix of ['', '/en']) {
     for (const path of ['/regions', '/rankings']) {
-      const schema = structuredData(await (await get(prefix + path)).text())
+      const html = await (await get(prefix + path)).text()
+      const schema = structuredData(html)
       assert.equal(schema['@type'], 'CollectionPage', path)
       assert.equal(schema.variableMeasured, undefined)
+      if (path === '/rankings') {
+        const md = await (await get(prefix + path + '.md')).text()
+        const message = prefix ? 'There are no eligible snowfall readings' : '順位付けできる降雪量はありません'
+        assert.ok(html.includes(message) && md.includes(message))
+        for (const area of ['', '/regions/chubu', '/regions/nagano']) {
+          const ranking = prefix + area + '/rankings/snowfall/24h'
+          assert.ok(html.includes('href="' + ranking + '"'), ranking)
+          assert.ok(md.includes('](' + origin + ranking + ')'), ranking)
+        }
+      }
     }
     const path = prefix + '/stations'
     const response = await get(path + query)

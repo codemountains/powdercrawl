@@ -337,6 +337,7 @@ test('edge cache admits only supported data paths and query variants', () => {
   assert.ok(canCache('/rankings'))
   assert.ok(canCache('/stations/48141/daily?days=30'))
   assert.ok(!canCache('/stations/48141/daily?days=31'))
+  assert.ok(canCache('/rankings/snowfall/24h?limit=10'))
   assert.ok(canCache('/regions/nagano/rankings/snowfall/24h?limit=100'))
   assert.ok(!canCache('/stations?q=Hakuba'))
   assert.ok(!canCache('/stations/48141/hourly?hours=1234'))

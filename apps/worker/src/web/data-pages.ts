@@ -364,7 +364,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
         ],
       },
       sections: [{
-        ...ranked, controls: [...new Set([20, limit, 100])].sort((a, b) => a - b).map(n => ({
+        ...ranked, controls: [...new Set([10, 20, limit, 100])].sort((a, b) => a - b).map(n => ({
           ...link(t(n + '件', String(n)), href(resultPath) + (n === 20 ? '' : '?limit=' + n)), current: n === limit,
         })),
       }],

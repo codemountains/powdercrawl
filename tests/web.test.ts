@@ -169,19 +169,20 @@ test('both landing pages expose the headline, title, localized station search an
     const website = structuredData(html)
     assert.equal(website['@type'], 'WebSite')
     assert.equal(website.name, 'Powdercrawl')
-    const popupId = html.match(/<button\b[^>]*\bpopovertarget="([^"]+)"/)?.[1]
+    const trigger = html.match(/<button\b[^>]*\bpopovertarget="([^"]+)"[^>]*>[\s\S]*?<\/button>/)
+    const popupId = trigger?.[1]
     assert.ok(popupId, 'connection dropdown on ' + home)
     const options = html.match(/<ul\b[^>]*\bpopover="auto"[^>]*>[\s\S]*?<\/ul>/)?.[0]
     assert.ok(options?.includes('id="' + popupId + '"'))
-    assert.ok(html.includes(prefix ? 'Connect Powdercrawl' : 'Powdercrawl に接続'))
+    assert.ok(trigger[0].includes(prefix ? 'Connect Powdercrawl' : 'Powdercrawl に接続'))
+    assert.doesNotMatch(trigger[0], /<img\b|client-stack/)
     assert.doesNotMatch(options, /<a\b|\bonclick=/)
     const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
-    const setup = buttons.pop()
-    assert.ok(setup?.includes(prefix ? 'Setup for agents' : 'AIに渡す指示をコピー'))
+    assert.equal(buttons.length, 1)
+    const [setup] = buttons
+    assert.ok(setup.includes('Setup for AI agents'))
     assert.match(setup, /<svg\b[^>]*aria-hidden="true"/)
     assert.doesNotMatch(setup, /\bdisabled\b/)
-    for (const button of buttons) assert.match(button, /<button\b[^>]*\bdisabled\b/)
-    assert.deepEqual(buttons.map(button => button.replace(/<[^>]+>/g, '').trim()), ['Claude', 'Cursor'])
     const form = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g)?.find(markup =>
       markup.slice(0, markup.indexOf('>')).includes('action="' + prefix + '/stations"'))
     assert.ok(form, 'station search on ' + home)

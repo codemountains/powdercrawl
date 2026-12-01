@@ -1,17 +1,33 @@
 const setupButton = document.getElementById('agent-setup')
 const instructions = document.getElementById('agent-instructions')
 const agentPrompt = document.getElementById('agent-prompt')
-const copyStatus = document.getElementById('agent-copy-status')
-const manualCopyMessage = copyStatus.textContent
+const readyLabel = document.getElementById('agent-ready')
+const copiedLabel = document.getElementById('agent-copied')
+let resetTimer
+let copyPending = false
 
-setupButton.addEventListener('click', async () => {
-  if (instructions.matches(':popover-open')) return
-  copyStatus.textContent = manualCopyMessage
-  if (!navigator.clipboard) return
+function setCopied(copied) {
+  readyLabel.hidden = copied
+  copiedLabel.hidden = !copied
+}
+
+setupButton.addEventListener('click', async event => {
+  if (!navigator.clipboard?.writeText || instructions.matches(':popover-open')) return
+  event.preventDefault()
+  if (copyPending) return
+  copyPending = true
   try {
     await navigator.clipboard.writeText(agentPrompt.value)
-    copyStatus.textContent = copyStatus.dataset.copied
+    clearTimeout(resetTimer)
+    setCopied(true)
+    resetTimer = setTimeout(() => setCopied(false), 3000)
   } catch {
-    agentPrompt.select()
+    setCopied(false)
+    if (setupButton.closest('[popover]').matches(':popover-open')) {
+      instructions.showPopover({ source: setupButton })
+      agentPrompt.select()
+    }
+  } finally {
+    copyPending = false
   }
 })

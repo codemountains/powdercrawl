@@ -5,15 +5,6 @@ import { renderHomeChat } from './home-chat'
 import { renderHomeFaq } from './home-faq'
 import { localPath, type HomeContent, type Locale } from './model'
 
-const clients = [
-  { name: 'Claude', asset: 'claude' },
-  { name: 'Cursor', asset: 'cursor' },
-]
-
-function clientMark(asset: string) {
-  return '<span class="client-mark client-' + asset + '"><img src="/clients/' + asset + '.svg" width="18" height="18" alt=""></span>'
-}
-
 export function renderHome(home: HomeContent, description: string, lang: Locale) {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   const path = (route: string) => localPath(route, lang)
@@ -28,15 +19,16 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
       <div class="hero-actions">
         <div class="connect">
           <button class="connect-trigger" type="button" popovertarget="connect-options">
-            <span class="client-stack" aria-hidden="true">${clients.map(client => clientMark(client.asset)).join('')}</span>
             ${connectLabel}${homeIcon('chevron')}
           </button>
           <ul id="connect-options" popover="auto" aria-label="${t('接続先', 'Connection options')}">
-            ${clients.map(client => '<li><button type="button" disabled>' + clientMark(client.asset) + client.name + '</button></li>').join('')}
-            <li><button id="agent-setup" type="button" popovertarget="agent-instructions">${homeIcon('copy')}${t('AIに渡す指示をコピー', 'Setup for agents')}</button></li>
+            <li><button id="agent-setup" type="button" popovertarget="agent-instructions" lang="en" aria-live="polite" aria-atomic="true">
+              <span id="agent-ready">${homeIcon('copy')}Setup for AI agents</span>
+              <span id="agent-copied" hidden>${homeIcon('check')}Copied</span>
+            </button></li>
           </ul>
           <div id="agent-instructions" popover="auto">
-            <p id="agent-copy-status" role="status" data-copied="${t('コピーしました。AI エージェントに貼り付けてください。', 'Copied. Paste this into your AI agent.')}">${t('この文をコピーして、AI エージェントに貼り付けてください。', 'Copy this text and paste it into your AI agent.')}</p>
+            <p>${t('この文をコピーして、AI エージェントに貼り付けてください。', 'Copy this text and paste it into your AI agent.')}</p>
             <textarea id="agent-prompt" aria-label="${t('エージェントへの指示文', 'Agent instructions')}" readonly rows="3" spellcheck="false">${escapeHtml(home.agentPrompt)}</textarea>
           </div>
         </div>

@@ -27,13 +27,16 @@ async function serveHome(page: Page, siteOrigin = origin) {
   })
 }
 
-for (const { siteOrigin, path, viewport, connectLabel, setupLabel } of [
-  { siteOrigin: origin, path: '/', viewport: { width: 375, height: 800 }, connectLabel: 'Powdercrawl に接続', setupLabel: 'AIに渡す指示をコピー' },
-  { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', viewport: { width: 1280, height: 720 }, connectLabel: 'Connect Powdercrawl', setupLabel: 'Setup for agents' },
+const setupLabel = 'Setup for AI agents'
+
+for (const { siteOrigin, path, viewport, connectLabel } of [
+  { siteOrigin: origin, path: '/', viewport: { width: 375, height: 800 }, connectLabel: 'Powdercrawl に接続' },
+  { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', viewport: { width: 1280, height: 720 }, connectLabel: 'Connect Powdercrawl' },
 ]) {
-  test(`Setup for agents copies the onboarding prompt for ${siteOrigin}${path}`, async t => {
+  test(`Setup for AI agents copies the onboarding prompt for ${siteOrigin}${path}`, async t => {
     const page = await browser.newPage({ viewport, permissions: ['clipboard-read', 'clipboard-write'] })
     t.after(() => page.close())
+    await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') })
     await serveHome(page, siteOrigin)
     await page.goto(siteOrigin + path)
     assert.equal(await page.getByRole('button', { name: setupLabel, exact: true }).count(), 0)
@@ -48,15 +51,26 @@ for (const { siteOrigin, path, viewport, connectLabel, setupLabel } of [
       observer.observe(button)
     }))
     assert.equal(visibleFraction, 1, 'the full setup action is visible when the menu opens')
+    await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'))
     await setup.click()
-    await page.getByRole('status').filter({ hasText: /コピーしました|Copied/ }).waitFor()
+    const copied = lastItem.getByRole('button', { name: 'Copied', exact: true })
+    await copied.waitFor()
+    assert.ok(await page.locator('#agent-instructions').isHidden())
     const expected = `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)
+    await page.clock.fastForward(2000)
+    await page.evaluate(() => navigator.clipboard.writeText(''))
+    await copied.click()
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)
+    await page.clock.fastForward(2999)
+    assert.ok(await copied.isVisible())
+    await page.clock.fastForward(1)
+    assert.ok(await setup.isVisible())
   })
 }
 
 for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
-  test(`Setup for agents shows the prompt for manual copying with ${mode}`, async t => {
+  test(`Setup for AI agents shows the prompt for manual copying with ${mode}`, async t => {
     const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' })
     t.after(() => page.close())
     if (mode === 'clipboard write rejected') {
@@ -67,9 +81,10 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
     await serveHome(page)
     await page.goto(origin)
     await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click()
-    await page.getByRole('button', { name: 'AIに渡す指示をコピー', exact: true }).click()
+    await page.getByRole('button', { name: setupLabel, exact: true }).click()
     const prompt = page.locator('#agent-prompt')
     await prompt.waitFor()
+    assert.equal(await page.locator('#agent-setup').innerText(), setupLabel)
     assert.equal(await prompt.inputValue(), `Read and follow ${origin}/agent-onboarding/SKILL.md`)
   })
 }

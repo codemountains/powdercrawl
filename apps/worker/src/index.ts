@@ -10,11 +10,12 @@ const web = createWebApp();
 
 export default {
   async fetch(request, env, ctx) {
-    const ip = request.headers.get("CF-Connecting-IP");
-    if (ip && !(await env.REQUEST_LIMIT.limit({ key: ip })).success) {
+    const isMcp = new URL(request.url).pathname === "/mcp";
+    const key = request.headers.get("CF-Connecting-IP") || (isMcp ? "mcp:unknown" : "");
+    if (key && !(await env.REQUEST_LIMIT.limit({ key })).success) {
       return new Response("Too many requests", { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } });
     }
-    if (new URL(request.url).pathname === "/mcp") return serveMcp(request, env, ctx);
+    if (isMcp) return serveMcp(request, env, ctx, key);
     return web.fetch(request, env, ctx);
   },
   async scheduled(event, env) {

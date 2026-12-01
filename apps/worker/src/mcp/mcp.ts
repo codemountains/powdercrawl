@@ -69,6 +69,7 @@ function serverFor(db: D1Database, origin: string) {
   const data = (lang?: "ja" | "en") => new SnowData(db, origin, lang);
 
   server.registerTool("search_stations", {
+    title: "Search snow observation stations",
     description: "Find Japanese snow observation stations by number, name, region or Japanese address for powder skiing and snowboarding. Use the station number for subsequent observations.",
     annotations: readOnly,
     inputSchema: z.object({ query: stationQuery.optional(), region, limit, offset: z.int().min(0).default(0), lang: language }),
@@ -76,6 +77,7 @@ function serverFor(db: D1Database, origin: string) {
   }, async ({ lang, ...filters }) => result(await data(lang).search(filters)));
 
   server.registerTool("find_nearby_stations", {
+    title: "Find nearby snow observation stations",
     description: "Find active snow observation stations within a radius of a known latitude and longitude, nearest first. Distance is measured from the supplied coordinates to each station. Use station elevation and distance when discussing conditions near a resort or mountain.",
     annotations: readOnly,
     inputSchema: z.object({
@@ -90,6 +92,7 @@ function serverFor(db: D1Database, origin: string) {
     result(await data(lang).nearby({ latitude, longitude, radiusKm: radius_km, limit })));
 
   server.registerTool("get_latest_observations", {
+    title: "Get the latest snow observations",
     description: "Read the latest station snow depth, official snowfall over 1, 3, 6, 12, 24, 48 and 72 hours, season snowfall total with its accumulation dates, and 3-day and 7-day snow depth changes. Cite snowfall1h with its own observation time and AMeDAS quality. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page, observation time, quality and freshness. Flag quasi-normal values.",
     annotations: readOnly, inputSchema: z.object({ station_id: stationId, lang: language }),
     outputSchema: z.object({
@@ -99,6 +102,7 @@ function serverFor(db: D1Database, origin: string) {
   }, async ({ station_id, lang }) => result(await data(lang).latest(station_id)));
 
   server.registerTool("get_observation_history", {
+    title: "Get snow observation history",
     description: "Read hourly snow depth and official 1-hour and 24-hour snowfall for the last 1–336 hours (default 72). Use get_latest_observations for official rolling snowfall totals. For an hourly breakdown, cite each snowfall1h observation time. Sum only consecutive hours with numeric AMeDAS readings of quality 0 or 1. Flag quality 1 and report gaps. For daily history, set interval to daily and request 1–30 completed JST days (default 7). Daily rows give maximum snow depth and the maximum rolling 24-hour snowfall during each day.",
     annotations: readOnly,
     inputSchema: z.object({
@@ -118,6 +122,7 @@ function serverFor(db: D1Database, origin: string) {
     : result(await data(lang).history(station_id, hours)));
 
   server.registerTool("get_rankings", {
+    title: "Rank stations by snowfall",
     description: "Rank stations by official rolling snowfall across Japan, one region or prefecture. Use period_hours for 3, 6, 12, 24, 48 or 72 hours (default 24). Each row's reading is the selected period's snowfall at the common observation time. Equal totals share a rank. Qualify readings with CSV quality 5.",
     annotations: readOnly, inputSchema: z.object({ region, period_hours: snowfallPeriod.default(24), limit, lang: language }),
     outputSchema: z.object({
@@ -127,6 +132,7 @@ function serverFor(db: D1Database, origin: string) {
   }, async ({ lang, period_hours, ...filters }) => result(await data(lang).rankings({ ...filters, hours: period_hours })));
 
   server.registerTool("compare_stations", {
+    title: "Compare snow observations across stations",
     description: "Compare snow depth and official rolling snowfall at selected stations at a common observation time. Look up their JMA numbers with search_stations or find_nearby_stations. Cite each station, its reading, quality and freshness.",
     annotations: readOnly,
     inputSchema: z.object({
@@ -139,6 +145,7 @@ function serverFor(db: D1Database, origin: string) {
   }, async ({ station_ids, period_hours, lang }) => result(await data(lang).compare(station_ids, period_hours)));
 
   server.registerTool("get_statistics", {
+    title: "Get snow depth statistics",
     description: "Summarize hourly snow depth at one station over the last 1–336 hours (default 168). Minimum, maximum and mean use numeric observations with CSV quality 8 or 5. Cite the time span, valid and expected counts, coverage and any quasi-normal observations.",
     annotations: readOnly,
     inputSchema: z.object({ station_id: stationId, hours: z.int().min(1).max(historyLimitHours).default(168), lang: language }),
@@ -153,6 +160,7 @@ function serverFor(db: D1Database, origin: string) {
   }, async ({ station_id, hours, lang }) => result(await data(lang).statistics(station_id, hours)));
 
   server.registerTool("search_observations", {
+    title: "Filter stations by snow depth and snowfall",
     description: "Find stations matching all supplied bounds on elevation (m), snow depth (cm) and official rolling snowfall (cm) at the latest common observation time. Bounds are inclusive. Choose the snowfall period and sort metric. Cite the station, observation time, quality and freshness for each result.",
     annotations: readOnly,
     inputSchema: z.object({

@@ -128,6 +128,9 @@ try {
     "get_rankings", "get_statistics", "search_observations", "search_stations",
   ]);
   assert.ok(tools.every(tool => tool.annotations.readOnlyHint && tool.outputSchema));
+  for (const tool of tools) {
+    assert.ok(tool.title?.trim(), `Missing display title for ${tool.name}`);
+  }
   async function call(name, args) {
     const result = await client.callTool({ name, arguments: args });
     assert.ok(!result.isError, JSON.stringify(result.content));

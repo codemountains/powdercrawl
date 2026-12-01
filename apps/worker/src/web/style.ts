@@ -19,9 +19,6 @@ nav a{font-size:.95rem;font-weight:600;color:var(--ink);text-decoration:none}
 nav a:hover{text-decoration:underline}
 .lang{padding-inline-start:1rem;border-inline-start:1px solid var(--line)}
 main{padding-bottom:4rem;min-height:65vh}
-.intro{border-bottom:1px solid var(--line);padding:clamp(2.2rem,5vw,4.6rem) 0 clamp(2rem,4vw,3.5rem)}
-.intro h1{margin:0;letter-spacing:-.045em;line-height:1.25;font-size:clamp(1.9rem,4.5vw,3.3rem);text-wrap:balance}
-.intro p{margin:1.1rem 0 0;color:var(--muted);max-width:52rem;font-size:1.075rem}
 section{margin-top:2.25rem}
 section p{max-width:55rem}
 h2{margin:0 0 .75rem;font-size:clamp(1.25rem,3vw,1.6rem);line-height:1.45;letter-spacing:-.02em}
@@ -43,5 +40,5 @@ tbody tr:nth-child(even){background:#f4f8f8}
 .pills a{font-weight:600}
 footer{border-top:1px solid var(--line);background:var(--paper);padding:1.5rem 0;color:var(--muted)}
 footer .pills{gap:.35rem 1.1rem;font-size:.9rem}
-@media(max-width:40rem){.wrap{width:calc(100% - 2rem)}header .wrap{gap:.35rem;padding-block:.55rem .8rem}nav{gap:.4rem .8rem}.lang{padding-inline-start:.6rem}.intro h1{overflow-wrap:anywhere}.scroll{margin-right:-.25rem}th,td{padding:.55rem .65rem}td{min-width:4rem}}
+@media(max-width:40rem){.wrap{width:calc(100% - 2rem)}header .wrap{gap:.35rem;padding-block:.55rem .8rem}nav{gap:.4rem .8rem}.lang{padding-inline-start:.6rem}.scroll{margin-right:-.25rem}th,td{padding:.55rem .65rem}td{min-width:4rem}}
 `

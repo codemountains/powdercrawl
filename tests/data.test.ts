@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { unzipSync, zipSync } from 'fflate';
-import { applyMigrations } from './support/migrations.mjs';
+import { database } from './support/database';
 import { SnowData } from '@powdercrawl/snow-data/query';
 import { createWebApp } from '../apps/worker/src/web';
 import { cacheKey } from '../apps/worker/src/web/cache';
@@ -58,16 +57,6 @@ test('official master joins and atomic weekly refresh', async t => {
   assert.equal((await refreshStations(db)).changed, false);
   assert.equal(await version(), '20260326/20260325');
 });
-
-async function database(t: test.TestContext) {
-  const mf = new Miniflare(convertV4MiniflareOptions({
-    modules: true, script: 'export default { fetch() { return new Response() } }', d1Databases: ['DB'],
-  }));
-  t.after(() => mf.dispose());
-  const db = await mf.getD1Database('DB');
-  await applyMigrations(db);
-  return db;
-}
 
 test('the region directory lists active regions and prefectures separately in geographic order', async t => {
   const db = await database(t);

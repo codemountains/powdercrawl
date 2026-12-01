@@ -54,6 +54,7 @@
 ## データ利用・免責事項
 
 - 気象庁の著作物の再利用は[気象庁ホームページの利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)に従う。観測値などの数値データは[公共データ利用規約（第1.0版）](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)の適用対象外で、自由に利用できる。
+- Powdercrawlの計算値（積雪深の変化量、ランキングなど）も、商用を含め自由に利用できる。
 - 気象庁をデータ出典として明示する。
 - データの加工・集計を行った旨を明示する。
 - 観測値と独自の計算値を区別する。
@@ -69,6 +70,20 @@
 - スキー場の営業状況
 - リフトの運行状況
 - 気象庁観測所と実際の滑走斜面の状況の一致
+
+## ライセンス
+
+利用者向けの説明は[利用規約](../apps/worker/src/web/terms.ts)に掲載する。
+
+- ソースコードは、ページの文章・デザインを含めて[Apache License 2.0](../LICENSE)で公開する。著作権表示は[NOTICE](../NOTICE)に記載する。
+- Powdercrawlの名称とロゴはライセンスの対象外とする。出典を示すための名称の使用は認める。対象外のロゴ画像は `apps/worker/public/powdercrawl-icon.svg`、`apps/worker/public/powdercrawl-icon.png`、`plugins/powdercrawl/assets/powdercrawl-icon.png` とする。
+- 同梱する第三者の素材には、それぞれのライセンスを適用する。
+
+| 素材 | ライセンス |
+|---|---|
+| `apps/worker/public/clients` のアイコン（Lobe Icons） | MIT（同梱の `LICENSE.txt`）。各ブランドのマークはそれぞれの権利者に帰属する。 |
+| `apps/worker/public/fonts` のGeist | SIL Open Font License 1.1（同梱の `Geist-OFL.txt`） |
+| ビルド時に生成する `apps/worker/public/pagefind` | MIT（ビルド時に `LICENSE.txt` を同梱する） |
 
 ## 対象外
 

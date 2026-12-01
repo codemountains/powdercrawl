@@ -95,10 +95,20 @@ test('the footer opens the December 1 founding policies in both languages and fo
         assert.ok(urls.some(host => host === source || host.endsWith('.' + source)), href + extension)
         if (path === '/terms') {
           assert.ok(body.includes(prefix ? 'governed by the laws of Japan' : '日本法に準拠'))
+          assert.ok(body.includes(prefix ? 'Japanese version prevails' : '日本語版が優先'))
           assert.ok(body.includes(prefix ? 'commercial purposes' : '商用を含め自由に利用'))
+          assert.ok(body.includes(prefix ? 'figures calculated by Powdercrawl' : 'Powdercrawlが計算した'))
+          assert.ok(body.includes(prefix ? 'other than gross negligence' : '重大な過失を除きます'))
+          assert.ok(body.includes(prefix ? 'exclusive jurisdiction' : '専属的合意管轄'))
+          assert.ok(body.includes('https://github.com/codemountains/powdercrawl/blob/main/LICENSE'))
         } else {
           assert.ok(body.includes(prefix ? 'citation link' : '引用リンク'))
           assert.ok(body.includes(prefix ? 'seven days' : '7日間'))
+          assert.ok(body.includes(prefix ? 'Japanese version prevails' : '日本語版が優先'))
+          assert.ok(body.includes(prefix ? 'inferred from IP addresses' : 'IPアドレスから推定されるおおよその所在地'))
+          assert.ok(body.includes(prefix ? 'MCP request bodies' : 'MCPのリクエスト本文'))
+          assert.ok(body.includes(prefix ? 'trade name' : '屋号'))
+          assert.ok(body.includes('https://www.ppc.go.jp/'))
           const address = 'contact@powdercrawl.com'
           if (extension) {
             assert.ok(body.includes(`[${address}](mailto:${address})`))

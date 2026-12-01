@@ -1,4 +1,4 @@
-import { readFile, readdir, rm } from 'node:fs/promises';
+import { copyFile, readFile, readdir, rm } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import * as pagefind from 'pagefind';
@@ -51,6 +51,8 @@ try {
   // Pagefind retains obsolete fragments in an existing output directory.
   await rm(outputPath, { recursive: true, force: true });
   checkErrors(await created.index.writeFiles({ outputPath }));
+  // The site serves Pagefind's generated bundle, so its MIT notice ships alongside it.
+  await copyFile(new URL('../node_modules/pagefind/LICENSE/LICENSE', import.meta.url), new URL('../apps/worker/public/pagefind/LICENSE.txt', import.meta.url));
   console.log(`Indexed ${stations.length} snow stations in Japanese and English.`);
 } finally {
   await pagefind.close();

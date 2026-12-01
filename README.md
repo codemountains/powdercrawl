@@ -7,3 +7,7 @@ Powdercrawlは、気象庁の観測データから日本全国の積雪・降雪
 [製品概要](docs/product-spec.md) · [分野別の仕様一覧](docs/product-spec.md#仕様一覧)
 
 [ローカル起動・検証・運用](docs/operations.md) · [MVPの実装範囲](docs/implementation-plan.md#mvpの範囲)
+
+## ライセンス
+
+[Apache License 2.0](LICENSE)で公開しています。名称・ロゴの扱いと同梱する第三者の素材は、[サービス仕様](docs/service-scope.md#ライセンス)を参照してください。

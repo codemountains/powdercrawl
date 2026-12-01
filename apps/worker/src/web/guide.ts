@@ -25,7 +25,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
       return {
         home: { titleLines, chat, faq },
         title: titleLines.join(''),
-        description: t('日本のどこに、どれだけ雪が降ったか。気象庁の観測所で積雪深と降雪量を調べられます。', 'Find where fresh snow has fallen across Japan. Explore hourly snow depth and snowfall from JMA stations.'),
+        description: t('新雪は、どこに何cm降った？気象庁の観測データで、全国の積雪深と降雪量がすぐわかる。', 'Find where fresh snow has fallen across Japan. Explore hourly snow depth and snowfall from JMA stations.'),
         sections: [
           ...homeChatSections(chat, lang),
           { heading: faq.heading },

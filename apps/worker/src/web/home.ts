@@ -18,8 +18,15 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
       </div>
       <div class="hero-actions">
         <div class="connect">
-          <button class="connect-trigger" type="button" popovertarget="connect-options">
-            ${connectLabel}${homeIcon('chevron')}
+          <button class="connect-trigger" type="button" popovertarget="connect-options" aria-labelledby="connect-label" aria-describedby="connect-logos">
+            <span id="connect-logos" lang="en">
+              <img class="chatgpt-logo" src="/clients/chatgpt.svg" alt="ChatGPT" width="24" height="24">
+              <img src="/clients/claude.svg" alt="Claude" width="24" height="24">
+              <img src="/clients/grok-bot.svg" alt="Grok Bot" width="24" height="24">
+              <img src="/clients/muse.svg" alt="Muse" width="24" height="24">
+            </span>
+            <span id="connect-label">${connectLabel}</span>
+            ${homeIcon('chevron')}
           </button>
           <ul id="connect-options" popover="auto" aria-label="${t('接続先', 'Connection options')}">
             <li><button id="agent-setup" type="button" popovertarget="agent-instructions" lang="en" aria-live="polite" aria-atomic="true">

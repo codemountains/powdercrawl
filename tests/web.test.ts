@@ -174,8 +174,11 @@ test('both landing pages expose the headline, title, localized station search an
     assert.ok(popupId, 'connection dropdown on ' + home)
     const options = html.match(/<ul\b[^>]*\bpopover="auto"[^>]*>[\s\S]*?<\/ul>/)?.[0]
     assert.ok(options?.includes('id="' + popupId + '"'))
-    assert.ok(trigger[0].includes(prefix ? 'Connect Powdercrawl' : 'Powdercrawl に接続'))
-    assert.doesNotMatch(trigger[0], /<img\b|client-stack/)
+    const connectLabel = prefix ? 'Connect Powdercrawl' : 'Powdercrawl に接続'
+    assert.ok(trigger[0].includes(connectLabel))
+    const beforeLabel = trigger[0].split(connectLabel)[0]
+    assert.deepEqual([...beforeLabel.matchAll(/<img\b[^>]*\balt="([^"]+)"/g)].map(match => match[1]),
+      ['ChatGPT', 'Claude', 'Grok Bot', 'Muse'])
     assert.doesNotMatch(options, /<a\b|\bonclick=/)
     const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
     assert.equal(buttons.length, 1)

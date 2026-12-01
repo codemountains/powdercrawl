@@ -81,7 +81,8 @@
 
 | 素材 | ライセンス |
 |---|---|
-| `apps/worker/public/clients` のアイコン（Lobe Icons） | MIT（同梱の `LICENSE.txt`）。各ブランドのマークはそれぞれの権利者に帰属する。 |
+| 接続ボタンの ChatGPT、Claude、Grok Bot、Muse の公式ロゴ | 各ブランドの権利者に帰属する。[同梱の出典一覧](../apps/worker/public/clients/LICENSE.txt)を参照。 |
+| `apps/worker/public/clients` の `cursor.svg` と `github.svg`（Lobe Icons） | MIT（同梱の `LICENSE.txt`）。各ブランドのマークはそれぞれの権利者に帰属する。 |
 | `apps/worker/public/fonts` のGeist | SIL Open Font License 1.1（同梱の `Geist-OFL.txt`） |
 | ビルド時に生成する `apps/worker/public/pagefind` | MIT（ビルド時に `LICENSE.txt` を同梱する） |
 

@@ -9,7 +9,7 @@ description: Look up observed snow depth, snowfall totals, station history, and 
 
 If a Powdercrawl plugin or MCP connection is already available, use its tools directly. For a new connection, follow these steps.
 
-1. If you are reading this skill on a Powdercrawl site, use `/mcp` on the same site. If you are reading a copy from GitHub or a local file, check the site's English guide at `/en/docs/mcp` for its endpoint. For staging, use `https://powdercrawl-staging.codemountains-dev.workers.dev/mcp`.
+1. If you are reading this skill on a Powdercrawl site, use `/mcp` on that site. If you are reading a copy from GitHub or a local file, use `https://powdercrawl.com/mcp`. The English connection guide is at `/en/docs/mcp` on the same host as the endpoint.
 2. Add the endpoint to your MCP client. Select Streamable HTTP and set authentication to **None**. In ChatGPT Work on the web, open **Plugins**, select **Add**, then choose the option to add a custom MCP server. Select the connected plugin in a new chat.
 3. To check the connection, call `search_stations` with the following arguments. Look for Hakuba, station ID `48141`, in the returned `stations` list.
 
@@ -37,4 +37,4 @@ For a location given as coordinates, use `find_nearby_stations` to find the clos
 
 ## Read observations without MCP
 
-Fetch the Markdown version directly from the Powdercrawl site. Append `.md` to the HTML path before the query string. Keep the language prefix, station or region, time window, and row limit. For Hakuba's three-hour history in English, use `/en/stations/48141/hourly.md?hours=3`. For the top three stations in Nagano over 24 hours, use `/en/regions/nagano/rankings/snowfall/24h.md?limit=3`. Cite the matching HTML link at the top of the Markdown page and the JMA sources for the readings you use.
+Fetch the Markdown version from the same origin as the MCP endpoint. Append `.md` to the HTML path before the query string. Keep the language prefix, station or region, time window, and row limit. For Hakuba's three-hour history in English, use `/en/stations/48141/hourly.md?hours=3`. For the top three stations in Nagano over 24 hours, use `/en/regions/nagano/rankings/snowfall/24h.md?limit=3`. Cite the matching HTML link at the top of the Markdown page and the JMA sources for the readings you use.

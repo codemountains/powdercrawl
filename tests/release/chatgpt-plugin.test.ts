@@ -1,46 +1,89 @@
 import assert from 'node:assert/strict';
-import { lstatSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { buildPluginArchive } from '../../scripts/package-chatgpt-plugin.mjs';
 
 const skillPath = 'skills/powdercrawl/SKILL.md';
 const pluginRoot = new URL('../../plugins/powdercrawl/', import.meta.url);
+const production = 'https://powdercrawl.com';
+const staging = 'https://powdercrawl-staging.codemountains-dev.workers.dev';
+const supportURL = production + '/en/privacy#contact';
 
 test('the personal ChatGPT ZIP binds the existing app and omits MCP server review cases', () => {
   const appId = 'asdk_app_fixture';
   const files = unzipSync(buildPluginArchive(appId));
   assert.deepEqual(Object.keys(files).sort(), ['.app.json', 'assets/powdercrawl-icon.png', 'plugin.json', skillPath]);
   const openai = JSON.parse(strFromU8(files['plugin.json'])).extensions['com.openai'];
+  assert.equal(openai.interface.displayName, 'Powdercrawl (Staging)');
+  assert.equal(openai.onboardingSkill, './' + skillPath);
   assert.equal(openai.apps, './.app.json');
   assert.equal(openai.review?.test_cases, undefined);
   assert.deepEqual(JSON.parse(strFromU8(files['.app.json'])), { apps: { powdercrawl: { id: appId } } });
+  assert.ok(strFromU8(files[skillPath]).includes(staging + '/mcp'));
+  assert.throws(() => buildPluginArchive(appId, 'production'));
 });
 
-test('the portable ZIP ships the source MCP connection and its review cases without an app binding', () => {
-  const files = unzipSync(buildPluginArchive());
-  assert.deepEqual(Object.keys(files).sort(), ['assets/powdercrawl-icon.png', 'mcp.json', 'plugin.json', skillPath]);
-  const expectedMcp = new URL('../../plugins/powdercrawl/mcp.json', import.meta.url);
-  assert.equal(strFromU8(files['mcp.json']), readFileSync(expectedMcp, 'utf8'));
-  const manifest = JSON.parse(strFromU8(files['plugin.json']));
-  const openai = manifest.extensions['com.openai'];
-  assert.equal(manifest.apps, undefined);
-  assert.equal(openai.interface.supportURL, 'https://powdercrawl.com/en/privacy#contact');
-  assert.equal(openai.apps, undefined);
-  assert.equal(openai.review.test_cases.positive.length, 5);
-  assert.equal(openai.review.test_cases.negative.length, 3);
-});
-
-test('the plugin directory and both ZIPs contain the discoverable onboarding skill', () => {
-  const manifest = JSON.parse(readFileSync(new URL('plugin.json', pluginRoot), 'utf8'));
-  assert.equal(manifest.extensions['com.openai'].onboardingSkill, './' + skillPath);
-  const skillSource = new URL(skillPath, pluginRoot);
-  assert.ok(lstatSync(skillSource).isFile());
-  const expected = readFileSync(skillSource);
-  for (const appId of [undefined, 'asdk_app_fixture']) {
-    const files = unzipSync(buildPluginArchive(appId));
-    const openai = JSON.parse(strFromU8(files['plugin.json'])).extensions['com.openai'];
+for (const [environment, origin, displayName] of [
+  ['production', production, 'Powdercrawl'],
+  ['staging', staging, 'Powdercrawl (Staging)'],
+] as const) {
+  test(`the ${environment} portable ZIP connects to its own MCP and lists the matching website`, () => {
+    const files = unzipSync(buildPluginArchive(undefined, environment));
+    assert.deepEqual(Object.keys(files).sort(), ['assets/powdercrawl-icon.png', 'mcp.json', 'plugin.json', skillPath]);
+    const { mcpServers } = JSON.parse(strFromU8(files['mcp.json']));
+    assert.deepEqual(Object.keys(mcpServers), ['powdercrawl']);
+    assert.deepEqual(mcpServers.powdercrawl, { type: 'streamable-http', url: origin + '/mcp' });
+    const manifest = JSON.parse(strFromU8(files['plugin.json']));
+    const openai = manifest.extensions['com.openai'];
+    assert.equal(manifest.apps, undefined);
+    assert.equal(openai.apps, undefined);
+    assert.equal(openai.interface.displayName, displayName);
+    assert.equal(openai.interface.websiteURL, origin + '/en/docs/mcp');
+    assert.equal(openai.interface.privacyPolicyURL, origin + '/en/privacy');
+    assert.equal(openai.interface.termsOfServiceURL, origin + '/en/terms');
+    assert.equal(openai.interface.supportURL, supportURL);
+    assert.equal(openai.review.test_cases.positive.length, 5);
+    assert.equal(openai.review.test_cases.negative.length, 3);
     assert.equal(openai.onboardingSkill, './' + skillPath);
-    assert.deepEqual(Buffer.from(files[skillPath]), expected);
+    assert.ok(strFromU8(files[skillPath]).includes(origin + '/mcp'));
+    if (environment === 'production') {
+      assert.ok(lstatSync(new URL(skillPath, pluginRoot)).isFile());
+      for (const path of ['mcp.json', 'plugin.json', skillPath]) {
+        assert.deepEqual(Buffer.from(files[path]), readFileSync(new URL(path, pluginRoot)));
+        assert.doesNotMatch(strFromU8(files[path]), /staging|workers\.dev/i, path);
+      }
+    }
+  });
+}
+
+test('the CLI writes each package to its own output path', t => {
+  // Run in a fresh project so the developer's personal staging ZIP is never overwritten.
+  const tmp = fileURLToPath(new URL('../../.tmp/', import.meta.url));
+  mkdirSync(tmp, { recursive: true });
+  const root = mkdtempSync(join(tmp, 'chatgpt-zip-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'scripts'));
+  const script = join(root, 'scripts', 'package-chatgpt-plugin.mjs');
+  copyFileSync(new URL('../../scripts/package-chatgpt-plugin.mjs', import.meta.url), script);
+  symlinkSync(new URL('../../plugins', import.meta.url), join(root, 'plugins'), 'dir');
+
+  const appId = 'asdk_app_fixture';
+  for (const [args, filename, expected] of [
+    [[], 'powdercrawl.zip', buildPluginArchive(undefined, 'production')],
+    [['--staging'], 'powdercrawl-staging.zip', buildPluginArchive(undefined, 'staging')],
+    [['--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId)],
+    [['--staging', '--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId)],
+  ] as const) {
+    const output = join(root, '.tmp', filename);
+    const printed = execFileSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
+    assert.equal(printed.trim(), output);
+    assert.deepEqual(readFileSync(output), Buffer.from(expected));
   }
+  assert.deepEqual(readdirSync(join(root, '.tmp')).sort(), [
+    'powdercrawl-staging-personal.zip', 'powdercrawl-staging.zip', 'powdercrawl.zip',
+  ]);
 });

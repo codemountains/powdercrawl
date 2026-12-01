@@ -13,7 +13,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
   if (path === '/llms.txt') {
     const body = [
       '# Powdercrawl', '',
-      '> Find your next powder snow. Hourly snow depth and official snowfall over 1 to 72 hours at JMA stations across Japan.',
+      '> Find your next powder day. Hourly snow depth and official snowfall over 1 to 72 hours at JMA stations across Japan.',
       '', '## Data', '',
       '- [Stations](' + origin + '/en/stations.md) — find a station by number, name or region. Station pages show official totals for each snowfall period, the season total and links to hourly history, daily history and snow depth statistics.',
       '- [Regions](' + origin + '/en/regions.md) — browse local observations and follow the link to the regional ranking.',

@@ -19,7 +19,7 @@ function snowfallDetails(cell: Reading, stationName: string, published: Cell, id
 
 export function renderRankingTable(table: Extract<Table, { presentation: 'ranking' }>, title: string, lang: Locale) {
   const ja = lang === 'ja'
-  const headers = [table.headers[0], ja ? '観測所' : 'Station', table.periodHours + (ja ? '時間降雪量' : 'h snowfall')]
+  const headers = [table.headers[0], ja ? '観測所' : 'Station', table.headers[2]]
     .map(label => '<th scope="col">' + escapeHtml(label) + '</th>').join('')
   const rows = table.rows.map(([rank, station, amount, prefecture, published], index) => {
     const stationName = stationLink(station).label

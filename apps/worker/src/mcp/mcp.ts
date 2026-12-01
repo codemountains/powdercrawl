@@ -12,7 +12,7 @@ const region = z.string().min(1).max(maxRegionLength).optional().describe("Regio
 const queryLength = `Up to ${maxStationQueryLength} UTF-16 code units after NFKC normalization and trimming.`;
 const stationQuery = z.string().refine(input => normalizeStationQuery(input) !== null, queryLength).describe(queryLength);
 const limit = z.int().min(1).max(100).default(20);
-const snowfallPeriod = z.literal(snowfallHours).describe("Number of hours in the official JMA rolling snowfall total.");
+const snowfallPeriod = z.literal(snowfallHours).describe("Number of hours in the JMA rolling snowfall total.");
 const citation = { url: z.url(), source: z.url() };
 const station = z.object({
   id: stationId, name: z.string(), nameEn: z.string(), kana: z.string(),
@@ -36,7 +36,7 @@ const stationObservation = observation.extend({
     fetchedAt: time, publishedAt: time,
     qualitySystem: z.literal("amedas_aqc"),
     quality: z.number().nullable().describe("AMeDAS AQC flag: 0 normal, 1 quasi-normal (qualify when citing), 4 insufficient data. Other flags have no reportable value."),
-  }).describe("Official JMA snowfall in centimetres over the hour ending at this metric’s observedAt. A missing value is unknown."),
+  }).describe("Snowfall reported by JMA in centimetres over the hour ending at this metric’s observedAt. A missing value is unknown."),
 });
 const date = z.iso.date().describe("Calendar date in Japan (JST)");
 const dailyObservation = z.object({
@@ -45,7 +45,7 @@ const dailyObservation = z.object({
 });
 const seasonSnowfall = metric.extend({
   startDate: date.nullable(), endDate: date, fetchedAt: z.string(), publishedAt: z.string(),
-}).nullable().describe("Official season snowfall total in cm through endDate, inclusive. Null before collection.");
+}).nullable().describe("JMA season snowfall total in cm through endDate, inclusive. Null before collection.");
 const depthEndpoint = z.object({ observedAt: time, snowDepth: metric });
 const depthChange = z.object({
   hours: z.literal(snowDepthChangeHours), value: z.number().nullable(), unit: z.literal("cm"),
@@ -93,7 +93,7 @@ function serverFor(db: D1Database, origin: string) {
 
   server.registerTool("get_latest_observations", {
     title: "Get the latest snow observations",
-    description: "Read the latest station snow depth, official snowfall over 1, 3, 6, 12, 24, 48 and 72 hours, season snowfall total with its accumulation dates, and 3-day and 7-day snow depth changes. Cite snowfall1h with its own observation time and AMeDAS quality. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page, observation time, quality and freshness. Flag quasi-normal values.",
+    description: "Read the latest station snow depth, snowfall over 1, 3, 6, 12, 24, 48 and 72 hours, season snowfall total with its accumulation dates, and 3-day and 7-day snow depth changes. Cite snowfall1h with its own observation time and AMeDAS quality. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page, observation time, quality and freshness. Flag quasi-normal values.",
     annotations: readOnly, inputSchema: z.object({ station_id: stationId, lang: language }),
     outputSchema: z.object({
       station, observation: stationObservation.extend({ snowfallPeriods: z.array(metric.extend({ hours: snowfallPeriod })) }),
@@ -103,7 +103,7 @@ function serverFor(db: D1Database, origin: string) {
 
   server.registerTool("get_observation_history", {
     title: "Get snow observation history",
-    description: "Read hourly snow depth and official 1-hour and 24-hour snowfall for the last 1–336 hours (default 72). Use get_latest_observations for official rolling snowfall totals. For an hourly breakdown, cite each snowfall1h observation time. Sum only consecutive hours with numeric AMeDAS readings of quality 0 or 1. Flag quality 1 and report gaps. For daily history, set interval to daily and request 1–30 completed JST days (default 7). Daily rows give maximum snow depth and the maximum rolling 24-hour snowfall during each day.",
+    description: "Read hourly snow depth and 1-hour and 24-hour snowfall for the last 1–336 hours (default 72). Use get_latest_observations for rolling snowfall totals reported by JMA. For an hourly breakdown, cite each snowfall1h observation time. Sum only consecutive hours with numeric AMeDAS readings of quality 0 or 1. Flag quality 1 and report gaps. For daily history, set interval to daily and request 1–30 completed JST days (default 7). Daily rows give maximum snow depth and the maximum rolling 24-hour snowfall during each day.",
     annotations: readOnly,
     inputSchema: z.object({
       station_id: stationId, interval: z.enum(["hourly", "daily"]).default("hourly"),
@@ -123,7 +123,7 @@ function serverFor(db: D1Database, origin: string) {
 
   server.registerTool("get_rankings", {
     title: "Rank stations by snowfall",
-    description: "Rank stations by official rolling snowfall across Japan, one region or prefecture. Use period_hours for 3, 6, 12, 24, 48 or 72 hours (default 24). Each row's reading is the selected period's snowfall at the common observation time. Equal totals share a rank. Qualify readings with CSV quality 5.",
+    description: "Rank stations by rolling snowfall across Japan, one region or prefecture. Use period_hours for 3, 6, 12, 24, 48 or 72 hours (default 24). Each row's reading is the selected period's snowfall at the common observation time. Equal totals share a rank. Qualify readings with CSV quality 5.",
     annotations: readOnly, inputSchema: z.object({ region, period_hours: snowfallPeriod.default(24), limit, lang: language }),
     outputSchema: z.object({
       rows: z.array(z.object({ rank: z.int(), station, observation, reading: metric })), observedAt: time, hours: snowfallPeriod,
@@ -133,7 +133,7 @@ function serverFor(db: D1Database, origin: string) {
 
   server.registerTool("compare_stations", {
     title: "Compare snow observations across stations",
-    description: "Compare snow depth and official rolling snowfall at selected stations at a common observation time. Look up their JMA numbers with search_stations or find_nearby_stations. Cite each station, its reading, quality and freshness.",
+    description: "Compare snow depth and rolling snowfall at selected stations at a common observation time. Look up their JMA numbers with search_stations or find_nearby_stations. Cite each station, its reading, quality and freshness.",
     annotations: readOnly,
     inputSchema: z.object({
       station_ids: z.array(stationId).min(2).max(10).refine(ids => new Set(ids).size === ids.length, "Use distinct station numbers."),
@@ -161,7 +161,7 @@ function serverFor(db: D1Database, origin: string) {
 
   server.registerTool("search_observations", {
     title: "Filter stations by snow depth and snowfall",
-    description: "Find stations matching all supplied bounds on elevation (m), snow depth (cm) and official rolling snowfall (cm) at the latest common observation time. Bounds are inclusive. Choose the snowfall period and sort metric. Cite the station, observation time, quality and freshness for each result.",
+    description: "Find stations matching all supplied bounds on elevation (m), snow depth (cm) and rolling snowfall (cm) at the latest common observation time. Bounds are inclusive. Choose the snowfall period and sort metric. Cite the station, observation time, quality and freshness for each result.",
     annotations: readOnly,
     inputSchema: z.object({
       region, min_elevation: z.number().optional(), max_elevation: z.number().optional(),

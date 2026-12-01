@@ -26,7 +26,7 @@ export function renderHistoryTable(table: Table, title: string, lang: Locale) {
   const ja = lang === 'ja'
   const hourly = table.presentation === 'hourly'
   const columns = hourly
-    ? [ja ? '日時（JST）' : 'Time (JST)', table.headers[1], ja ? '1時間降雪量' : '1h snowfall', ja ? '24時間降雪量' : '24h snowfall']
+    ? [ja ? '日時（JST）' : 'Time (JST)', table.headers[1], table.headers[2], table.headers[3]]
     : [table.headers[0], table.headers[1], ja ? '24時間降雪量の日最大値' : 'Peak 24h snowfall']
   const heads = columns.map(label => '<th scope="col">' + escapeHtml(label) + '</th>').join('')
   const body = table.rows.map(([time, ...values], i) => {

@@ -29,9 +29,9 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
             ${homeIcon('chevron')}
           </button>
           <ul id="connect-options" popover="auto" aria-label="${t('接続先', 'Connection options')}">
-            <li><button id="agent-setup" type="button" popovertarget="agent-instructions" lang="en" aria-live="polite" aria-atomic="true">
-              <span id="agent-ready">${homeIcon('copy')}Setup for AI agents</span>
-              <span id="agent-copied" hidden>${homeIcon('check')}Copied</span>
+            <li><button id="agent-setup" type="button" popovertarget="agent-instructions" lang="${lang}" aria-live="polite" aria-atomic="true">
+              <span id="agent-ready">${homeIcon('copy')}${t('AI エージェントで接続', 'Connect with your AI agent')}</span>
+              <span id="agent-copied" lang="en" hidden>${homeIcon('check')}Copied</span>
             </button></li>
           </ul>
           <div id="agent-instructions" popover="auto">

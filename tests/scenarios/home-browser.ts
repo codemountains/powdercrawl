@@ -27,7 +27,10 @@ async function serveHome(page: Page, siteOrigin = origin) {
   })
 }
 
-const setupLabel = 'Setup for AI agents'
+const setupLabels = {
+  ja: 'AI エージェントで接続',
+  en: 'Connect with your AI agent',
+}
 
 test('the left logo is in front at each overlap on the connect button', async t => {
   const page = await browser.newPage()
@@ -47,11 +50,12 @@ test('the left logo is in front at each overlap on the connect button', async t 
   assert.deepEqual(frontLogos, ['ChatGPT', 'Claude', 'Grok Bot'])
 })
 
-for (const { siteOrigin, path, viewport, connectLabel } of [
-  { siteOrigin: origin, path: '/', viewport: { width: 375, height: 800 }, connectLabel: 'Powdercrawl に接続' },
-  { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', viewport: { width: 1280, height: 720 }, connectLabel: 'Connect Powdercrawl' },
-]) {
-  test(`Setup for AI agents copies the onboarding prompt for ${siteOrigin}${path}`, async t => {
+for (const { siteOrigin, path, viewport, connectLabel, lang } of [
+  { siteOrigin: origin, path: '/', viewport: { width: 375, height: 800 }, connectLabel: 'Powdercrawl に接続', lang: 'ja' },
+  { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', viewport: { width: 1280, height: 720 }, connectLabel: 'Connect Powdercrawl', lang: 'en' },
+] as const) {
+  const setupLabel = setupLabels[lang]
+  test(`${setupLabel} copies the onboarding prompt for ${siteOrigin}${path}`, async t => {
     const page = await browser.newPage({ viewport, permissions: ['clipboard-read', 'clipboard-write'] })
     t.after(() => page.close())
     await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') })
@@ -67,6 +71,7 @@ for (const { siteOrigin, path, viewport, connectLabel } of [
       'the dropdown aligns with the connect button')
     const lastItem = page.locator('#connect-options > li:last-child')
     const setup = lastItem.getByRole('button', { name: setupLabel, exact: true })
+    assert.equal(await setup.getAttribute('lang'), lang)
     const visibleFraction = await setup.evaluate(button => new Promise<number>(resolve => {
       const observer = new IntersectionObserver(([entry]) => {
         observer.disconnect()
@@ -79,6 +84,7 @@ for (const { siteOrigin, path, viewport, connectLabel } of [
     await setup.click()
     const copied = lastItem.getByRole('button', { name: 'Copied', exact: true })
     await copied.waitFor()
+    assert.ok(await copied.getByText('Copied', { exact: true }).evaluate(label => label.matches(':lang(en)')))
     assert.ok(await page.locator('#agent-instructions').isHidden())
     const expected = `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)
@@ -94,7 +100,7 @@ for (const { siteOrigin, path, viewport, connectLabel } of [
 }
 
 for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
-  test(`Setup for AI agents shows the prompt for manual copying with ${mode}`, async t => {
+  test(`the agent connection menu shows the prompt for manual copying with ${mode}`, async t => {
     const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' })
     t.after(() => page.close())
     if (mode === 'clipboard write rejected') {
@@ -105,10 +111,10 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
     await serveHome(page)
     await page.goto(origin)
     await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click()
-    await page.getByRole('button', { name: setupLabel, exact: true }).click()
+    await page.getByRole('button', { name: setupLabels.ja, exact: true }).click()
     const prompt = page.locator('#agent-prompt')
     await prompt.waitFor()
-    assert.equal(await page.locator('#agent-setup').innerText(), setupLabel)
+    assert.equal(await page.locator('#agent-setup').innerText(), setupLabels.ja)
     assert.equal(await prompt.inputValue(), `Read and follow ${origin}/agent-onboarding/SKILL.md`)
   })
 }

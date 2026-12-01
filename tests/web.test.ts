@@ -183,7 +183,7 @@ test('both landing pages expose the headline, title, localized station search an
     const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
     assert.equal(buttons.length, 1)
     const [setup] = buttons
-    assert.ok(setup.includes('Setup for AI agents'))
+    assert.ok(setup.includes(prefix ? 'Connect with your AI agent' : 'AI エージェントで接続'))
     assert.match(setup, /<svg\b[^>]*aria-hidden="true"/)
     assert.doesNotMatch(setup, /\bdisabled\b/)
     const form = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g)?.find(markup =>

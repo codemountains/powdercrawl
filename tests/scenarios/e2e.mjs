@@ -103,15 +103,6 @@ async function jma(request) {
 const { runtime, db, scheduled } = await localWorker(jma);
 const client = new Client({ name: "powdercrawl-acceptance", version: "1.0" });
 try {
-  const termsUrl = origin + "/terms.md";
-  const beforeNotice = await runtime.dispatchFetch(termsUrl);
-  assert.equal(beforeNotice.status, 200);
-  assert.doesNotMatch(await beforeNotice.text(), /改定のお知らせ/);
-  const publishPolicies = await readFile(new URL("../../scripts/release/publish-policies.sql", import.meta.url), "utf8");
-  await db.prepare(publishPolicies).run();
-  const notice = await runtime.dispatchFetch(termsUrl, { headers: { "If-None-Match": beforeNotice.headers.get("ETag") } });
-  assert.equal(notice.status, 200);
-  assert.match(await notice.text(), /改定のお知らせ[\s\S]+改定後の利用規約[\s\S]+日本法に準拠/);
   const skill = await readFile(new URL("../../plugins/powdercrawl/skills/powdercrawl/SKILL.md", import.meta.url));
   const webSkill = await readFile(new URL("../../apps/worker/public/agent-onboarding/SKILL.md", import.meta.url));
   assert.deepEqual(webSkill, skill, "The built Web asset contains the bundled plugin skill");

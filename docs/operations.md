@@ -96,8 +96,6 @@ GitHubの **Settings → Environments** で `staging` と `production` を用意
 
 CIは選択時点のコミットで型チェック、テスト、両環境のWrangler dry-run、ローカルE2Eを実行する。すべて成功したら、選択した環境のD1に未適用のマイグレーションを順に適用し、同じ環境のWorkerとCronトリガーをデプロイする。実行結果は `deploy` ジョブのログ、公開先は対象Workerの **Settings → Domains & Routes** で確認できる。
 
-Workerのデプロイ成功後、ワークフローは[規約の改定告知](web.md#人間向けページ)を公開する。[公開用SQL](../scripts/release/publish-policies.sql)が対象環境のD1に初回の告知日を日本時間で記録すると、同時にプライバシーポリシーの説明更新も公開される。記録前は制定時の文書が表示される。再実行時には既存の告知日が使われるため、ステージングでの確認や後続のデプロイで本番の適用日は動かない。
-
 ## Cloudflareでの検証
 
 ### 実測する項目

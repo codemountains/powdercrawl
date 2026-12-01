@@ -67,6 +67,18 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
   assert.equal(canonical.headers.get('location'), origin + '/en/regions/nagano/rankings/snowfall/24h.md?limit=100')
 })
 
+test('llms.txt and both MCP guides link to the same agent skill', async () => {
+  const path = '/agent-onboarding/SKILL.md'
+  const markdownTarget = '](' + origin + path + ')'
+  assert.ok((await (await get('/llms.txt')).text()).includes(markdownTarget))
+  for (const guide of ['/docs/mcp', '/en/docs/mcp']) {
+    const html = await (await get(guide)).text()
+    assert.ok(html.includes('href="' + path + '"'))
+    const markdown = await (await get(guide + '.md')).text()
+    assert.ok(markdown.includes(markdownTarget))
+  }
+})
+
 test('methodology attributes official data and service rules to their respective chapters in both formats', async () => {
   for (const prefix of ['', '/en']) {
     const headings = prefix

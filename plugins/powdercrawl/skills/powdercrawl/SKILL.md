@@ -1,0 +1,40 @@
+---
+name: powdercrawl
+description: Look up observed snow depth, snowfall totals, station history, and regional snowfall rankings in Japan using Japan Meteorological Agency data.
+---
+
+# Powdercrawl
+
+## Connect to Powdercrawl
+
+If a Powdercrawl plugin or MCP connection is already available, use its tools directly. For a new connection, follow these steps.
+
+1. If you are reading this skill on a Powdercrawl site, use `/mcp` on the same site. If you are reading a copy from GitHub or a local file, check the site's English guide at `/en/docs/mcp` for its endpoint. For staging, use `https://powdercrawl-staging.codemountains-dev.workers.dev/mcp`.
+2. Add the endpoint to your MCP client. Select Streamable HTTP and set authentication to **None**. In ChatGPT Work on the web, open **Plugins**, select **Add**, then choose the option to add a custom MCP server. Select the connected plugin in a new chat.
+3. To check the connection, call `search_stations` with the following arguments. Look for Hakuba, station ID `48141`, in the returned `stations` list.
+
+   ```json
+   {"query":"Hakuba","region":"nagano","lang":"en"}
+   ```
+
+## Choose a tool
+
+| What the user wants to know | How to look it up |
+| --- | --- |
+| Which station serves this area? | Call `search_stations` with a place name or station number. Use `region` to narrow the search. Check the station name and prefecture, then pass its `id` to the next tool. |
+| How deep is the snow? How much has fallen? | Call `get_latest_observations`. Use `observation.snowDepth` for snow on the ground. For snowfall over a given period, select the entry in `observation.snowfallPeriods` with the requested `hours`. |
+| How has snow depth at Hakuba changed in three days? | Call `get_latest_observations` with `{"station_id":"48141","lang":"en"}`. In `snowDepthChanges`, select `hours: 72` (or `168` for seven days). Report the signed change in cm and both endpoint times, `start.observedAt` and `end.observedAt`. |
+| How much snow fell each hour at Hakuba over the last three hours? | Call `get_observation_history` with `{"station_id":"48141","hours":3,"lang":"en"}`. Pair each `snowfall1h.value` with its own hour-ending time, `snowfall1h.observedAt`. For daily history, set `interval` to `"daily"` and specify `days`. |
+| Which three stations in Nagano Prefecture recorded the most snowfall in the past 24 hours? | Call `get_rankings` with `{"region":"nagano","period_hours":24,"limit":3,"lang":"en"}`. Use the common `observedAt` and each row's `rank`, `station`, and `reading`. Keep tied ranks. |
+
+For a location given as coordinates, use `find_nearby_stations` to find the closest stations. Use `search_observations` to filter by criteria such as elevation and snow depth. Use `compare_stations` to compare several stations at the same observation time. For the minimum, maximum, and mean snow depth and the number of valid observations at one station, use `get_statistics`.
+
+## Report readings and cite sources
+
+- Answer in the user's language. Set `lang` to `en` for English source pages or `ja` for Japanese ones. Use `nameEn` for English station names. Give the station, metric, period, observation time in Japan Standard Time (JST), and value in cm. Cite the response's `url` and, when available, the reading's `sourceUrl` from the Japan Meteorological Agency (JMA).
+- When `value` is `null`, use `state` to explain whether the reading is missing, no snow phenomenon was observed, or observations were suspended for the season. For a snow depth change with `zeroAssumedAt` set to `start` or `end`, label the change as an estimate and say which missing reading was assumed to be 0 cm. If `observedSpan` is present, also report the measured change and its actual start and end times.
+- Flag readings whose `freshness` is `delayed` or `stale`. Mark CSV readings with quality code 5 and official hourly snowfall readings with AMeDAS quality flag (AQC) 1 as *quasi-normal*. Sum hourly snowfall only when every hour in the requested period has a numeric reading and an AQC of 0 or 1.
+
+## Read observations without MCP
+
+Fetch the Markdown version directly from the Powdercrawl site. Append `.md` to the HTML path before the query string. Keep the language prefix, station or region, time window, and row limit. For Hakuba's three-hour history in English, use `/en/stations/48141/hourly.md?hours=3`. For the top three stations in Nagano over 24 hours, use `/en/regions/nagano/rankings/snowfall/24h.md?limit=3`. Cite the matching HTML link at the top of the Markdown page and the JMA sources for the readings you use.

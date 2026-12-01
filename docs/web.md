@@ -126,6 +126,7 @@ HTMLでは観測所名や地域名とデータの種類を見出しで示す。�
 | Content Negotiation | 配信形式の切り替え |
 | JSON-LD | データの意味・構造の明示 |
 | llms.txt | AI向けのサイト案内 |
+| /agent-onboarding/SKILL.md | AIエージェント向けの接続・観測値の取得・引用手順 |
 | sitemap.xml | 公開ページの発見 |
 | robots.txt | クローラー制御 |
 | MCP Server | AIによる直接的なデータ取得 |
@@ -199,6 +200,7 @@ Schema.orgに基づいてデータを構造化する。
 - 主要データページ
 - Markdown版の取得方法
 - MCP接続方法
+- AIエージェント向けの利用手順。日英のMCP接続ガイド（HTML・Markdown）と同じ `/agent-onboarding/SKILL.md` にリンクする。このURLでは原本を `text/markdown; charset=utf-8` で配信する。
 - データ保持期間
 - 注意事項
 

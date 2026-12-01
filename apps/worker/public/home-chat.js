@@ -68,7 +68,7 @@ function initChatDemo(demo) {
     })
 
     // Give the five-place ranking more reading time than the single-sentence answer.
-    const answerDuration = selected === 0 ? 6000 : 10000
+    const answerDuration = scenes[selected].answer.querySelector('.chat-ranking') ? 10000 : 6000
     const durations = { typing: 450, question: 1200, pending: 1500, answer: answerDuration }
     remaining = durations[phase]
     syncPlayback()

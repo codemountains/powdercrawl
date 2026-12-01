@@ -58,7 +58,6 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       dataset: { isBasedOn: masterSource },
       dataView: {
         schemaType: 'CollectionPage',
-        search: { term, region },
         navigation: [link(t('地域から探す', 'Browse by region'), href('/regions'))],
         facts: [
           { label: regionLabel, value: area[lang] },

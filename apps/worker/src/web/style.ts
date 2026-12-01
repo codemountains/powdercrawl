@@ -24,7 +24,6 @@ section p{max-width:55rem}
 h2{margin:0 0 .75rem;font-size:clamp(1.25rem,3vw,1.6rem);line-height:1.45;letter-spacing:-.02em}
 form{max-width:38rem}
 label{display:block;font-weight:650;margin-bottom:.35rem}
-.fields{display:flex;gap:.5rem}
 input,button{font:inherit;padding:.6rem .85rem;border-radius:.22rem}
 input{flex:1;min-width:0;border:1px solid #849aa2;background:white;color:var(--ink)}
 button{color:white;background:var(--accent);border:1px solid var(--accent);font-weight:650;cursor:pointer}

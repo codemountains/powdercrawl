@@ -31,7 +31,10 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
           },
           {
             question: t('無料で使えますか？', 'Is Powdercrawl free to use?'),
-            answer: t('はい。Webサイトで観測所を検索したり、過去24時間の降雪量ランキングを見たりできます。登録もログインも不要です。', 'Yes. You can search for stations and browse the 24-hour snowfall ranking on the website for free, without creating an account or signing in.'),
+            answer: t(
+              'はい。Powdercrawlは無料で、登録も不要です。Webサイトでも、ChatGPTなどの対応AIサービスからでも、各地の積雪深や降雪量を調べられます。AIサービス自体の利用料金は、お使いのプランによります。',
+              'Yes. Powdercrawl is free to use and requires no registration. You can look up snow depth and snowfall across Japan on our website or through a compatible AI service such as ChatGPT. What you pay for the AI service depends on your plan.',
+            ),
             link: localLink('過去24時間の降雪量ランキング', '24-hour snowfall ranking', rankingPath),
           },
         ],

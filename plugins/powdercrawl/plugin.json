@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Look up snow depth and snowfall across Japan using Japan Meteorological Agency observations.",
   "repository": "https://github.com/codemountains/powdercrawl",
   "extensions": {
@@ -75,7 +75,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "The staging plugin now includes the Powdercrawl onboarding skill for looking up snow observations in Japan.",
+        "release_notes": "The bundled skill now explains setup, snow observation lookups, and citations in English.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の積雪深と降雪量を調べる",

@@ -36,7 +36,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const alternate = localPath(path, otherLang) + url.search
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang))
   const method = l('指標と品質', 'Metrics and quality', '/methodology')
-  const useDataLayout = Boolean(page.dataView) || path === '/docs' || path === '/methodology'
+  const useDataLayout = Boolean(page.dataView) || ['/docs', '/docs/mcp', '/methodology'].includes(path)
   const formatLink = markdown
     ? link(page.dataView ? t('この条件のHTML', 'HTML for this view') : 'HTML', here + url.search)
     : link(useDataLayout ? t('Markdownで読む', 'Read as Markdown') : 'Markdown', mdPath)

@@ -44,6 +44,7 @@ header nav a { font-size: .875rem; font-weight: 500; }
 .guide-page .data-sections h3 { margin: 0 0 .35rem; font-size: .95rem; line-height: 1.5; font-weight: 600; }
 .guide-page section:has(> h3) { margin-top: 1.4rem; }
 .guide-page section:has(> h2:only-child) { border-bottom: 1px solid var(--line); }
+.guide-page p { overflow-wrap: anywhere; }
 .data-sections p { margin: .35rem 0; color: var(--muted); font-size: .875rem; }
 .data-sections .pills { gap: .45rem 1.3rem; font-size: .9rem; }
 .data-sections .pills a { font-weight: 500; }

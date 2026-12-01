@@ -12,6 +12,8 @@ import { renderPage } from './render'
 
 export function createWebApp() {
   const app = new Hono<{ Bindings: Env }>()
+  // Configured tokens are served by Workers Static Assets before this fallback.
+  app.get('/.well-known/openai-apps-challenge', c => c.body(null, 404, { 'Cache-Control': 'no-store' }))
   app.get('*', async c => {
     const url = new URL(c.req.url)
     const en = url.pathname === '/en' || url.pathname.startsWith('/en/')

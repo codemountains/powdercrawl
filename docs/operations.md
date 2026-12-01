@@ -84,6 +84,7 @@ GitHubの **Settings → Environments** で `staging` と `production` を用意
 | `CLOUDFLARE_ACCOUNT_ID` | D1とR2を用意したCloudflareアカウントのID |
 | `CLOUDFLARE_API_TOKEN` | 同じアカウントでWorkerのデプロイ、D1の更新、R2バケットの参照ができるAPIトークン。初回はWorkerの作成権限も必要。[Cloudflareの設定手順](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) |
 | `CLOUDFLARE_CUSTOM_DOMAIN`（任意） | その環境専用のホスト名のみ。スキーム、パス、ワイルドカードは省く。 |
+| `OPENAI_APPS_CHALLENGE`（任意） | ChatGPTのドメイン所有確認用に、その環境の公開ホストで配信するトークン。[設定手順](#chatgptのドメイン確認トークンを設定する) |
 
 独自ドメインを使う場合は、対象アカウントの有効なCloudflareゾーンに属するホスト名を用意し、APIトークンに対象ゾーンの **Zone → Workers Routes → Write** 権限を付与する。ワークフローは選択した環境のsecretを `wrangler deploy --domain` に渡す。初回デプロイで未設定の場合は `workers.dev` で公開する。[Cloudflareのドメイン設定権限](https://developers.cloudflare.com/workers/authorization/workers/#routes-and-custom-domains)
 
@@ -95,6 +96,12 @@ GitHubの **Settings → Environments** で `staging` と `production` を用意
 - 本番にデプロイするには `gh workflow run deploy.yml --ref main -f environment=production` を使う。
 
 CIは選択時点のコミットで型チェック、テスト、両環境のWrangler dry-run、ローカルE2Eを実行する。すべて成功したら、選択した環境のD1に未適用のマイグレーションを順に適用し、同じ環境のWorkerとCronトリガーをデプロイする。実行結果は `deploy` ジョブのログ、公開先は対象Workerの **Settings → Domains & Routes** で確認できる。
+
+### ChatGPTのドメイン確認トークンを設定する
+
+1. GitHubの **Settings → Environments → staging → Environment secrets** に `OPENAI_APPS_CHALLENGE` を登録する。ステージングでの疎通確認には任意のダミー値を使える。本番は **production** に、OpenAIの申請ポータルが発行した値を空白や改行を入れずに登録する。この値はデプロイ後に公開URLから読める。
+2. **Actions → Deploy → Run workflow** で `main` と設定先の環境を選ぶ。ビルド時にその環境のSecretを読み込むため、値の更新時も再デプロイする。Secretを削除して再デプロイすると、確認用URLは404に戻る。
+3. ステージングでは [stagingの確認用URL](https://powdercrawl-staging.codemountains-dev.workers.dev/.well-known/openai-apps-challenge)、本番では [powdercrawl.comの確認用URL](https://powdercrawl.com/.well-known/openai-apps-challenge) を開き、応答本文が設定値と一致することを確かめる。本番の値を確認したらポータルで **Verify Domain** を実行する。[OpenAIのドメイン確認手順](https://developers.openai.com/plugins/deploy/submission#domain-verification-details)
 
 ## Cloudflareでの検証
 

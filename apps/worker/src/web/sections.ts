@@ -1,18 +1,10 @@
 import { anchor, escapeHtml, renderCell } from './html'
 import { renderHistoryTable } from './history-table'
 import { renderRankingTable } from './ranking-table'
-import { localPath, type Link, type Locale, type Section, type StationSearch, type Table } from './model'
+import type { Link, Locale, Section, Table } from './model'
 
 export function linkList(items: Link[], className = 'pills') {
   return '<ul class="' + className + '">' + items.map(item => '<li>' + anchor(item) + '</li>').join('') + '</ul>'
-}
-
-export function stationSearch(search: StationSearch, lang: Locale) {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
-  const region = search.region ? '<input type="hidden" name="region" value="' + escapeHtml(search.region) + '">' : ''
-  return '<form role="search" method="get" action="' + localPath('/stations', lang) + '"><label for="station-query">' +
-    t('観測所名・番号・地域・所在地', 'Station name, number, region or address') + '</label><div class="fields"><input type="search" id="station-query" name="q" placeholder="' +
-    t('例　白馬、長野県', 'e.g. Hakuba, Nagano') + '" value="' + escapeHtml(search.term) + '">' + region + '<button type="submit">' + t('検索', 'Search') + '</button></div></form>'
 }
 
 function latestMetricColumns({ headers, rows }: Table) {

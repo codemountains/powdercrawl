@@ -114,18 +114,12 @@ export interface HomeContent {
   }
 }
 
-export interface StationSearch {
-  term: string
-  region?: string
-}
-
 export interface Page {
   title: string
   description: string
   sections: Section[]
   dataset?: Record<string, unknown>
   dataView?: {
-    search?: StationSearch
     facts?: Array<{ label: string; value: Cell }>
     navigation?: Link[]
     schemaType?: 'Dataset' | 'CollectionPage'

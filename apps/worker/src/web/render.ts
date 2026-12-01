@@ -3,14 +3,14 @@ import { renderHome } from './home'
 import { renderHomeHeader } from './home-header'
 import { anchor as a, escapeHtml, renderCell } from './html'
 import { renderMarkdown } from './markdown'
-import { linkList, renderSection, stationSearch } from './sections'
+import { linkList, renderSection } from './sections'
 import { css } from './style'
 import { canonicalPageUrl, link, localPath, type Link, type Locale, type Page } from './model'
 
 function renderMain(page: Page, lang: Locale, formats: Link[]) {
   if (page.home) return renderHome(page.home, page.description, lang)
   const sections = page.sections.map(section => renderSection(section, page.title, lang)).join('')
-  const { facts, navigation, search } = page.dataView ?? {}
+  const { facts, navigation } = page.dataView ?? {}
   const references = linkList(formats, 'data-references')
   const context = facts?.length ? '<dl class="data-facts">' + facts.map(({ label, value }) =>
     '<div><dt>' + escapeHtml(label) + '</dt><dd>' + renderCell(value, lang) + '</dd></div>').join('') + '</dl>' : ''
@@ -19,7 +19,7 @@ function renderMain(page: Page, lang: Locale, formats: Link[]) {
   const pageClass = page.dataView ? 'wrap data-page' : 'wrap data-page guide-page'
   return '<div class="' + pageClass + '"><div class="data-heading"><h1>' + escapeHtml(page.title) + '</h1>' +
     references + '</div><p class="data-description">' + escapeHtml(page.description) + '</p>' +
-    (search ? stationSearch(search, lang) : '') + context + views + '<div class="data-sections">' + sections + '</div></div>'
+    context + views + '<div class="data-sections">' + sections + '</div></div>'
 }
 
 export function renderPage(page: Page, path: string, url: URL, lang: Locale, markdown: boolean) {

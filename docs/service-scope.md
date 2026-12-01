@@ -54,6 +54,8 @@
 ## データ利用・免責事項
 
 - 気象庁の著作物の再利用は[気象庁ホームページの利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)に従う。観測値などの数値データは[公共データ利用規約（第1.0版）](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)の適用対象外で、自由に利用できる。
+- Powdercrawlの計算値（積雪深の変化量、ランキングなど）も、商用を含め自由に利用できる。
+- ソースコードは、ページの文章・デザインを含めて[Apache License 2.0](../LICENSE)で公開する。Powdercrawlの名称とロゴはライセンスの対象外とする。
 - 気象庁をデータ出典として明示する。
 - データの加工・集計を行った旨を明示する。
 - 観測値と独自の計算値を区別する。

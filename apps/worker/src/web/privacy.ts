@@ -36,8 +36,8 @@ export function privacyPage(lang: Locale): Page {
         paragraphs: [
           t('WebサイトとMCPの配信にはCloudflareを利用します。Powdercrawlは、短時間に集中するアクセスを制限するために接続元IPアドレスを使います。外部クライアント経由では、そのクライアントのサーバーのIPアドレスになる場合があります。',
             'Cloudflare hosts the website and MCP service. Powdercrawl uses the connecting IP address to limit bursts of requests. When you use an external client, this may be the IP address of the client’s server.'),
-          t('障害調査と稼働状況の確認に使う実行ログには、アクセス日時、リクエストURL、処理結果などが含まれます。Webで検索したときのURLには、検索語や周辺検索の座標が含まれることがあります。',
-            'To investigate errors and monitor the service, Powdercrawl uses execution logs that include request times, URLs and outcomes. Web request URLs may include search terms or the coordinates used in a nearby search.'),
+          t('障害調査と稼働状況の確認に使う実行ログには、アクセス日時、リクエストURL、IPアドレス、ブラウザやクライアントの種類、参照元のページ、IPアドレスから推定される所在地（国や都市など）、処理結果などが含まれます。Webで検索したときのURLには、検索語や周辺検索の座標が含まれることがあります。MCPのツール入力は実行ログに記録しません。',
+            'To investigate errors and monitor the service, Powdercrawl uses execution logs that include request times, URLs, IP addresses, browser or client types, referring pages, approximate locations inferred from IP addresses (such as country and city) and outcomes. Web request URLs may include search terms or the coordinates used in a nearby search. MCP tool inputs are not recorded in execution logs.'),
           t('観測データベースに利用者別の検索履歴は保存しません。Cloudflare上の実行ログの保存期間は、制定時点の標準設定で7日間です。調査のために取り出した記録は、運営者がその目的に必要な期間に限って保管します。',
             'Powdercrawl does not store individual search histories in its observations database. When this policy was adopted, Cloudflare’s default retention period for execution logs was seven days. The operator keeps records exported for an investigation only as long as needed for that purpose.'),
         ],
@@ -52,16 +52,32 @@ export function privacyPage(lang: Locale): Page {
         paragraphs: [
           t('Powdercrawlは広告を掲載せず、広告や行動分析のためのCookieを使用しません。利用者の情報を販売することはありません。',
             'Powdercrawl does not serve ads, use cookies for advertising or behavioural analytics, or sell user information.'),
-          t('運営者は、サービスの配信と問い合わせメールの処理を外部の事業者に委託します。委託先は、それぞれの業務に必要な範囲で情報を取り扱います。法令に基づく場合を除き、運営者が本人の同意なく個人情報を第三者に提供することはありません。',
-            'The operator uses service providers for hosting and handling enquiries. These providers process the information needed for those tasks. The operator shares personal information with other third parties only with your consent or as provided by law.'),
+          t('サービスの配信と問い合わせメールの受信には、外部の事業者のサービスを利用しています。法令に基づく場合を除き、運営者が本人の同意なく個人情報を第三者に提供することはありません。',
+            'The operator uses external providers to host the service and receive enquiry emails. The operator does not provide personal information to third parties without your consent, except as permitted by law.'),
+        ],
+      },
+      {
+        id: 'security',
+        heading: t('安全管理と運営者', 'Security and the operator'),
+        paragraphs: [
+          t('問い合わせメールと実行ログを閲覧できるのは運営者本人に限っています。これらは米国の事業者が提供するサービスに保管されます。米国の個人情報保護制度は、個人情報保護委員会の資料で確認できます。',
+            'Only the operator can view enquiry emails and execution logs. They are stored with services provided by companies based in the United States. The Personal Information Protection Commission of Japan publishes information on data protection law in the United States.'),
+          t('codemountainsは運営者個人の屋号です。運営者の氏名と住所は、お問い合わせ窓口へのご請求に応じて遅滞なく回答します。',
+            'codemountains is the trade name of the individual who operates Powdercrawl. The operator will provide their name and address without delay on request through the contact address below.'),
+        ],
+        links: [
+          link(t('個人情報保護委員会「外国制度（アメリカ合衆国）」', 'Personal Information Protection Commission: United States (in Japanese)'),
+            'https://www.ppc.go.jp/enforcement/infoprovision/laws/offshore_report_america/'),
         ],
       },
       {
         id: 'contact',
         heading: t('お問い合わせとご本人からの請求', 'Contact and privacy requests'),
         paragraphs: [
-          t('情報の取り扱いに関するご質問や、ご自身の個人情報についての開示、訂正、削除、利用停止などのご請求は、運営者codemountainsの窓口へメールでお送りください。対象の情報とご希望の対応をお知らせください。運営者は、送信元メールアドレスとメールの内容を、返信とご依頼への対応に使用します。',
-            'For privacy questions or to request access, correction, deletion or suspension of the use of your personal information, email codemountains at the address below. Please tell us which information your request concerns and what you would like us to do. We use your email address and message to reply and handle your request.'),
+          t('情報の取り扱いに関するご質問や苦情、ご自身の個人情報についての開示、訂正、削除、利用停止などのご請求は、運営者codemountainsの窓口へメールでお送りください。対象の情報とご希望の対応をお知らせください。運営者は、送信元メールアドレスとメールの内容を、返信とご依頼への対応に使用します。',
+            'For privacy questions or complaints, or to request access, correction, deletion or suspension of the use of your personal information, email codemountains at the address below. Please tell us which information your request concerns and what you would like us to do. We use your email address and message to reply and handle your request.'),
+          t('以前にお送りいただいたメールに関するご請求は、同じメールアドレスから送信してください。ご本人であることを確認するため、追加の情報をお願いすることがあります。ご請求に手数料はかかりません。',
+            'If your request concerns an email you sent us, please send it from the same address. We may ask for more information to confirm your identity. There is no fee for a request.'),
         ],
         links: [link('contact@powdercrawl.com', 'mailto:contact@powdercrawl.com')],
       },

@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { readFile } from "node:fs/promises";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { verifyReadTools } from "./read-tools.mjs";
+import { verifyOpenAIAppsChallenge } from "./openai-apps-challenge.mjs";
 import { localWorker } from "../support/local-worker.mjs";
 import { runReleaseProbe } from "../../scripts/release/probe.mjs";
 
@@ -100,6 +101,7 @@ async function jma(request) {
   return new Response(Buffer.from(rows.join("\r\n"), "latin1"));
 }
 
+await verifyOpenAIAppsChallenge();
 const { runtime, db, scheduled } = await localWorker(jma);
 const client = new Client({ name: "powdercrawl-acceptance", version: "1.0" });
 try {

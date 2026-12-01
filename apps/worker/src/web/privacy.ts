@@ -80,6 +80,8 @@ export function privacyPage(lang: Locale): Page {
         id: 'contact',
         heading: t('お問い合わせとご本人からの請求', 'Contact and privacy requests'),
         paragraphs: [
+          t('Powdercrawlの使い方やChatGPTからの接続についてのご質問、観測データの誤りのご連絡は、下記のメールアドレスで受け付けています。',
+            'Email us at the address below for help using Powdercrawl or connecting it to ChatGPT, or to report an error in the observation data.'),
           t('情報の取り扱いに関するご質問や苦情、ご自身の個人情報についての開示、訂正、削除、利用停止などのご請求は、運営者codemountainsの窓口へメールでお送りください。対象の情報とご希望の対応をお知らせください。運営者は、送信元メールアドレスとメールの内容を、返信とご依頼への対応に使用します。',
             'For privacy questions or complaints, or to request access, correction, deletion or suspension of the use of your personal information, email codemountains at the address below. Please tell us which information your request concerns and what you would like us to do. We use your email address and message to reply and handle your request.'),
           t('以前にお送りいただいたメールに関するご請求は、同じメールアドレスから送信してください。ご本人であることを確認するため、追加の情報をお願いすることがあります。ご請求に手数料はかかりません。',

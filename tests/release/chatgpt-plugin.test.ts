@@ -25,6 +25,7 @@ test('the portable ZIP ships the source MCP connection and its review cases with
   const manifest = JSON.parse(strFromU8(files['plugin.json']));
   const openai = manifest.extensions['com.openai'];
   assert.equal(manifest.apps, undefined);
+  assert.equal(openai.interface.supportURL, 'https://powdercrawl.com/en/privacy#contact');
   assert.equal(openai.apps, undefined);
   assert.equal(openai.review.test_cases.positive.length, 5);
   assert.equal(openai.review.test_cases.negative.length, 3);

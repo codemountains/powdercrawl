@@ -27,19 +27,28 @@ async function serveHome(page: Page, siteOrigin = origin) {
   })
 }
 
-for (const { siteOrigin, path, width, connectLabel, setupLabel } of [
-  { siteOrigin: origin, path: '/', width: 375, connectLabel: 'Powdercrawl に接続', setupLabel: 'AIに渡す指示をコピー' },
-  { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', width: 1280, connectLabel: 'Connect Powdercrawl', setupLabel: 'Setup for agents' },
+for (const { siteOrigin, path, viewport, connectLabel, setupLabel } of [
+  { siteOrigin: origin, path: '/', viewport: { width: 375, height: 800 }, connectLabel: 'Powdercrawl に接続', setupLabel: 'AIに渡す指示をコピー' },
+  { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', viewport: { width: 1280, height: 720 }, connectLabel: 'Connect Powdercrawl', setupLabel: 'Setup for agents' },
 ]) {
   test(`Setup for agents copies the onboarding prompt for ${siteOrigin}${path}`, async t => {
-    const page = await browser.newPage({ viewport: { width, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] })
+    const page = await browser.newPage({ viewport, permissions: ['clipboard-read', 'clipboard-write'] })
     t.after(() => page.close())
     await serveHome(page, siteOrigin)
     await page.goto(siteOrigin + path)
     assert.equal(await page.getByRole('button', { name: setupLabel, exact: true }).count(), 0)
     await page.getByRole('button', { name: connectLabel, exact: true }).click()
     const lastItem = page.locator('#connect-options > li:last-child')
-    await lastItem.getByRole('button', { name: setupLabel, exact: true }).click()
+    const setup = lastItem.getByRole('button', { name: setupLabel, exact: true })
+    const visibleFraction = await setup.evaluate(button => new Promise<number>(resolve => {
+      const observer = new IntersectionObserver(([entry]) => {
+        observer.disconnect()
+        resolve(entry.intersectionRatio)
+      })
+      observer.observe(button)
+    }))
+    assert.equal(visibleFraction, 1, 'the full setup action is visible when the menu opens')
+    await setup.click()
     await page.getByRole('status').filter({ hasText: /コピーしました|Copied/ }).waitFor()
     const expected = `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)

@@ -117,7 +117,7 @@ main { min-height: 0; padding: 0; }
   box-shadow: 0 8px 24px #17171716;
 }
 @supports (position-area: bottom) {
-  #connect-options, #agent-instructions { position: fixed; position-area: bottom center; margin: .3rem 0; position-try-fallbacks: flip-block; }
+  #connect-options, #agent-instructions { position: fixed; position-area: bottom; justify-self: anchor-center; margin: .3rem 0; position-try-fallbacks: flip-block; }
 }
 #connect-options li:last-child { margin-top: .2rem; padding-top: .2rem; border-top: 1px solid var(--line); }
 #connect-options button { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .45rem .6rem; border: 0; background: transparent; color: #555; font-size: .875rem; font-weight: 500; cursor: default; }

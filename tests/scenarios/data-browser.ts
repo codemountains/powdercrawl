@@ -45,8 +45,8 @@ before(async () => {
 })
 after(async () => { await Promise.all([runtime?.dispose(), browser?.close()]) })
 
-async function serveData(page: Page) {
-  await page.route(origin + '/**', async route => {
+async function serveData(page: Page, site = origin) {
+  await page.route(site + '/**', async route => {
     const url = new URL(route.request().url())
     if (route.request().isNavigationRequest()) {
       const response = await app.request(url.href, {}, { DB: db })
@@ -55,6 +55,47 @@ async function serveData(page: Page) {
     return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) })
   })
 }
+
+test('guides share the ranking layout and expose Markdown before their content on mobile and desktop', async t => {
+  const site = 'https://powdercrawl-staging.codemountains-dev.workers.example'
+  const page = await browser.newPage({ javaScriptEnabled: false })
+  t.after(() => page.close())
+  await serveData(page, site)
+  const headingLayout = () => page.locator('main h1').evaluate(title => {
+    const bounds = title.getBoundingClientRect()
+    const style = getComputedStyle(title)
+    return {
+      left: bounds.left, top: bounds.top, fontSize: style.fontSize, fontWeight: style.fontWeight,
+      headerHeight: document.querySelector('header')!.getBoundingClientRect().height,
+    }
+  })
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const prefix of ['', '/en']) {
+      await page.goto(site + prefix + '/rankings')
+      const expectedLayout = await headingLayout()
+      for (const path of ['/docs', '/methodology', '/docs/mcp']) {
+        await page.goto(site + prefix + path)
+        assert.deepEqual(await headingLayout(), expectedLayout, page.url())
+        const markdown = page.getByRole('main').getByRole('link', { name: /Markdown/i })
+        assert.equal(await markdown.getAttribute('href'), prefix + path + '.md')
+        const linkBox = await markdown.boundingBox()
+        const firstSection = await page.locator('main h2').first().boundingBox()
+        assert.ok(linkBox && firstSection && linkBox.y + linkBox.height <= firstSection.y, page.url())
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
+          [...document.querySelectorAll('main .scroll')].every(region => region.scrollWidth <= region.clientWidth)), page.url())
+        if (path === '/docs/mcp') {
+          const endpoint = page.getByText(site + '/mcp', { exact: true })
+          assert.ok(await endpoint.isVisible())
+          assert.ok(await endpoint.evaluate(el => el.scrollWidth <= el.clientWidth), 'connection URL fits the page')
+          const tools = page.getByRole('table', { name: prefix ? 'Read-only tools' : '読み取り専用ツール' })
+          assert.deepEqual(await tools.getByRole('rowheader').allTextContents(),
+            ['search_stations', 'get_latest_observations', 'get_observation_history', 'get_rankings'])
+        }
+      }
+    }
+  }
+})
 
 async function checkDataTable(page: Page, expectedValue: string) {
   const main = page.getByRole('main')

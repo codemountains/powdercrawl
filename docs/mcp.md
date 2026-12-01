@@ -97,7 +97,7 @@ unzip -Z1 .tmp/powdercrawl.zip
 
 ### ステージングの個人用プラグイン
 
-**Powdercrawl (Staging)** は、ステージングの8本の読み取り専用ツールをChatGPTから試すための個人用プラグイン。手動接続には `https://powdercrawl-staging.codemountains-dev.workers.dev/mcp` を使う。通信方式はStreamable HTTP、認証は「なし」を選ぶ。
+**Powdercrawl (Staging)** は、ステージングの8本の読み取り専用ツールをChatGPTから試すための個人用プラグイン。[ステージングURLの設定手順](operations.md#ステージングurlを手元で設定する)に従い、手元のシェルで `POWDERCRAWL_URL` を設定する。手動接続には、このURLの末尾に `/mcp` を付けたものを使う。通信方式はStreamable HTTP、認証は「なし」を選ぶ。
 
 #### ChatGPT WorkのWeb版で接続する
 
@@ -111,7 +111,7 @@ Plugin Creatorで **Powdercrawl Staging MCP** のソースから `.app.json` を
 
 [Powdercrawl スキル](../plugins/powdercrawl/skills/powdercrawl/SKILL.md)の原本は、プラグインのルートにある `skills/powdercrawl/SKILL.md` に置く。エージェント向けの接続・操作手順と質問例は英語で記述する。個人用・公開用の両方のZIPに同じパスで収録し、インストール後のセットアップにも `onboardingSkill` でこのスキルを指定する。Web サイトはビルド時に同じ原本をコピーして `/agent-onboarding/SKILL.md` で配信する。
 
-リポジトリのルートで、確認したApp IDを環境変数 `POWDERCRAWL_APP_ID` に設定して次を実行する。個人用ZIPには既存の接続を参照する `.app.json` が加わる。App IDと個人用ZIPはコミット対象から外す。
+`POWDERCRAWL_URL` を設定したシェルで、確認したApp IDを環境変数 `POWDERCRAWL_APP_ID` に設定し、リポジトリのルートで次を実行する。個人用ZIPには既存の接続を参照する `.app.json` が加わる。App IDと個人用ZIPはコミット対象から外す。
 
 ```sh
 node scripts/package-chatgpt-plugin.mjs --app-id "$POWDERCRAWL_APP_ID"
@@ -120,7 +120,7 @@ unzip -Z1 .tmp/powdercrawl-staging-personal.zip
 
 Plugin Creatorで個人用プラグイン **Powdercrawl (Staging)** を探す。登録済みならこのZIPで既存のリリースを更新する。接続先URLを含む旧ZIPから切り替える場合は、更新で残る旧サーバー宣言（ファイル一覧の `mcp.json` と `.mcp.json`）を取り除き、更新後の接続先が1件であることを確認する。初回は個人用として登録する。ChatGPT Workのプラグイン一覧を再読み込みし、ステージングMCPが接続済みであることと、個人用プラグインの更新内容を確認する。新規チャットで `@` から **Powdercrawl (Staging)** を選んで質問する。
 
-ステージングで本番と同じZIP形式を試すには `npm run package:chatgpt -- --staging` を実行する。`.tmp/powdercrawl-staging.zip` にはステージングのURLを指定した `mcp.json` と、対応する接続手順が入る。
+ステージングで本番と同じZIP形式を試すには、`POWDERCRAWL_URL` を設定したシェルで `npm run package:chatgpt -- --staging` を実行する。`.tmp/powdercrawl-staging.zip` にはステージングのURLを指定した `mcp.json` と、対応する接続手順が入る。
 
 ### ChatGPTでの動作確認
 

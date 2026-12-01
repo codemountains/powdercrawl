@@ -1,12 +1,14 @@
 import { hourlyWindowKey } from '@powdercrawl/snow-data/query/hourly-time'
 import { expectedSeasonDate } from '@powdercrawl/snow-data/jma/season'
+import { matchSnowfallRanking } from './model'
 import type { Env } from '../env'
 
 export function cacheable(path: string, url: URL) {
-  if (!url.search) return /^(?:\/stations(?:\/\d{5}(?:\/(?:hourly|daily))?)?|\/regions(?:\/[a-z-]+(?:\/rankings\/snowfall\/24h)?)?|\/rankings(?:\/snowfall\/24h)?)$/.test(path)
+  if (matchSnowfallRanking(path)) return !url.search || /^\?limit=(20|100)$/.test(url.search)
+  if (!url.search) return /^(?:\/stations(?:\/\d{5}(?:\/(?:hourly|daily|statistics))?)?|\/regions(?:\/[a-z-]+)?|\/rankings)$/.test(path)
   if (/^\/stations\/\d{5}\/hourly$/.test(path)) return /^\?hours=(24|72|168|336)$/.test(url.search)
   if (/^\/stations\/\d{5}\/daily$/.test(path)) return /^\?days=(7|14|30)$/.test(url.search)
-  return /^(?:\/regions\/[a-z-]+)?\/rankings\/snowfall\/24h$/.test(path) && /^\?limit=(20|100)$/.test(url.search)
+  return false
 }
 
 export async function cacheKey(env: Env, url: URL, format: string, now: number) {

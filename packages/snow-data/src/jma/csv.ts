@@ -1,4 +1,5 @@
 import { DAY, JST, type DailyKind, type Kind } from "./source.ts";
+import { snowfallHours, snowfallOffset } from "./snowfall-periods.ts";
 
 type Cell = string | number | null;
 export type FileRows = Map<string, Cell[]>;
@@ -33,16 +34,15 @@ function extreme(label: string, unit: string, wind = false) {
     { index: time + 2, label: label + "起時の品質情報" },
   ];
 }
-const snowfallPeriods = [3, 6, 12, 24, 48, 72];
 const fields = {
   snc: pair(9, "現在の積雪の深さ", "(cm)"),
-  sndall: snowfallPeriods.flatMap((hours, i) => [
-    ...pair(21 + 4 * i, hours + "時間降雪量 現在値", "(cm)"),
-    ...pair(23 + 4 * i, hours + "時間降雪量 当日の最大値", "(cm)"),
+  sndall: snowfallHours.flatMap(hours => [
+    ...pair(21 + snowfallOffset(hours), hours + "時間降雪量 現在値", "(cm)"),
+    ...pair(23 + snowfallOffset(hours), hours + "時間降雪量 当日の最大値", "(cm)"),
   ]),
   mxsnc: extreme("当日の最大値", "(cm)"),
   preall: [
-    ...[1, ...snowfallPeriods].flatMap((h, i) => pair(25 + 4 * i, h + "時間降水量 現在値", "(mm)")),
+    ...[1, ...snowfallHours].flatMap((h, i) => pair(25 + 4 * i, h + "時間降水量 現在値", "(mm)")),
     ...pair(53, "日降水量 当日の値", "(mm)"),
   ],
   mxtemsadext: extreme("当日の最高気温", "(°C)"),
@@ -126,7 +126,7 @@ export function dailySnowRows(stations: Set<string>, maxDepth: ParsedFile, snowf
   return Array.from(stations, stationId => {
     const depth = measure(maxDepth, stationId, 0);
     // Four fields per period: current value/quality, then daily maximum/quality.
-    const max24h = measure(snowfall, stationId, 14);
+    const max24h = measure(snowfall, stationId, snowfallOffset(24) + 2);
     return [stationId, depth.value, depth.quality, depth.state, max24h.value, max24h.quality, max24h.state];
   });
 }
@@ -139,7 +139,7 @@ export function observationRows(stations: Set<string>, files: ParsedFile[]): Nor
   return Array.from(stations, stationId => ({
     stationId,
     snowDepth: measure(depth, stationId, 0),
-    snowfall24h: measure(snowfall, stationId, 12), // Fourth period (24 hours), four fields per period.
+    snowfall24h: measure(snowfall, stationId, snowfallOffset(24)),
     extras: Object.fromEntries(extraFiles.map(file => [file.kind, file.rows?.get(stationId) ?? null] as const)),
   }));
 }

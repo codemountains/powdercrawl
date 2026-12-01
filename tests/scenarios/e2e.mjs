@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { readFile } from "node:fs/promises";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { verifyReadTools } from "./read-tools.mjs";
 import { localWorker } from "../support/local-worker.mjs";
 import { runReleaseProbe } from "../../scripts/release/probe.mjs";
 
@@ -67,6 +68,12 @@ async function jma(request) {
     cells.splice(4, 5, year, month, day, hour, "00");
     if (cells[0] === "48141" && (kind === "snc" || kind === "sndall")) {
       cells[kind === "snc" ? 9 : 33] = String(value);
+      if (kind === "sndall") {
+        // Give each official current value and daily maximum distinct numbers.
+        for (const [index, amount] of [11, 13, 18, value, 31, 41].entries()) {
+          cells.splice(21 + 4 * index, 4, String(amount), "8", String(amount + 50), "8");
+        }
+      }
       observed.set(kind + stamp, value);
       if (kind === "snc" && stamp === threeDaysAgo) {
         cells[10] = correct ? "1" : "5";
@@ -94,12 +101,18 @@ try {
   }
   assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), snowDepths.size * count);
   const transport = new StreamableHTTPClientTransport(new URL("/mcp", origin), {
-    fetch: (url, init) => runtime.dispatchFetch(url.toString(), init),
+    fetch(url, init) {
+      // Model the MCP client and the browser opening its citations as independent clients.
+      const headers = new Headers(init.headers);
+      headers.set("cf-connecting-ip", "192.0.2.1");
+      return runtime.dispatchFetch(url.toString(), { ...init, headers });
+    },
   });
   await client.connect(transport);
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    "get_latest_observations", "get_observation_history", "get_rankings", "search_stations",
+    "compare_stations", "find_nearby_stations", "get_latest_observations", "get_observation_history",
+    "get_rankings", "get_statistics", "search_observations", "search_stations",
   ]);
   assert.ok(tools.every(tool => tool.annotations.readOnlyHint && tool.outputSchema));
   async function call(name, args) {
@@ -308,6 +321,8 @@ try {
   const en = await call("get_rankings", { region: "nagano", lang: "en" });
   await formats(en.url, ["Nagano", "Hakuba", "23 cm"]);
 
+  await verifyReadTools(call, runtime, latest);
+
   const probe = await runReleaseProbe(origin, async (url, init) => {
     // The release probe is a separate client from the acceptance-test browser.
     const probeHeaders = new Headers(init.headers);
@@ -318,11 +333,11 @@ try {
     return new Response(response.body, { status: response.status, headers });
   });
   const webSamples = probe.filter(row => row.surface === "web");
-  assert.equal(webSamples.length, 40);
+  assert.equal(webSamples.length, 72);
   assert.ok(webSamples.some(row => row.cache === "hit"));
   assert.ok(webSamples.filter(row => row.operation === "search").every(row => row.cache === "bypass"));
   const mcpOperations = probe.filter(row => row.surface === "mcp" && row.method === "POST").map(row => row.operation);
-  assert.deepEqual(mcpOperations, ["initialize", "notifications/initialized", "tools/list", "search", "latest", "history", "dailyHistory", "rankings"]);
+  assert.deepEqual(mcpOperations, ["initialize", "notifications/initialized", "tools/list", "search", "latest", "history", "dailyHistory", "rankings", "nearby", "compare", "statistics", "searchObservations"]);
   assert.deepEqual(probe.filter(row => !row.ok), []);
   assert.ok(probe.every(row => row.rayId === "abcdef0123456789"));
   const unavailable = await runReleaseProbe(origin, async (url, init) => {
@@ -330,7 +345,7 @@ try {
     const { id } = JSON.parse(init.body);
     return Response.json({ jsonrpc: "2.0", id, error: { code: -32603, message: "Unavailable" } });
   });
-  assert.equal(unavailable.length, 41);
+  assert.equal(unavailable.length, 73);
   assert.ok(unavailable.every(row => !row.ok));
   assert.equal(unavailable.at(-1).operation, "initialize");
   assert.equal(unavailable.at(-1).status, 200);
@@ -364,7 +379,7 @@ try {
   await formats(latest.url, ["+47 cm（参考値）", "欠測", "観測で確認できた変化", ...observedChange], ["欠測（0 cmと仮定）", "1 (資料なし)"]);
   await formats(enLatest.url, ["+47 cm (estimate)", "missing", "Change between available observations", ...observedChange], ["missing (assumed 0 cm)", "1 (unreported)"]);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), snowDepths.size * count);
-  console.log("Passed: scheduled hourly, daily and season ingestion, 4 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.");
+  console.log("Passed: scheduled hourly, daily and season ingestion, 8 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.");
 } finally {
   await client.close();
   await runtime.dispose();

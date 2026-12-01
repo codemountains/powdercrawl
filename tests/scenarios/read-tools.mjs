@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+
+export async function verifyReadTools(call, runtime, latest) {
+  const periods = [3, 6, 12, 24, 48, 72];
+  assert.deepEqual(latest.observation.snowfallPeriods.map(({ hours, value }) => [hours, value]),
+    periods.map((hours, i) => [hours, [11, 13, 18, 23, 31, 41][i]]));
+
+  async function citation(url, expected, lang) {
+    for (const markdown of [false, true]) {
+      const target = new URL(url);
+      if (markdown) target.pathname += ".md";
+      const response = await runtime.dispatchFetch(target.href);
+      assert.equal(response.status, 200, target.href);
+      assert.equal(response.headers.get("content-language"), lang);
+      const raw = await response.text();
+      if (markdown) assert.ok(raw.includes("](" + url + ")"), "Markdown links to the same query: " + url);
+      const body = markdown ? raw : raw.replace(/<[^>]+>/g, "");
+      for (const text of expected) assert.ok(body.includes(text), target.href + " expected " + text);
+    }
+  }
+
+  const { id, latitude, longitude } = latest.station;
+  for (const lang of ["ja", "en"]) {
+    const name = lang === "ja" ? "白馬" : "Hakuba";
+    const ranking = await call("get_rankings", { region: "nagano", period_hours: 3, lang });
+    const winner = ranking.rows[0];
+    assert.equal(winner.station.id, id);
+    assert.equal(winner.reading.value, 11);
+    assert.equal(winner.observation.snowfall24h.value, 23);
+    assert.ok(ranking.url.endsWith("/regions/nagano/rankings/snowfall/3h"));
+    await citation(ranking.url, [name, "11 cm"], lang);
+
+    const nearby = await call("find_nearby_stations", { latitude, longitude, radius_km: 1, limit: 1, lang });
+    assert.equal(nearby.stations[0].station.id, id);
+    assert.equal(nearby.stations[0].distanceKm, 0);
+    await citation(nearby.url, [name, String(latest.station.elevation)], lang);
+
+    const comparison = await call("compare_stations", { station_ids: [id, "11016"], period_hours: 3, lang });
+    assert.deepEqual(comparison.rows.map(row => row.station.id), [id, "11016"]);
+    assert.equal(comparison.observedAt, ranking.observedAt);
+    assert.deepEqual(comparison.rows[0].snowfall, winner.reading);
+    assert.equal(comparison.rows[1].observation.snowDepth.value, null);
+    await citation(comparison.url, [name, "11016", "11 cm", lang === "ja" ? "欠測" : "missing"], lang);
+
+    const stats = await call("get_statistics", { station_id: id, hours: 3, lang });
+    const { min, max, mean, validCount, expectedCount, coverage } = stats.snowDepth;
+    assert.deepEqual([min, max, mean, validCount, expectedCount, coverage], [31, 47, 39, 2, 3, 2 / 3]);
+    assert.equal(stats.end, comparison.observedAt);
+    await citation(stats.url, [name, "31 cm", "47 cm", "39 cm"], lang);
+
+    const filtered = await call("search_observations", {
+      region: "nagano", min_elevation: latest.station.elevation, max_snow_depth: 47, min_snowfall: 11, period_hours: 3, lang,
+    });
+    assert.equal(filtered.total, 1);
+    assert.equal(filtered.rows[0].station.id, id);
+    assert.deepEqual(filtered.rows[0].snowfall, winner.reading);
+    await citation(filtered.url, [name, "11 cm", "47 cm"], lang);
+  }
+}

@@ -56,7 +56,7 @@ async function serveData(page: Page, site = origin) {
   })
 }
 
-test('guides share the ranking layout and expose Markdown before their content on mobile and desktop', async t => {
+test('guides, legal pages and error pages share the ranking layout on mobile and desktop', async t => {
   const site = 'https://powdercrawl-staging.codemountains-dev.workers.example'
   const page = await browser.newPage({ javaScriptEnabled: false })
   t.after(() => page.close())
@@ -74,13 +74,18 @@ test('guides share the ranking layout and expose Markdown before their content o
     for (const prefix of ['', '/en']) {
       await page.goto(site + prefix + '/rankings')
       const expectedLayout = await headingLayout()
-      for (const path of ['/docs', '/methodology', '/docs/mcp']) {
-        await page.goto(site + prefix + path)
+      for (const [path, status] of [
+        ['/docs', 200], ['/methodology', 200], ['/docs/mcp', 200], ['/terms', 200], ['/privacy', 200],
+        ['/stations/48141/hourly?hours=337', 400], ['/unknown-page', 404],
+      ] as const) {
+        const url = new URL(prefix + path, site)
+        const response = await page.goto(url.href)
+        assert.equal(response?.status(), status, url.href)
         assert.deepEqual(await headingLayout(), expectedLayout, page.url())
         const markdown = page.getByRole('main').getByRole('link', { name: /Markdown/i })
-        assert.equal(await markdown.getAttribute('href'), prefix + path + '.md')
+        assert.equal(await markdown.getAttribute('href'), url.pathname + '.md' + url.search)
         const linkBox = await markdown.boundingBox()
-        const firstSection = await page.locator('main h2').first().boundingBox()
+        const firstSection = await page.locator('main section').first().boundingBox()
         assert.ok(linkBox && firstSection && linkBox.y + linkBox.height <= firstSection.y, page.url())
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
           [...document.querySelectorAll('main .scroll')].every(region => region.scrollWidth <= region.clientWidth)), page.url())
@@ -91,6 +96,12 @@ test('guides share the ranking layout and expose Markdown before their content o
           const tools = page.getByRole('table', { name: prefix ? 'Read-only tools' : '読み取り専用ツール' })
           assert.deepEqual(await tools.getByRole('rowheader').allTextContents(),
             ['search_stations', 'get_latest_observations', 'get_observation_history', 'get_rankings'])
+        }
+        if (status >= 400) {
+          const directory = page.getByRole('main').getByRole('link', { name: prefix ? 'Station directory' : '観測所一覧' })
+          assert.ok(await directory.isVisible())
+          await directory.click()
+          assert.equal(page.url(), site + prefix + '/stations')
         }
       }
     }

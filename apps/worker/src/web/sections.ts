@@ -23,7 +23,7 @@ function latestMetricColumns({ headers, rows }: Table) {
   }
 }
 
-export function renderSection(section: Section, pageTitle: string, lang: Locale, useDataLayout: boolean) {
+export function renderSection(section: Section, pageTitle: string, lang: Locale) {
   const level = section.headingLevel ?? 2
   const title = escapeHtml(section.heading ?? pageTitle)
   const history = section.table?.presentation === 'hourly' || section.table?.presentation === 'daily'
@@ -42,12 +42,11 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale,
     const heads = headers.map(cell => '<th scope="col">' + renderCell(cell, lang) + '</th>').join('')
     const body = rows.map(cells => '<tr>' + cells.map((cell, i) => {
       const content = renderCell(cell, lang)
-      return useDataLayout && i === rowHeader ? '<th scope="row">' + content + '</th>' : '<td>' + content + '</td>'
+      return i === rowHeader ? '<th scope="row">' + content + '</th>' : '<td>' + content + '</td>'
     }).join('') + '</tr>').join('')
-    const caption = useDataLayout ? '<caption>' + title + '</caption>' : ''
     const tableClass = latest ? ' class="latest-readings"' : ''
-    table = '<div class="scroll" tabindex="0" role="region" aria-label="' + title + '"><table' + tableClass + '>' + caption +
-      '<thead><tr>' + heads + '</tr></thead><tbody>' + body + '</tbody></table></div>'
+    table = '<div class="scroll" tabindex="0" role="region" aria-label="' + title + '"><table' + tableClass + '><caption>' +
+      title + '</caption><thead><tr>' + heads + '</tr></thead><tbody>' + body + '</tbody></table></div>'
   }
   let controls = section.controls?.length ? linkList(section.controls, 'data-controls') : ''
   if ((history || ranking) && controls) {

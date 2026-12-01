@@ -98,7 +98,7 @@ Toolの説明にはパウダースキー、スノーボード、バックカン�
 
 Plugin Creatorで **Powdercrawl Staging MCP** のソースから `.app.json` を取得する。`apps` の中からこの接続の `id` を読み取り、個人用プラグイン **Powdercrawl (Staging)** に同じ接続を指定する。
 
-個人用と公開用の両方のZIPに、`plugin.json`、`assets/powdercrawl-icon.png`、`skills/powdercrawl/SKILL.md` を収録する。スキルにはWebで配信する[オンボーディング手順の原本](../apps/worker/public/agent-onboarding/SKILL.md)をそのまま使う。インストール後にセットアップを実行すると、`onboardingSkill` で指定したこの手順が会話で開く。
+[Powdercrawl スキル](../plugins/powdercrawl/skills/powdercrawl/SKILL.md)の原本は、プラグインのルートにある `skills/powdercrawl/SKILL.md` に置く。個人用・公開用の両方のZIPに同じパスで収録し、インストール後のセットアップにも `onboardingSkill` でこのスキルを指定する。Web サイトはビルド時に同じ原本をコピーして `/agent-onboarding/SKILL.md` で配信する。
 
 リポジトリのルートで、確認したApp IDを環境変数 `POWDERCRAWL_APP_ID` に設定して次を実行する。個人用ZIPには既存の接続を参照する `.app.json` が加わる。App IDと個人用ZIPはコミット対象から外す。
 

@@ -103,6 +103,9 @@ async function jma(request) {
 const { runtime, db, scheduled } = await localWorker(jma);
 const client = new Client({ name: "powdercrawl-acceptance", version: "1.0" });
 try {
+  const skill = await readFile(new URL("../../plugins/powdercrawl/skills/powdercrawl/SKILL.md", import.meta.url));
+  const webSkill = await readFile(new URL("../../apps/worker/public/agent-onboarding/SKILL.md", import.meta.url));
+  assert.deepEqual(webSkill, skill, "The built Web asset contains the bundled plugin skill");
   const { results: activeStations } = await db.prepare("SELECT id, region_id FROM stations WHERE active=1 ORDER BY id").all();
   const count = activeStations.length;
   assert.ok(count > 300);

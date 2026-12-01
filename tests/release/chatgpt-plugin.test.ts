@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { buildPluginArchive } from '../../scripts/package-chatgpt-plugin.mjs';
 
 const skillPath = 'skills/powdercrawl/SKILL.md';
-const skillSource = new URL('../../apps/worker/public/agent-onboarding/SKILL.md', import.meta.url);
+const pluginRoot = new URL('../../plugins/powdercrawl/', import.meta.url);
 
 test('the personal ChatGPT ZIP binds the existing app and omits MCP server review cases', () => {
   const appId = 'asdk_app_fixture';
@@ -30,7 +30,11 @@ test('the portable ZIP ships the source MCP connection and its review cases with
   assert.equal(openai.review.test_cases.negative.length, 3);
 });
 
-test('both ZIPs use the published skill for plugin onboarding', () => {
+test('the plugin directory and both ZIPs contain the discoverable onboarding skill', () => {
+  const manifest = JSON.parse(readFileSync(new URL('plugin.json', pluginRoot), 'utf8'));
+  assert.equal(manifest.extensions['com.openai'].onboardingSkill, './' + skillPath);
+  const skillSource = new URL(skillPath, pluginRoot);
+  assert.ok(lstatSync(skillSource).isFile());
   const expected = readFileSync(skillSource);
   for (const appId of [undefined, 'asdk_app_fixture']) {
     const files = unzipSync(buildPluginArchive(appId));

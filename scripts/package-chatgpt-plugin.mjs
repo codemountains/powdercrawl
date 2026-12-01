@@ -5,9 +5,10 @@ import { zipSync } from 'fflate';
 export function buildPluginArchive(appId) {
   const source = new URL('../plugins/powdercrawl/', import.meta.url);
   const icon = 'assets/powdercrawl-icon.png';
+  const skill = 'skills/powdercrawl/SKILL.md';
   const files = {
     'plugin.json': readFileSync(new URL('plugin.json', source)),
-    'skills/powdercrawl/SKILL.md': readFileSync(new URL('../apps/worker/public/agent-onboarding/SKILL.md', import.meta.url)),
+    [skill]: readFileSync(new URL(skill, source)),
     [icon]: readFileSync(new URL(icon, source)),
   };
   if (appId) {

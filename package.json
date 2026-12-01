@@ -13,6 +13,7 @@
     "check": "tsc --noEmit",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "build": "wrangler deploy --dry-run --outdir dist",
+    "build:assets": "node scripts/build-worker-assets.mjs",
     "build:search": "node scripts/build-station-search.mjs",
     "test:e2e": "node tests/scenarios/e2e.mjs",
     "pretest:browser": "npm run build:search",

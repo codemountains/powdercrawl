@@ -54,7 +54,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const footer = `<ul class="pills">
     <li>${a(l('利用規約', 'Terms of Use', '/terms'))}</li>
     <li>${a(l('プライバシーポリシー', 'Privacy Policy', '/privacy'))}</li>
-    <li><a>${t('お問い合わせ', 'Contact')}</a></li>
+    <li>${a(l('お問い合わせ', 'Contact', '/privacy#contact'))}</li>
   </ul>`
   const header = page.home ? renderHomeHeader(lang, alternate) :
     '<header><div class="wrap"><a class="brand" href="' + localPath('/', lang) + '"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg">' +

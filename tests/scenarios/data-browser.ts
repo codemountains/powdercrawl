@@ -26,7 +26,9 @@ before(async () => {
   await applyMigrations(db)
   await db.prepare(`WITH sample (id, snowfall, quality) AS (VALUES
       ('48141', 0, 5), ('48031', 0, 8), ('11016', 12, 8),
-      ('14163', 8, 8), ('54816', 26, 8), ('54841', 26, 8))
+      ('14163', 8, 8), ('54816', 26, 8), ('54841', 26, 8),
+      ('11061', 22, 8), ('11076', 18, 8), ('11121', 15, 8),
+      ('11176', 6, 8), ('11276', 3, 8))
     INSERT INTO observations
     (station_id, observed_at, snow_depth, snow_depth_quality, snow_depth_status, snowfall_24h,
      snowfall_24h_quality, snowfall_24h_status, extras, fetched_at, published_at)
@@ -202,17 +204,30 @@ test('national and regional rankings show real results and retain citation detai
   assert.ok(await main.locator('a[href="/en' + ranking + '"]').isVisible())
   await page.locator('header a[href="/en/rankings"]').click()
   const preview = await checkDataTable(page, 'Sekiyama')
-  const rows = preview.locator('tbody > tr')
-  assert.deepEqual(await rows.locator('td:first-child').allTextContents(), ['1', '1', '3', '4', '5'])
-  const ids = await rows.locator('th a[href*="/stations/"]').evaluateAll(links =>
-    links.map(link => new URL((link as HTMLAnchorElement).href).pathname.split('/').at(-1)))
-  assert.deepEqual(ids, ['54816', '54841', '11016', '14163', '48031'])
+  const expected = [
+    [1, '54816'], [1, '54841'], [3, '11061'], [4, '11076'], [5, '11121'], [6, '11016'],
+    [7, '14163'], [8, '11176'], [9, '11276'], [10, '48031'], [10, '48141'],
+  ]
+  const rankedStations = (table: Locator) => table.locator('tbody > tr').evaluateAll(rows => rows.map(row => {
+    const station = row.querySelector<HTMLAnchorElement>('th a[href*="/stations/"]')!
+    return [Number(row.querySelector('td')!.textContent), new URL(station.href).pathname.split('/').at(-1)]
+  }))
+  assert.deepEqual(await rankedStations(preview), expected.slice(0, 10))
   const national = '/en/rankings/snowfall/24h'
   await main.locator('a[href="' + national + '"]').first().click()
   const full = await checkDataTable(page, 'Hakuba')
-  assert.equal(await full.locator('tbody > tr').count(), 6)
-  await page.goBack()
-  await main.locator('a[href="/en' + ranking + '"]').first().click()
+  assert.deepEqual(await rankedStations(full), expected)
+  const areas = main.locator('#areas')
+  const areaLink = areas.locator('a[href="/en' + ranking + '"]')
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.locator('header a[href="/en/rankings"]').click()
+    const last = await preview.locator('tbody > tr').nth(9).boundingBox()
+    const section = await areas.boundingBox()
+    assert.ok(last && section && section.y >= last.y + last.height, 'area selector follows all ten results at ' + width + 'px')
+    await areaLink.click()
+    assert.equal(page.url(), origin + '/en' + ranking)
+  }
   await main.locator('a[href$="?limit=100"]').click()
   assert.equal(page.url(), origin + '/en' + ranking + '?limit=100')
   const ranked = await checkDataTable(page, 'Hakuba')

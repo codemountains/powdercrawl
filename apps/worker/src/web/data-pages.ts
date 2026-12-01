@@ -4,7 +4,7 @@ import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { masterSource } from '@powdercrawl/snow-data/stations/master'
 import { areaByName, prefectures } from '@powdercrawl/snow-data/stations/regions'
-import { link, localPath, rankingPath, regionRanking, type Cell, type Locale, type Page, type Quantity, type Reading, type Section, type StationCell } from './model'
+import { link, localPath, rankingOverviewLimit, rankingPath, regionRanking, type Cell, type Locale, type Page, type Quantity, type Reading, type Section, type StationCell } from './model'
 
 const freshLabels: Record<Metric['freshness'], [string, string]> = {
   fresh: ['通常', 'fresh'], delayed: ['遅延', 'delayed'], stale: ['期限切れ', 'stale'],
@@ -337,7 +337,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
   const regionalRanking = /^\/regions\/([a-z][a-z0-9-]*)\/rankings\/snowfall\/24h$/.exec(path)
   const overview = path === '/rankings'
   if (overview || path === rankingPath || regionalRanking) {
-    const limit = overview ? 5 : integer(query, 'limit', 20, 100)
+    const limit = overview ? rankingOverviewLimit : integer(query, 'limit', 20, 100)
     const region = overview ? undefined : regionalRanking?.[1] ?? query.get('region') ?? undefined
     const area = resolveRegionFilter(region)
     if (!area || (regionalRanking && !area.id)) return null
@@ -351,7 +351,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       'Ranked by snowfall at the same JMA observation time. Equal totals share a rank.')
     const observed = { label: refTime, value: timestamp(result.observedAt) }
     const ranked: Section = {
-      heading: overview ? t('全国の上位5地点', 'Top five stations in Japan') : t('順位と観測値', 'Ranked observations'),
+      heading: overview ? t('全国の上位' + limit + '地点', 'Top ' + limit + ' stations in Japan') : t('順位と観測値', 'Ranked observations'),
       paragraphs: [
         t('対象 ' + result.total + '地点、採用 ' + result.eligible + '地点、除外 ' + result.excluded + '地点。', result.total + ' stations considered, ' + result.eligible + ' eligible, ' + result.excluded + ' excluded.'),
         ...(result.rows.length ? [] : [t('この時刻に順位付けできる降雪量はありません。', 'There are no eligible snowfall readings at this reference time.')]),

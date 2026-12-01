@@ -1,5 +1,6 @@
 export type Locale = 'ja' | 'en'
 export const rankingPath = '/rankings/snowfall/24h'
+export const rankingOverviewLimit = 10
 
 export function localPath(path: string, lang: Locale) {
   return lang === 'ja' ? path : path === '/' ? '/en' : '/en' + path

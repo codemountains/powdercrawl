@@ -67,6 +67,20 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
   assert.equal(canonical.headers.get('location'), origin + '/en/regions/nagano/rankings/snowfall/24h.md?limit=100')
 })
 
+test('every HTML page renders the landing page header and footer', async () => {
+  const chrome = (html: string) => ['header', 'footer'].map(tag => html.match(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`))?.[0])
+  for (const prefix of ['', '/en']) {
+    const [header, footer] = chrome(await (await get(prefix || '/')).text())
+    assert.ok(header?.includes('https://github.com/codemountains/powdercrawl'))
+    for (const path of [...guidePaths.filter(path => path !== '/'), '/unknown-page', '/stations/48141/hourly?hours=337']) {
+      const html = await (await get(prefix + path)).text()
+      const alternate = escapeHtml((prefix ? '' : '/en') + path)
+      assert.deepEqual(chrome(html), [header!.replace(/(hreflang="[a-z]+" href=")[^"]*/g, '$1' + alternate), footer], prefix + path)
+      assert.ok(html.includes('<link rel="stylesheet" href="/site-header.css">'))
+    }
+  }
+})
+
 test('the footer opens the December 1 founding policies in both languages and formats without a database', async () => {
   for (const prefix of ['', '/en']) {
     const home = await (await get(prefix || '/')).text()

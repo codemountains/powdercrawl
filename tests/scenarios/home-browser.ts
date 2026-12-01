@@ -242,7 +242,7 @@ test('Tab leaves the mobile menu unobscured and Escape restores the toggle focus
   t.after(() => page.close())
   await serveHome(page)
   await page.goto(origin)
-  const menu = page.locator('.home-mobile-nav')
+  const menu = page.locator('.site-mobile-nav')
   const toggle = menu.locator('summary')
   await toggle.press('Enter')
   await menu.getByRole('link', { name: /GitHub/ }).press('Tab')

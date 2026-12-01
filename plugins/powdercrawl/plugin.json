@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Look up snow depth and snowfall across Japan using Japan Meteorological Agency observations.",
   "repository": "https://github.com/codemountains/powdercrawl",
   "extensions": {
@@ -19,7 +19,7 @@
         "defaultPrompt": [
           "白馬の積雪深は3日前から何cm変わった？",
           "長野県で過去24時間の降雪量が多い上位3地点は？",
-          "How much snow fell each hour at Hakuba over the last three hours?"
+          "How much snow fell each hour at Hakuba over the last three hours? Answer in English and cite the English hourly history."
         ]
       },
       "review": {
@@ -39,7 +39,7 @@
             },
             {
               "description": "Read the three most recent hourly snowfall observations at Hakuba and check them against the hourly history.",
-              "prompt": "How much snow fell each hour at Hakuba over the last three hours?",
+              "prompt": "How much snow fell each hour at Hakuba over the last three hours? Answer in English and cite the English hourly history.",
               "tools_triggered": "search_stations, get_observation_history",
               "expected_behavior": "Resolve Hakuba to station 48141 and request hours 3 with the hourly interval and lang en. List the end time in JST and snowfall1h.value in cm for each hour, using the metric's observedAt. Report gaps as missing, qualify AMeDAS quality 1, and link to the returned English history page at /en/stations/48141/hourly?hours=3."
             },

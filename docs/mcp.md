@@ -88,23 +88,33 @@ Toolの説明にはパウダースキー、スノーボード、バックカン�
 
 **Powdercrawl (Staging)** は、ステージングの8本の読み取り専用ツールをChatGPTから利用するための個人用プラグイン。接続先のHTTPS URLは [mcp.json](../plugins/powdercrawl/mcp.json) に定義する。通信方式はStreamable HTTP、認証は「なし」を使う。
 
-リポジトリのルートで次を実行すると、個人用プラグインのZIPを作成できる。`unzip -Z1` の出力は `plugin.json`、`mcp.json`、`assets/powdercrawl-icon.png` の3ファイルになる。
+#### ChatGPT WorkのWeb版で接続する
+
+1. ChatGPTの「プラグイン」で **Powdercrawl Staging MCP** を探す。同じステージングURLに接続済みなら、手順3に進む。初回は「追加」→「カスタムMCPサーバーを追加」を開く。
+2. 名前に **Powdercrawl Staging MCP**、サーバーURLに `mcp.json` の `mcpServers.powdercrawl.url` を入力し、認証は「なし」を選ぶ。接続先とリスクを確認し、「プラグインとして作成」で登録して接続する。
+3. ChatGPT Workで新規チャットを開き、`@` から **Powdercrawl Staging MCP** を選ぶと、下記の質問を試せる。
+
+#### 日英の紹介文・質問例を含む個人用ZIP
+
+Plugin Creatorで **Powdercrawl Staging MCP** のソースから `.app.json` を取得する。`apps` の中からこの接続の `id` を読み取り、個人用プラグイン **Powdercrawl (Staging)** に同じ接続を指定する。
+
+リポジトリのルートで、確認したApp IDを環境変数 `POWDERCRAWL_APP_ID` に設定して次を実行する。生成したZIPには `plugin.json`、`.app.json`、`assets/powdercrawl-icon.png` が入る。App IDと個人用ZIPはコミット対象から外す。
 
 ```sh
-mkdir -p .tmp
-(cd plugins/powdercrawl && zip -X - plugin.json mcp.json assets/powdercrawl-icon.png) > .tmp/powdercrawl-staging.zip
-unzip -Z1 .tmp/powdercrawl-staging.zip
+node scripts/package-chatgpt-plugin.mjs --app-id "$POWDERCRAWL_APP_ID"
+unzip -Z1 .tmp/powdercrawl-staging-personal.zip
 ```
 
-1. 個人用プラグイン一覧で **Powdercrawl (Staging)** を探す。初回はPlugin Creatorで上記のZIPを指定し、個人用の非公開プラグインとして登録する。登録済みなら既存の項目を使う。登録結果が不明なときも、一覧を再確認する。
-2. プラグインを開き、ステージングMCPに接続する。ChatGPT Workの新規チャットで `@` を入力し、候補から **Powdercrawl (Staging)** を選んで質問する。
+Plugin Creatorで個人用プラグイン **Powdercrawl (Staging)** を探す。登録済みならこのZIPで既存のリリースを更新する。接続先URLを含む旧ZIPから切り替える場合は、更新で残る旧サーバー宣言（ファイル一覧の `mcp.json` と `.mcp.json`）を取り除き、更新後の接続先が1件であることを確認する。初回は個人用として登録する。ChatGPT Workのプラグイン一覧を再読み込みし、ステージングMCPが接続済みであることと、個人用プラグインの更新内容を確認する。新規チャットで `@` から **Powdercrawl (Staging)** を選んで質問する。
+
+公開用の形式を確認するには、引数なしで `node scripts/package-chatgpt-plugin.mjs` を実行する。`.tmp/powdercrawl-staging.zip` には `plugin.json`、接続先URLを定義した `mcp.json`、アイコンが入る。ステージング用のパッケージであり、本番の審査・公開は [Issue #11](https://github.com/codemountains/powdercrawl/issues/11) で扱う。
 
 ### ChatGPTでの動作確認
 
 | 質問 | 確認する内容 |
 |---|---|
 | 白馬の積雪深は3日前から何cm変わった？ / How has snow depth at Hakuba changed over the past three days? | `search_stations` で白馬（48141）を特定し、`get_latest_observations` の72時間の差を確認する。回答の開始・終了時刻、増減の向き、cmが観測所ページの3日前比と一致する。 |
-| 白馬で直近3時間に降った雪を1時間ごとに教えて。 / How much snow fell at Hakuba in each of the past three hours? | `get_observation_history` に白馬の番号と `hours: 3` を渡す。各行の公式1時間降雪量（`snowfall1h.value`、cm）と対象区間の終了時刻（`snowfall1h.observedAt`、JST表示）を毎時履歴ページと照合する。欠測は欠測と表示し、各値の出典にはAMeDASの `snowfall1h.sourceUrl` を使う。 |
+| 白馬で直近3時間に降った雪を1時間ごとに教えて。 / How much snow fell each hour at Hakuba over the last three hours? Answer in English and cite the English hourly history. | `get_observation_history` に白馬の番号と `hours: 3` を渡す。各行の公式1時間降雪量（`snowfall1h.value`、cm）と対象区間の終了時刻（`snowfall1h.observedAt`、JST表示）を毎時履歴ページと照合する。欠測は欠測と表示し、各値の出典にはAMeDASの `snowfall1h.sourceUrl` を使う。 |
 | 長野県で過去24時間の降雪量が多い上位3地点は？ / Which three stations in Nagano Prefecture recorded the most snowfall in the past 24 hours? | `get_rankings` に `region: "長野県"`、`period_hours: 24`、`limit: 3` を渡す。地域ランキングの同じ基準時刻で、順位（同順位を含む）・地点・値・単位を照合する。 |
 
 各回答が引用したPowdercrawlのページを開き、ツールが返した `url` と一致することを確認する。英語で質問したときはツールに `lang: "en"` を指定し、回答の引用先が `/en/` 以下の対応する観測所・履歴・ランキングのページであることを確認する。観測値は更新されるので、Webの基準時刻とMCPの観測時刻が異なるときは再度取得して照合する。

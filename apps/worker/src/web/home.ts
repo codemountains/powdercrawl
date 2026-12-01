@@ -6,7 +6,6 @@ import { renderHomeFaq } from './home-faq'
 import { localPath, type HomeContent, type Locale } from './model'
 
 const clients = [
-  { name: 'ChatGPT', asset: 'chatgpt' },
   { name: 'Claude', asset: 'claude' },
   { name: 'Cursor', asset: 'cursor' },
 ]
@@ -34,7 +33,6 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
           </button>
           <ul id="connect-options" popover="auto" aria-label="${t('接続先', 'Connection options')}">
             ${clients.map(client => '<li><button type="button" disabled>' + clientMark(client.asset) + client.name + '</button></li>').join('')}
-            <li><button type="button" disabled>${homeIcon('terminal')}${t('その他のMCPクライアント', 'Other MCP clients')}</button></li>
             <li><button id="agent-setup" type="button" popovertarget="agent-instructions">${homeIcon('copy')}${t('AIに渡す指示をコピー', 'Setup for agents')}</button></li>
           </ul>
           <div id="agent-instructions" popover="auto">

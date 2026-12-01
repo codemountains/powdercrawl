@@ -100,7 +100,6 @@ main { min-height: 0; padding: 0; }
 .client-mark img { display: block; filter: brightness(0) invert(1); }
 .client-claude { background: #2789ae; }
 .client-stack .client-mark + .client-mark { margin-inline-start: -.58rem; }
-.client-stack .client-chatgpt { z-index: 2; }
 .client-stack .client-claude { z-index: 1; }
 #connect-options, #agent-instructions {
   position: absolute;

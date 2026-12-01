@@ -181,7 +181,7 @@ test('both landing pages expose the headline, title, localized station search an
     assert.match(setup, /<svg\b[^>]*aria-hidden="true"/)
     assert.doesNotMatch(setup, /\bdisabled\b/)
     for (const button of buttons) assert.match(button, /<button\b[^>]*\bdisabled\b/)
-    assert.ok(options.includes('ChatGPT'))
+    assert.deepEqual(buttons.map(button => button.replace(/<[^>]+>/g, '').trim()), ['Claude', 'Cursor'])
     const form = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g)?.find(markup =>
       markup.slice(0, markup.indexOf('>')).includes('action="' + prefix + '/stations"'))
     assert.ok(form, 'station search on ' + home)

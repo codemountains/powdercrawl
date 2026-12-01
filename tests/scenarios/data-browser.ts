@@ -332,7 +332,8 @@ test('national and regional rankings show real results and retain citation detai
   await limitTen.click()
   assert.equal(page.url(), origin + national + '?limit=10')
   assert.equal(await limitTen.getAttribute('aria-current'), 'page')
-  assert.deepEqual(await rankedStations(full), expected.slice(0, 10))
+  const topTen = await checkDataTable(page, 'Sekiyama')
+  assert.deepEqual(await rankedStations(topTen), expected.slice(0, 10))
   const areas = main.locator('#areas')
   const areaLink = areas.locator('a[href="/en' + ranking + '"]')
   for (const width of [1440, 320]) {

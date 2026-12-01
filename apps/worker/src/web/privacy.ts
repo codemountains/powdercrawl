@@ -49,8 +49,8 @@ export function privacyPage(lang: Locale): Page {
         id: 'contact',
         heading: t('お問い合わせと改定', 'Contact and policy updates'),
         paragraphs: [
-          t('情報の取り扱いに関するご質問や、ご自身の個人情報の開示・訂正・削除のご相談は、下記の窓口へメールでお送りください。Cloudflareがメールを受け取り、運営者のGmail（Google）に転送します。運営者はメールアドレスとご相談の内容を、返信とご依頼への対応に使用します。',
-            'Email the address below with privacy questions or requests to access, correct or delete your personal information. Cloudflare forwards your message to the operator’s Gmail inbox, hosted by Google. The operator uses your email address and the information you provide to reply and handle your request.'),
+          t('情報の取り扱いに関するご質問や、ご自身の個人情報の開示・訂正・削除のご相談は、下記の窓口へメールでお送りください。運営者はメールアドレスとご相談の内容を、返信とご依頼への対応に使用します。',
+            'Email the address below with privacy questions or requests to access, correct or delete your personal information. The operator uses your email address and the information you provide to reply and handle your request.'),
           t('この方針を改定する際は、このページに変更内容と適用日を掲載します。',
             'When this policy changes, Powdercrawl will publish the changes and their effective date on this page.'),
         ],

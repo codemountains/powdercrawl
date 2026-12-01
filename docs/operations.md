@@ -97,11 +97,19 @@ GitHubの **Settings → Environments** で `staging` と `production` を用意
 
 CIは選択時点のコミットで型チェック、テスト、両環境のWrangler dry-run、ローカルE2Eを実行する。すべて成功したら、選択した環境のD1に未適用のマイグレーションを順に適用し、同じ環境のWorkerとCronトリガーをデプロイする。実行結果は `deploy` ジョブのログ、公開先は対象Workerの **Settings → Domains & Routes** で確認できる。
 
+### ステージングURLを手元で設定する
+
+ステージングのWorkerの **Settings → Domains & Routes** でホスト名を確認する。手元のシェルで次の `<ホスト名>` をその値に置き換えて実行する。`POWDERCRAWL_URL` には `https://` とホスト名までを指定する。
+
+```sh
+export POWDERCRAWL_URL='https://<ホスト名>'
+```
+
 ### ChatGPTのドメイン確認トークンを設定する
 
 1. GitHubの **Settings → Environments → staging → Environment secrets** に `OPENAI_APPS_CHALLENGE` を登録する。ステージングでの疎通確認には任意のダミー値を使える。本番は **production** に、OpenAIの申請ポータルが発行した値を空白や改行を入れずに登録する。この値はデプロイ後に公開URLから読める。
 2. **Actions → Deploy → Run workflow** で `main` と設定先の環境を選ぶ。ビルド時にその環境のSecretを読み込むため、値の更新時も再デプロイする。Secretを削除して再デプロイすると、確認用URLは404に戻る。
-3. ステージングでは [stagingの確認用URL](https://powdercrawl-staging.codemountains-dev.workers.dev/.well-known/openai-apps-challenge)、本番では [powdercrawl.comの確認用URL](https://powdercrawl.com/.well-known/openai-apps-challenge) を開き、応答本文が設定値と一致することを確かめる。本番の値を確認したらポータルで **Verify Domain** を実行する。[OpenAIのドメイン確認手順](https://developers.openai.com/plugins/deploy/submission#domain-verification-details)
+3. ステージングでは[上の手順](#ステージングurlを手元で設定する)で `POWDERCRAWL_URL` を設定し、`curl -fsS "$POWDERCRAWL_URL/.well-known/openai-apps-challenge"` で応答本文が設定値と一致することを確かめる。本番では [powdercrawl.comの確認用URL](https://powdercrawl.com/.well-known/openai-apps-challenge) を開き、発行された値と一致したらポータルで **Verify Domain** を実行する。[OpenAIのドメイン確認手順](https://developers.openai.com/plugins/deploy/submission#domain-verification-details)
 
 ## Cloudflareでの検証
 

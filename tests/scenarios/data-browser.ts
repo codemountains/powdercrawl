@@ -119,7 +119,7 @@ test('every page shares the home header and footer, but only the home page draws
 })
 
 test('guides, legal pages and error pages share the ranking layout on mobile and desktop', async t => {
-  const site = 'https://powdercrawl-staging.codemountains-dev.workers.example'
+  const site = 'https://long-staging-hostname.layout-regression.example'
   const page = await browser.newPage({ javaScriptEnabled: false })
   t.after(() => page.close())
   await serveData(page, site)

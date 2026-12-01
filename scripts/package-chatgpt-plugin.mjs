@@ -4,13 +4,10 @@ import { parseArgs } from 'node:util';
 import { zipSync } from 'fflate';
 
 const productionOrigin = 'https://powdercrawl.com';
-const stagingOrigin = 'https://powdercrawl-staging.codemountains-dev.workers.dev';
 
-function stagingUrls(text) {
-  return text.replaceAll(productionOrigin, stagingOrigin);
-}
-
-export function buildPluginArchive(appId, environment = appId ? 'staging' : 'production') {
+export function buildPluginArchive(
+  appId, environment = appId ? 'staging' : 'production', stagingUrl = process.env.POWDERCRAWL_URL,
+) {
   if (environment !== 'staging' && environment !== 'production') {
     throw new Error('Unknown plugin environment: ' + environment);
   }
@@ -25,7 +22,15 @@ export function buildPluginArchive(appId, environment = appId ? 'staging' : 'pro
     [skill]: readFileSync(new URL(skill, source)),
     [icon]: readFileSync(new URL(icon, source)),
   };
+  if (!appId) {
+    files['mcp.json'] = readFileSync(new URL('mcp.json', source));
+  }
   if (environment === 'staging') {
+    const url = URL.parse(stagingUrl);
+    if (url?.protocol !== 'https:' || url.href !== url.origin + '/') {
+      throw new Error('Set POWDERCRAWL_URL to the HTTPS origin of the staging deployment.');
+    }
+    const stagingUrls = text => text.replaceAll(productionOrigin, () => url.origin);
     const manifest = JSON.parse(files['plugin.json']);
     const openai = manifest.extensions['com.openai'];
     const listing = openai.interface;
@@ -39,12 +44,10 @@ export function buildPluginArchive(appId, environment = appId ? 'staging' : 'pro
       // Plugin Creator accepts MCP review cases only for packages declaring their own server.
       delete openai.review.test_cases;
       files['.app.json'] = Buffer.from(JSON.stringify({ apps: { powdercrawl: { id: appId } } }, null, 2) + '\n');
+    } else {
+      files['mcp.json'] = Buffer.from(stagingUrls(files['mcp.json'].toString('utf8')));
     }
     files['plugin.json'] = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
-  }
-  if (!appId) {
-    const mcp = readFileSync(new URL('mcp.json', source), 'utf8');
-    files['mcp.json'] = Buffer.from(environment === 'staging' ? stagingUrls(mcp) : mcp);
   }
   return zipSync(files, { mtime: new Date(2000, 0, 1) });
 }

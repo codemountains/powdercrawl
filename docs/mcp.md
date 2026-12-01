@@ -84,14 +84,25 @@ Toolの説明にはパウダースキー、スノーボード、バックカン�
 - 自然言語によるデータ検索・比較・分析に対応する。
 - 自サービスのWebページを情報源として参照できるようにする。
 
+### 本番用プラグインのパッケージ
+
+リポジトリのルートで次を実行すると、ChatGPTの申請に使う **Powdercrawl** のZIPを生成する。
+
+```sh
+npm run package:chatgpt
+unzip -Z1 .tmp/powdercrawl.zip
+```
+
+`.tmp/powdercrawl.zip` は、[掲載情報・審査用テストケース](../plugins/powdercrawl/plugin.json)、[MCP接続定義](../plugins/powdercrawl/mcp.json)、アイコン、[利用手順](../plugins/powdercrawl/skills/powdercrawl/SKILL.md)を収録する。接続先は認証不要の `https://powdercrawl.com/mcp`。英語の接続ガイド、利用規約、プライバシーポリシーを掲載情報に指定し、サポートは[英語の問い合わせ窓口](https://powdercrawl.com/en/privacy#contact)に案内する。ZIPの生成後、本番ドメインの確認は[運用手順](operations.md#chatgptのドメイン確認トークンを設定する)、審査・公開の進捗は [Issue #11](https://github.com/codemountains/powdercrawl/issues/11) を参照。
+
 ### ステージングの個人用プラグイン
 
-**Powdercrawl (Staging)** は、ステージングの8本の読み取り専用ツールをChatGPTから利用するための個人用プラグイン。接続先のHTTPS URLは [mcp.json](../plugins/powdercrawl/mcp.json) に定義する。通信方式はStreamable HTTP、認証は「なし」を使う。
+**Powdercrawl (Staging)** は、ステージングの8本の読み取り専用ツールをChatGPTから試すための個人用プラグイン。手動接続には `https://powdercrawl-staging.codemountains-dev.workers.dev/mcp` を使う。通信方式はStreamable HTTP、認証は「なし」を選ぶ。
 
 #### ChatGPT WorkのWeb版で接続する
 
 1. ChatGPTの「プラグイン」で **Powdercrawl Staging MCP** を探す。同じステージングURLに接続済みなら、手順3に進む。初回は「追加」→「カスタムMCPサーバーを追加」を開く。
-2. 名前に **Powdercrawl Staging MCP**、サーバーURLに `mcp.json` の `mcpServers.powdercrawl.url` を入力し、認証は「なし」を選ぶ。接続先とリスクを確認し、「プラグインとして作成」で登録して接続する。
+2. 名前に **Powdercrawl Staging MCP**、サーバーURLに上記のステージング接続先を入力し、認証は「なし」を選ぶ。接続先とリスクを確認し、「プラグインとして作成」で登録して接続する。
 3. ChatGPT Workで新規チャットを開き、`@` から **Powdercrawl Staging MCP** を選ぶと、下記の質問を試せる。
 
 #### 日英の紹介文・質問例を含む個人用ZIP
@@ -109,7 +120,7 @@ unzip -Z1 .tmp/powdercrawl-staging-personal.zip
 
 Plugin Creatorで個人用プラグイン **Powdercrawl (Staging)** を探す。登録済みならこのZIPで既存のリリースを更新する。接続先URLを含む旧ZIPから切り替える場合は、更新で残る旧サーバー宣言（ファイル一覧の `mcp.json` と `.mcp.json`）を取り除き、更新後の接続先が1件であることを確認する。初回は個人用として登録する。ChatGPT Workのプラグイン一覧を再読み込みし、ステージングMCPが接続済みであることと、個人用プラグインの更新内容を確認する。新規チャットで `@` から **Powdercrawl (Staging)** を選んで質問する。
 
-公開用の形式を確認するには、引数なしで `node scripts/package-chatgpt-plugin.mjs` を実行する。`.tmp/powdercrawl-staging.zip` には接続先URLを定義した `mcp.json` が加わる。ステージング用のパッケージであり、本番の審査・公開は [Issue #11](https://github.com/codemountains/powdercrawl/issues/11) で扱う。
+ステージングで本番と同じZIP形式を試すには `npm run package:chatgpt -- --staging` を実行する。`.tmp/powdercrawl-staging.zip` にはステージングのURLを指定した `mcp.json` と、対応する接続手順が入る。
 
 ### ChatGPTでの動作確認
 

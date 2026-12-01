@@ -1,8 +1,22 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { zipSync } from 'fflate';
 
-export function buildPluginArchive(appId) {
+const productionOrigin = 'https://powdercrawl.com';
+const stagingOrigin = 'https://powdercrawl-staging.codemountains-dev.workers.dev';
+
+function stagingUrls(text) {
+  return text.replaceAll(productionOrigin, stagingOrigin);
+}
+
+export function buildPluginArchive(appId, environment = appId ? 'staging' : 'production') {
+  if (environment !== 'staging' && environment !== 'production') {
+    throw new Error('Unknown plugin environment: ' + environment);
+  }
+  if (appId && environment === 'production') {
+    throw new Error('The production plugin must declare its own MCP server.');
+  }
   const source = new URL('../plugins/powdercrawl/', import.meta.url);
   const icon = 'assets/powdercrawl-icon.png';
   const skill = 'skills/powdercrawl/SKILL.md';
@@ -11,35 +25,53 @@ export function buildPluginArchive(appId) {
     [skill]: readFileSync(new URL(skill, source)),
     [icon]: readFileSync(new URL(icon, source)),
   };
-  if (appId) {
+  if (environment === 'staging') {
     const manifest = JSON.parse(files['plugin.json']);
     const openai = manifest.extensions['com.openai'];
-    openai.apps = './.app.json';
-    // Plugin Creator accepts MCP review cases only for packages declaring their own server.
-    delete openai.review.test_cases;
+    const listing = openai.interface;
+    listing.displayName += ' (Staging)';
+    for (const field of ['websiteURL', 'privacyPolicyURL', 'termsOfServiceURL']) {
+      listing[field] = stagingUrls(listing[field]);
+    }
+    files[skill] = Buffer.from(stagingUrls(files[skill].toString('utf8')));
+    if (appId) {
+      openai.apps = './.app.json';
+      // Plugin Creator accepts MCP review cases only for packages declaring their own server.
+      delete openai.review.test_cases;
+      files['.app.json'] = Buffer.from(JSON.stringify({ apps: { powdercrawl: { id: appId } } }, null, 2) + '\n');
+    }
     files['plugin.json'] = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
-    files['.app.json'] = Buffer.from(JSON.stringify({ apps: { powdercrawl: { id: appId } } }, null, 2) + '\n');
-  } else {
-    files['mcp.json'] = readFileSync(new URL('mcp.json', source));
+  }
+  if (!appId) {
+    const mcp = readFileSync(new URL('mcp.json', source), 'utf8');
+    files['mcp.json'] = Buffer.from(environment === 'staging' ? stagingUrls(mcp) : mcp);
   }
   return zipSync(files, { mtime: new Date(2000, 0, 1) });
 }
 
 if (import.meta.main) {
-  const args = process.argv.slice(2);
-  const appId = args[1];
-  if (args.length && (args.length !== 2 || args[0] !== '--app-id' ||
-      !/^(?:asdk_app_|connector_|templated_apps_)[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(appId))) {
-    console.error('Usage: node scripts/package-chatgpt-plugin.mjs [--app-id <verified-app-id>]');
+  let options;
+  try {
+    options = parseArgs({ options: { staging: { type: 'boolean' }, 'app-id': { type: 'string' } } }).values;
+    if (options['app-id'] !== undefined &&
+        !/^(?:asdk_app_|connector_|templated_apps_)[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(options['app-id'])) {
+      throw new Error('Invalid app ID.');
+    }
+  } catch (error) {
+    console.error(error.message);
+    console.error('Usage: node scripts/package-chatgpt-plugin.mjs [--staging] [--app-id <verified-app-id>]');
     process.exit(1);
   }
 
   const directory = new URL('../.tmp/', import.meta.url);
-  const filename = appId ? 'powdercrawl-staging-personal.zip' : 'powdercrawl-staging.zip';
+  const appId = options['app-id'];
+  const environment = options.staging || appId ? 'staging' : 'production';
+  const name = environment === 'staging' ? 'powdercrawl-staging' : 'powdercrawl';
+  const filename = name + (appId ? '-personal.zip' : '.zip');
   const output = new URL(filename, directory);
   const temporary = new URL(filename + '.' + process.pid + '.tmp', directory);
   mkdirSync(directory, { recursive: true });
-  writeFileSync(temporary, buildPluginArchive(appId));
+  writeFileSync(temporary, buildPluginArchive(appId, environment));
   renameSync(temporary, output);
   console.log(fileURLToPath(output));
 }

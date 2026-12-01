@@ -1,21 +1,21 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Look up snow depth and snowfall across Japan using Japan Meteorological Agency observations.",
   "repository": "https://github.com/codemountains/powdercrawl",
   "extensions": {
     "com.openai": {
       "onboardingSkill": "./skills/powdercrawl/SKILL.md",
       "interface": {
-        "displayName": "Powdercrawl (Staging)",
+        "displayName": "Powdercrawl",
         "shortDescription": "Snow observations across Japan",
         "longDescription": "Find out where snow has fallen in Japan. Look up a Japan Meteorological Agency station by name or coordinates, check the latest snow depth, or follow snowfall hour by hour. Compare stations or rank them by snowfall over the past 24 hours. Follow the source links to check the observation times, data quality and values in centimetres.",
         "category": "Data & Analytics",
-        "websiteURL": "https://powdercrawl-staging.codemountains-dev.workers.dev/en/docs/mcp",
+        "websiteURL": "https://powdercrawl.com/en/docs/mcp",
         "supportURL": "https://powdercrawl.com/en/privacy#contact",
-        "privacyPolicyURL": "https://powdercrawl-staging.codemountains-dev.workers.dev/en/privacy",
-        "termsOfServiceURL": "https://powdercrawl-staging.codemountains-dev.workers.dev/en/terms",
+        "privacyPolicyURL": "https://powdercrawl.com/en/privacy",
+        "termsOfServiceURL": "https://powdercrawl.com/en/terms",
         "logo": "./assets/powdercrawl-icon.png",
         "composerIcon": "./assets/powdercrawl-icon.png",
         "defaultPrompt": [
@@ -76,7 +76,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "The bundled skill now explains setup, snow observation lookups, and citations in English.",
+        "release_notes": "Connect to Powdercrawl to look up Japanese snow observations from the Japan Meteorological Agency. Find stations, check current snow depth and snowfall, explore station history, and compare regional rankings with links to the source data.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の積雪深と降雪量を調べる",

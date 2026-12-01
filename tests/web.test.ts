@@ -128,6 +128,7 @@ test('the footer opens the December 1 founding policies in both languages and fo
             assert.ok(body.includes(`[${address}](mailto:${address})`))
           } else {
             const section = body.match(/<section\b[^>]*\bid="contact"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+            assert.ok(section?.includes(prefix ? 'connecting it to ChatGPT' : 'ChatGPTからの接続'))
             assert.ok(section?.includes(`href="mailto:${address}">${address}</a>`))
           }
         }

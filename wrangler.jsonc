@@ -4,7 +4,7 @@
   "main": "apps/worker/src/index.ts",
   "build": {
     "command": "npm run build:assets",
-    "watch_dir": ["migrations", "scripts/build-worker-assets.mjs", "scripts/build-station-search.mjs", "packages/snow-data/src/stations/regions.ts", "apps/worker/src/web/model.ts", "plugins/powdercrawl/skills/powdercrawl/SKILL.md"]
+    "watch_dir": ["migrations", "scripts/build-worker-assets.mjs", "scripts/build-station-search.mjs", "scripts/openai-apps-challenge.mjs", "packages/snow-data/src/stations/regions.ts", "apps/worker/src/web/model.ts", "plugins/powdercrawl/skills/powdercrawl/SKILL.md"]
   },
   "assets": { "directory": "./apps/worker/public" },
   "compatibility_date": "2026-11-27",

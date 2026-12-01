@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { applyMigrations } from "./migrations.mjs";
 
-export async function localWorker(outboundService) {
+export async function localWorker(outboundService, assetsDirectory) {
   const root = new URL("../../", import.meta.url);
   const config = JSON.parse(await readFile(new URL("wrangler.jsonc", root), "utf8"));
   const runtime = new Miniflare(convertV4MiniflareOptions({
@@ -14,6 +14,7 @@ export async function localWorker(outboundService) {
     d1Databases: ["DB"], r2Buckets: ["RAW"],
     ratelimits: Object.fromEntries(config.ratelimits.map(({ name, ...options }) => [name, options])),
     versionMetadata: "WORKER_VERSION", outboundService,
+    ...(assetsDirectory && { assets: { directory: assetsDirectory, routerConfig: { has_user_worker: true } } }),
   }));
   try {
     const db = await runtime.getD1Database("DB");

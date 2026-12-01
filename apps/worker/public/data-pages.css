@@ -6,12 +6,9 @@
   font-family: Arial, "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+/* Linked sections start a little below the sticky site header. */
+html { scroll-padding-top: calc(6.25rem + 1.25rem); }
 .wrap { max-width: 64rem; }
-header { border-top: 0; }
-header .wrap { min-height: 3.5rem; }
-header .brand { font-size: 1.3rem; }
-header .brand img { width: 26px; height: 26px; }
-header nav a { font-size: .875rem; font-weight: 500; }
 
 .data-page { padding-top: clamp(1.25rem, 3vw, 2.5rem); }
 .data-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1.5rem; }
@@ -124,7 +121,6 @@ header nav a { font-size: .875rem; font-weight: 500; }
 .ranking-trigger .quantity-number { font-size: 1.15rem; }
 .ranking-readings .reading-popover { overflow-wrap: break-word; }
 
-#areas { scroll-margin-top: 1.25rem; }
 #areas table { table-layout: fixed; }
 #areas thead th:first-child { width: 29%; }
 #areas .scroll :is(th, td) { min-width: 0; white-space: normal; }
@@ -136,6 +132,9 @@ header nav a { font-size: .875rem; font-weight: 500; }
   .data-sections section:has(> .data-controls) h2 { grid-area: 1 / 1; }
   .data-sections section > .data-controls { grid-area: 1 / 2; }
   .data-sections section:has(> .data-controls) > :is(p, .scroll, .pills) { grid-column: 1 / -1; }
+}
+@media (max-width: 63.99rem) {
+  html { scroll-padding-top: calc(4.5rem + 1.25rem); }
 }
 @media (max-width: 47.99rem) {
   .data-heading { display: block; }
@@ -154,9 +153,4 @@ header nav a { font-size: .875rem; font-weight: 500; }
   .history-readings .history-time { font-size: .8rem; }
   .ranking-readings thead th:first-child { width: 2.75rem; }
   .ranking-readings .reading-notice { line-height: 1.4; }
-}
-@media (max-width: 40rem) {
-  header .wrap { gap: .05rem .8rem; padding-block: .4rem; }
-  header nav { gap: .75rem; }
-  header nav a { font-size: .8rem; }
 }

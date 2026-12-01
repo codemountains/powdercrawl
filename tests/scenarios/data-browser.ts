@@ -328,6 +328,11 @@ test('national and regional rankings show real results and retain citation detai
   await main.locator('a[href="' + national + '"]').first().click()
   const full = await checkDataTable(page, 'Hakuba')
   assert.deepEqual(await rankedStations(full), expected)
+  const limitTen = main.getByRole('navigation', { name: 'Results' }).getByRole('link', { name: '10', exact: true })
+  await limitTen.click()
+  assert.equal(page.url(), origin + national + '?limit=10')
+  assert.equal(await limitTen.getAttribute('aria-current'), 'page')
+  assert.deepEqual(await rankedStations(full), expected.slice(0, 10))
   const areas = main.locator('#areas')
   const areaLink = areas.locator('a[href="/en' + ranking + '"]')
   for (const width of [1440, 320]) {

@@ -4,7 +4,7 @@ import { matchSnowfallRanking } from './model'
 import type { Env } from '../env'
 
 export function cacheable(path: string, url: URL) {
-  if (matchSnowfallRanking(path)) return !url.search || /^\?limit=(20|100)$/.test(url.search)
+  if (matchSnowfallRanking(path)) return !url.search || /^\?limit=(10|20|100)$/.test(url.search)
   if (!url.search) return /^(?:\/stations(?:\/\d{5}(?:\/(?:hourly|daily|statistics))?)?|\/regions(?:\/[a-z-]+)?|\/rankings)$/.test(path)
   if (/^\/stations\/\d{5}\/hourly$/.test(path)) return /^\?hours=(24|72|168|336)$/.test(url.search)
   if (/^\/stations\/\d{5}\/daily$/.test(path)) return /^\?days=(7|14|30)$/.test(url.search)

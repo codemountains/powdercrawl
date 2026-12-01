@@ -67,28 +67,51 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
     case '/methodology':
       return {
         title: t('指標と品質', 'Metrics and quality'),
-        description: t('積雪深・降雪量の定義、気象庁の品質コード、ランキングの採用条件を示します。', 'Definitions for snow depth, snowfall, JMA quality codes and ranking eligibility.'),
+        description: t('気象庁は積雪深・降雪量の値と品質情報を公表しています。Powdercrawlはこれらを使って、データの鮮度を表示し、積雪深の変化や降雪量の順位を求めます。', 'The Japan Meteorological Agency (JMA) publishes snow depth, snowfall and quality information. Powdercrawl uses these data to show how recent each reading is, calculate changes in snow depth and rank stations by snowfall.'),
         sections: [
-          { heading: t('積雪深と降雪量', 'Depth and snowfall'), paragraphs: [t('積雪深は観測時刻に地面を覆う雪の深さです。1時間降雪量と24時間降雪量は、それぞれ観測時刻までの1時間、24時間に降った雪の深さです。気象庁の値をcmで表示します。', 'Snow depth measures snow on the ground at the observation time. JMA’s 1-hour and 24-hour snowfall give the depth of snow that fell during each period ending at the observation time, in centimetres.'), t('時刻は日本標準時（JST、UTC+09:00）で表示します。観測時刻は測定の基準、取得時刻は取得した時点、公開時刻はPowdercrawlが配信可能にした時点です。', 'Times on these pages use Japan Standard Time (UTC+09:00). Observation time is the measurement reference. Fetch and publication times identify retrieval and availability in Powdercrawl.') ] },
-          { heading: t('日別の最大値とシーズン累積', 'Daily maxima and season snowfall'), paragraphs: [
-            t('日別履歴には、JSTの各暦日の日最深積雪と、01時から24時までの各時刻における24時間降雪量の最大値を掲載します。降雪量の集計区間には前日も含まれることがあります。シーズン累積は気象庁が起算日から集計終了日までに記録した降雪の合計です。', 'Daily history shows the maximum snow depth for each JST calendar day and the largest rolling 24-hour snowfall ending at an hour from 01:00 to 24:00. That snowfall window can extend into the previous day. The season total covers snowfall from the JMA start date through the stated end date.'),
-            t('日単位の値は、基準日を通常、1日前を遅延、それ以前を期限切れと表示します。日別履歴は直近の完了日、シーズン累積は毎朝05:15に取得する前日分が基準です。', 'Daily values are fresh for the expected reporting date, delayed one day earlier, and stale before that. Daily history uses the most recently completed day. The expected season reporting date advances at 05:15 JST each morning.'),
+          { heading: t('気象庁が公表する観測値と品質情報', 'JMA observations and quality information') },
+          { heading: t('積雪深と降雪量', 'Snow depth and snowfall'), headingLevel: 3, paragraphs: [
+            t('積雪深は観測時刻に地面を覆う雪の深さです。1時間降雪量と24時間降雪量は、それぞれ観測時刻までの1時間、24時間に降った雪の深さです。単位はいずれもcmです。', 'Snow depth measures the snow on the ground at the observation time. The 1-hour and 24-hour snowfall totals measure how much snow fell during each period ending at that time. All three values are in centimetres.'),
+            t('日最深積雪は、その日の積雪深の最大値です。24時間降雪量の日最大値は、その日の1時から24時までの各正時における24時間降雪量のうち、最も大きい値です。集計区間が前日にまたがることもあります。シーズン累積降雪量は、気象庁が示す起算日から集計終了日までの降雪量の合計です。', 'Daily maximum snow depth is the greatest depth recorded that day. Daily maximum 24-hour snowfall is the largest 24-hour total ending on the hour from 01:00 through 24:00 that day. The 24-hour window can extend into the previous day. Season snowfall is the total from JMA’s stated start date through its reporting end date.'),
+            t('気象台などで積雪が観測されなかった場合、気象庁は積雪深を「--」と記録します。一部の地点では、積雪が1 cm未満の場合にもこの記号を使います。', 'At meteorological observatories, JMA may record “--” when no snow cover is observed. Some stations also use this symbol for snow cover under 1 cm.'),
+          ], links: [link(t('気象庁「雪の状況」集計方法と凡例', 'JMA snow measurements and symbols'), jma + 'snc_rct/legend.html')] },
+          { heading: t('気象庁CSVの品質コード', 'JMA CSV quality codes'), headingLevel: 3, table: {
+            headers: [t('コード', 'Code'), t('意味', 'Meaning')],
+            rows: [
+              ['8', t('正常値', 'Normal')], ['5', t('準正常値', 'Quasi-normal')], ['4', t('資料不足値', 'Insufficient data')],
+              ['3', t('疑問値', 'Questionable')], ['2', t('利用不適値', 'Unsuitable')],
+              ['1', t('資料なし・未報告', 'Absent or unreported')], ['0', t('統計しない', 'Not calculated')],
+            ],
+          }, links: [link(t('気象庁のCSV品質情報', 'JMA CSV quality definitions'), jma + 'docs/csv_dl_format_remark.html')] },
+          { heading: t('アメダスの1時間降雪量の品質', 'AMeDAS quality flags for 1-hour snowfall'), headingLevel: 3, paragraphs: [
+            t('アメダスの1時間降雪量には品質フラグ（AQC）が付きます。AQC 0は正常値、1は準正常値、4は資料不足値です。', 'AMeDAS assigns a quality flag (AQC) to each 1-hour snowfall reading. AQC 0 means normal, 1 means quasi-normal and 4 means insufficient data.'),
+          ], links: [amedas] },
+          { heading: t('降雪量CSVの更新時刻', 'When JMA updates its snowfall CSV'), headingLevel: 3, paragraphs: [
+            t('気象庁は当日の降雪量CSVを1時間ごとに更新します。毎時00分の観測分が掲載されるのは、その時間の50分過ぎです。', 'JMA updates the current day’s snowfall CSV hourly. Each update appears after 50 minutes past the hour and contains observations from the start of that hour.'),
+          ], links: [link(t('気象庁のCSV更新時間', 'JMA CSV update schedule'), jma + 'docs/csv_dl_readme.html')] },
+          { heading: t('Powdercrawlの計算・表示ルール', 'Powdercrawl calculations and display rules') },
+          { heading: t('毎時データの鮮度', 'Freshness of hourly data'), headingLevel: 3, paragraphs: [
+            t('Powdercrawlは観測時刻からの経過時間で鮮度を判定します。90分以内は「通常」、90分を超えて120分以内は「遅延」、120分を超えると「期限切れ」と表示します。', 'Powdercrawl measures freshness from the observation time. An hourly reading is “fresh” for up to 90 minutes, “delayed” after 90 minutes through 120 minutes, and “stale” after 120 minutes.'),
+            t('たとえば9:40に表示されている最新値が8:00観測分なら、観測から100分たっているため「遅延」と表示します。気象庁が予定どおりに更新していても、この表示になることがあります。', 'For example, if the latest reading at 09:40 was observed at 08:00, it is 100 minutes old and Powdercrawl labels it “delayed”. This can happen even when JMA updates on schedule.'),
           ] },
-          { heading: t('積雪深の「現象なし」', 'Snow depth marked “No snow phenomenon”'), paragraphs: [
-            t('気象台などで積雪が観測されなかった場合、気象庁は積雪深を「--」と記録します。一部の地点では、積雪が1 cm未満の場合にもこの記号を使います。Powdercrawlでは「現象なし」と表示し、数値として報告された0 cmや欠測と区別します。', 'At meteorological observatories, JMA may record “--” when no snow cover is observed. Some stations also use this symbol for snow cover under 1 cm. Powdercrawl displays this as “No snow phenomenon” and preserves numeric zero and missing readings separately.'),
-          ], links: [link(t('気象庁「雪の状況」凡例', 'JMA snow observation legend'), jma + 'snc_rct/legend.html')] },
-          { heading: t('3日前・7日前からの積雪深の変化', '3-day and 7-day snow depth changes'), paragraphs: [
+          { heading: t('日別データの鮮度', 'Freshness of daily data'), headingLevel: 3, paragraphs: [
+            t('データの日付が基準日と同じなら「通常」、1日前なら「遅延」、それ以前なら「期限切れ」と表示します。日別履歴の基準日は、日本時間で直近の完了日です。シーズン累積の基準日は、毎朝5:15（日本時間）に前日分へ切り替えます。', 'Daily values are “fresh” for the expected reporting date, “delayed” for the day before it and “stale” for earlier dates. Daily history uses the most recently completed day in Japan. For season totals, Powdercrawl advances the expected date to the previous day at 05:15 JST each morning.'),
+          ] },
+          { heading: t('ランキングの採用条件', 'Which readings count in rankings'), headingLevel: 3, paragraphs: [
+            t('最新の同一観測時刻の公式24時間降雪量を、多い順に並べます。CSV品質コード8（正常値）と5（準正常値）の数値を採用し、5には注記を付けます。同じ降雪量は同順位です。「遅延」の値も順位に含めます。欠測・期限切れ・品質基準外の値は除外します。', 'Powdercrawl ranks official 24-hour snowfall totals at the latest common observation time, highest first. Readings with CSV quality code 8 (normal) or 5 (quasi-normal) qualify, with a note for code 5. Equal totals share a rank. Delayed readings qualify. Missing or stale readings and other quality codes are excluded.'),
+          ] },
+          { heading: t('3日前・7日前からの積雪深の変化', '3-day and 7-day snow depth changes'), headingLevel: 3, paragraphs: [
             t('Powdercrawlは最新の基準時刻と、その72時間前・168時間前の積雪深を観測所ごとに比較します。終了時の値から開始時の値を引いてcmで示します。品質8・5の観測値を使用し、品質5には注意を添えます。', 'Powdercrawl compares snow depth at the latest reference time with snow depth exactly 72 or 168 hours earlier at the same station. The change is the ending depth minus the starting depth in centimetres. Readings with JMA quality code 8 or 5 qualify. Quality 5 carries a caution.'),
             t('保持期間内で開始時と終了時の一方が欠測で、もう一方に有効な観測値がある場合は、欠測側を0 cmと仮定した参考値を示します。「現象なし」、季節休止、観測対象外、品質不足の数値はこの仮定の対象外です。両時点とも欠測なら期間全体の変化量は算出不可です。', 'For periods within the retention window, if one endpoint is missing and the other has a valid reading, an estimate assumes 0 cm at the missing endpoint. The assumption excludes “No snow phenomenon”, seasonal suspensions, inapplicable measurements and numeric readings with insufficient quality. If both endpoints are missing, the change for the full period is unavailable.'),
             t('開始時または終了時が欠測でも、保持期間内の比較で有効な観測値が2時点以上あれば、最初と最後の実測値の差を「観測で確認できた変化」として示します。', 'When either endpoint is missing, two or more valid readings within the retained comparison period can still show the change between the first and last available observations.'),
           ] },
-          { heading: t('1時間降雪量の品質', '1-hour snowfall quality'), paragraphs: [
-            t('1時間降雪量にはアメダスの品質フラグ（AQC）が付きます。0は正常値、1は準正常値、4は資料不足値です。数時間分の合計を求めるときは、対象の全時間に品質0または1の数値があることを確認してください。', 'The AMeDAS quality flag (AQC) for 1-hour snowfall is 0 for normal, 1 for quasi-normal and 4 for insufficient data. Sum a period only when every hour has a numeric reading with flag 0 or 1.'),
-          ], links: [amedas] },
-          { heading: t('気象庁CSVの品質コード', 'JMA CSV quality codes'), table: { headers: [t('コード', 'Code'), t('意味', 'Meaning')], rows: [
-            ['8', t('正常値', 'Normal')], ['5', t('準正常値。注記付きで順位に採用', 'Quasi-normal. Eligible with a caution')], ['4', t('資料不足値', 'Insufficient data')], ['3', t('疑問値', 'Questionable')], ['2', t('利用不適値', 'Unsuitable')], ['1', t('資料なし・未報告', 'Absent or unreported')], ['0', t('統計しない', 'Not calculated')],
-          ] } },
-          { heading: t('鮮度・欠測・順位', 'Freshness, gaps and ranking'), paragraphs: [t('毎時値は観測から90分以内を通常、90分超120分以内を遅延、120分超を期限切れとします。欠測・観測対象外・季節休止はそれぞれ区別します。0 cmは有効な観測値です。', 'An hourly reading is fresh through 90 minutes, delayed above 90 through 120 minutes and stale above 120 minutes. Missing observations, inapplicable measurements and seasonal suspensions are identified separately. An observed zero is a valid value.'), t('最新の同一基準時刻で有効な品質8・5の降雪量を比較し、同値は同順位とします。欠測、期限切れ、その他の品質は順位から除きます。', 'Rankings compare valid quality 8 and 5 snowfall totals at the latest common reference time. Equal totals share a rank. Missing, stale and other-quality values are excluded.'), t('毎時履歴は直近14日を保持し、欠測した時刻もそのまま表示します。', 'Hourly records cover the most recent 14 days. Gaps remain visible.')], links: [link(t('気象庁のCSV仕様', 'JMA CSV documentation'), jma + 'docs/csv_dl_readme.html')] },
+          { heading: t('1時間降雪量から求める期間合計', 'Period totals from hourly snowfall'), headingLevel: 3, paragraphs: [
+            t('同じ観測所で、対象期間のすべての時間にAQC 0または1の数値がある場合に合計します。AQC 1を含む場合は注意を添えます。1時間でも欠測や品質基準外の値があれば、その期間の合計は算出できません。', 'Sum hourly snowfall only when the same station has a numeric reading with AQC 0 or 1 for every hour in the period. A total that includes AQC 1 carries a note. A missing hour or a reading outside those quality criteria makes the total unavailable.'),
+          ] },
+          { heading: t('観測状態・時刻・履歴の表示', 'Observation status, timestamps and history'), headingLevel: 3, paragraphs: [
+            t('積雪深の「--」は「現象なし」、有効な数値として報告されたゼロは「0 cm」と表示します。欠測・観測対象外・季節休止は、それぞれの状態を表示します。', 'Powdercrawl displays the snow depth symbol “--” as “No snow phenomenon” and a valid numeric zero as “0 cm”. Missing observations, measurements outside a station’s scope and seasonal suspensions each have their own label.'),
+            t('時刻は日本標準時（JST、UTC+09:00）で表示します。観測時刻は測定の基準、取得時刻はPowdercrawlがデータを取得した時刻、公開時刻はPowdercrawlで配信可能になった時刻です。毎時履歴は直近14日分を保持し、欠測した時刻も表示します。', 'All times use Japan Standard Time (JST, UTC+09:00). Observation time is the time the reading refers to. Fetch time is when Powdercrawl retrieved it. Publication time is when it became available on Powdercrawl. Hourly history covers the most recent 14 days and shows gaps at the hours when readings are missing.'),
+          ] },
         ],
       }
     case '/terms':

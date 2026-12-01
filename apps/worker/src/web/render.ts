@@ -25,14 +25,16 @@ function renderMain(page: Page, lang: Locale, formats: Link[]) {
 export function renderPage(page: Page, path: string, url: URL, lang: Locale, markdown: boolean) {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   const here = localPath(path, lang)
-  const mdPath = (path === '/' ? (lang === 'ja' ? '/.md' : '/en/.md') : here + '.md') + url.search
+  // Even an unrecognized pathname beginning with // belongs to the current site.
+  const viewHref = (pathname: string) => (pathname.startsWith('//') ? url.origin + pathname : pathname) + url.search
+  const mdPath = viewHref(path === '/' ? (lang === 'ja' ? '/.md' : '/en/.md') : here + '.md')
   const canonical = canonicalPageUrl(path, url, lang)
   const otherLang = lang === 'ja' ? 'en' : 'ja'
-  const alternate = localPath(path, otherLang) + url.search
+  const alternate = viewHref(localPath(path, otherLang))
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang))
   const method = l('指標と品質', 'Metrics and quality', '/methodology')
   const formatLink = markdown
-    ? link(page.dataView ? t('この条件のHTML', 'HTML for this view') : 'HTML', here + url.search)
+    ? link(page.dataView ? t('この条件のHTML', 'HTML for this view') : 'HTML', viewHref(here))
     : link(page.home ? 'Markdown' : t('Markdownで読む', 'Read as Markdown'), mdPath)
   const formats = page.dataView ? [formatLink, method] : [formatLink]
   if (markdown) return renderMarkdown(page, url, lang, formats)

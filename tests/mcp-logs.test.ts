@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Env } from '../apps/worker/src/env';
-import { serveMcp } from '../apps/worker/src/mcp/mcp';
+import worker from '../apps/worker/src/index';
 import { database } from './support/database';
 
 // The privacy policy states that MCP request bodies, including tool inputs and the metadata
@@ -15,10 +15,10 @@ test('MCP tool calls keep tool inputs and client metadata out of console logs', 
         : typeof arg === 'string' ? arg : JSON.stringify(arg)).join(' '));
     });
   }
-  const env = { DB: db } as unknown as Env;
+  const env = { DB: db, REQUEST_LIMIT: { limit: async () => ({ success: true }) } } as unknown as Env;
   const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
   let id = 0;
-  const call = async (method: string, params: unknown) => (await serveMcp(new Request('https://powder.example/mcp', {
+  const call = async (method: string, params: unknown) => (await worker.fetch(new Request('https://powder.example/mcp', {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18' },
     body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),

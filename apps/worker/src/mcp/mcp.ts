@@ -64,9 +64,14 @@ function result<T extends object>(data: T | null) {
   return { structuredContent: { ...data }, content: [{ type: "text" as const, text: JSON.stringify(data) }] };
 }
 
-function serverFor(db: D1Database, origin: string) {
+function serverFor(db: D1Database, origin: string, allowQuery: () => Promise<boolean>) {
   const server = new McpServer({ name: "Powdercrawl", version: "0.1.0" });
-  const data = (lang?: "ja" | "en") => new SnowData(db, origin, lang);
+  async function query<T extends object>(lang: "ja" | "en" | undefined, read: (data: SnowData) => Promise<T | null>) {
+    if (!(await allowQuery())) {
+      return { isError: true, content: [{ type: "text" as const, text: "Too many requests. Retry in 60 seconds." }] };
+    }
+    return result(await read(new SnowData(db, origin, lang)));
+  }
 
   server.registerTool("search_stations", {
     title: "Search snow observation stations",
@@ -74,7 +79,7 @@ function serverFor(db: D1Database, origin: string) {
     annotations: readOnly,
     inputSchema: z.object({ query: stationQuery.optional(), region, limit, offset: z.int().min(0).default(0), lang: language }),
     outputSchema: z.object({ stations: z.array(station), total: z.number(), ...citation }),
-  }, async ({ lang, ...filters }) => result(await data(lang).search(filters)));
+  }, ({ lang, ...filters }) => query(lang, data => data.search(filters)));
 
   server.registerTool("find_nearby_stations", {
     title: "Find nearby snow observation stations",
@@ -88,8 +93,8 @@ function serverFor(db: D1Database, origin: string) {
       stations: z.array(z.object({ station, distanceKm: z.number().nonnegative() })),
       total: z.int(), ...citation,
     }),
-  }, async ({ latitude, longitude, radius_km, limit, lang }) =>
-    result(await data(lang).nearby({ latitude, longitude, radiusKm: radius_km, limit })));
+  }, ({ latitude, longitude, radius_km, limit, lang }) =>
+    query(lang, data => data.nearby({ latitude, longitude, radiusKm: radius_km, limit })));
 
   server.registerTool("get_latest_observations", {
     title: "Get the latest snow observations",
@@ -99,7 +104,7 @@ function serverFor(db: D1Database, origin: string) {
       station, observation: stationObservation.extend({ snowfallPeriods: z.array(metric.extend({ hours: snowfallPeriod })) }),
       snowDepthChanges: z.array(depthChange), seasonSnowfall, ...citation,
     }),
-  }, async ({ station_id, lang }) => result(await data(lang).latest(station_id)));
+  }, ({ station_id, lang }) => query(lang, data => data.latest(station_id)));
 
   server.registerTool("get_observation_history", {
     title: "Get snow observation history",
@@ -117,9 +122,9 @@ function serverFor(db: D1Database, origin: string) {
       availableFrom: z.string().nullable(), availableTo: z.string().nullable(),
       interval: z.literal("daily").optional(), hours: z.int().optional(), days: z.int().optional(), ...citation,
     }),
-  }, async ({ station_id, interval, hours, days, lang }) => interval === "daily"
-    ? result(await data(lang).dailyHistory(station_id, days))
-    : result(await data(lang).history(station_id, hours)));
+  }, ({ station_id, interval, hours, days, lang }) => interval === "daily"
+    ? query(lang, data => data.dailyHistory(station_id, days))
+    : query(lang, data => data.history(station_id, hours)));
 
   server.registerTool("get_rankings", {
     title: "Rank stations by snowfall",
@@ -129,7 +134,7 @@ function serverFor(db: D1Database, origin: string) {
       rows: z.array(z.object({ rank: z.int(), station, observation, reading: metric })), observedAt: time, hours: snowfallPeriod,
       total: z.int(), eligible: z.int(), excluded: z.int(), ...citation,
     }),
-  }, async ({ lang, period_hours, ...filters }) => result(await data(lang).rankings({ ...filters, hours: period_hours })));
+  }, ({ lang, period_hours, ...filters }) => query(lang, data => data.rankings({ ...filters, hours: period_hours })));
 
   server.registerTool("compare_stations", {
     title: "Compare snow observations across stations",
@@ -142,7 +147,7 @@ function serverFor(db: D1Database, origin: string) {
     outputSchema: z.object({
       rows: z.array(snowfallRow), missingStationIds: z.array(stationId), observedAt: time, hours: snowfallPeriod, ...citation,
     }),
-  }, async ({ station_ids, period_hours, lang }) => result(await data(lang).compare(station_ids, period_hours)));
+  }, ({ station_ids, period_hours, lang }) => query(lang, data => data.compare(station_ids, period_hours)));
 
   server.registerTool("get_statistics", {
     title: "Get snow depth statistics",
@@ -157,7 +162,7 @@ function serverFor(db: D1Database, origin: string) {
       }),
       freshness: metric.shape.freshness, historyUrl: z.url(), ...citation,
     }),
-  }, async ({ station_id, hours, lang }) => result(await data(lang).statistics(station_id, hours)));
+  }, ({ station_id, hours, lang }) => query(lang, data => data.statistics(station_id, hours)));
 
   server.registerTool("search_observations", {
     title: "Filter stations by snow depth and snowfall",
@@ -173,15 +178,24 @@ function serverFor(db: D1Database, origin: string) {
       .refine(f => f.min_snow_depth === undefined || f.max_snow_depth === undefined || f.min_snow_depth <= f.max_snow_depth, "min_snow_depth must be at most max_snow_depth.")
       .refine(f => f.min_snowfall === undefined || f.max_snowfall === undefined || f.min_snowfall <= f.max_snowfall, "min_snowfall must be at most max_snowfall."),
     outputSchema: z.object({ rows: z.array(snowfallRow), observedAt: time, hours: snowfallPeriod, total: z.int(), ...citation }),
-  }, async ({ lang, region, min_elevation, max_elevation, min_snow_depth, max_snow_depth, min_snowfall, max_snowfall, period_hours, sort, order, limit }) =>
-    result(await data(lang).searchObservations({
+  }, ({ lang, region, min_elevation, max_elevation, min_snow_depth, max_snow_depth, min_snowfall, max_snowfall, period_hours, sort, order, limit }) =>
+    query(lang, data => data.searchObservations({
       region, minElevation: min_elevation, maxElevation: max_elevation, minSnowDepth: min_snow_depth,
       maxSnowDepth: max_snow_depth, minSnowfall: min_snowfall, maxSnowfall: max_snowfall, hours: period_hours, sort, order, limit,
     })));
   return server;
 }
 
-export function serveMcp(request: Request, env: Env, ctx: ExecutionContext) {
+export function serveMcp(request: Request, env: Env, ctx: ExecutionContext, rateLimitKey: string) {
   const origin = new URL(request.url).origin;
-  return createMcpHandler(() => serverFor(env.DB, origin))(request, env, ctx);
+  // The HTTP limiter has already counted one call. Claim it before any batch handler can await.
+  let firstQuery = true;
+  async function allowQuery() {
+    if (firstQuery) {
+      firstQuery = false;
+      return true;
+    }
+    return (await env.REQUEST_LIMIT.limit({ key: rateLimitKey })).success;
+  }
+  return createMcpHandler(() => serverFor(env.DB, origin, allowQuery))(request, env, ctx);
 }

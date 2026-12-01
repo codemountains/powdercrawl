@@ -26,11 +26,7 @@ header nav a { font-size: .875rem; font-weight: 500; }
 .data-facts dd { margin: 0; overflow-wrap: anywhere; }
 .data-facts a, .data-sections a { text-decoration-color: #aabfc5; }
 .data-page a:hover { text-decoration: underline; text-decoration-color: currentColor; }
-.data-page form { margin: 1rem 0; max-width: 32rem; }
-.data-page label { margin-bottom: .3rem; font-size: .85rem; font-weight: 500; }
-.data-page .fields { gap: .4rem; }
-.data-page input, .data-page button { border: 1px solid #a9afb1; border-radius: .22rem; padding: .45rem .8rem; }
-.data-page button { color: var(--ink); background: #f5f6f6; font-size: .9rem; font-weight: 500; }
+.data-page button { border: 1px solid #a9afb1; border-radius: .22rem; padding: .45rem .8rem; color: var(--ink); background: #f5f6f6; font-size: .9rem; font-weight: 500; }
 .data-page button:hover { background: #e8ebeb; }
 .data-views { margin-top: .9rem; border-bottom: 1px solid var(--line); }
 .data-controls { column-gap: 1.25rem; }

@@ -165,21 +165,17 @@ async function checkHistory(page: Page, table: Locator, expected: {
   await detail.waitFor({ state: 'hidden' })
 }
 
-for (const { prefix, name, width } of [
-  { prefix: '', name: '白馬', width: 320 }, { prefix: '/en', name: 'Hakuba', width: 1280 },
+for (const { prefix, query, name, width } of [
+  { prefix: '', query: '?q=', name: '白馬', width: 320 },
+  { prefix: '/en', query: '?q=Hakuba&region=nagano', name: 'Hakuba', width: 1280 },
 ]) {
-  test(`station search at ${width}px and mobile hourly and daily histories work without JavaScript (${name})`, async t => {
+  test(`the station directory at ${width}px links to observations and mobile histories without JavaScript (${name})`, async t => {
     const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width, height: 800 } })
     t.after(() => page.close())
     await serveData(page)
-    await page.goto(origin + prefix + '/stations?region=nagano')
-    const query = page.getByRole('searchbox')
-    await query.fill(name)
-    await query.press('Enter')
+    await page.goto(origin + prefix + '/stations' + query)
+    assert.equal(await page.getByRole('searchbox').count(), 0)
     const results = await checkDataTable(page, name)
-    const filters = new URL(page.url()).searchParams
-    assert.equal(filters.get('region'), 'nagano')
-    assert.equal(filters.get('q'), name)
     await results.getByRole('link', { name: new RegExp(name) }).click()
     const station = prefix + '/stations/48141'
     assert.equal(new URL(page.url()).pathname, station)

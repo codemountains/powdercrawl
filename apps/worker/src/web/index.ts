@@ -66,7 +66,7 @@ export function createWebApp() {
         title: bad ? (ja ? '検索条件を確認してください' : 'Invalid query') : (ja ? 'ページが見つかりません' : 'Page not found'),
         description: bad
           ? (ja ? '地域名、観測所番号、対象期間、検索条件の範囲をご確認ください。' : 'Check the area, station numbers, time window and filter bounds.')
-          : (ja ? '観測所一覧から地点を検索できます。' : 'Find a station in the station directory.'),
+          : (ja ? '観測所一覧から地点を選べます。' : 'Choose a station from the station directory.'),
         sections: [{ links: [link(ja ? '観測所一覧' : 'Station directory', localPath('/stations', lang))] }],
       }
       page = errorPage

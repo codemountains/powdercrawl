@@ -222,14 +222,13 @@ test('data representation escapes JMA text and query text in markup and JSON-LD'
   const station = '</script><script>alert(1)</script> | **'
   const page = {
     title: station, description: 'JMA', dataset: {},
-    dataView: { search: { term }, facts: [{ label: 'Query', value: term }] },
+    dataView: { facts: [{ label: 'Query', value: term }] },
     sections: [{ table: { headers: ['Station'], rows: [[link(station, '/stations/48141')]] } }],
   }
   const html = renderPage(page, '/stations', url, 'ja', false)
   assert.ok(!html.includes('</script><script>'))
   assert.ok(!html.includes(' onfocus="bad'))
-  const queryInput = html.match(/<input\b[^>]*\bname="q"[^>]*>/)?.[0]
-  assert.ok(queryInput?.includes('value="&quot; onfocus=&quot;bad"'), 'search input retains the escaped query')
+  assert.ok(html.includes('<dd>&quot; onfocus=&quot;bad</dd>'), 'the query is escaped in the displayed conditions')
   assert.match(html, /&lt;script&gt;/)
   const md = renderPage(page, '/stations', url, 'ja', true)
   assert.ok(md.includes('https://powder.example/stations/48141'))
@@ -302,6 +301,7 @@ test('indexes describe collections and reproduce station search conditions in bo
     assert.ok(html.includes('<link rel="canonical" href="' + origin + path + '"'))
     const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1]
     assert.ok(main)
+    assert.doesNotMatch(main, /role="search"|<input\b[^>]*\bname="q"/)
     const beforeRows = main.split('<table')[0]
     assert.ok(beforeRows.includes('href="' + path + '.md' + escapeHtml(query) + '"'))
     assert.ok(beforeRows.includes('href="' + prefix + '/methodology"'))

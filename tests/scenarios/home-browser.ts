@@ -12,8 +12,8 @@ let browser: Browser
 before(async () => { browser = await chromium.launch({ channel: 'chrome' }) })
 after(async () => { await browser?.close() })
 
-async function serveHome(page: Page) {
-  await page.route(origin + '/**', async route => {
+async function serveHome(page: Page, siteOrigin = origin) {
+  await page.route(siteOrigin + '/**', async route => {
     const url = new URL(route.request().url())
     if (url.pathname === '/' || url.pathname === '/en') {
       const response = await app.request(url.href, {}, { DB: {} })
@@ -24,6 +24,40 @@ async function serveHome(page: Page) {
       return route.fulfill({ contentType: 'text/html', body: '<title>Stations</title>' })
     }
     return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) })
+  })
+}
+
+for (const [siteOrigin, path] of [
+  [origin, '/'],
+  ['https://snow.example:8443', '/en?source=agent#setup'],
+]) {
+  test(`Setup for agents copies the onboarding prompt for ${siteOrigin}${path}`, async t => {
+    const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'] })
+    t.after(() => page.close())
+    await serveHome(page, siteOrigin)
+    await page.goto(siteOrigin + path)
+    await page.getByRole('button', { name: 'Setup for agents', exact: true }).click()
+    await page.getByRole('status').filter({ hasText: /コピーしました|Copied/ }).waitFor()
+    const expected = `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)
+  })
+}
+
+for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
+  test(`Setup for agents shows the prompt for manual copying with ${mode}`, async t => {
+    const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' })
+    t.after(() => page.close())
+    if (mode === 'clipboard write rejected') {
+      await page.addInitScript(() => {
+        navigator.clipboard.writeText = async () => { throw new DOMException('Denied', 'NotAllowedError') }
+      })
+    }
+    await serveHome(page)
+    await page.goto(origin)
+    await page.getByRole('button', { name: 'Setup for agents', exact: true }).click()
+    const prompt = page.locator('#agent-prompt')
+    await prompt.waitFor()
+    assert.equal(await prompt.inputValue(), `Read and follow ${origin}/agent-onboarding/SKILL.md`)
   })
 }
 

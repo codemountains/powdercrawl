@@ -37,6 +37,13 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
             <li><button type="button" disabled>${homeIcon('terminal')}${t('その他のMCPクライアント', 'Other MCP clients')}</button></li>
           </ul>
         </div>
+        <div class="agent-setup">
+          <button id="agent-setup" type="button" popovertarget="agent-instructions" lang="en">${homeIcon('copy')}Setup for agents</button>
+          <div id="agent-instructions" popover="auto">
+            <p id="agent-copy-status" role="status" data-copied="${t('コピーしました。AI エージェントに貼り付けてください。', 'Copied. Paste this into your AI agent.')}">${t('この文をコピーして、AI エージェントに貼り付けてください。', 'Copy this text and paste it into your AI agent.')}</p>
+            <textarea id="agent-prompt" aria-label="${t('エージェントへの指示文', 'Agent instructions')}" readonly rows="3" spellcheck="false">${escapeHtml(home.agentPrompt)}</textarea>
+          </div>
+        </div>
       </div>
       <form class="station-search" role="search" method="get" action="${path('/stations')}" data-query-limit="${maxStationQueryLength}">
         ${homeIcon('search')}

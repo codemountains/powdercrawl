@@ -65,7 +65,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
     '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style>' +
-    (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-header.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css"><script defer src="/home-header.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script>' : '<link rel="stylesheet" href="/data-pages.css">') + '<script type="application/ld+json">' +
+    (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-header.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css"><script defer src="/home-header.js"></script><script defer src="/home-setup.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script>' : '<link rel="stylesheet" href="/data-pages.css">') + '<script type="application/ld+json">' +
     json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a>' + header + '<main id="main">' + renderMain(page, lang, formats) + '</main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
     footer + '</div></footer></body></html>'
 }

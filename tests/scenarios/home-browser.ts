@@ -12,8 +12,8 @@ let browser: Browser
 before(async () => { browser = await chromium.launch({ channel: 'chrome' }) })
 after(async () => { await browser?.close() })
 
-async function serveHome(page: Page) {
-  await page.route(origin + '/**', async route => {
+async function serveHome(page: Page, siteOrigin = origin) {
+  await page.route(siteOrigin + '/**', async route => {
     const url = new URL(route.request().url())
     if (url.pathname === '/' || url.pathname === '/en') {
       const response = await app.request(url.href, {}, { DB: {} })
@@ -24,6 +24,98 @@ async function serveHome(page: Page) {
       return route.fulfill({ contentType: 'text/html', body: '<title>Stations</title>' })
     }
     return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) })
+  })
+}
+
+const setupLabels = {
+  ja: 'AI エージェントで接続',
+  en: 'Connect with your AI agent',
+}
+
+test('the left logo is in front at each overlap on the connect button', async t => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.goto(origin)
+  const frontLogos = await page.locator('#connect-logos').evaluate(async group => {
+    const logos = [...group.querySelectorAll('img')]
+    await Promise.all(logos.map(logo => logo.decode()))
+    return logos.slice(1).map((rightLogo, index) => {
+      const left = logos[index].getBoundingClientRect()
+      const right = rightLogo.getBoundingClientRect()
+      const x = (left.right + right.left) / 2
+      return document.elementFromPoint(x, left.top + left.height / 2)?.getAttribute('alt')
+    })
+  })
+  assert.deepEqual(frontLogos, ['ChatGPT', 'Claude', 'Grok Bot'])
+})
+
+for (const { siteOrigin, path, viewport, connectLabel, lang } of [
+  { siteOrigin: origin, path: '/', viewport: { width: 375, height: 800 }, connectLabel: 'Powdercrawl に接続', lang: 'ja' },
+  { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', viewport: { width: 1280, height: 720 }, connectLabel: 'Connect Powdercrawl', lang: 'en' },
+] as const) {
+  const setupLabel = setupLabels[lang]
+  test(`${setupLabel} copies the onboarding prompt for ${siteOrigin}${path}`, async t => {
+    const page = await browser.newPage({ viewport, permissions: ['clipboard-read', 'clipboard-write'] })
+    t.after(() => page.close())
+    await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') })
+    await serveHome(page, siteOrigin)
+    await page.goto(siteOrigin + path)
+    assert.equal(await page.getByRole('button', { name: setupLabel, exact: true }).count(), 0)
+    const connectButton = page.getByRole('button', { name: connectLabel, exact: true })
+    await connectButton.click()
+    const triggerBox = await connectButton.boundingBox()
+    const menuBox = await page.locator('#connect-options').boundingBox()
+    assert.ok(triggerBox && menuBox)
+    assert.ok(Math.abs(triggerBox.x - menuBox.x) < 1 && Math.abs(triggerBox.width - menuBox.width) < 1,
+      'the dropdown aligns with the connect button')
+    const lastItem = page.locator('#connect-options > li:last-child')
+    const setup = lastItem.getByRole('button', { name: setupLabel, exact: true })
+    assert.equal(await setup.getAttribute('lang'), lang)
+    const visibleFraction = await setup.evaluate(button => new Promise<number>(resolve => {
+      const observer = new IntersectionObserver(([entry]) => {
+        observer.disconnect()
+        resolve(entry.intersectionRatio)
+      })
+      observer.observe(button)
+    }))
+    assert.equal(visibleFraction, 1, 'the full setup action is visible when the menu opens')
+    await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'))
+    await setup.click()
+    const copied = lastItem.getByRole('button', { name: 'Copied', exact: true })
+    await copied.waitFor()
+    assert.ok(await copied.getByText('Copied', { exact: true }).evaluate(label => label.matches(':lang(en)')))
+    assert.ok(await page.locator('#agent-instructions').isHidden())
+    const expected = `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)
+    await page.clock.fastForward(2000)
+    await page.evaluate(() => navigator.clipboard.writeText(''))
+    await copied.click()
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)
+    await page.clock.fastForward(2999)
+    assert.ok(await copied.isVisible())
+    await page.clock.fastForward(1)
+    assert.ok(await setup.isVisible())
+  })
+}
+
+for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
+  test(`the agent connection menu shows the prompt for manual copying with ${mode}`, async t => {
+    const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' })
+    t.after(() => page.close())
+    if (mode === 'clipboard write rejected') {
+      await page.addInitScript(() => {
+        navigator.clipboard.writeText = async () => { throw new DOMException('Denied', 'NotAllowedError') }
+      })
+    }
+    await serveHome(page)
+    await page.goto(origin)
+    await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click()
+    await page.getByRole('button', { name: setupLabels.ja, exact: true }).click()
+    const prompt = page.locator('#agent-prompt')
+    await prompt.waitFor()
+    assert.equal(await page.locator('#agent-setup').innerText(), setupLabels.ja)
+    assert.equal(await prompt.inputValue(), `Read and follow ${origin}/agent-onboarding/SKILL.md`)
   })
 }
 

@@ -199,6 +199,6 @@ footer { padding: 0; }
   .hero-description { margin-top: .75rem; font-size: 1.125rem; line-height: 1.445; }
   .hero-actions { margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
   .connect { width: min(20rem, calc(100% - 2rem)); }
-  .connect-trigger { width: 100%; }
+  .connect-trigger { width: 100%; gap: .375rem; padding-inline: .5rem; }
   .foot { align-items: flex-start; padding: 1.5rem 1rem; }
 }

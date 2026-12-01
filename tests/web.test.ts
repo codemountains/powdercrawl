@@ -175,7 +175,12 @@ test('both landing pages expose the headline, title, localized station search an
     assert.ok(options?.includes('id="' + popupId + '"'))
     assert.ok(html.includes(prefix ? 'Connect Powdercrawl' : 'Powdercrawl に接続'))
     assert.doesNotMatch(options, /<a\b|\bonclick=/)
-    for (const button of options.matchAll(/<button\b[^>]*>/g)) assert.match(button[0], /\bdisabled\b/)
+    const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
+    const setup = buttons.pop()
+    assert.ok(setup?.includes(prefix ? 'Setup for agents' : 'AIに渡す指示をコピー'))
+    assert.match(setup, /<svg\b[^>]*aria-hidden="true"/)
+    assert.doesNotMatch(setup, /\bdisabled\b/)
+    for (const button of buttons) assert.match(button, /<button\b[^>]*\bdisabled\b/)
     assert.ok(options.includes('ChatGPT'))
     const form = html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g)?.find(markup =>
       markup.slice(0, markup.indexOf('>')).includes('action="' + prefix + '/stations"'))

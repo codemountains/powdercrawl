@@ -63,8 +63,8 @@ main { min-height: 0; padding: 0; }
 .headline-line { display: block; text-wrap: balance; }
 .headline-line em { color: var(--accent); font-style: normal; white-space: nowrap; }
 .hero-description { margin: 2rem auto 0; font-size: 1rem; line-height: 1.5; text-wrap: balance; }
-.hero-actions { display: flex; justify-content: center; gap: .65rem; margin-top: 1.5rem; }
-.connect-trigger, #agent-setup, .send-query {
+.hero-actions { display: flex; justify-content: center; margin-top: 1.5rem; }
+.connect-trigger, .send-query {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -90,7 +90,7 @@ main { min-height: 0; padding: 0; }
   box-shadow: none;
   pointer-events: none;
 }
-.connect, .agent-setup { display: inline-flex; flex-direction: column; align-items: center; }
+.connect { display: inline-flex; flex-direction: column; align-items: center; }
 .connect-trigger { gap: .55rem; min-height: 2.5rem; padding: .35rem .75rem .35rem .45rem; background: #eee; color: var(--ink); }
 .connect-trigger:hover, .connect:has(:popover-open) .connect-trigger { background: #e6e6e6; }
 .connect-trigger > .icon { width: .9rem; height: .9rem; color: #656565; }
@@ -102,9 +102,6 @@ main { min-height: 0; padding: 0; }
 .client-stack .client-mark + .client-mark { margin-inline-start: -.58rem; }
 .client-stack .client-chatgpt { z-index: 2; }
 .client-stack .client-claude { z-index: 1; }
-#agent-setup { gap: .45rem; min-height: 2.5rem; padding: .35rem .85rem; border: 1px solid #c1e4f0; background: #edf8fc; color: #126b88; }
-#agent-setup:hover, .agent-setup:has(:popover-open) #agent-setup { background: #dcf1f8; }
-#agent-setup > .icon { width: 1rem; height: 1rem; }
 #connect-options, #agent-instructions {
   position: absolute;
   inset: auto;
@@ -125,6 +122,8 @@ main { min-height: 0; padding: 0; }
 #connect-options li:last-child { margin-top: .2rem; padding-top: .2rem; border-top: 1px solid var(--line); }
 #connect-options button { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .45rem .6rem; border: 0; background: transparent; color: #555; font-size: .875rem; font-weight: 500; cursor: default; }
 #connect-options button > .icon { width: 1.6rem; }
+#connect-options button:enabled { min-height: 2.5rem; color: var(--ink); cursor: pointer; }
+#agent-setup:is(:hover, :focus-visible) { background: #edf8fc; }
 #agent-instructions { width: min(23rem, calc(100vw - 2rem)); padding: .875rem; text-align: start; }
 #agent-copy-status { margin: 0 0 .5rem; font-size: .875rem; }
 #agent-prompt { display: block; width: 100%; padding: .55rem; border: 1px solid var(--line); border-radius: .4rem; background: #f8fafb; color: var(--ink); font: .8125rem/1.5 monospace; resize: vertical; }
@@ -203,8 +202,8 @@ footer { padding: 0; }
   .hero-copy { padding-inline: .9rem; }
   .hero-copy h1 { font-size: clamp(1.9rem, 9.25vw, 2.25rem); line-height: 1.11; }
   .hero-description { margin-top: .75rem; font-size: 1.125rem; line-height: 1.445; }
-  .hero-actions { flex-direction: column; align-items: center; margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-  .connect, .agent-setup { width: min(20rem, calc(100% - 2rem)); }
-  .connect-trigger, #agent-setup { width: 100%; }
+  .hero-actions { margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .connect { width: min(20rem, calc(100% - 2rem)); }
+  .connect-trigger { width: 100%; }
   .foot { align-items: flex-start; padding: 1.5rem 1rem; }
 }

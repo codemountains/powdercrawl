@@ -27,16 +27,19 @@ async function serveHome(page: Page, siteOrigin = origin) {
   })
 }
 
-for (const [siteOrigin, path] of [
-  [origin, '/'],
-  ['https://snow.example:8443', '/en?source=agent#setup'],
+for (const { siteOrigin, path, width, connectLabel, setupLabel } of [
+  { siteOrigin: origin, path: '/', width: 375, connectLabel: 'Powdercrawl に接続', setupLabel: 'AIに渡す指示をコピー' },
+  { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', width: 1280, connectLabel: 'Connect Powdercrawl', setupLabel: 'Setup for agents' },
 ]) {
   test(`Setup for agents copies the onboarding prompt for ${siteOrigin}${path}`, async t => {
-    const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'] })
+    const page = await browser.newPage({ viewport: { width, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] })
     t.after(() => page.close())
     await serveHome(page, siteOrigin)
     await page.goto(siteOrigin + path)
-    await page.getByRole('button', { name: 'Setup for agents', exact: true }).click()
+    assert.equal(await page.getByRole('button', { name: setupLabel, exact: true }).count(), 0)
+    await page.getByRole('button', { name: connectLabel, exact: true }).click()
+    const lastItem = page.locator('#connect-options > li:last-child')
+    await lastItem.getByRole('button', { name: setupLabel, exact: true }).click()
     await page.getByRole('status').filter({ hasText: /コピーしました|Copied/ }).waitFor()
     const expected = `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)
@@ -54,7 +57,8 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
     }
     await serveHome(page)
     await page.goto(origin)
-    await page.getByRole('button', { name: 'Setup for agents', exact: true }).click()
+    await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click()
+    await page.getByRole('button', { name: 'AIに渡す指示をコピー', exact: true }).click()
     const prompt = page.locator('#agent-prompt')
     await prompt.waitFor()
     assert.equal(await prompt.inputValue(), `Read and follow ${origin}/agent-onboarding/SKILL.md`)

@@ -1,8 +1,6 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { homeChatContent, homeChatSections } from './home-chat'
 import { homeFaqContent } from './home-faq'
-import { privacyPage } from './privacy'
-import { termsPage } from './terms'
 import { link, localPath, rankingPath, type Locale, type Page, type Section } from './model'
 
 export const guidePaths = ['/', '/docs', '/docs/mcp', '/methodology', '/terms', '/privacy']
@@ -126,10 +124,6 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
           ] },
         ],
       }
-    case '/terms':
-      return termsPage(lang)
-    case '/privacy':
-      return privacyPage(lang)
     default:
       return null
   }

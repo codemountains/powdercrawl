@@ -3,7 +3,7 @@ import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
 import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { masterSource } from '@powdercrawl/snow-data/stations/master'
-import { areaByName, prefectures } from '@powdercrawl/snow-data/stations/regions'
+import { areaByName, orderedRegionLists, prefectures } from '@powdercrawl/snow-data/stations/regions'
 import { dataFormat, coverage, qualityLabels, schema, timestamp } from './data-format'
 import { queryPage } from './query-pages'
 import { link, rankingOverviewLimit, rankingPath, regionRanking, matchSnowfallRanking, snowfallRankingPath, type Cell, type Locale, type Page, type Section } from './model'
@@ -233,19 +233,30 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     }
   }
   if (path === '/regions') {
-    const regions = await data.regions()
+    const { regions, prefectures } = orderedRegionLists(await data.regions())
+    const areaSection = (heading: string, nameColumn: string, areas: typeof regions): Section => ({
+      heading,
+      table: {
+        headers: [nameColumn, t('観測所数', 'Stations'), t('ランキング', 'Ranking')],
+        rows: areas.map(area => [
+          link(area.name, href('/regions/' + area.id)), String(area.count),
+          link(t('24時間降雪量', '24-hour snowfall'), href(regionRanking(area.id))),
+        ]),
+      },
+    })
     return {
       title: t('地域別の積雪観測', 'Snow observations by region'),
       description: t('地方ごとの観測所数は、都道府県別の観測所数の合計です。', 'Each regional count is the sum of its prefectural station counts.'),
       dataset: { isBasedOn: masterSource },
       dataView: { schemaType: 'CollectionPage', facts: [
-        { label: t('掲載地域数', 'Areas listed'), value: String(regions.length) },
+        { label: t('掲載地方数', 'Regions listed'), value: String(regions.length) },
+        { label: t('掲載都道府県数', 'Prefectures listed'), value: String(prefectures.length) },
         { label: t('出典', 'Source'), value: stationMaster },
       ] },
-      sections: [{ heading: t('地方・都道府県', 'Regions and prefectures'), table: {
-        headers: [t('地域', 'Region'), t('観測所数', 'Stations'), t('ランキング', 'Ranking')],
-        rows: regions.map(r => [link(r.name, href('/regions/' + r.id)), String(r.count), link(t('24時間降雪量', '24-hour snowfall'), href(regionRanking(r.id)))]),
-      } }],
+      sections: [
+        areaSection(t('地方', 'Regions'), t('地方名', 'Region'), regions),
+        areaSection(t('都道府県', 'Prefectures'), t('都道府県名', 'Prefecture'), prefectures),
+      ],
     }
   }
   const regionRoute = /^\/regions\/([a-z][a-z0-9-]*)$/.exec(path)

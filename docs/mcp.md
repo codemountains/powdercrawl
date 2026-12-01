@@ -84,4 +84,33 @@ Toolの説明にはパウダースキー、スノーボード、バックカン�
 - 自然言語によるデータ検索・比較・分析に対応する。
 - 自サービスのWebページを情報源として参照できるようにする。
 
+### ステージングの個人用プラグイン
+
+**Powdercrawl (Staging)** は、ステージングの8本の読み取り専用ツールをChatGPTから利用するための個人用プラグイン。接続先のHTTPS URLは [mcp.json](../plugins/powdercrawl/mcp.json) に定義する。通信方式はStreamable HTTP、認証は「なし」を使う。
+
+リポジトリのルートで次を実行すると、個人用プラグインのZIPを作成できる。`unzip -Z1` の出力は `plugin.json`、`mcp.json`、`assets/powdercrawl-icon.png` の3ファイルになる。
+
+```sh
+mkdir -p .tmp
+(cd plugins/powdercrawl && zip -X - plugin.json mcp.json assets/powdercrawl-icon.png) > .tmp/powdercrawl-staging.zip
+unzip -Z1 .tmp/powdercrawl-staging.zip
+```
+
+1. 個人用プラグイン一覧で **Powdercrawl (Staging)** を探す。初回はPlugin Creatorで上記のZIPを指定し、個人用の非公開プラグインとして登録する。登録済みなら既存の項目を使う。登録結果が不明なときも、一覧を再確認する。
+2. プラグインを開き、ステージングMCPに接続する。ChatGPT Workの新規チャットで `@` を入力し、候補から **Powdercrawl (Staging)** を選んで質問する。
+
+### ChatGPTでの動作確認
+
+| 質問 | 確認する内容 |
+|---|---|
+| 白馬の積雪深は3日前から何cm変わった？ / How has snow depth at Hakuba changed over the past three days? | `search_stations` で白馬（48141）を特定し、`get_latest_observations` の72時間の差を確認する。回答の開始・終了時刻、増減の向き、cmが観測所ページの3日前比と一致する。 |
+| 白馬で直近3時間に降った雪を1時間ごとに教えて。 / How much snow fell at Hakuba in each of the past three hours? | `get_observation_history` に白馬の番号と `hours: 3` を渡す。各行の公式1時間降雪量（`snowfall1h.value`、cm）と対象区間の終了時刻（`snowfall1h.observedAt`、JST表示）を毎時履歴ページと照合する。欠測は欠測と表示し、各値の出典にはAMeDASの `snowfall1h.sourceUrl` を使う。 |
+| 長野県で過去24時間の降雪量が多い上位3地点は？ / Which three stations in Nagano Prefecture recorded the most snowfall in the past 24 hours? | `get_rankings` に `region: "長野県"`、`period_hours: 24`、`limit: 3` を渡す。地域ランキングの同じ基準時刻で、順位（同順位を含む）・地点・値・単位を照合する。 |
+
+各回答が引用したPowdercrawlのページを開き、ツールが返した `url` と一致することを確認する。英語で質問したときはツールに `lang: "en"` を指定し、回答の引用先が `/en/` 以下の対応する観測所・履歴・ランキングのページであることを確認する。観測値は更新されるので、Webの基準時刻とMCPの観測時刻が異なるときは再度取得して照合する。
+
+欠測を含む3日前比は `zeroAssumedAt` を確認する。欠測側を0 cmと仮定した場合は、その仮定と「参考値」を回答に添える。`value` が `null` の場合は算出不可とする。実測の範囲を併記する場合は `observedSpan` の2時点を示す。
+
+ローカルでは `npm run build` の後に `npm run test:e2e` を実行すると、固定データで欠測・同順位を再現し、MCPと日英のWeb表示を照合できる。
+
 [仕様一覧に戻る](product-spec.md#仕様一覧)

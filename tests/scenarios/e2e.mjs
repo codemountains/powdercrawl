@@ -87,6 +87,16 @@ async function jma(request) {
     }
     rows[index] = cells.join(",");
   }
+  if (kind === "sndall" && stamp === recent) {
+    // Add three eligible Nagano stations for the 24-hour top-three cutoff and tie.
+    for (const [id, amount] of [["48031", 17], ["48061", 17], ["48066", 8]]) {
+      const cells = Array(rows[0].split(",").length).fill("");
+      cells[0] = id;
+      cells.splice(4, 5, year, month, day, hour, "00");
+      cells.splice(33, 2, String(amount), "8");
+      rows.push(cells.join(","));
+    }
+  }
   return new Response(Buffer.from(rows.join("\r\n"), "latin1"));
 }
 
@@ -298,8 +308,8 @@ try {
   await formats(correctedDaily.url, ["36 cm", "32 cm"]);
 
   const ranking = await call("get_rankings", { region: "nagano" });
-  assert.equal(ranking.eligible, 1);
-  assert.equal(ranking.excluded, ranking.total - 1);
+  assert.equal(ranking.eligible, 4);
+  assert.equal(ranking.excluded, ranking.total - 4);
   assert.equal(ranking.rows[0].rank, 1);
   assert.equal(ranking.rows[0].station.id, "48141");
   assert.equal(ranking.rows[0].observation.snowfall24h.value, 23);

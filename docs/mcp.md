@@ -98,7 +98,9 @@ Toolの説明にはパウダースキー、スノーボード、バックカン�
 
 Plugin Creatorで **Powdercrawl Staging MCP** のソースから `.app.json` を取得する。`apps` の中からこの接続の `id` を読み取り、個人用プラグイン **Powdercrawl (Staging)** に同じ接続を指定する。
 
-リポジトリのルートで、確認したApp IDを環境変数 `POWDERCRAWL_APP_ID` に設定して次を実行する。生成したZIPには `plugin.json`、`.app.json`、`assets/powdercrawl-icon.png` が入る。App IDと個人用ZIPはコミット対象から外す。
+個人用と公開用の両方のZIPに、`plugin.json`、`assets/powdercrawl-icon.png`、`skills/powdercrawl/SKILL.md` を収録する。スキルにはWebで配信する[オンボーディング手順の原本](../apps/worker/public/agent-onboarding/SKILL.md)をそのまま使う。インストール後にセットアップを実行すると、`onboardingSkill` で指定したこの手順が会話で開く。
+
+リポジトリのルートで、確認したApp IDを環境変数 `POWDERCRAWL_APP_ID` に設定して次を実行する。個人用ZIPには既存の接続を参照する `.app.json` が加わる。App IDと個人用ZIPはコミット対象から外す。
 
 ```sh
 node scripts/package-chatgpt-plugin.mjs --app-id "$POWDERCRAWL_APP_ID"
@@ -107,7 +109,7 @@ unzip -Z1 .tmp/powdercrawl-staging-personal.zip
 
 Plugin Creatorで個人用プラグイン **Powdercrawl (Staging)** を探す。登録済みならこのZIPで既存のリリースを更新する。接続先URLを含む旧ZIPから切り替える場合は、更新で残る旧サーバー宣言（ファイル一覧の `mcp.json` と `.mcp.json`）を取り除き、更新後の接続先が1件であることを確認する。初回は個人用として登録する。ChatGPT Workのプラグイン一覧を再読み込みし、ステージングMCPが接続済みであることと、個人用プラグインの更新内容を確認する。新規チャットで `@` から **Powdercrawl (Staging)** を選んで質問する。
 
-公開用の形式を確認するには、引数なしで `node scripts/package-chatgpt-plugin.mjs` を実行する。`.tmp/powdercrawl-staging.zip` には `plugin.json`、接続先URLを定義した `mcp.json`、アイコンが入る。ステージング用のパッケージであり、本番の審査・公開は [Issue #11](https://github.com/codemountains/powdercrawl/issues/11) で扱う。
+公開用の形式を確認するには、引数なしで `node scripts/package-chatgpt-plugin.mjs` を実行する。`.tmp/powdercrawl-staging.zip` には接続先URLを定義した `mcp.json` が加わる。ステージング用のパッケージであり、本番の審査・公開は [Issue #11](https://github.com/codemountains/powdercrawl/issues/11) で扱う。
 
 ### ChatGPTでの動作確認
 

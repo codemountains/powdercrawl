@@ -4,10 +4,13 @@ import test from 'node:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { buildPluginArchive } from '../../scripts/package-chatgpt-plugin.mjs';
 
+const skillPath = 'skills/powdercrawl/SKILL.md';
+const skillSource = new URL('../../apps/worker/public/agent-onboarding/SKILL.md', import.meta.url);
+
 test('the personal ChatGPT ZIP binds the existing app and omits MCP server review cases', () => {
   const appId = 'asdk_app_fixture';
   const files = unzipSync(buildPluginArchive(appId));
-  assert.deepEqual(Object.keys(files).sort(), ['.app.json', 'assets/powdercrawl-icon.png', 'plugin.json']);
+  assert.deepEqual(Object.keys(files).sort(), ['.app.json', 'assets/powdercrawl-icon.png', 'plugin.json', skillPath]);
   const openai = JSON.parse(strFromU8(files['plugin.json'])).extensions['com.openai'];
   assert.equal(openai.apps, './.app.json');
   assert.equal(openai.review?.test_cases, undefined);
@@ -16,7 +19,7 @@ test('the personal ChatGPT ZIP binds the existing app and omits MCP server revie
 
 test('the portable ZIP ships the source MCP connection and its review cases without an app binding', () => {
   const files = unzipSync(buildPluginArchive());
-  assert.deepEqual(Object.keys(files).sort(), ['assets/powdercrawl-icon.png', 'mcp.json', 'plugin.json']);
+  assert.deepEqual(Object.keys(files).sort(), ['assets/powdercrawl-icon.png', 'mcp.json', 'plugin.json', skillPath]);
   const expectedMcp = new URL('../../plugins/powdercrawl/mcp.json', import.meta.url);
   assert.equal(strFromU8(files['mcp.json']), readFileSync(expectedMcp, 'utf8'));
   const manifest = JSON.parse(strFromU8(files['plugin.json']));
@@ -25,4 +28,14 @@ test('the portable ZIP ships the source MCP connection and its review cases with
   assert.equal(openai.apps, undefined);
   assert.equal(openai.review.test_cases.positive.length, 5);
   assert.equal(openai.review.test_cases.negative.length, 3);
+});
+
+test('both ZIPs use the published skill for plugin onboarding', () => {
+  const expected = readFileSync(skillSource);
+  for (const appId of [undefined, 'asdk_app_fixture']) {
+    const files = unzipSync(buildPluginArchive(appId));
+    const openai = JSON.parse(strFromU8(files['plugin.json'])).extensions['com.openai'];
+    assert.equal(openai.onboardingSkill, './' + skillPath);
+    assert.deepEqual(Buffer.from(files[skillPath]), expected);
+  }
 });

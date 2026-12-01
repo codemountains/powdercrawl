@@ -1,6 +1,6 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { snowfallHours, type SnowData } from '@powdercrawl/snow-data/query'
-import { guidePaths } from './guide'
+import { agentSkillPath, guidePaths } from './guide'
 import { localPath, rankingOverviewLimit, rankingPath, snowfallRankingPath } from './model'
 import { escapeHtml } from './html'
 
@@ -25,6 +25,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '', '- [Official JMA source](' + jma + ') — normalized and ranked by Powdercrawl.',
       '- [Definitions and quality](' + origin + '/en/methodology)',
       '- [MCP connection instructions](' + origin + '/en/docs/mcp) — read-only Streamable HTTP at ' + origin + '/mcp',
+      '- [Instructions for AI agents](' + origin + agentSkillPath + ') — connect to Powdercrawl and cite snow observations.',
       '- [Complete public page directory](' + origin + '/sitemap.xml)',
       '- [Terms of use](' + origin + '/en/terms)', '',
     ].join('\n')

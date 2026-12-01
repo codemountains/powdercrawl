@@ -7,6 +7,7 @@ export function buildPluginArchive(appId) {
   const icon = 'assets/powdercrawl-icon.png';
   const files = {
     'plugin.json': readFileSync(new URL('plugin.json', source)),
+    'skills/powdercrawl/SKILL.md': readFileSync(new URL('../apps/worker/public/agent-onboarding/SKILL.md', import.meta.url)),
     [icon]: readFileSync(new URL(icon, source)),
   };
   if (appId) {

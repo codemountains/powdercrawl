@@ -67,6 +67,34 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
   assert.equal(canonical.headers.get('location'), origin + '/en/regions/nagano/rankings/snowfall/24h.md?limit=100')
 })
 
+test('404 language and format links keep the request origin for paths with repeated slashes', async () => {
+  const path = '//unlisted/page'
+  const query = '?q=snow'
+  for (const prefix of ['', '/en']) {
+    const pageUrl = origin + prefix + path
+    const response = await get(prefix + path + query)
+    assert.equal(response.status, 404)
+    assert.equal(response.headers.get('Cache-Control'), 'no-store')
+    const html = await response.text()
+    const href = (pattern: RegExp) => {
+      const value = html.match(pattern)?.[1]
+      assert.ok(value, String(pattern))
+      return new URL(value, pageUrl).href
+    }
+    const otherPrefix = prefix ? '' : '/en'
+    assert.equal(href(/<a class="site-language"[^>]* href="([^"]+)"/), origin + otherPrefix + path + query)
+    assert.equal(href(/<link rel="alternate" type="text\/markdown" href="([^"]+)"/), pageUrl + '.md' + query)
+    assert.equal(href(/<a href="([^"]+)">(?:Markdownで読む|Read as Markdown)<\/a>/), pageUrl + '.md' + query)
+    assert.equal(href(/<link rel="canonical" href="([^"]+)"/), pageUrl)
+    assert.equal(structuredData(html).url, pageUrl)
+
+    const markdown = await get(prefix + path + '.md' + query)
+    assert.equal(markdown.status, 404)
+    assert.equal(markdown.headers.get('Cache-Control'), 'no-store')
+    assert.ok((await markdown.text()).includes('[HTML](' + pageUrl + query + ')'))
+  }
+})
+
 test('every HTML page renders the landing page header and footer', async () => {
   const chrome = (html: string) => ['header', 'footer'].map(tag => html.match(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`))?.[0])
   for (const prefix of ['', '/en']) {

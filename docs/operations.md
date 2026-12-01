@@ -75,7 +75,7 @@ npx wrangler r2 bucket lifecycle add powdercrawl-staging-raw expire-raw raw/ --e
 npx wrangler r2 bucket lifecycle list powdercrawl-staging-raw
 ```
 
-過剰照会対策の初期設定は1接続元につき1分120リクエスト。Cloudflareの拠点ごとの概算制限で、超過時は HTTP 429 と `Retry-After` を返す。初回は表の名前空間IDが対象アカウントの他の用途で使われていないことを確認する。
+過剰照会対策の初期設定は1接続元につき1分120回。Cloudflareの拠点ごとの概算制限で、HTTPリクエストの受付時に超過していれば HTTP 429 と `Retry-After` を返す。バッチ内の照会の数え方と応答は[MCPの共通仕様](mcp.md#共通仕様)を参照。初回は表の名前空間IDが対象アカウントの他の用途で使われていないことを確認する。
 
 GitHubの **Settings → Environments** で `staging` と `production` を用意し、それぞれデプロイを許可するブランチに `main` を指定する。各環境の **Environment secrets** に次の値を登録する。
 

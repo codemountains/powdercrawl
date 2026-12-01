@@ -438,8 +438,9 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
       const response = await get(prefix + '/stations/48141/hourly?hours=3', { accept })
       assert.equal(response.status, 200)
       const body = await response.text()
-      const hourly = prefix ? 'Official 1-hour snowfall' : '公式1時間降雪量'
+      const hourly = prefix ? '1-hour snowfall' : '1時間降雪量'
       assert.ok(body.includes(hourly))
+      assert.doesNotMatch(body, /公式\d+時間降雪量|official \d+-hour snowfall/i)
       const isHtml = accept === 'text/html'
       if (isHtml) {
         const dataset = structuredData(body)
@@ -447,7 +448,7 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
         assert.equal(dataset.spatialCoverage.identifier, station.id)
         assert.equal(dataset.temporalCoverage, observations[0].observedAt + '/' + observations[2].observedAt)
         assert.deepEqual(dataset.variableMeasured.map((v: { name: string }) => v.name),
-          ['Snow depth', 'Official 1-hour snowfall', 'Official 24-hour snowfall'])
+          ['Snow depth', '1-hour snowfall', '24-hour snowfall'])
         assert.ok(dataset.variableMeasured.every((v: { unitText: string }) => v.unitText === 'cm'))
         assert.ok(dataset.isBasedOn.includes('https://www.jma.go.jp/bosai/amedas/'))
         assert.match(body, /class="quantity-number">0<\/span> <span class="quantity-unit">cm<\/span>/)
@@ -541,7 +542,10 @@ test('station details show signed changes, exact JST comparison times, source li
         for (const unexpected of absent) assert.ok(!text.includes(unexpected), unexpected)
         assert.doesNotMatch(tables, /0 cmと仮定|assumed 0 cm|[0-8] \(|(?<!準)正常値|(?<!quasi-)\bnormal\b|資料なし|unreported|欠測 · 欠測|missing · missing/)
         const details = textAndLinks(body.slice(0, start))
-        assert.ok(details.includes(prefix ? 'Official 1-hour snowfall' : '公式1時間降雪量'))
+        assert.ok(details.includes(prefix ? '1-hour snowfall' : '1時間降雪量'))
+        assert.ok(details.includes(prefix ? 'Snowfall by period' : '期間別の降雪量'))
+        assert.ok(details.includes(prefix ? '3-hour snowfall' : '3時間降雪量'))
+        assert.doesNotMatch(responseText, /公式(?:\d+時間)?降雪量|official (?:\d+-hour )?snowfall/i)
         for (const text of ['4 cm', 'AQC 1 ' + (prefix ? '(quasi-normal, caution)' : '(準正常値・注意)'),
           '2026-11-30 01:00:00 JST', origin + '/hourly-source']) assert.ok(details.includes(text), text)
         assert.ok(body.slice(end).includes('2026-11-30 01:10:00 JST') && body.slice(end).includes('2026-11-30 01:11:00 JST'))

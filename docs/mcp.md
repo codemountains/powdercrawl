@@ -12,20 +12,20 @@
 |---|---|
 | search_stations | 観測所検索 |
 | find_nearby_stations | 指定座標の半径内にある観測所を距離順に取得 |
-| get_latest_observations | 積雪深、各期間の公式降雪量、シーズン累積降雪量と[積雪深の3日前比・7日前比](data-methodology.md#観測所の積雪深変化量)の取得 |
+| get_latest_observations | 積雪深、各期間の降雪量、シーズン累積降雪量と[積雪深の3日前比・7日前比](data-methodology.md#観測所の積雪深変化量)の取得 |
 | get_observation_history | 毎時・日別時系列取得 |
 | get_statistics | 指定期間の毎時積雪深の最小・最大・平均と充足率の取得 |
 | search_observations | 地域・標高・積雪深・期間降雪量の複合条件検索 |
-| get_rankings | 指定期間の公式降雪量ランキングの取得 |
+| get_rankings | 指定期間の降雪量ランキングの取得 |
 | compare_stations | 選択した複数の観測所の積雪深と期間降雪量を同一時刻で比較 |
 
 ### 観測所の検索と比較
 
 `find_nearby_stations` は `latitude`・`longitude`（十進表記の度）、`radius_km`（既定50、0より大きく200以下）、`limit`（既定20、1〜100）を受け取る。結果の `stations` は各地点の `station` と指定座標からの距離 `distanceKm` を含む。`total` は半径内の全件数。山やスキー場の座標は呼び出し側で指定する。
 
-`compare_stations` の `station_ids` に異なる2〜10件の観測所番号を指定すると、共通の `observedAt` における地点別の積雪深（`rows[].observation.snowDepth`）と指定期間の公式降雪量（`rows[].snowfall`）を返す。該当する観測所がない番号は `missingStationIds` に入る。たとえば白馬と関山を比較するには、それぞれの番号を `search_stations` で取得し、`period_hours` に6を指定すると直近6時間の降雪量を比較できる。
+`compare_stations` の `station_ids` に異なる2〜10件の観測所番号を指定すると、共通の `observedAt` における地点別の積雪深（`rows[].observation.snowDepth`）と指定期間の降雪量（`rows[].snowfall`）を返す。該当する観測所がない番号は `missingStationIds` に入る。たとえば白馬と関山を比較するには、それぞれの番号を `search_stations` で取得し、`period_hours` に6を指定すると直近6時間の降雪量を比較できる。
 
-`search_observations` は `region`、標高の上下限（`min_elevation`・`max_elevation`、m）、積雪深の上下限（`min_snow_depth`・`max_snow_depth`、cm）、期間降雪量の上下限（`min_snowfall`・`max_snowfall`、cm）をAND条件で適用する。上下限は境界値を含む。`sort` は `snowfall`（既定）または `snow_depth`、`order` は `desc`（既定）または `asc`。`total` は `limit`（既定20、1〜100）を適用する前の一致件数。たとえば `{"region":"長野県","min_elevation":1000,"period_hours":3,"min_snowfall":1}` は、直近3時間の公式降雪量が1 cm以上ある標高1,000 m以上の地点を抽出する。
+`search_observations` は `region`、標高の上下限（`min_elevation`・`max_elevation`、m）、積雪深の上下限（`min_snow_depth`・`max_snow_depth`、cm）、期間降雪量の上下限（`min_snowfall`・`max_snowfall`、cm）をAND条件で適用する。上下限は境界値を含む。`sort` は `snowfall`（既定）または `snow_depth`、`order` は `desc`（既定）または `asc`。`total` は `limit`（既定20、1〜100）を適用する前の一致件数。たとえば `{"region":"長野県","min_elevation":1000,"period_hours":3,"min_snowfall":1}` は、直近3時間の降雪量が1 cm以上ある標高1,000 m以上の地点を抽出する。
 
 検索条件や並べ替えに使う指標はCSV品質8・5の数値に限り、期限切れの時刻は検索結果から除く。たとえば積雪深だけで並べ替えると、降雪量が欠測の地点も積雪深が有効なら対象になる。
 
@@ -35,7 +35,7 @@
 
 ### 地点の最新値と履歴
 
-`get_latest_observations` の `observation.snowfallPeriods` は3・6・12・24・48・72時間の公式降雪量の配列で、各要素に期間（`hours`）と指標の値・品質・状態・鮮度・出典を含む。対象期間の終了は `observation.observedAt`。24時間値は既存の `observation.snowfall24h` でも取得できる。
+`get_latest_observations` の `observation.snowfallPeriods` は3・6・12・24・48・72時間の降雪量の配列で、各要素に期間（`hours`）と指標の値・品質・状態・鮮度・出典を含む。対象期間の終了は `observation.observedAt`。24時間値は既存の `observation.snowfall24h` でも取得できる。
 
 `get_latest_observations` の `snowDepthChanges` は期間（`hours`）、積雪深の差（`value`、cm）、比較に使う2時点（`start`・`end`）を返す。各時点には対象の観測時刻と積雪深の値・品質・状態・出典を含む。算出不可の場合は差を `null` とする。
 
@@ -43,9 +43,9 @@
 
 `get_latest_observations` の `seasonSnowfall` は気象庁のシーズン累積降雪量、起算日、集計終了日、品質、鮮度、出典を返す。収集前は `null`。
 
-観測所の最新値の `observation.snowfall1h` と毎時履歴の `observations[].snowfall1h` は[公式1時間降雪量](data-methodology.md#公式1時間降雪量)を返す。値 `value` の単位はcm。終了時刻 `observedAt`、取得時刻 `fetchedAt`、公開時刻 `publishedAt`、出典 `sourceUrl`、品質 `quality`、状態 `state`、鮮度 `freshness` はこの指標のものを使う。最新値では積雪深の基準時刻と異なる場合がある。`qualitySystem` は `amedas_aqc`。未取得や欠測時の値は `null`。
+観測所の最新値の `observation.snowfall1h` と毎時履歴の `observations[].snowfall1h` は[1時間降雪量](data-methodology.md#1時間降雪量)を返す。値 `value` の単位はcm。終了時刻 `observedAt`、取得時刻 `fetchedAt`、公開時刻 `publishedAt`、出典 `sourceUrl`、品質 `quality`、状態 `state`、鮮度 `freshness` はこの指標のものを使う。最新値では積雪深の基準時刻と異なる場合がある。`qualitySystem` は `amedas_aqc`。未取得や欠測時の値は `null`。
 
-「白馬で直近3時間に何cm降ったか」には、`get_latest_observations` に `station_id: "48141"` を指定し、`observation.snowfallPeriods` の `hours: 3` を読む。時間ごとの内訳には `get_observation_history` を `hours: 3` で使い、各 `snowfall1h.observedAt` が対象区間に入ることを確かめる。[毎時値から合計を求める条件](data-methodology.md#公式1時間降雪量)
+「白馬で直近3時間に何cm降ったか」には、`get_latest_observations` に `station_id: "48141"` を指定し、`observation.snowfallPeriods` の `hours: 3` を読む。時間ごとの内訳には `get_observation_history` を `hours: 3` で使い、各 `snowfall1h.observedAt` が対象区間に入ることを確かめる。[毎時値から合計を求める条件](data-methodology.md#1時間降雪量)
 
 `get_observation_history` は既定で毎時履歴を返す。`interval: "daily"` と `days`（既定7、1〜30）を指定すると、JSTの対象日ごとの `snowDepthMax` と `snowfall24hMax` を古い順に返す。記録のない日も保持し、数値を `null` とする。`availableFrom`・`availableTo` は指定期間内に保存された最初・最後のJST日付。指標の意味は[日別履歴とシーズン累積降雪量](data-methodology.md#日別履歴とシーズン累積降雪量)を参照。
 
@@ -127,7 +127,7 @@ Plugin Creatorで個人用プラグイン **Powdercrawl (Staging)** を探す。
 | 質問 | 確認する内容 |
 |---|---|
 | 白馬の積雪深は3日前から何cm変わった？ / How has snow depth at Hakuba changed over the past three days? | `search_stations` で白馬（48141）を特定し、`get_latest_observations` の72時間の差を確認する。回答の開始・終了時刻、増減の向き、cmが観測所ページの3日前比と一致する。 |
-| 白馬で直近3時間に降った雪を1時間ごとに教えて。 / How much snow fell each hour at Hakuba over the last three hours? Answer in English and cite the English hourly history. | `get_observation_history` に白馬の番号と `hours: 3` を渡す。各行の公式1時間降雪量（`snowfall1h.value`、cm）と対象区間の終了時刻（`snowfall1h.observedAt`、JST表示）を毎時履歴ページと照合する。欠測は欠測と表示し、各値の出典にはAMeDASの `snowfall1h.sourceUrl` を使う。 |
+| 白馬で直近3時間に降った雪を1時間ごとに教えて。 / How much snow fell each hour at Hakuba over the last three hours? Answer in English and cite the English hourly history. | `get_observation_history` に白馬の番号と `hours: 3` を渡す。各行の1時間降雪量（`snowfall1h.value`、cm）と対象区間の終了時刻（`snowfall1h.observedAt`、JST表示）を毎時履歴ページと照合する。欠測は欠測と表示し、各値の出典にはAMeDASの `snowfall1h.sourceUrl` を使う。 |
 | 長野県で過去24時間の降雪量が多い上位3地点は？ / Which three stations in Nagano Prefecture recorded the most snowfall in the past 24 hours? | `get_rankings` に `region: "長野県"`、`period_hours: 24`、`limit: 3` を渡す。地域ランキングの同じ基準時刻で、順位（同順位を含む）・地点・値・単位を照合する。 |
 
 各回答が引用したPowdercrawlのページを開き、ツールが返した `url` と一致することを確認する。英語で質問したときはツールに `lang: "en"` を指定し、回答の引用先が `/en/` 以下の対応する観測所・履歴・ランキングのページであることを確認する。観測値は更新されるので、Webの基準時刻とMCPの観測時刻が異なるときは再度取得して照合する。

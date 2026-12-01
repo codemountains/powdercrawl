@@ -33,7 +33,7 @@ For a location given as coordinates, use `find_nearby_stations` to find the clos
 
 - Answer in the user's language. Set `lang` to `en` for English source pages or `ja` for Japanese ones. Use `nameEn` for English station names. Give the station, metric, period, observation time in Japan Standard Time (JST), and value in cm. Cite the response's `url` and, when available, the reading's `sourceUrl` from the Japan Meteorological Agency (JMA).
 - When `value` is `null`, use `state` to explain whether the reading is missing, no snow phenomenon was observed, or observations were suspended for the season. For a snow depth change with `zeroAssumedAt` set to `start` or `end`, label the change as an estimate and say which missing reading was assumed to be 0 cm. If `observedSpan` is present, also report the measured change and its actual start and end times.
-- Flag readings whose `freshness` is `delayed` or `stale`. Mark CSV readings with quality code 5 and official hourly snowfall readings with AMeDAS quality flag (AQC) 1 as *quasi-normal*. Sum hourly snowfall only when every hour in the requested period has a numeric reading and an AQC of 0 or 1.
+- Flag readings whose `freshness` is `delayed` or `stale`. Mark CSV readings with quality code 5 and hourly snowfall readings with AMeDAS quality flag (AQC) 1 as *quasi-normal*. Sum hourly snowfall only when every hour in the requested period has a numeric reading and an AQC of 0 or 1.
 
 ## Read observations without MCP
 

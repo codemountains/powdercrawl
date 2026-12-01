@@ -2,7 +2,7 @@ import { anchor, escapeHtml } from './html'
 import { localPath, type Locale } from './model'
 import { homeIcon } from './home-icons'
 
-export function renderHomeHeader(lang: Locale, alternate: string) {
+export function renderSiteHeader(lang: Locale, alternate: string) {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   const path = (route: string) => localPath(route, lang)
   const navigation = [
@@ -13,18 +13,18 @@ export function renderHomeHeader(lang: Locale, alternate: string) {
     { label: t('指標と品質', 'Methodology'), href: path('/methodology') },
   ].map(anchor).join('')
   const altLang = t('en', 'ja')
-  const language = `<a class="home-language" lang="${altLang}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${homeIcon('globe')}${t('English', '日本語')}</a>`
+  const language = `<a class="site-language" lang="${altLang}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${homeIcon('globe')}${t('English', '日本語')}</a>`
   const github = `<a href="https://github.com/codemountains/powdercrawl" aria-label="${t('Powdercrawl の GitHub リポジトリ', 'Powdercrawl on GitHub')}"><img src="/clients/github.svg" alt="" width="16" height="16">GitHub</a>`
   const actions = language + github
   const navLabel = t('メインナビゲーション', 'Main navigation')
-  return `<header class="home-header">
-    <div class="home-header-frame">
-      <a class="home-wordmark" href="${path('/')}">
+  return `<header class="site-header">
+    <div class="site-header-frame">
+      <a class="site-wordmark" href="${path('/')}">
         <picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg"><img src="/powdercrawl-icon.png" width="28" height="28" alt=""></picture>Powdercrawl
       </a>
-      <nav class="home-desktop-nav" aria-label="${navLabel}">${navigation}</nav>
-      <div class="home-header-actions">${actions}</div>
-      <details class="home-mobile-nav">
+      <nav class="site-desktop-nav" aria-label="${navLabel}">${navigation}</nav>
+      <div class="site-header-actions">${actions}</div>
+      <details class="site-mobile-nav">
         <summary aria-label="${t('ナビゲーションメニュー', 'Navigation menu')}"><span aria-hidden="true"></span></summary>
         <nav aria-label="${navLabel}">${navigation}${actions}</nav>
       </details>

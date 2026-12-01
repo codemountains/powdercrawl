@@ -1,4 +1,4 @@
-const mobileNav = document.querySelector('.home-mobile-nav')
+const mobileNav = document.querySelector('.site-mobile-nav')
 
 if (mobileNav) {
   document.addEventListener('focusin', event => {

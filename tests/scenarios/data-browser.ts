@@ -56,6 +56,68 @@ async function serveData(page: Page, site = origin) {
   })
 }
 
+// Narrow screens list the header links in a disclosure menu.
+async function clickHeaderLink(page: Page, selector: string) {
+  const menu = page.locator('.site-mobile-nav')
+  if (await menu.isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
+  await page.getByRole('banner').locator(selector).filter({ visible: true }).click()
+}
+
+test('every page shares the home header and footer, but only the home page draws the grid', async t => {
+  const page = await browser.newPage({ javaScriptEnabled: false })
+  t.after(() => page.close())
+  await serveData(page)
+  const boxes = (selector: string, top = 0) => page.locator(selector).evaluateAll((elements, top) => elements
+    .filter(element => element.checkVisibility())
+    .map(element => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return [element.textContent!.trim(), ...[x, y - top, width, height].map(Math.round)]
+    }), top)
+  const measure = async (path: string) => {
+    await page.goto(origin + path)
+    await page.evaluate(() => document.fonts.ready.then(() => {}))
+    const footerTop = await page.locator('footer').evaluate(footer => footer.getBoundingClientRect().top)
+    return {
+      header: await boxes('header, header :is(a, summary)'),
+      footer: await boxes('footer, footer :is(b, a)', footerTop),
+      links: await page.locator('header a:not([hreflang]), footer a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+      grid: await page.evaluate(() => {
+        const frame = document.querySelector('.site-header-frame')!
+        return [getComputedStyle(frame).borderLeftColor, getComputedStyle(frame, '::before').content,
+          getComputedStyle(document.querySelector('.foot')!).borderLeftColor]
+      }),
+    }
+  }
+  const transparent = 'rgba(0, 0, 0, 0)'
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const [home, paths] of [
+      ['/', ['/stations', '/rankings', '/docs', '/unknown-page']],
+      ['/en', ['/en/regions', '/en/privacy']],
+    ] as const) {
+      const expected = await measure(home)
+      const [frameLine, joint, footLine] = expected.grid
+      assert.ok(frameLine !== transparent && joint !== 'none' && footLine !== transparent, 'grid on ' + home)
+      for (const path of paths) {
+        const actual = await measure(path)
+        assert.deepEqual(actual.header, expected.header, path + ' at ' + width + 'px')
+        assert.deepEqual(actual.footer, expected.footer, path + ' at ' + width + 'px')
+        assert.deepEqual(actual.links, expected.links, path)
+        assert.deepEqual(actual.grid, [transparent, 'none', transparent], path)
+      }
+    }
+    // The header stays at the top, so linked sections must start below it.
+    await page.goto(origin + '/terms#liability')
+    const { scrolled, header, section } = await page.evaluate(() => {
+      const { top, bottom } = document.querySelector('header')!.getBoundingClientRect()
+      return { scrolled: scrollY, header: { top, bottom }, section: document.getElementById('liability')!.getBoundingClientRect().top }
+    })
+    assert.ok(scrolled > 0, 'the fragment scrolls the terms at ' + width + 'px')
+    assert.equal(header.top, 0)
+    assert.ok(section >= header.bottom, `#liability starts at ${section}px under a ${header.bottom}px header`)
+  }
+})
+
 test('guides, legal pages and error pages share the ranking layout on mobile and desktop', async t => {
   const site = 'https://powdercrawl-staging.codemountains-dev.workers.example'
   const page = await browser.newPage({ javaScriptEnabled: false })
@@ -224,7 +286,7 @@ for (const { prefix, query, name, width } of [
       source: sourceUrl('snc', hour), updated: [hour + 60_000, hour + 120_000, hour + 180_000, hour + 240_000],
     })
     const translated = (prefix ? '' : '/en') + '/stations/48141/hourly'
-    await page.locator('header a[hreflang]').click()
+    await clickHeaderLink(page, 'a[hreflang]')
     assert.equal(page.url(), origin + translated + '?hours=24')
     await checkDataTable(page, '47')
     await main.getByRole('link', { name: /Markdown/i }).first().click()
@@ -251,7 +313,7 @@ test('national and regional rankings show real results and retain citation detai
   const main = page.getByRole('main')
   const ranking = '/regions/nagano/rankings/snowfall/24h'
   assert.ok(await main.locator('a[href="/en' + ranking + '"]').isVisible())
-  await page.locator('header a[href="/en/rankings"]').click()
+  await clickHeaderLink(page, 'a[href="/en/rankings"]')
   const preview = await checkDataTable(page, 'Sekiyama')
   const expected = [
     [1, '54816'], [1, '54841'], [3, '11061'], [4, '11076'], [5, '11121'], [6, '11016'],
@@ -270,7 +332,7 @@ test('national and regional rankings show real results and retain citation detai
   const areaLink = areas.locator('a[href="/en' + ranking + '"]')
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 800 })
-    await page.locator('header a[href="/en/rankings"]').click()
+    await clickHeaderLink(page, 'a[href="/en/rankings"]')
     const last = await preview.locator('tbody > tr').nth(9).boundingBox()
     const section = await areas.boundingBox()
     assert.ok(last && section && section.y >= last.y + last.height, 'area selector follows all ten results at ' + width + 'px')
@@ -304,7 +366,7 @@ test('national and regional rankings show real results and retain citation detai
   assert.ok(await detail.locator('time[datetime="' + published + '"]').isVisible())
   await page.keyboard.press('Escape')
   await detail.waitFor({ state: 'hidden' })
-  await page.locator('header a[hreflang]').click()
+  await clickHeaderLink(page, 'a[hreflang]')
   assert.equal(page.url(), origin + ranking + '?limit=100')
   await checkDataTable(page, '白馬')
   await main.getByRole('link', { name: /Markdown/i }).first().click()

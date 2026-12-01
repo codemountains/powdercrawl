@@ -58,7 +58,7 @@ function positionDropdown() {
   const viewport = window.visualViewport
   const top = viewport?.offsetTop ?? 0
   const bottom = top + (viewport?.height ?? window.innerHeight)
-  const headerBottom = document.querySelector('.home-header').getBoundingClientRect().bottom
+  const headerBottom = document.querySelector('.site-header').getBoundingClientRect().bottom
   const above = field.top - Math.max(top, headerBottom) - 8
   const below = bottom - field.bottom - 8
   const openAbove = below < popup.scrollHeight + 2 && above > below

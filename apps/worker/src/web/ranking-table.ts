@@ -1,10 +1,10 @@
 import { escapeHtml, readingPopover, renderCell } from './html'
 import { stationLink, type Cell, type Locale, type Reading, type Table } from './model'
 
-function snowfallDetails(cell: Reading, stationName: string, published: Cell, id: string, lang: Locale) {
+function snowfallDetails(cell: Reading, stationName: string, published: Cell, id: string, lang: Locale, hours: number) {
   const ja = lang === 'ja'
   const amount = typeof cell.value === 'string' ? cell.value : cell.value.value + ' ' + cell.value.unit
-  const label = ja ? stationName + 'の24時間降雪量 ' + amount + ' の詳細' : stationName + ', 24-hour snowfall ' + amount + ', details'
+  const label = ja ? stationName + 'の' + hours + '時間降雪量 ' + amount + ' の詳細' : stationName + ', ' + hours + '-hour snowfall ' + amount + ', details'
   const details = readingPopover({
     group: 'ranking', id, label, triggerHtml: renderCell(cell.value, lang), titleHtml: escapeHtml(label),
     fields: [
@@ -19,7 +19,7 @@ function snowfallDetails(cell: Reading, stationName: string, published: Cell, id
 
 export function renderRankingTable(table: Extract<Table, { presentation: 'ranking' }>, title: string, lang: Locale) {
   const ja = lang === 'ja'
-  const headers = [table.headers[0], ja ? '観測所' : 'Station', ja ? '24時間降雪量' : '24h snowfall']
+  const headers = [table.headers[0], ja ? '観測所' : 'Station', table.periodHours + (ja ? '時間降雪量' : 'h snowfall')]
     .map(label => '<th scope="col">' + escapeHtml(label) + '</th>').join('')
   const rows = table.rows.map(([rank, station, amount, prefecture, published], index) => {
     const stationName = stationLink(station).label
@@ -27,7 +27,7 @@ export function renderRankingTable(table: Extract<Table, { presentation: 'rankin
     const place = stationAnchor + ' <small class="ranking-prefecture">' + renderCell(prefecture, lang) +
       ' · ' + escapeHtml(station.number) + '</small>'
     return '<tr><td>' + renderCell(rank, lang) + '</td><th scope="row" class="ranking-station">' + place +
-      '</th><td>' + snowfallDetails(amount, stationName, published, 'ranking-' + index, lang) + '</td></tr>'
+      '</th><td>' + snowfallDetails(amount, stationName, published, 'ranking-' + index, lang, table.periodHours) + '</td></tr>'
   }).join('')
   const name = escapeHtml(title)
   const hint = lang === 'ja' ? '降雪量を選ぶと、品質・出典・公開時刻を確認できます。' : 'Select a snowfall total for its quality, source and publication time.'

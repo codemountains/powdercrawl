@@ -6,6 +6,10 @@ const cases = [
   { operation: "history", path: "/stations/48141/hourly?hours=336", tool: "get_observation_history", args: { station_id: "48141", hours: 336 } },
   { operation: "dailyHistory", path: "/stations/48141/daily?days=30", tool: "get_observation_history", args: { station_id: "48141", interval: "daily", days: 30 } },
   { operation: "rankings", path: "/rankings/snowfall/24h?limit=100", tool: "get_rankings", args: { limit: 100 } },
+  { operation: "nearby", path: "/stations/nearby?latitude=36.7&longitude=137.86", tool: "find_nearby_stations", args: { latitude: 36.7, longitude: 137.86 } },
+  { operation: "compare", path: "/stations/compare?station_ids=48141,54816&period_hours=3", tool: "compare_stations", args: { station_ids: ["48141", "54816"], period_hours: 3 } },
+  { operation: "statistics", path: "/stations/48141/statistics?hours=336", tool: "get_statistics", args: { station_id: "48141", hours: 336 } },
+  { operation: "searchObservations", path: "/observations/search?region=nagano&min_snowfall=1&period_hours=3", tool: "search_observations", args: { region: "nagano", min_snowfall: 1, period_hours: 3 } },
 ];
 
 function fail(row, error) {

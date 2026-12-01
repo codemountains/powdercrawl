@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 
-const queries = ["search", "latest", "history", "dailyHistory", "rankings"];
+const queries = ["search", "latest", "history", "dailyHistory", "rankings", "nearby", "compare", "statistics", "searchObservations"];
 const protocols = ["initialize", "notifications/initialized", "tools/list", "stream"];
 const cronOperations = new Map([
   ["55 * * * *", "hourly"], ["0,5,10 * * * *", "retry"],

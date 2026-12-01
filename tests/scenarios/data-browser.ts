@@ -56,6 +56,38 @@ async function serveData(page: Page) {
   })
 }
 
+test('both guides share the ranking layout and expose Markdown before their content on mobile and desktop', async t => {
+  const page = await browser.newPage({ javaScriptEnabled: false })
+  t.after(() => page.close())
+  await serveData(page)
+  const headingLayout = () => page.locator('main h1').evaluate(title => {
+    const bounds = title.getBoundingClientRect()
+    const style = getComputedStyle(title)
+    return {
+      left: bounds.left, top: bounds.top, fontSize: style.fontSize, fontWeight: style.fontWeight,
+      headerHeight: document.querySelector('header')!.getBoundingClientRect().height,
+    }
+  })
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const prefix of ['', '/en']) {
+      await page.goto(origin + prefix + '/rankings')
+      const expectedLayout = await headingLayout()
+      for (const path of ['/docs', '/methodology']) {
+        await page.goto(origin + prefix + path)
+        assert.deepEqual(await headingLayout(), expectedLayout, page.url())
+        const markdown = page.getByRole('main').getByRole('link', { name: /Markdown/i })
+        assert.equal(await markdown.getAttribute('href'), prefix + path + '.md')
+        const linkBox = await markdown.boundingBox()
+        const firstSection = await page.locator('main h2').first().boundingBox()
+        assert.ok(linkBox && firstSection && linkBox.y + linkBox.height <= firstSection.y, page.url())
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
+          [...document.querySelectorAll('main .scroll')].every(region => region.scrollWidth <= region.clientWidth)), page.url())
+      }
+    }
+  }
+})
+
 async function checkDataTable(page: Page, expectedValue: string) {
   const main = page.getByRole('main')
   const table = main.getByRole('table', { name: /\S/ }).filter({ hasText: expectedValue }).first()

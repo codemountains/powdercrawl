@@ -7,21 +7,22 @@ import { linkList, renderSection, stationSearch } from './sections'
 import { css } from './style'
 import { link, localPath, type Link, type Locale, type Page } from './model'
 
-function renderMain(page: Page, lang: Locale, formats: Link[]) {
+function renderMain(page: Page, lang: Locale, formats: Link[], useDataLayout: boolean) {
   if (page.home) return renderHome(page.home, page.description, lang)
-  const sections = page.sections.map(section => renderSection(section, page, lang)).join('')
-  if (!page.dataView) {
+  const sections = page.sections.map(section => renderSection(section, page.title, lang, useDataLayout)).join('')
+  if (!useDataLayout) {
     const heading = '<h1>' + escapeHtml(page.title) + '</h1><p>' + escapeHtml(page.description) + '</p>'
     return '<div class="intro"><div class="wrap">' + heading + '</div></div><div class="wrap">' + sections +
       '<section aria-label="' + (lang === 'ja' ? '形式と参照先' : 'Formats and references') + '">' + linkList(formats) + '</section></div>'
   }
-  const { facts, navigation, search } = page.dataView
+  const { facts, navigation, search } = page.dataView ?? {}
   const references = linkList(formats, 'data-references')
   const context = facts?.length ? '<dl class="data-facts">' + facts.map(({ label, value }) =>
     '<div><dt>' + escapeHtml(label) + '</dt><dd>' + renderCell(value, lang) + '</dd></div>').join('') + '</dl>' : ''
   const views = navigation?.length ? '<nav class="data-views" aria-label="' + (lang === 'ja' ? '関連するデータ' : 'Related data') + '">' +
     linkList(navigation, 'data-controls') + '</nav>' : ''
-  return '<div class="wrap data-page"><div class="data-heading"><h1>' + escapeHtml(page.title) + '</h1>' +
+  const pageClass = page.dataView ? 'wrap data-page' : 'wrap data-page guide-page'
+  return '<div class="' + pageClass + '"><div class="data-heading"><h1>' + escapeHtml(page.title) + '</h1>' +
     references + '</div><p class="data-description">' + escapeHtml(page.description) + '</p>' +
     (search ? stationSearch(search, lang) : '') + context + views + '<div class="data-sections">' + sections + '</div></div>'
 }
@@ -35,9 +36,10 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const alternate = localPath(path, otherLang) + url.search
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang))
   const method = l('指標と品質', 'Metrics and quality', '/methodology')
+  const useDataLayout = Boolean(page.dataView) || path === '/docs' || path === '/methodology'
   const formatLink = markdown
     ? link(page.dataView ? t('この条件のHTML', 'HTML for this view') : 'HTML', here + url.search)
-    : link(page.dataView ? t('Markdownで読む', 'Read as Markdown') : 'Markdown', mdPath)
+    : link(useDataLayout ? t('Markdownで読む', 'Read as Markdown') : 'Markdown', mdPath)
   const formats = page.dataView ? [formatLink, method] : [formatLink]
   if (markdown) return renderMarkdown(page, url, lang, formats)
 
@@ -69,8 +71,8 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
     '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style>' +
-    (page.dataView ? '<link rel="stylesheet" href="/data-pages.css">' : '') +
+    (useDataLayout ? '<link rel="stylesheet" href="/data-pages.css">' : '') +
     (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-header.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css"><script defer src="/home-header.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script>' : '') + '<script type="application/ld+json">' +
-    json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a>' + header + '<main id="main">' + renderMain(page, lang, formats) + '</main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
+    json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a>' + header + '<main id="main">' + renderMain(page, lang, formats, useDataLayout) + '</main><footer><div class="wrap foot"><b>Powdercrawl</b>' +
     footer + '</div></footer></body></html>'
 }

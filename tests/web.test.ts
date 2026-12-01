@@ -86,7 +86,7 @@ test('methodology attributes official data and service rules to their respective
       assert.doesNotMatch(service, /csv_dl_readme\.html/)
       assert.match(official, extension
         ? /^\| 5 \| (?:準正常値|Quasi-normal) \|$/im
-        : /<td>5<\/td><td>(?:準正常値|Quasi-normal)<\/td>/i)
+        : /<th scope="row">5<\/th><td>(?:準正常値|Quasi-normal)<\/td>/i)
       for (const minutes of [90, 120, 100]) assert.match(service, new RegExp(minutes + '\\s*(?:分|minutes)'))
       assert.match(service, prefix ? /rankings?/i : /ランキング/)
     }

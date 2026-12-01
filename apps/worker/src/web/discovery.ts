@@ -27,7 +27,8 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '- [MCP connection instructions](' + origin + '/en/docs/mcp) — read-only Streamable HTTP at ' + origin + '/mcp',
       '- [Instructions for AI agents](' + origin + agentSkillPath + ') — connect to Powdercrawl and cite snow observations.',
       '- [Complete public page directory](' + origin + '/sitemap.xml)',
-      '- [Terms of use](' + origin + '/en/terms)', '',
+      '- [Terms of Use](' + origin + '/en/terms)',
+      '- [Privacy Policy](' + origin + '/en/privacy)', '',
     ].join('\n')
     return new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } })
   }

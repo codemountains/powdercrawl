@@ -67,6 +67,41 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
   assert.equal(canonical.headers.get('location'), origin + '/en/regions/nagano/rankings/snowfall/24h.md?limit=100')
 })
 
+test('the footer opens localized policies with their adoption date and source links in both formats', async () => {
+  for (const prefix of ['', '/en']) {
+    const home = await (await get(prefix || '/')).text()
+    const footer = home.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1]
+    assert.ok(footer)
+    const links = new Map(Array.from(footer.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>([^<]+)<\/a>/g),
+      ([, href, label]) => [label, href]))
+    const contact = links.get(prefix ? 'Contact' : 'お問い合わせ')
+    assert.equal(contact, prefix + '/privacy#contact')
+    const date = prefix ? 'December 1, 2026' : '2026年12月1日'
+    for (const [path, title, source] of [
+      ['/terms', prefix ? 'Terms of Use' : '利用規約', 'jma.go.jp'],
+      ['/privacy', prefix ? 'Privacy Policy' : 'プライバシーポリシー', 'cloudflare.com'],
+    ]) {
+      const href = links.get(title)
+      assert.equal(href, prefix + path)
+      for (const extension of ['', '.md']) {
+        const response = await get(href + extension)
+        assert.equal(response.status, 200)
+        const body = await response.text()
+        assert.ok(body.includes(extension ? '# ' + title + '\n' : '<h1>' + title + '</h1>'))
+        assert.ok(body.includes(date))
+        const urls = Array.from(body.matchAll(extension ? /\]\((https:\/\/[^)]+)\)/g : /href="(https:\/\/[^"]+)"/g),
+          ([, url]) => new URL(url).hostname)
+        assert.ok(urls.some(host => host === source || host.endsWith('.' + source)), href + extension)
+        if (path === '/privacy' && !extension) {
+          const section = body.match(/<section\b[^>]*\bid="contact"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+          assert.ok(section)
+          assert.ok(section.includes('href="https://github.com/codemountains"'))
+        }
+      }
+    }
+  }
+})
+
 test('llms.txt and both MCP guides link to the same agent skill', async () => {
   const path = '/agent-onboarding/SKILL.md'
   const markdownTarget = '](' + origin + path + ')'

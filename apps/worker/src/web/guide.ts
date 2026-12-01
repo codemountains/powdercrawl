@@ -1,6 +1,8 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { homeChatContent, homeChatSections } from './home-chat'
 import { homeFaqContent } from './home-faq'
+import { privacyPage } from './privacy'
+import { termsPage } from './terms'
 import { link, localPath, rankingPath, type Locale, type Page, type Section } from './model'
 
 export const guidePaths = ['/', '/docs', '/docs/mcp', '/methodology', '/terms', '/privacy']
@@ -53,7 +55,11 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
         description: t('Streamable HTTPに対応したAIクライアントから、登録不要で観測データを照会できます。', 'Connect a Streamable HTTP MCP client to query observations without an account.'),
         sections: [
           { heading: t('接続先', 'Connection'), paragraphs: [t('クライアントでリモートMCPサーバーを追加し、次のURLとStreamable HTTPを指定してください。認証方式は「なし」を選びます。', 'Add a remote MCP server in your client, enter the URL below, select the Streamable HTTP transport and choose no authentication.'), origin + '/mcp'],
-            links: [link(t('AIエージェント向けの利用手順（英語のSKILL.md）', 'Instructions for AI agents (SKILL.md)'), agentSkillPath)] },
+            links: [
+              link(t('AIエージェント向けの利用手順（英語のSKILL.md）', 'Instructions for AI agents (SKILL.md)'), agentSkillPath),
+              l('利用規約', 'Terms of Use', '/terms'),
+              l('プライバシーポリシー', 'Privacy Policy', '/privacy'),
+            ] },
           { heading: t('読み取り専用ツール', 'Read-only tools'), table: {
             headers: ['Tool', t('用途', 'Use')],
             rows: [
@@ -121,29 +127,9 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
         ],
       }
     case '/terms':
-      return {
-        title: t('利用条件', 'Terms of use'),
-        description: t('PowdercrawlのWeb・MCPは無料で利用できます。', 'Powdercrawl provides free access to its web pages and MCP tools.'),
-        sections: [
-          { heading: t('データの出典と加工', 'Source and processing'), paragraphs: [t('気象庁の「最新の気象データ」と「アメダス」の観測値をPowdercrawlが正規化し、観測所別の時系列とランキングに加工して提供しています。再利用時は気象庁の利用条件に従い、出典の名称とURL、加工した場合はその旨を明記してください。', 'Powdercrawl normalizes JMA observations into station histories and rankings. When reusing JMA material, follow its terms, credit the source and URL, and describe any modifications.')], links: [link(t('気象庁ホームページの利用規約', 'JMA terms of use'), 'https://www.jma.go.jp/jma/kishou/info/coment.html'), link(t('最新の気象データ', 'JMA observations'), jma), amedas] },
-          { heading: t('現地での判断', 'Using the observations'), paragraphs: [t('値は各観測所での記録です。斜面や山頂の雪質、雪崩リスク、滑走の安全性、リフトやスキー場の営業状況を保証するものではありません。行き先の最新情報と現地の状況をご確認ください。', 'Each value describes its observation site. It offers no guarantee of slope conditions, avalanche risk, safe travel, resort operations or lift availability. Check current local information before heading out.')] },
-        ],
-      }
+      return termsPage(lang)
     case '/privacy':
-      return {
-        title: t('プライバシー', 'Privacy'),
-        description: t('観測所の検索とデータの閲覧に、アカウントや個人プロフィールは必要ありません。', 'Station searches and observation data are available without an account or personal profile.'),
-        sections: [
-          { heading: t('観測データの照会', 'Observation queries'), paragraphs: [
-            t('ChatGPTなどのMCPクライアントは、使うツールに応じて、観測所名・番号、地域名、期間などの検索条件をPowdercrawlに送ります。近くの観測所を探すときは、指定した緯度・経度と検索半径を送ります。Powdercrawlはこれらの条件で公開観測データを検索し、結果をクライアントに返します。', 'MCP clients such as ChatGPT send Powdercrawl the search criteria used by the selected tool, such as a station name or number, region and time period. For a nearby-station search, the client sends the supplied coordinates and search radius. Powdercrawl uses these inputs to look up public observations and returns the results to the client.'),
-            t('氏名やメールアドレスを入力する必要はありません。Powdercrawlは広告を配信せず、行動分析用Cookieも使用しません。', 'You can use Powdercrawl without providing your name or email address. Powdercrawl does not serve ads or set behavioural analytics cookies.'),
-          ] },
-          { heading: t('配信と記録', 'Delivery and logs'), paragraphs: [
-            t('CloudflareがWebとMCPのリクエストを処理します。Powdercrawlは接続元IPアドレスを使ってリクエスト頻度を制限し、障害の調査や利用状況の把握のためにWorkersの実行ログを利用します。観測データベースには、利用者ごとの検索履歴を保存しません。', 'Cloudflare processes web and MCP requests. Powdercrawl uses the connecting IP address to rate-limit requests and uses Workers logs to investigate errors and monitor service usage. The observations database does not store a search history for individual users.'),
-            t('Powdercrawlが気象庁から観測データを取得した際の処理記録は、データベースに7日間保持します。', 'Powdercrawl keeps database records of its own observation collection jobs from JMA for seven days.'),
-          ] },
-        ],
-      }
+      return privacyPage(lang)
     default:
       return null
   }

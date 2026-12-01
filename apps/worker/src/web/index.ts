@@ -6,7 +6,6 @@ import { cacheKey, cacheable } from './cache'
 import { dataPage } from './data-pages'
 import { discovery } from './discovery'
 import { guide } from './guide'
-import { policyPage } from './policies'
 import { conditional, preferredFormat, representation } from './http'
 import { canonicalPageUrl, link, localPath, matchSnowfallRanking, snowfallRankingPath, type Locale, type Page } from './model'
 import { renderPage } from './render'
@@ -49,22 +48,7 @@ export function createWebApp() {
       }
     }
 
-    const isPolicy = path === '/terms' || path === '/privacy'
-    let page: Page | null
-    if (isPolicy) {
-      let announcedOn: string | null
-      try {
-        announcedOn = await c.env.DB.prepare('SELECT announced_on FROM policy_publications WHERE revision = 2')
-          .first<string>('announced_on')
-      } catch (error) {
-        console.error('Could not read the policy publication date', error)
-        return c.text(lang === 'ja' ? '一時的に表示できません。時間をおいて再度ご確認ください。'
-          : 'This page is temporarily unavailable. Please try again later.', 503, { 'Cache-Control': 'no-store' })
-      }
-      page = policyPage(path, lang, announcedOn, now)
-    } else {
-      page = guide(path, lang, url.origin)
-    }
+    let page = guide(path, lang, url.origin)
     let status = 200
     if (!page) {
       try {
@@ -92,7 +76,7 @@ export function createWebApp() {
       'Content-Language': lang,
       'X-Content-Type-Options': 'nosniff',
       'Vary': 'Accept',
-      'Cache-Control': status !== 200 ? 'no-store' : isPolicy || page.dataset ? 'public, no-cache, must-revalidate' : 'public, max-age=300',
+      'Cache-Control': status !== 200 ? 'no-store' : page.dataset ? 'public, no-cache, must-revalidate' : 'public, max-age=300',
       'Link': '<' + canonicalPageUrl(path, url, lang) + '>; rel="canonical"',
     })
     if (url.search || status !== 200 || format === 'markdown') headers.set('X-Robots-Tag', 'noindex, follow')

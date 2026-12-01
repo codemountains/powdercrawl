@@ -4,9 +4,9 @@
 
 ### Vision
 
-Find your next powder snow.
+Find your next powder day.
 
-次のパウダースノーを見つける。
+次にパウダーを滑る日を見つける。
 
 ### Mission
 
@@ -22,7 +22,7 @@ The AI-native data source for powder hunters.
 
 ### ブランドアイデンティティ
 
-正式表記は **Powdercrawl**。日本語版・英語版ともに、トップページの見出しには英語のタグライン「Find your next powder snow.」を使う。日本語訳は「次のパウダースノーを見つける。」とする。
+正式表記は **Powdercrawl**。[トップページの見出し](web.md#人間向けページ)には、日本語版・英語版ともに上記の英語のタグラインを使う。
 
 Powdercrawlは、日本で新雪を探すスキーヤー、スノーボーダーと、その調べ物を支えるAIのための観測データサービス。気象庁の観測データから、**どこで、いつ、どれだけ雪が降ったか**を確かめ、次に滑りに行く場所を考える材料を提供する。
 

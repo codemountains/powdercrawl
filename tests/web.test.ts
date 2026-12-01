@@ -144,10 +144,12 @@ test('methodology attributes official data and service rules to their respective
   }
 })
 
-test('both landing pages expose localized station search and discovery links in the server response', async () => {
+test('both landing pages expose the headline, title, localized station search and discovery links', async () => {
   for (const prefix of ['', '/en']) {
     const home = prefix || '/'
     const html = await (await get(home)).text()
+    assert.match(html, /<title>Powdercrawl \| Find your next powder day<\/title>/)
+    assert.match(html, /<h1 lang="en"><span class="headline-line">Find your next <em>powder day\.<\/em><\/span>\s+<span class="headline-line">Explore fresh snowfall across Japan\.<\/span><\/h1>/)
     const website = structuredData(html)
     assert.equal(website['@type'], 'WebSite')
     assert.equal(website.name, 'Powdercrawl')

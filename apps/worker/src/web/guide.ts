@@ -21,7 +21,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
     case '/': {
       const chat = homeChatContent(lang)
       const faq = homeFaqContent(lang)
-      const titleLines: [string, string] = ['Find your next ', 'powder snow.']
+      const titleLines: [string, string] = ['Find your next ', 'powder day.']
       return {
         home: { titleLines, chat, faq },
         title: titleLines.join(''),

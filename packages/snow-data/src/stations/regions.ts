@@ -3,7 +3,7 @@ export type Language = 'ja' | 'en';
 type Area = { id: string; ja: string; en: string };
 type Prefecture = Area & { regionId: string };
 
-// The eight geographical regions are used consistently for search and ranking.
+// Directory order runs from Hokkaido to Kyushu and Okinawa, with prefectures in prefecture-code order.
 const groups = [
   ['hokkaido', '北海道', 'Hokkaido', '北海道:hokkaido'],
   ['tohoku', '東北地方', 'Tohoku', '青森:aomori 岩手:iwate 宮城:miyagi 秋田:akita 山形:yamagata 福島:fukushima'],
@@ -35,6 +35,13 @@ for (const name of ['関西', '関西地方', 'kansai']) aliases.set(name, regio
 
 export function areaByName(name: string): Area | undefined {
   return aliases.get(name.trim().normalize('NFKC').toLowerCase());
+}
+
+export function orderedRegionLists<T extends { id: string }>(areas: readonly T[]) {
+  const byId = new Map(areas.map(area => [area.id, area]));
+  const listed = (definitions: Iterable<Area>) =>
+    Array.from(definitions, area => byId.get(area.id)).filter(area => area !== undefined);
+  return { regions: listed(regions.values()), prefectures: listed(prefectures.values()) };
 }
 
 export function areaSearchNames(id: string): string[] {

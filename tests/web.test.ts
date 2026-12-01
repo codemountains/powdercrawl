@@ -153,6 +153,7 @@ test('the bilingual landing pages serve both sample conversations without JavaSc
     assert.match(chat, /<strong data-chat-draft-mention><\/strong><span data-chat-draft-text><\/span>/)
     const scenes = chat.match(/<article\b[^>]*\bdata-chat-scene\b[^>]*>[\s\S]*?<\/article>/g) ?? []
     assert.equal(scenes.length, 2)
+    const [rankingScene, stationScene] = scenes
     for (const scene of scenes) {
       assert.ok(scene.includes('@Powdercrawl'))
       assert.doesNotMatch(scene.slice(0, scene.indexOf('>')), /\bhidden\b/)
@@ -166,20 +167,23 @@ test('the bilingual landing pages serve both sample conversations without JavaSc
     const sampleLabel = prefix ? /sample|fictional|illustrative/i : /サンプル|架空/
     assert.match(markdown, sampleLabel)
     for (const place of [station, region]) assert.match(markdown, new RegExp('@Powdercrawl[^\\n]*' + place))
-    for (const text of [scenes[0].replace(/<[^>]+>/g, ''), markdown]) {
+    const prompts = markdown.match(/^@Powdercrawl .+$/gm) ?? []
+    assert.equal(prompts.length, 2)
+    assert.ok(prompts[0].includes(region) && prompts[1].includes(station))
+    for (const text of [stationScene.replace(/<[^>]+>/g, ''), markdown]) {
       assert.ok(text.includes(station))
       assert.match(text, prefix ? /6 hours/i : /6時間/)
       assert.match(text, prefix ? /12 hours/i : /12時間/)
       assert.match(text, /20\s*cm/i)
       assert.match(text, /35\s*cm/i)
     }
-    const ranking = scenes[1].match(/<ol\b[^>]*>([\s\S]*?)<\/ol>/)?.[1]
+    const ranking = rankingScene.match(/<ol\b[^>]*>([\s\S]*?)<\/ol>/)?.[1]
     assert.ok(ranking, region + ' ranking')
     assert.equal((ranking.match(/<li\b/g) ?? []).length, 5)
     const names = prefix ? ['Hakuba', 'Tsunan', 'Nozawaonsen', 'Otari', 'Sumon'] : ['白馬', '津南', '野沢温泉', '小谷', '守門']
     for (const name of names) assert.ok(ranking.includes(name) && markdown.includes(name), name)
-    assert.ok(scenes[1].includes(region) && markdown.includes(region))
-    for (const text of [scenes[1], markdown]) {
+    assert.ok(rankingScene.includes(region) && markdown.includes(region))
+    for (const text of [rankingScene, markdown]) {
       assert.match(text, prefix ? /recommend Hakuba/i : /白馬がおすすめ/)
     }
   }

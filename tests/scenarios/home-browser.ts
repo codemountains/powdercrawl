@@ -189,6 +189,8 @@ for (const width of [320, 1308]) {
     const pause = demo.getByRole('button', { name: '一時停止' })
     await pause.click()
     assert.equal(await demo.getAttribute('data-chat-typing'), '')
+    const activeScene = demo.locator('[data-chat-scene]:not([data-chat-concealed])')
+    assert.equal(await activeScene.getAttribute('aria-label'), '中部の降雪ランキング')
     const paused = await layout()
     assert.ok(Math.abs(paused.chatHeight - initial.chatHeight) <= 1, JSON.stringify({ initial, paused }))
     assert.ok(Math.abs(paused.faqTop - initial.faqTop) <= 1, JSON.stringify({ initial, paused }))

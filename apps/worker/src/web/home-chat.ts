@@ -10,11 +10,6 @@ export function homeChatContent(lang: Locale): ChatDemo {
     note: t('表示する数値はサンプルです。', 'Snowfall figures are illustrative.'),
     scenes: [
       {
-        title: t('白馬の降雪量', 'Snow in Hakuba'),
-        question: t('白馬で雪が降っているか教えて。', 'Has it been snowing in Hakuba?'),
-        answer: t('はい、白馬では過去12時間で35cmの雪が降りました。そのうち20cmは直近6時間に降った分です。', 'Hakuba received 20 cm of snow in the past 6 hours and 35 cm in the past 12 hours.'),
-      },
-      {
         title: t('中部の降雪ランキング', 'Chubu snowfall ranking'),
         question: t('中部エリアで一番雪が降っている場所を教えて。', 'Where in the Chubu region has it snowed the most?'),
         answer: t('中部で最も雪が降ったのは白馬です。過去24時間の降雪量の上位5地点はこちらです。', 'Hakuba received the most snow in Chubu. Here are the top five stations by snowfall over the past 24 hours.'),
@@ -26,6 +21,11 @@ export function homeChatContent(lang: Locale): ChatDemo {
           { station: t('守門', 'Sumon'), cm: 27 },
         ],
         recommendation: t('新雪の多さで選ぶなら、白馬がおすすめです。', 'For the most fresh snow, I’d recommend Hakuba.'),
+      },
+      {
+        title: t('白馬の降雪量', 'Snow in Hakuba'),
+        question: t('白馬で雪が降っているか教えて。', 'Has it been snowing in Hakuba?'),
+        answer: t('はい、白馬では過去12時間で35cmの雪が降りました。そのうち20cmは直近6時間に降った分です。', 'Hakuba received 20 cm of snow in the past 6 hours and 35 cm in the past 12 hours.'),
       },
     ],
   }

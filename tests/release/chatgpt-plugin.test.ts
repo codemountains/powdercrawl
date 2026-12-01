@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,12 +10,12 @@ import { buildPluginArchive } from '../../scripts/package-chatgpt-plugin.mjs';
 const skillPath = 'skills/powdercrawl/SKILL.md';
 const pluginRoot = new URL('../../plugins/powdercrawl/', import.meta.url);
 const production = 'https://powdercrawl.com';
-const staging = 'https://powdercrawl-staging.codemountains-dev.workers.dev';
+const staging = 'https://staging.example';
 const supportURL = production + '/en/privacy#contact';
 
 test('the personal ChatGPT ZIP binds the existing app and omits MCP server review cases', () => {
   const appId = 'asdk_app_fixture';
-  const files = unzipSync(buildPluginArchive(appId));
+  const files = unzipSync(buildPluginArchive(appId, undefined, staging));
   assert.deepEqual(Object.keys(files).sort(), ['.app.json', 'assets/powdercrawl-icon.png', 'plugin.json', skillPath]);
   const openai = JSON.parse(strFromU8(files['plugin.json'])).extensions['com.openai'];
   assert.equal(openai.interface.displayName, 'Powdercrawl (Staging)');
@@ -32,7 +32,7 @@ for (const [environment, origin, displayName] of [
   ['staging', staging, 'Powdercrawl (Staging)'],
 ] as const) {
   test(`the ${environment} portable ZIP connects to its own MCP and lists the matching website`, () => {
-    const files = unzipSync(buildPluginArchive(undefined, environment));
+    const files = unzipSync(buildPluginArchive(undefined, environment, staging + '/'));
     assert.deepEqual(Object.keys(files).sort(), ['assets/powdercrawl-icon.png', 'mcp.json', 'plugin.json', skillPath]);
     const { mcpServers } = JSON.parse(strFromU8(files['mcp.json']));
     assert.deepEqual(Object.keys(mcpServers), ['powdercrawl']);
@@ -60,6 +60,13 @@ for (const [environment, origin, displayName] of [
   });
 }
 
+test('staging ZIPs require an HTTPS origin', () => {
+  for (const value of ['', 'invalid', 'http://staging.example', staging + '/mcp', staging + '/?q=1',
+    staging + '/#fragment', 'https://user:pass@staging.example']) {
+    assert.throws(() => buildPluginArchive(undefined, 'staging', value), /POWDERCRAWL_URL/, value);
+  }
+});
+
 test('the CLI writes each package to its own output path', t => {
   // Run in a fresh project so the developer's personal staging ZIP is never overwritten.
   const tmp = fileURLToPath(new URL('../../.tmp/', import.meta.url));
@@ -72,14 +79,21 @@ test('the CLI writes each package to its own output path', t => {
   symlinkSync(new URL('../../plugins', import.meta.url), join(root, 'plugins'), 'dir');
 
   const appId = 'asdk_app_fixture';
+  const env = { ...process.env };
+  delete env.POWDERCRAWL_URL;
+  const missing = spawnSync(process.execPath, [script, '--staging'], { cwd: root, env, encoding: 'utf8' });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /POWDERCRAWL_URL/);
   for (const [args, filename, expected] of [
     [[], 'powdercrawl.zip', buildPluginArchive(undefined, 'production')],
-    [['--staging'], 'powdercrawl-staging.zip', buildPluginArchive(undefined, 'staging')],
-    [['--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId)],
-    [['--staging', '--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId)],
+    [['--staging'], 'powdercrawl-staging.zip', buildPluginArchive(undefined, 'staging', staging)],
+    [['--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId, undefined, staging)],
+    [['--staging', '--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId, undefined, staging)],
   ] as const) {
     const output = join(root, '.tmp', filename);
-    const printed = execFileSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
+    const printed = execFileSync(process.execPath, [script, ...args], {
+      cwd: root, env: args.length ? { ...env, POWDERCRAWL_URL: staging } : env, encoding: 'utf8',
+    });
     assert.equal(printed.trim(), output);
     assert.deepEqual(readFileSync(output), Buffer.from(expected));
   }

@@ -10,4 +10,4 @@ Powdercrawlは、気象庁の観測データから日本全国の積雪・降雪
 
 ## ライセンス
 
-[Apache License 2.0](LICENSE)で公開しています。Powdercrawlの名称とロゴはライセンスの対象外です。`apps/worker/public/clients` のアイコンと `apps/worker/public/fonts` のフォントには、それぞれ同梱のライセンスが適用されます。
+[Apache License 2.0](LICENSE)で公開しています。名称・ロゴの扱いと同梱する第三者の素材は、[サービス仕様](docs/service-scope.md#ライセンス)を参照してください。

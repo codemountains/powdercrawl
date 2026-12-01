@@ -11,7 +11,7 @@ export function termsPage(lang: Locale): Page {
       id: 'scope',
       heading: t('利用規約が適用されるサービス', 'Services covered by these terms'),
       paragraphs: [t(
-        'codemountainsが運営するPowdercrawlは、日本各地の積雪深や降雪量を無料・登録不要で調べられるサービスです。本規約は、Webサイト（HTML・Markdown）の閲覧とMCPツールによる照会に適用します。ChatGPTなどを通じて照会する場合、そのクライアントの利用には提供元の利用条件も適用されます。',
+        'codemountainsが運営するPowdercrawl（以下「本サービス」）は、日本各地の積雪深や降雪量を無料・登録不要で調べられるサービスです。本規約は、Webサイト（HTML・Markdown）の閲覧とMCPツールによる照会に適用します。ChatGPTなどを通じて照会する場合、そのクライアントの利用には提供元の利用条件も適用されます。',
         'Powdercrawl is a free service operated by codemountains for looking up snow depth and snowfall across Japan. No registration is required. These terms cover the website (HTML and Markdown) and queries made with the MCP tools. If you connect through ChatGPT or another client, the provider’s terms also apply to your use of that client.',
       )],
       links: [link(t('プライバシーポリシー', 'Privacy Policy'), localPath('/privacy', lang))],
@@ -33,27 +33,34 @@ export function termsPage(lang: Locale): Page {
       id: 'reuse',
       heading: t('数値の再利用と出典の示し方', 'Reusing figures and crediting sources'),
       paragraphs: [t(
-        '観測値などの数値データは著作権の対象ではなく、公共データ利用規約も適用されないため、商用を含め自由に利用できます。Powdercrawlが計算した積雪深の変化量や降雪量ランキングなどの数値も、同じく自由に利用できます。記事やAIの回答で観測値を紹介する際は、観測所名、観測時刻、単位を添えると読み手が数値を確かめられます。降雪量ランキングなら「気象庁の過去24時間降雪量をもとにPowdercrawlが集計」と記し、集計の基準時刻と参照したランキングページのURLを添える方法があります。',
-        'Numerical data such as station readings is not protected by copyright and is outside the scope of the Public Data License, so you may reuse it freely, including for commercial purposes. The same applies to figures calculated by Powdercrawl, such as snow depth changes and snowfall rankings. In an article or an AI response, giving the station name, observation time and unit helps readers verify a figure. For example, credit a ranking as “Ranked by Powdercrawl using JMA’s 24-hour snowfall totals” and include the time the reporting period ended and the URL of the ranking.',
+        '観測値などの数値データは著作権の対象ではなく、公共データ利用規約も適用されないため、商用を含め自由に利用できます。Powdercrawlが計算した積雪深の変化量や降雪量ランキングなどの数値も、商用を含め自由に利用できます。ただし、計算値を気象庁の公表値として示すことはできません。記事やAIの回答で観測値を紹介する際は、観測所名、観測時刻、単位を添えると読み手が数値を確かめられます。降雪量ランキングなら「気象庁の過去24時間降雪量をもとにPowdercrawlが集計」と記し、集計の基準時刻と参照したランキングページのURLを添える方法があります。',
+        'Numerical data such as station readings is not protected by copyright and is outside the scope of the Public Data License, so you may reuse it freely, including for commercial purposes. You may also freely reuse figures calculated by Powdercrawl, such as snow depth changes and snowfall rankings, including for commercial purposes, but you must not present them as figures published by JMA. In an article or an AI response, giving the station name, observation time and unit helps readers verify a figure. For example, credit a ranking as “Ranked by Powdercrawl using JMA’s 24-hour snowfall totals” and include the time the reporting period ended and the URL of the ranking.',
       ), t(
         '気象庁の解説文など著作権で保護される資料を使う場合は、気象庁の利用規約に従い、出典名と元のページのURLを示してください。編集・加工した場合は、その旨と加工者を明記し、気象庁が加工結果を公表したと誤解される表示は避けてください。',
         'When reusing copyrighted JMA material, such as explanatory text, follow the JMA terms and give the source name and the URL of the original page. If you edit or adapt the material, identify it as edited, name the person or organization responsible and avoid presenting the edited version as an official JMA publication.',
       ), t(
-        '気象業務法により、気象などの予報を業務として行うには気象庁長官の許可が必要です。Powdercrawlのデータを使って予報を提供する場合は、気象庁の案内を確認してください。',
-        'Under Japan’s Meteorological Service Act, providing weather forecasts as a business requires permission from the Director-General of the JMA. If you use Powdercrawl data to provide forecasts, check the JMA guidance.',
-      ), t(
-        'PowdercrawlのソースコードはApache License 2.0で公開しており、ページの文章やデザインもこのライセンスの条件で利用できます。Powdercrawlの名称とロゴはライセンスの対象外で、権利は運営者に帰属します。サイトで使用している他社のロゴやフォントには、それぞれの権利者の条件が適用されます。',
-        'Powdercrawl’s source code, including the text and design of its pages, is available under the Apache License 2.0. The Powdercrawl name and logo are not covered by the license and remain the property of the operator. Third-party logos and fonts used on the site are subject to their owners’ terms.',
+        '気象業務法により、気象庁以外の者が気象などの予報を業務として（反復・継続して）行うには、気象庁長官の許可が必要です。また、気象庁以外の者は、政令で定める場合を除き、気象などの警報をしてはなりません。Powdercrawlのデータを使って予報や警報を発表する場合は、気象庁の案内を確認してください。',
+        'Under Japan’s Meteorological Service Act, anyone other than JMA who issues weather forecasts on a regular or repeated basis, including on a website, needs a forecasting licence from the Director-General of JMA. Only JMA may issue weather warnings, except in cases specified by Cabinet Order. If you use Powdercrawl data to issue forecasts or warnings, check JMA’s guidance.',
       )],
       links: [
         link(t('気象庁ホームページの利用規約', 'JMA website terms of use'),
           t('https://www.jma.go.jp/jma/kishou/info/coment.html', 'https://www.jma.go.jp/jma/en/copyright.html')),
         link(t('公共データ利用規約（第1.0版）', 'Public Data License (Version 1.0)'),
           t('https://www.digital.go.jp/resources/open_data/public_data_license_v1.0', 'https://www.digital.go.jp/en/resources/open_data/public_data_license_v1.0')),
-        link(t('気象庁「気象業務法 第十七条（予報業務の許可）」', 'JMA: Meteorological Service Act, Article 17 (in Japanese)'),
-          'https://www.jma.go.jp/jma/kishou/info/ml-17.html'),
-        link('Apache License 2.0', license),
+        link(t('気象庁「予報業務の許可について」', 'JMA: Forecasting Service Licensing'),
+          t('https://www.jma.go.jp/jma/kishou/minkan/kyoka.html', 'https://www.jma.go.jp/jma/kishou/minkan/kyoka_en.html')),
+        link(t('気象庁「気象業務法 第二十三条（警報の制限）」', 'JMA: Meteorological Service Act, Article 23 (in Japanese)'),
+          'https://www.jma.go.jp/jma/kishou/info/ml-23.html'),
       ],
+    },
+    {
+      id: 'license',
+      heading: t('ソースコードとページのライセンス', 'Licence for the source code and pages'),
+      paragraphs: [t(
+        'PowdercrawlのソースコードはApache License 2.0で公開しており、ページの文章やデザインもこのライセンスの条件で利用できます。Powdercrawlの名称とロゴはライセンスの対象外です。ただし、出典を示すためにPowdercrawlの名称を使うことはできます。サイトで使用している他者のロゴ、フォント、ライブラリには、それぞれの権利者の条件が適用されます。',
+        'Powdercrawl’s source code, including the text and design of its pages, is available under the Apache License 2.0. The Powdercrawl name and logo are not covered by the licence, but you may use the name to credit Powdercrawl as a source. Third-party logos, fonts and libraries used on the site are subject to their owners’ terms.',
+      )],
+      links: [link('Apache License 2.0', license)],
     },
     {
       id: 'safety',
@@ -70,24 +77,24 @@ export function termsPage(lang: Locale): Page {
       id: 'liability',
       heading: t('運営者の責任', 'Operator liability'),
       paragraphs: [t(
-        '運営者の過失（重大な過失を除きます）によって利用者に損害が生じた場合、運営者の賠償責任は、直接かつ通常の損害に限ります。運営者に故意または重大な過失がある場合は、この制限を適用しません。',
-        'If the operator’s negligence, other than gross negligence, causes you loss or damage, the operator is liable only for direct and ordinary damage. This limit does not apply if the operator acts intentionally or with gross negligence.',
+        '運営者の過失（重大な過失を除きます）によって利用者に損害が生じた場合、運営者の賠償責任は、直接かつ通常の損害に限ります。運営者に故意または重大な過失がある場合は、この制限を適用しません。また、この条項は、適用される法令上制限できない責任を制限するものではありません。',
+        'If the operator’s negligence, other than gross negligence, causes you loss or damage, the operator is liable only for direct and ordinary damage. This limit does not apply if the operator acts intentionally or with gross negligence, and it does not limit any liability that cannot be limited under applicable law.',
       )],
     },
     {
       id: 'access',
       heading: t('禁止事項と利用制限', 'Prohibited use and rate limits'),
       paragraphs: [t(
-        'AIクライアントやプログラムからも照会できます。ただし、他の利用者のアクセスを妨げるほど大量のリクエストを送ること、アクセス制限を回避すること、不正アクセスや脆弱性の探索などでサービスの運営を妨げること、Powdercrawlの計算値を気象庁の公表値として示すなど出典を誤認させる表示をすることは禁止します。',
-        'AI clients and other programs may query the service. You must not send requests at a volume that disrupts access for other users, bypass access limits, disrupt the service through unauthorized access or vulnerability probing, or misrepresent sources, for example by presenting Powdercrawl calculations as figures published by JMA.',
+        'AIクライアントやプログラムからも照会できます。ただし、他の利用者のアクセスを妨げるほど大量のリクエストを送ること、アクセス制限を回避すること、不正アクセスを試みること、運営者の許可なく脆弱性を探索すること、本サービスの運営を妨げること、Powdercrawlの計算値を気象庁の公表値として示すなど出典を誤認させる表示をすることは禁止します。',
+        'AI clients and other programs may query the service. You must not send requests at a volume that disrupts access for other users, bypass access limits, attempt unauthorized access, probe for vulnerabilities without the operator’s permission, disrupt the service, or misrepresent sources, for example by presenting Powdercrawl calculations as figures published by JMA.',
       ), t(
-        '過剰な負荷を防ぐため、運営者はリクエストの頻度を制限します。HTTP 429が返った場合は、応答のRetry-Afterヘッダーで指定された時間を待ってから再度照会してください。禁止事項に当たる利用を確認した場合、運営者は事前に通知することなく、そのアクセスを制限または遮断することがあります。',
-        'The operator limits request rates to prevent overload. If you receive HTTP 429, wait for the interval in the Retry-After response header before trying again. If the operator finds prohibited use, it may restrict or block that access without notice.',
+        '過剰な負荷を防ぐため、運営者はリクエストの頻度を制限します。HTTP 429が返った場合は、応答のRetry-Afterヘッダーで指定された時間を待ってから再度照会してください。禁止事項に当たる利用を確認した場合、運営者は事前に通知することなく、そのアクセスを制限または遮断することがあります。脆弱性を見つけた場合は、お問い合わせ窓口へお知らせください。',
+        'The operator limits request rates to prevent overload. If you receive HTTP 429, wait for the interval in the Retry-After response header before trying again. If the operator finds prohibited use, it may restrict or block that access without notice. If you find a vulnerability, please report it through the contact address.',
       )],
     },
     {
       id: 'changes',
-      heading: t('サービスの変更・中断と規約の改定', 'Changes to the service and these terms'),
+      heading: t('本サービスの変更・中断と規約の改定', 'Service changes, interruptions and revisions to these terms'),
       paragraphs: [t(
         '保守、障害、気象庁の配信中断などにより、更新が遅れたり、観測データの配信やMCPツールを一時停止したりする場合があります。運営者は、本サービスの内容を変更し、または提供を終了することがあります。本規約を改定する際は、変更内容と適用開始日を事前にこのページでお知らせします。',
         'Maintenance, outages or interruptions to the JMA feed can delay updates or temporarily interrupt data delivery or access to the MCP tools. The operator may change the service or stop providing it. When the operator revises these terms, it will publish the changes and their effective date on this page in advance.',
@@ -97,8 +104,11 @@ export function termsPage(lang: Locale): Page {
       id: 'governing-law',
       heading: t('準拠法、管轄裁判所、お問い合わせ', 'Governing law, jurisdiction and contact'),
       paragraphs: [t(
-        '本規約は日本法に準拠します。本規約または本サービスに関する紛争は、運営者の住所地を管轄する地方裁判所を第一審の専属的合意管轄裁判所とします。規約の内容に関するご質問や観測データの誤りのご連絡は、お問い合わせ窓口へお寄せください。',
-        'These terms are governed by the laws of Japan. The district court with jurisdiction over the operator’s address has exclusive jurisdiction in the first instance over any dispute relating to these terms or the service. Please use the contact details below for questions about the terms or to report a possible error in the observation data.',
+        '本規約は日本法に準拠し、日本語版を正本とします。英語版は参考訳で、内容に相違がある場合は日本語版が優先します。本規約または本サービスに関する紛争は、訴額に応じ、運営者の住所地を管轄する簡易裁判所または地方裁判所を第一審の専属的合意管轄裁判所とします。ただし、法令により別の裁判所に訴えを提起できる場合は、その定めによります。',
+        'These terms are governed by the laws of Japan. The Japanese version is the official text. The English version is a translation for reference, and the Japanese version prevails if they differ. Depending on the amount in dispute, the summary court or district court with jurisdiction over the operator’s address has exclusive jurisdiction in the first instance over any dispute relating to these terms or the service, unless the law allows proceedings to be brought in another court.',
+      ), t(
+        '規約の内容に関するご質問や観測データの誤りのご連絡は、お問い合わせ窓口へお寄せください。',
+        'Please use the contact details below for questions about the terms or to report a possible error in the observation data.',
       )],
       links: [link(t('お問い合わせ窓口', 'Contact the operator'), localPath('/privacy#contact', lang))],
     },

@@ -243,8 +243,8 @@ for (const { prefix, query, name, width } of [
     assert.equal(new URL(page.url()).pathname, station)
     const latest = await checkDataTable(page, '47 cm')
     const headers = prefix
-      ? ['Metric', 'Snow depth', 'Official 1-hour snowfall', 'Official 24-hour snowfall']
-      : ['指標', '積雪深', '公式1時間降雪量', '公式24時間降雪量']
+      ? ['Metric', 'Snow depth', '1-hour snowfall', '24-hour snowfall']
+      : ['指標', '積雪深', '1時間降雪量', '24時間降雪量']
     assert.deepEqual(await latest.getByRole('columnheader').allTextContents(), headers)
     const fields = prefix ? ['Value', 'Observed', 'Quality', 'Freshness', 'Source'] : ['値', '観測時刻', '品質', '鮮度', '出典']
     assert.deepEqual(await latest.getByRole('rowheader').allTextContents(), fields)
@@ -351,7 +351,7 @@ test('national and regional rankings show real results and retain citation detai
   assert.deepEqual(await ranked.locator('tbody tr td:first-child').allTextContents(), ['1', '1'])
   const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText())
   assert.equal(schema['@type'], 'Dataset')
-  assert.deepEqual(schema.variableMeasured.map((metric: { name: string }) => metric.name), ['Official 24-hour snowfall'])
+  assert.deepEqual(schema.variableMeasured.map((metric: { name: string }) => metric.name), ['24-hour snowfall'])
   const row = ranked.getByRole('row').filter({ hasText: 'Hakuba' })
   assert.equal(await row.locator(':scope > th, :scope > td').count(), 3)
   assert.ok(await ranked.evaluate(el => {

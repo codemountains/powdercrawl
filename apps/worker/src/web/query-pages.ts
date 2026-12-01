@@ -89,7 +89,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
 
   if (path !== '/stations/compare' && path !== '/observations/search') return null
   const hours = period(q)
-  const snowfall = t('公式' + hours + '時間降雪量', 'Official ' + hours + '-hour snowfall')
+  const snowfall = t(hours + '時間降雪量', hours + '-hour snowfall')
   type Rows = Awaited<ReturnType<SnowData['compare']>>['rows']
   const observationTable = (rows: Rows): Section['table'] => ({
     headers: [stationLabel, elevation, depth, snowfall, t('公開時刻', 'Published')],
@@ -104,7 +104,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
     return {
       title: t('観測所の積雪深・降雪量の比較', 'Compare station snow depth and snowfall'),
       description: t('指定した観測所の積雪深と降雪量を同じ観測時刻で比較します。', 'Compare snow depth and snowfall at the requested stations at the same observation time.'),
-      dataset: schema(['Snow depth', 'Official ' + hours + '-hour snowfall'], result.rows.map(r => name(r.station)).join(', '), result.observedAt),
+      dataset: schema(['Snow depth', hours + '-hour snowfall'], result.rows.map(r => name(r.station)).join(', '), result.observedAt),
       dataView: { facts: [
         { label: t('指定した観測所番号', 'Requested station numbers'), value: ids.join(', ') },
         { label: observed, value: timestamp(result.observedAt) },
@@ -137,7 +137,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
   return {
     title: t('積雪・降雪の観測値検索', 'Snow observation search'),
     description: t('最新の共通観測時刻について、指定したすべての条件に一致する観測所を表示します。', 'Stations matching all requested conditions at the latest common observation time.'),
-    dataset: schema(['Snow depth', 'Official ' + hours + '-hour snowfall'], area, result.observedAt),
+    dataset: schema(['Snow depth', hours + '-hour snowfall'], area, result.observedAt),
     dataView: { facts: [
       { label: t('対象地域', 'Area'), value: area }, { label: observed, value: timestamp(result.observedAt) },
       { label: t('降雪量の集計期間', 'Snowfall period'), value: hours + t('時間', ' hours') },

@@ -41,20 +41,20 @@ export function privacyPage(lang: Locale): Page {
       {
         heading: t('広告、Cookie、第三者への提供', 'Advertising, cookies and sharing'),
         paragraphs: [
-          t('Powdercrawlは広告を掲載せず、広告や行動分析のためのCookieも使用しません。利用者の情報を販売することはありません。配信の委託、利用者が選んだクライアントへの応答、法令に基づく場合を除き、本人の同意なく個人情報を第三者に提供しません。',
-            'Powdercrawl does not serve ads, use cookies for advertising or behavioural analytics, or sell user information. Apart from hosting, responding to your chosen client and disclosures required by law, Powdercrawl does not share personal information with third parties without your consent.'),
+          t('Powdercrawlは広告を掲載せず、広告や行動分析のためのCookieも使用しません。利用者の情報を販売することはありません。サービス配信や問い合わせメールの処理の委託、利用者が選んだクライアントへの応答、法令に基づく場合を除き、本人の同意なく個人情報を第三者に提供しません。',
+            'Powdercrawl does not serve ads, use cookies for advertising or behavioural analytics, or sell user information. Apart from using service providers for hosting and email, responding to your chosen client and disclosures required by law, Powdercrawl does not share personal information with third parties without your consent.'),
         ],
       },
       {
         id: 'contact',
         heading: t('お問い合わせと改定', 'Contact and policy updates'),
         paragraphs: [
-          t('情報の取り扱いについてのご質問や、ご自身の個人情報の開示・訂正・削除についてのご相談は、下記の運営者プロフィールで連絡先をご確認ください。個人情報を公開の投稿に含めないでください。お寄せいただいた連絡先と内容は、ご相談への対応に使用します。',
-            'See the operator’s profile below for contact options if you have a privacy question or wish to access, correct or delete your personal information. Please keep personal details out of public posts. The operator uses the contact details and information you provide to respond to your request.'),
+          t('情報の取り扱いに関するご質問や、ご自身の個人情報の開示・訂正・削除のご相談は、下記の窓口へメールでお送りください。Cloudflareがメールを受け取り、運営者のGmail（Google）に転送します。運営者はメールアドレスとご相談の内容を、返信とご依頼への対応に使用します。',
+            'Email the address below with privacy questions or requests to access, correct or delete your personal information. Cloudflare forwards your message to the operator’s Gmail inbox, hosted by Google. The operator uses your email address and the information you provide to reply and handle your request.'),
           t('この方針を改定する際は、このページに変更内容と適用日を掲載します。',
             'When this policy changes, Powdercrawl will publish the changes and their effective date on this page.'),
         ],
-        links: [link(t('運営者 codemountains のGitHubプロフィール', 'GitHub profile for codemountains'), 'https://github.com/codemountains')],
+        links: [link('contact@powdercrawl.com', 'mailto:contact@powdercrawl.com')],
       },
     ],
   }

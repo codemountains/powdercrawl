@@ -92,10 +92,14 @@ test('the footer opens localized policies with their adoption date and source li
         const urls = Array.from(body.matchAll(extension ? /\]\((https:\/\/[^)]+)\)/g : /href="(https:\/\/[^"]+)"/g),
           ([, url]) => new URL(url).hostname)
         assert.ok(urls.some(host => host === source || host.endsWith('.' + source)), href + extension)
-        if (path === '/privacy' && !extension) {
-          const section = body.match(/<section\b[^>]*\bid="contact"[^>]*>([\s\S]*?)<\/section>/)?.[1]
-          assert.ok(section)
-          assert.ok(section.includes('href="https://github.com/codemountains"'))
+        if (path === '/privacy') {
+          const address = 'contact@powdercrawl.com'
+          if (extension) {
+            assert.ok(body.includes(`[${address}](mailto:${address})`))
+          } else {
+            const section = body.match(/<section\b[^>]*\bid="contact"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+            assert.ok(section?.includes(`href="mailto:${address}">${address}</a>`))
+          }
         }
       }
     }

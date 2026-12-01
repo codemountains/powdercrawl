@@ -132,8 +132,11 @@ try {
         }
       }
       assert.ok(hit, "No cache hit for " + url + " " + accept);
-      for (const needle of expected) assert.ok(body.includes(String(needle)), url + " expected " + needle);
-      for (const needle of absent) assert.ok(!body.includes(needle), url + " unexpectedly contains " + needle);
+      const content = accept === "text/html"
+        ? body.replace(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/g, " $1 ").replace(/<[^>]+>/g, "")
+        : body;
+      for (const needle of expected) assert.ok(content.includes(String(needle)), url + " expected " + needle);
+      for (const needle of absent) assert.ok(!content.includes(needle), url + " unexpectedly contains " + needle);
     }
   }
   const { stations } = await call("search_stations", { query: "白馬" });
@@ -245,6 +248,14 @@ try {
   const threeHours = await call("get_observation_history", { ...args, hours: 3 });
   assert.deepEqual(threeHours.observations.map(o => o.snowfall1h.quality), [0, 1, 0]);
   assert.equal(threeHours.observations.reduce((total, o) => total + o.snowfall1h.value, 0), 7);
+  const citedHistory = await runtime.dispatchFetch(threeHours.url, { headers: { accept: "text/markdown" } });
+  assert.equal(citedHistory.status, 200);
+  const historyMarkdown = await citedHistory.text();
+  assert.ok(historyMarkdown.split("\n|")[0].includes("](" + threeHours.url + ")"));
+  for (const { snowfall1h } of threeHours.observations) {
+    const row = historyMarkdown.split("\n").find(line => line.startsWith("|") && line.includes(snowfall1h.sourceUrl));
+    assert.ok(row?.includes(snowfall1h.value + " cm") && row.includes("AQC " + snowfall1h.quality));
+  }
   await formats(history.url, ["白馬", "31 cm", "47 cm", "6 cm", snowfall.sourceUrl]);
   correctHourlySnow = true;
   await scheduled(snowfallCron, recent + HOUR + 7 * 60_000);

@@ -5,6 +5,7 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { unzipSync, zipSync } from 'fflate';
 import { applyMigrations } from './support/migrations.mjs';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { createWebApp } from '../apps/worker/src/web';
 import { cacheKey } from '../apps/worker/src/web/cache';
 import { joinStationMasters } from '@powdercrawl/snow-data/stations/master';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
@@ -67,6 +68,33 @@ async function database(t: test.TestContext) {
   await applyMigrations(db);
   return db;
 }
+
+test('the region directory lists active regions and prefectures separately in geographic order', async t => {
+  const db = await database(t);
+  await db.prepare(`UPDATE stations SET active = id IN (
+    SELECT MIN(id) FROM stations WHERE prefecture_id IN ('hokkaido', 'aomori', 'akita', 'aichi') GROUP BY prefecture_id
+  )`).run();
+  const app = createWebApp();
+  const expected = [
+    [['hokkaido', '1'], ['tohoku', '2'], ['chubu', '1']],
+    [['hokkaido', '1'], ['aomori', '1'], ['akita', '1'], ['aichi', '1']],
+  ];
+  for (const [prefix, headings] of [['', ['地方', '都道府県']], ['/en', ['Regions', 'Prefectures']]] as const) {
+    for (const extension of ['', '.md']) {
+      const response = await app.request('https://powder.example' + prefix + '/regions' + extension, {}, { DB: db });
+      assert.equal(response.status, 200);
+      const body = await response.text();
+      const sections = body.split(extension ? /^## (.+)$/m : /<h2>([^<]+)<\/h2>/);
+      assert.deepEqual(sections.filter((_, index) => index % 2 === 1), headings);
+      const row = extension
+        ? /\/regions\/([a-z]+)\) \| (\d+) \|/g
+        : /\/regions\/([a-z]+)">[^<]+<\/a><\/th><td>(\d+)<\/td>/g;
+      for (const [index, section] of [sections[2], sections[4]].entries()) {
+        assert.deepEqual(Array.from(section.matchAll(row), match => match.slice(1)), expected[index]);
+      }
+    }
+  }
+});
 
 test('weekly master refresh reports usage once for updates, unchanged archives and failures', async t => {
   const db = await database(t);

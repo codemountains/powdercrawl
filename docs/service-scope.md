@@ -2,6 +2,8 @@
 
 製品の目的と評価指標は[製品仕様](product-spec.md)を参照。
 
+利用者向けに公表する[利用規約](../apps/worker/src/web/terms.ts)と[プライバシーポリシー](../apps/worker/src/web/privacy.ts)は、日英ともに同じ本文からHTMLとMarkdownを配信する。[公開URLと導線](web.md#人間向けページ)
+
 ## サービス利用仕様
 
 | 項目 | 方針 |
@@ -51,7 +53,7 @@
 
 ## データ利用・免責事項
 
-- 気象庁の公共データ利用規約に従う。
+- 気象庁の著作物の再利用は[気象庁ホームページの利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)に従う。観測値などの数値データは[公共データ利用規約（第1.0版）](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)の適用対象外で、自由に利用できる。
 - 気象庁をデータ出典として明示する。
 - データの加工・集計を行った旨を明示する。
 - 観測値と独自の計算値を区別する。

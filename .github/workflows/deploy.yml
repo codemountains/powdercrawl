@@ -51,4 +51,3 @@ jobs:
           else
             npx wrangler deploy
           fi
-          npx wrangler d1 execute DB --remote --command="$(cat scripts/release/publish-policies.sql)"

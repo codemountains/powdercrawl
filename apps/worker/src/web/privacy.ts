@@ -1,10 +1,10 @@
 import { link, type Locale, type Page } from './model'
 
-export function privacyPage(lang: Locale, updatedDate: string): Page {
+export function privacyPage(lang: Locale): Page {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   return {
     title: t('プライバシーポリシー', 'Privacy Policy'),
-    description: t(`2026年12月1日制定。最終更新日 ${updatedDate}`, `Adopted December 1, 2026. Last updated ${updatedDate}.`),
+    description: t('2026年12月1日制定', 'Adopted December 1, 2026'),
     sections: [
       {
         heading: t('この方針について', 'About this policy'),
@@ -67,8 +67,8 @@ export function privacyPage(lang: Locale, updatedDate: string): Page {
       },
       {
         heading: t('この方針の改定', 'Changes to this policy'),
-        paragraphs: [t('今回の更新では、周辺検索のリンクで共有される座標、AIクライアントとの情報のやり取り、個人情報に関する請求方法を詳しく説明しました。今後も、このページに変更内容と適用日を掲載します。',
-          'This update explains which coordinates a nearby search link shares, what information passes between Powdercrawl and an AI client, and how to make a privacy request. Future changes and their effective dates will be published on this page.')],
+        paragraphs: [t('この方針を改定する際は、このページに変更内容と適用日を掲載します。',
+          'When this policy changes, Powdercrawl will publish the changes and their effective date on this page.')],
       },
     ],
   }

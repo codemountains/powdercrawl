@@ -1,10 +1,10 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
-import { link, localPath, type Locale, type Section } from './model'
+import { link, localPath, type Locale, type Page, type Section } from './model'
 
-export function revisedTermsSections(lang: Locale): Section[] {
+export function termsPage(lang: Locale): Page {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
 
-  return [
+  const sections: Section[] = [
     {
       id: 'scope',
       heading: t('利用規約が適用されるサービス', 'Services covered by these terms'),
@@ -84,4 +84,9 @@ export function revisedTermsSections(lang: Locale): Section[] {
       links: [link(t('お問い合わせ窓口', 'Contact the operator'), localPath('/privacy#contact', lang))],
     },
   ]
+  return {
+    title: t('利用規約', 'Terms of Use'),
+    description: t('2026年12月1日制定', 'Adopted December 1, 2026'),
+    sections,
+  }
 }

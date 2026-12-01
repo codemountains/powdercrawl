@@ -12,21 +12,7 @@ import type { Metric, SnowData } from '@powdercrawl/snow-data/query'
 
 const origin = 'https://powder.example'
 const app = createWebApp()
-function policyDatabase(announcedOn: string | null) {
-  return {
-    prepare(sql: string) {
-      assert.match(sql, /FROM policy_publications\s+WHERE revision\s*=\s*2\b/i)
-      return {
-        async first(column: string) {
-          assert.equal(column, 'announced_on')
-          return announcedOn
-        },
-      }
-    },
-  }
-}
-const get = (path: string, headers: Record<string, string> = {}, db: object = policyDatabase(null)) =>
-  app.request(origin + path, { headers }, { DB: db })
+const get = (path: string, headers: Record<string, string> = {}) => app.request(origin + path, { headers }, { DB: {} })
 const station = { id: '48141', name: '白馬', nameEn: 'Hakuba', kana: 'ハクバ', address: '白馬村',
   prefecture: '長野県', prefectureId: 'nagano', region: '中部地方', regionId: 'chubu',
   latitude: 36.7, longitude: 137.86, elevation: 703, url: origin + '/stations/48141' }
@@ -81,7 +67,7 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
   assert.equal(canonical.headers.get('location'), origin + '/en/regions/nagano/rankings/snowfall/24h.md?limit=100')
 })
 
-test('the footer opens localized policies with their adoption date and source links in both formats', async () => {
+test('the footer opens the December 1 founding policies in both languages and formats without a database', async () => {
   for (const prefix of ['', '/en']) {
     const home = await (await get(prefix || '/')).text()
     const footer = home.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1]
@@ -90,7 +76,7 @@ test('the footer opens localized policies with their adoption date and source li
       ([, href, label]) => [label, href]))
     const contact = links.get(prefix ? 'Contact' : 'お問い合わせ')
     assert.equal(contact, prefix + '/privacy#contact')
-    const date = prefix ? 'December 1, 2026' : '2026年12月1日'
+    const date = prefix ? 'Adopted December 1, 2026' : '2026年12月1日制定'
     for (const [path, title, source] of [
       ['/terms', prefix ? 'Terms of Use' : '利用規約', 'jma.go.jp'],
       ['/privacy', prefix ? 'Privacy Policy' : 'プライバシーポリシー', 'cloudflare.com'],
@@ -102,11 +88,17 @@ test('the footer opens localized policies with their adoption date and source li
         assert.equal(response.status, 200)
         const body = await response.text()
         assert.ok(body.includes(extension ? '# ' + title + '\n' : '<h1>' + title + '</h1>'))
-        assert.ok(body.includes(date))
+        assert.ok(body.includes(extension ? '\n\n' + date + '\n\n' : '<p class="data-description">' + date + '</p>'))
+        assert.doesNotMatch(body, /改定のお知らせ|Notice of revised terms|最終更新日|Last updated/)
         const urls = Array.from(body.matchAll(extension ? /\]\((https:\/\/[^)]+)\)/g : /href="(https:\/\/[^"]+)"/g),
           ([, url]) => new URL(url).hostname)
         assert.ok(urls.some(host => host === source || host.endsWith('.' + source)), href + extension)
-        if (path === '/privacy') {
+        if (path === '/terms') {
+          assert.ok(body.includes(prefix ? 'governed by the laws of Japan' : '日本法に準拠'))
+          assert.ok(body.includes(prefix ? 'commercial purposes' : '商用を含め自由に利用'))
+        } else {
+          assert.ok(body.includes(prefix ? 'citation link' : '引用リンク'))
+          assert.ok(body.includes(prefix ? 'seven days' : '7日間'))
           const address = 'contact@powdercrawl.com'
           if (extension) {
             assert.ok(body.includes(`[${address}](mailto:${address})`))
@@ -118,86 +110,6 @@ test('the footer opens localized policies with their adoption date and source li
       }
     }
   }
-})
-
-for (const prefix of ['', '/en']) {
-  for (const suffix of ['', '.md']) {
-    const path = prefix + '/terms' + suffix
-    test(path + ' publishes notice and switches terms at midnight JST after seven calendar days', async t => {
-      const current = prefix ? 'These terms apply to the Powdercrawl website' : '本規約は、codemountainsが運営する'
-      const revised = prefix ? 'governed by the laws of Japan' : '日本法に準拠'
-      const announced = prefix ? 'December 28, 2026' : '2026年12月28日'
-      const effective = prefix ? 'January 4, 2027' : '2027年1月4日'
-      const headings = prefix
-        ? ['Notice of revised terms', 'Terms currently in effect', 'Revised terms']
-        : ['改定のお知らせ', '適用中の利用規約', '改定後の利用規約']
-      t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-28T23:50:00+09:00') })
-      const db = policyDatabase('2026-12-28')
-
-      const original = await get(path)
-      assert.equal(original.status, 200)
-      const oldTag = original.headers.get('etag')
-      assert.ok(oldTag)
-      const originalBody = await original.text()
-      assert.ok(originalBody.includes(current))
-      assert.ok(!originalBody.includes(revised))
-
-      const notice = await get(path, { 'If-None-Match': oldTag }, db)
-      assert.equal(notice.status, 200)
-      assert.match(notice.headers.get('cache-control') ?? '', /no-cache|no-store/)
-      const noticeTag = notice.headers.get('etag')
-      assert.ok(noticeTag && noticeTag !== oldTag)
-      const body = await notice.text()
-      const chapters = body.split(suffix ? /^## (.+)$/m : /<h2>([^<]+)<\/h2>/)
-      assert.deepEqual(chapters.filter((_, i) => i % 2 === 1), headings)
-      const [, , announcement, , currentTerms, , revisedTerms] = chapters
-      assert.ok(announcement.includes(announced) && announcement.includes(effective))
-      assert.ok(currentTerms.includes(current) && !currentTerms.includes(revised))
-      assert.ok(revisedTerms.includes(revised) && !revisedTerms.includes(current))
-      if (!suffix) {
-        const ids = Array.from(body.matchAll(/\bid="([^"]+)"/g), m => m[1])
-        assert.equal(ids.length, new Set(ids).size, 'every HTML fragment identifies one element')
-        for (const id of ['scope', 'sources', 'reuse', 'safety', 'access', 'changes']) assert.ok(ids.includes(id), id)
-      }
-
-      const privacy = await get(prefix + '/privacy' + suffix, {}, db)
-      assert.equal(privacy.status, 200)
-      const policy = await privacy.text()
-      assert.ok(policy.includes(announced))
-      assert.match(policy, prefix ? /coordinates/i : /座標/)
-      assert.match(policy, prefix ? /citation link/i : /引用リンク/)
-      assert.match(policy, prefix ? /seven days|7 days/i : /7日間/)
-      assert.ok(policy.includes('mailto:contact@powdercrawl.com'))
-      if (!suffix) assert.ok(policy.includes('id="contact"'))
-
-      const transition = Date.parse('2027-01-04T00:00:00+09:00')
-      t.mock.timers.setTime(transition - 1)
-      assert.equal((await get(path, { 'If-None-Match': noticeTag }, db)).status, 304)
-      t.mock.timers.setTime(transition)
-      const active = await get(path, { 'If-None-Match': noticeTag }, db)
-      assert.equal(active.status, 200)
-      const activeTag = active.headers.get('etag')
-      assert.ok(activeTag && activeTag !== noticeTag)
-      const activeBody = await active.text()
-      assert.ok(activeBody.includes(revised))
-      assert.ok(activeBody.includes(effective))
-      assert.ok(!activeBody.includes(current))
-      assert.ok(!activeBody.includes(headings[1]))
-      if (!suffix) assert.ok(activeBody.includes('id="governing-law"'))
-      assert.equal((await get(path, { 'If-None-Match': activeTag }, db)).status, 304)
-    })
-  }
-}
-
-test('a policy publication lookup failure returns an uncached 503 only on the legal pages', async t => {
-  t.mock.method(console, 'error', () => {})
-  const offline = { prepare() { throw new Error('database unavailable') } }
-  for (const path of ['/terms', '/privacy', '/en/terms.md', '/en/privacy.md']) {
-    const response = await get(path, { 'If-None-Match': '*' }, offline)
-    assert.equal(response.status, 503, path)
-    assert.match(response.headers.get('cache-control') ?? '', /no-store/)
-  }
-  assert.equal((await get('/docs', {}, offline)).status, 200)
 })
 
 test('llms.txt and both MCP guides link to the same agent skill', async () => {

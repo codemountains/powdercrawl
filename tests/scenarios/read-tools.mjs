@@ -12,6 +12,9 @@ export async function verifyReadTools(call, runtime, latest) {
       const response = await runtime.dispatchFetch(target.href);
       assert.equal(response.status, 200, target.href);
       assert.equal(response.headers.get("content-language"), lang);
+      if (!target.pathname.includes("/rankings/")) {
+        assert.equal(response.headers.get("link"), "<" + url + '>; rel="canonical"');
+      }
       const raw = await response.text();
       if (markdown) assert.ok(raw.includes("](" + url + ")"), "Markdown links to the same query: " + url);
       const body = markdown ? raw : raw.replace(/<[^>]+>/g, "");

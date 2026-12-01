@@ -20,9 +20,9 @@ export function localPath(path: string, lang: Locale) {
 }
 
 export function canonicalPageUrl(path: string, url: URL, lang: Locale) {
-  // Coordinates and station IDs are required to reproduce these two pages.
-  const search = path === '/stations/nearby' || path === '/stations/compare' ? url.search : ''
-  return url.origin + localPath(path, lang) + search
+  const queryDefinesView = path === '/stations/nearby' || path === '/stations/compare'
+    || path === '/observations/search' || /^\/stations\/\d{5}\/statistics$/.test(path)
+  return url.origin + localPath(path, lang) + (queryDefinesView ? url.search : '')
 }
 
 export function regionRanking(id: string) {

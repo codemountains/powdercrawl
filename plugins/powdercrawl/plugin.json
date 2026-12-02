@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.3.0",
+  "version": "0.0.1",
   "description": "Look up snow depth and snowfall across Japan using Japan Meteorological Agency observations.",
   "author": {
     "name": "Kazuno Fukuda",

@@ -25,9 +25,8 @@
         "logo": "./assets/powdercrawl-icon.png",
         "composerIcon": "./assets/powdercrawl-icon.png",
         "defaultPrompt": [
-          "白馬の積雪深は3日前から何cm変わった？",
-          "長野県で過去24時間の降雪量が多い上位3地点は？",
-          "How much snow fell each hour at Hakuba over the last three hours? Answer in English and cite the English hourly history."
+          "How much snow fell in Hakuba over the past three days?",
+          "白馬では過去3日間にどれくらい雪が降った？"
         ]
       },
       "review": {

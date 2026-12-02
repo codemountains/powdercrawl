@@ -63,7 +63,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
           { label: regionLabel, value: area[lang] },
           ...(term ? [{ label: t('検索語', 'Search term'), value: term }] : []),
           { label: t('観測所数', 'Station count'), value: String(stations.length) },
-          { label: t('出典', 'Source'), value: stationMaster },
+          { label: t('データソース', 'Source'), value: stationMaster },
         ],
       },
       sections: [
@@ -191,13 +191,13 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       sections: [
         { heading: t('積雪深と降雪量', 'Snow depth and snowfall'), table: {
           presentation: 'latest',
-          headers: [t('指標', 'Metric'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('鮮度', 'Freshness'), t('出典', 'Source')],
+          headers: [t('指標', 'Metric'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('鮮度', 'Freshness'), t('データソース', 'Source')],
           rows: [metricRow(depth, obs.snowDepth, obs.observedAt),
             metricRow(hourlySnowfall, obs.snowfall1h, obs.snowfall1h.observedAt),
             metricRow(snowfall, obs.snowfall24h, obs.observedAt)],
         } },
         { heading: t('期間別の降雪量', 'Snowfall by period'), table: {
-          headers: [t('集計期間', 'Period'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('鮮度', 'Freshness'), t('出典', 'Source')],
+          headers: [t('集計期間', 'Period'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('鮮度', 'Freshness'), t('データソース', 'Source')],
           rows: obs.snowfallPeriods.map(reading => metricRow(periodSnowfall(reading.hours), reading, obs.observedAt)),
         } },
         { heading: t('シーズン累積降雪量', 'Season snowfall total'),
@@ -250,7 +250,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       dataView: { schemaType: 'CollectionPage', facts: [
         { label: t('掲載地方数', 'Regions listed'), value: String(regions.length) },
         { label: t('掲載都道府県数', 'Prefectures listed'), value: String(prefectures.length) },
-        { label: t('出典', 'Source'), value: stationMaster },
+        { label: t('データソース', 'Source'), value: stationMaster },
       ] },
       sections: [
         areaSection(t('地方', 'Regions'), t('地方名', 'Region'), regions),

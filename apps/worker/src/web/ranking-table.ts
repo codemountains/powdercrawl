@@ -10,7 +10,7 @@ function snowfallDetails(cell: Reading, stationName: string, published: Cell, id
     fields: [
       { label: ja ? '品質' : 'Quality', value: cell.quality ?? '—' },
       { label: ja ? '鮮度' : 'Freshness', value: cell.freshness ?? '—' },
-      { label: ja ? '出典' : 'Source', value: cell.source ?? '—' },
+      { label: ja ? 'データソース' : 'Source', value: cell.source ?? '—' },
       { label: ja ? '公開時刻' : 'Published', value: published },
     ],
   }, lang)
@@ -30,7 +30,7 @@ export function renderRankingTable(table: Extract<Table, { presentation: 'rankin
       '</th><td>' + snowfallDetails(amount, stationName, published, 'ranking-' + index, lang, table.periodHours) + '</td></tr>'
   }).join('')
   const name = escapeHtml(title)
-  const hint = lang === 'ja' ? '降雪量を選ぶと、品質・出典・公開時刻を確認できます。' : 'Select a snowfall total for its quality, source and publication time.'
+  const hint = lang === 'ja' ? '降雪量を選ぶと、品質・データソース・公開時刻を確認できます。' : 'Select a snowfall total for its quality, source and publication time.'
   return (rows ? '<p class="table-hint">' + hint + '</p>' : '') +
     '<div class="scroll ranking-scroll" tabindex="0" role="region" aria-label="' + name + '"><table class="ranking-readings"><caption>' +
     name + '</caption><thead><tr>' + headers + '</tr></thead><tbody>' + rows + '</tbody></table></div>'

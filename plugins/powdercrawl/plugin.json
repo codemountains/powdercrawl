@@ -25,8 +25,9 @@
         "logo": "./assets/powdercrawl-icon.png",
         "composerIcon": "./assets/powdercrawl-icon.png",
         "defaultPrompt": [
-          "白馬では過去3日間にどれくらい雪が降った？",
-          "How much snow fell in Hakuba over the past three days?"
+          "過去24時間で雪が最も多く降ったのはどこ？ 全国の上位3観測所と、それぞれの降雪量を教えて。",
+          "白馬と飯山では、過去24時間にそれぞれ何cmの雪が降った？",
+          "Show 24-hour snowfall totals in cm for Japan’s top three stations, then compare Hakuba and Iiyama over the same period."
         ]
       },
       "review": {

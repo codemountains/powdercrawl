@@ -4,7 +4,8 @@
   "version": "0.3.0",
   "description": "Look up snow depth and snowfall across Japan using Japan Meteorological Agency observations.",
   "author": {
-    "name": "Kazuno Fukuda"
+    "name": "Kazuno Fukuda",
+    "url": "https://github.com/codemountains"
   },
   "repository": "https://github.com/codemountains/powdercrawl",
   "extensions": {

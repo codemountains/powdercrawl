@@ -197,5 +197,8 @@ export function serveMcp(request: Request, env: Env, ctx: ExecutionContext, rate
     }
     return (await env.REQUEST_LIMIT.limit({ key: rateLimitKey })).success;
   }
-  return createMcpHandler(() => serverFor(env.DB, origin, allowQuery))(request, env, ctx);
+  return createMcpHandler(() => serverFor(env.DB, origin, allowQuery), {
+    // Public read-only data without credentials: a browser Origin grants nothing a plain HTTP client lacks.
+    allowedOriginHostnames: "*",
+  })(request, env, ctx);
 }

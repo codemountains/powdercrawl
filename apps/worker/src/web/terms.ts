@@ -20,7 +20,7 @@ export function termsPage(lang: Locale): Page {
       id: 'sources',
       heading: t('気象庁の公表値とPowdercrawlの計算', 'JMA observations and Powdercrawl calculations'),
       paragraphs: [t(
-        '観測所の積雪深や過去24時間の降雪量には、気象庁が公表した観測値と集計値を使います。たとえば、ある観測所の積雪深が3日前から何cm変わったかを計算するのはPowdercrawlです。降雪量ランキングも、気象庁の公表値をもとにPowdercrawlが作成します。各指標の出典、計算方法、欠測時の扱いは「指標と品質」で確認できます。',
+        '観測所の積雪深や過去24時間の降雪量には、気象庁が公表した観測値と集計値を使います。たとえば、ある観測所の積雪深が3日前から何cm変わったかを計算するのはPowdercrawlです。降雪量ランキングも、気象庁の公表値をもとにPowdercrawlが作成します。各指標のデータソース、計算方法、欠測時の扱いは「指標と品質」で確認できます。',
         'Station snow depth and 24-hour snowfall come from observations and totals published by the Japan Meteorological Agency (JMA). Powdercrawl calculates, for example, how much the snow depth at a station has changed since three days earlier. It also ranks stations by snowfall using published JMA figures. The metrics and quality guide explains the source of each figure, how it is calculated and how missing observations are handled.',
       )],
       links: [

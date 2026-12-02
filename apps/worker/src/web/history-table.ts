@@ -44,7 +44,7 @@ export function renderHistoryTable(table: Table, title: string, lang: Locale) {
   }).join('')
   const name = escapeHtml(title)
   const hint = ja
-    ? (hourly ? '日時' : '日付') + 'を選ぶと、品質・出典・更新時刻を確認できます。'
+    ? (hourly ? '日時' : '日付') + 'を選ぶと、品質・データソース・更新時刻を確認できます。'
     : 'Select a ' + (hourly ? 'time' : 'date') + ' to see quality, sources and update times.'
   return '<p class="table-hint">' + hint + '</p><div class="scroll history-scroll" tabindex="0" role="region" aria-label="' + name + '"><table class="history-readings"><caption>' +
     name + '</caption><thead><tr>' + heads + '</tr></thead><tbody>' + body + '</tbody></table></div>'

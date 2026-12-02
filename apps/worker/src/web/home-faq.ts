@@ -17,7 +17,7 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
           },
           {
             question: t('AI-Ready Data とは？', 'What is AI-Ready Data?'),
-            answer: t('AI が「どこで、いつ、何を測ったか」を読み取れるように整えたデータです。Powdercrawl では積雪深や降雪量に観測所・観測時刻・単位・出典を添え、MCP と Markdown で提供しています。', 'AI-ready data tells an AI assistant what was measured, where and when. Powdercrawl provides snow depth and snowfall readings via MCP and in Markdown, with the station, observation time, unit and source.'),
+            answer: t('AI が「どこで、いつ、何を測ったか」を読み取れるように整えたデータです。Powdercrawl では積雪深や降雪量に観測所・観測時刻・単位・データソースを添え、MCP と Markdown で提供しています。', 'AI-ready data tells an AI assistant what was measured, where and when. Powdercrawl provides snow depth and snowfall readings via MCP and in Markdown, with the station, observation time, unit and source.'),
           },
         ],
       },

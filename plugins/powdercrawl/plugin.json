@@ -3,15 +3,20 @@
   "name": "powdercrawl",
   "version": "0.3.0",
   "description": "Look up snow depth and snowfall across Japan using Japan Meteorological Agency observations.",
+  "author": {
+    "name": "Kazuno Fukuda"
+  },
   "repository": "https://github.com/codemountains/powdercrawl",
   "extensions": {
     "com.openai": {
       "onboardingSkill": "./skills/powdercrawl/SKILL.md",
       "interface": {
         "displayName": "Powdercrawl",
+        "developerName": "codemountains",
         "shortDescription": "Snow observations across Japan",
         "longDescription": "Find out where snow has fallen in Japan. Look up a Japan Meteorological Agency station by name or coordinates, check the latest snow depth, or follow snowfall hour by hour. Compare stations or rank them by snowfall over the past 24 hours. Follow the source links to check the observation times, data quality and values in centimetres.",
         "category": "Data & Analytics",
+        "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",
         "supportURL": "https://powdercrawl.com/en/privacy#contact",
         "privacyPolicyURL": "https://powdercrawl.com/en/privacy",

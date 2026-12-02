@@ -42,6 +42,9 @@ for (const [environment, origin, displayName] of [
     assert.equal(manifest.apps, undefined);
     assert.equal(openai.apps, undefined);
     assert.equal(openai.interface.displayName, displayName);
+    assert.equal(openai.interface.developerName, 'codemountains');
+    assert.equal(manifest.author.name, 'Kazuno Fukuda');
+    assert.deepEqual(openai.interface.capabilities, ['Read']);
     assert.equal(openai.interface.websiteURL, origin + '/en/docs/mcp');
     assert.equal(openai.interface.privacyPolicyURL, origin + '/en/privacy');
     assert.equal(openai.interface.termsOfServiceURL, origin + '/en/terms');

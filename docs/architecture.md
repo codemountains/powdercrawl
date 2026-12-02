@@ -26,6 +26,7 @@ flowchart LR
 | TypeScript everywhere | Parsing, calculation, and serving share one implementation in `packages/snow-data`. |
 | Raw files in R2, normalized rows in D1 | Lets an interrupted job resume or a correction be reprocessed without fetching from JMA again. |
 | Stateless Streamable HTTP MCP (`createMcpHandler` and the MCP TypeScript SDK) | No session state to store, so any client can connect without authentication. |
+| No browser `Origin` check on `/mcp` | The data is public and read-only, with no cookies or credentials, so browser-based clients on any origin may connect. The per-IP rate limit still applies. |
 | Hono for HTML and Markdown | Lightweight routing with content negotiation. |
 | Pagefind for station suggestions | The index is built at deploy time from the station master in the migrations and served as static assets. Search needs no D1 reads. |
 

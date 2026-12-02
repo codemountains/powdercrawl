@@ -10,7 +10,7 @@
   <a href="https://powdercrawl.com/en">Website</a> ·
   <a href="https://powdercrawl.com/en/docs/mcp">MCP guide</a> ·
   <a href="https://powdercrawl.com/en/methodology">Methodology</a> ·
-  <a href="docs/product-spec.md">Specs (Japanese)</a>
+  <a href="docs/product.md">Docs</a>
 </p>
 
 <p align="center">
@@ -101,7 +101,7 @@ Powdercrawl runs on Cloudflare Workers with D1 and R2. The repository is an npm 
 | [`plugins/powdercrawl`](plugins/powdercrawl) | ChatGPT plugin manifest and the agent skill |
 | [`scripts`](scripts) | Build, backfill, packaging, and release measurement scripts |
 | [`tests`](tests) | Unit, end-to-end, and browser tests with JMA fixtures |
-| [`docs`](docs) | Product and technical specifications (Japanese) |
+| [`docs`](docs) | Product principles, architecture, data sources, and operations |
 
 ### Run locally
 
@@ -113,7 +113,7 @@ npm run db:local   # apply D1 migrations locally
 npm run dev        # http://localhost:8787
 ```
 
-Open `http://localhost:8787` for Japanese, `/en` for English, and connect an MCP client to `http://localhost:8787/mcp`. Local runs use local D1 and R2; nothing touches the deployed environments. To ingest the latest hour of real JMA data into your local database, see [Operations](docs/operations.md#ローカルで起動する).
+Open `http://localhost:8787` for Japanese, `/en` for English, and connect an MCP client to `http://localhost:8787/mcp`. Local runs use local D1 and R2; nothing touches the deployed environments. To ingest the latest hour of real JMA data into your local database, see [Operations](docs/operations.md#local-development).
 
 ### Test
 
@@ -129,25 +129,25 @@ CI runs all of these on every pull request.
 
 ### Documentation
 
-The specifications in [`docs/`](docs) are written in Japanese. Start from the [product spec index](docs/product-spec.md#仕様一覧).
+The code is the source of truth. The documents cover only what the code cannot express.
 
 | Document | Topic |
 | --- | --- |
-| [data-collection.md](docs/data-collection.md) | JMA data sources, update schedule, backfill, retention |
-| [data-methodology.md](docs/data-methodology.md) | Metric definitions, quality codes, freshness |
-| [search-and-rankings.md](docs/search-and-rankings.md) | Station search and ranking rules |
-| [web.md](docs/web.md) | URLs, HTML and Markdown delivery |
-| [mcp.md](docs/mcp.md) | MCP tools and ChatGPT integration |
-| [operations.md](docs/operations.md) | Local development, deployment, and backfill |
+| [product.md](docs/product.md) | Goals, principles, non-goals, disclaimers, licensing |
+| [architecture.md](docs/architecture.md) | Data flow, technology choices, where each behavior is defined in code |
+| [data-sources.md](docs/data-sources.md) | JMA sources, upstream behavior, reasons behind the data rules |
+| [operations.md](docs/operations.md) | Local development, recovery, deployment, ChatGPT plugin, release measurements |
+
+Metric, quality, and freshness definitions are on the public [Metrics and quality](https://powdercrawl.com/en/methodology) page.
 
 ## Contributing
 
-Bug reports, data accuracy reports, and pull requests are welcome. Please [open an issue](https://github.com/codemountains/powdercrawl/issues) first for larger changes. Powdercrawl intentionally stays small, so check the [out-of-scope list](docs/service-scope.md#対象外) (Japanese) before proposing a new feature.
+Bug reports, data accuracy reports, and pull requests are welcome. Please [open an issue](https://github.com/codemountains/powdercrawl/issues) first for larger changes. Powdercrawl intentionally stays small, so check the [out-of-scope list](docs/product.md#out-of-scope) before proposing a new feature.
 
-When you change behavior, update the matching document in `docs/` in the same pull request, and make sure `npm run check` and `npm test` pass.
+When a change affects a goal, an upstream fact, or a manual procedure, update the matching document in `docs/` in the same pull request, and make sure `npm run check` and `npm test` pass.
 
 ## License
 
 The source code, including page text and design, is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
 
-The Powdercrawl name and logo are not covered by the license, except for use as attribution. Bundled third-party assets (fonts and client logos) keep their own licenses. See [Licensing](docs/service-scope.md#ライセンス) (Japanese) for details.
+The Powdercrawl name and logo are not covered by the license, except for use as attribution. Bundled third-party assets (fonts and client logos) keep their own licenses. See [Licensing](docs/product.md#licensing) for details.

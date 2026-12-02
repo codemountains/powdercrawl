@@ -14,8 +14,8 @@
       "interface": {
         "displayName": "Powdercrawl",
         "developerName": "codemountains",
-        "shortDescription": "Snow observations across Japan",
-        "longDescription": "Find out where snow has fallen in Japan. Look up a Japan Meteorological Agency station by name or coordinates, check the latest snow depth, or follow snowfall hour by hour. Compare stations or rank them by snowfall over the past 24 hours. Follow the source links to check the observation times, data quality and values in centimetres.",
+        "shortDescription": "Explore fresh snowfall across Japan",
+        "longDescription": "Find where fresh snow has fallen across Japan and how much. Check the latest snow depth and hourly snowfall in places like Hakuba, compare stations, or see where the most snow fell over the past 24 hours. Every answer links to the station page, which shows when each reading was taken. Data comes from the Japan Meteorological Agency.",
         "category": "Data & Analytics",
         "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",

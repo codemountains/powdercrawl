@@ -85,8 +85,8 @@
         "release_notes": "Connect to Powdercrawl to look up Japanese snow observations from the Japan Meteorological Agency. Find stations, check current snow depth and snowfall, explore station history, and compare regional rankings with links to the source data.",
         "translations": {
           "ja-JP": {
-            "subtitle": "全国の積雪深と降雪量を調べる",
-            "description": "日本のどこに、どれだけ雪が降ったかを気象庁の観測データで調べられます。名前や座標から観測所を探して、最新の積雪深や1時間ごとの降雪量を確認できます。複数地点の比較や、過去24時間の降雪量ランキングにも対応します。参照先のページで観測時刻、データの品質、cm単位の値を確認できます。"
+            "subtitle": "全国の新雪を調べる",
+            "description": "日本のどこに、どれだけ新雪が降ったかを調べられます。白馬など気になる地点の最新の積雪深や1時間ごとの降雪量を確認したり、観測所を比べたり、過去24時間で最も雪が降った地点を探したりできます。回答には観測所ページへのリンクが付き、それぞれの値がいつ観測されたかを確認できます。気象庁の観測データを使っています。"
           }
         }
       }

@@ -96,7 +96,7 @@ npm run package:chatgpt
 unzip -Z1 .tmp/powdercrawl.zip
 ```
 
-`.tmp/powdercrawl.zip` は、[掲載情報・審査用テストケース](../plugins/powdercrawl/plugin.json)、[MCP接続定義](../plugins/powdercrawl/mcp.json)、アイコン、[利用手順](../plugins/powdercrawl/skills/powdercrawl/SKILL.md)を収録する。接続先は認証不要の `https://powdercrawl.com/mcp`。英語の接続ガイド、利用規約、プライバシーポリシーを掲載情報に指定し、サポートは[英語の問い合わせ窓口](https://powdercrawl.com/en/privacy#contact)に案内する。ZIPの生成後、本番ドメインの確認は[運用手順](operations.md#chatgptのドメイン確認トークンを設定する)、審査・公開の進捗は [Issue #11](https://github.com/codemountains/powdercrawl/issues/11) を参照。
+`.tmp/powdercrawl.zip` は、[掲載情報・審査用テストケース](../plugins/powdercrawl/plugin.json)、[MCP接続定義](../plugins/powdercrawl/mcp.json)、アイコン、[利用手順](../plugins/powdercrawl/skills/powdercrawl/SKILL.md)を収録する。接続先は認証不要の `https://powdercrawl.com/mcp`。ディレクトリに表示する開発者名は、プライバシーポリシーの運営者名と同じ `codemountains` とする。ツールはすべて読み取り専用のため、`capabilities` は `["Read"]` とする。英語の接続ガイド、利用規約、プライバシーポリシーを掲載情報に指定し、サポートは[英語の問い合わせ窓口](https://powdercrawl.com/en/privacy#contact)に案内する。ZIPの生成後、本番ドメインの確認は[運用手順](operations.md#chatgptのドメイン確認トークンを設定する)、審査・公開の進捗は [Issue #11](https://github.com/codemountains/powdercrawl/issues/11) を参照。
 
 ### ステージングの個人用プラグイン
 

@@ -1,22 +1,32 @@
 # AGENTS.md
 
-## 作業方針
+## Working style
 
-- 思考・回答・プランは日本語を基本としてください。技術用語、識別子、コマンドには英語を使えます。
-- [製品仕様の索引](docs/product-spec.md#仕様一覧)から、作業対象の仕様を確認してください。技術選定の根拠や検証中の事項は[技術構成・検証事項](docs/implementation.md)を参照してください。
-- スキルの作業用ファイルはリポジトリ直下の `.tmp/` に保存し、コミットの対象から外してください。
-- 変更内容に応じて検証し、結果を簡潔に報告してください。未実行の検証があれば理由を添えてください。
+- Think, answer, and write plans in Japanese. Technical terms, identifiers, and commands may be in English.
+- Read [Product](docs/product.md) for goals and non-goals, and [Architecture](docs/architecture.md#where-things-are-defined) for where each behavior is defined in code.
+- Save working files for skills and measurements in `.tmp/` at the repository root. It is not committed.
+- Verify changes in proportion to their scope and report the results briefly. If you skip a check, say why.
 
-## 実装の完了手順
+## Finishing a change
 
-1. 作業ブランチから `main` 向けのPRを作成してください。
-2. PRに設定されたCIの完了を待ち、結果を確認してください。失敗した場合は原因を修正し、再実行の結果まで確認してください。CIが未設定の場合は、その旨とローカルでの検証結果を報告してください。
-3. 検証結果をユーザーに伝え、マージの承認を得てから `main` にマージしてください。
-4. マージ後はローカルの `main` に切り替え、`git pull --ff-only origin main` で同期してください。
-5. デプロイはユーザーから指示がある場合に限り、マージ後の `main` を対象に実施してください。
+1. Open a pull request from a working branch to `main`.
+2. Wait for CI and check the result. If it fails, fix the cause and confirm the re-run. If no CI is configured, say so and report local results.
+3. Report the results to the user and get approval before merging into `main`.
+4. After merging, switch to `main` locally and run `git pull --ff-only origin main`.
+5. Deploy only when the user asks, from `main` after merging.
 
-## 文書方針
+## Documentation
 
-- [README](README.md)にはプロジェクトの目的と仕様への入口を置いてください。製品全体の方針と仕様一覧は [docs/product-spec.md](docs/product-spec.md)、個別の要件は `docs/` の該当文書で管理してください。
-- 仕様を変更したときは定義元を更新し、他の文書からはリンクで参照してください。文書を追加・移動したときは、仕様一覧と影響する相対リンクも確認してください。
-- このファイルには、エージェントが作業や検証を行うための指示を記載してください。
+The code is the source of truth. Documentation holds only what the code cannot express:
+
+- **Why**: product goals, principles, non-goals, and the reasons behind decisions → [docs/product.md](docs/product.md), [docs/architecture.md](docs/architecture.md)
+- **External facts**: JMA specifications, upstream behavior, and terms of use → [docs/data-sources.md](docs/data-sources.md)
+- **Human procedures**: setup, deployment, recovery, publishing, and measurements → [docs/operations.md](docs/operations.md)
+
+Rules:
+
+- Write documentation in English.
+- Do not restate what the code defines: tool parameters, URLs, constants, schedules, retention periods, or UI behavior. Link to the defining file instead. Put intent that applies to one piece of code in a comment next to it.
+- User-facing definitions of metrics, quality, and freshness live on the public Metrics and quality page (`apps/worker/src/web/guide.ts`), not in `docs/`.
+- Track planned features in GitHub Issues, not in documentation. Put measurement results and one-off verification records in the pull request or issue. Keep temporary results in `.tmp/`.
+- [README](README.md) introduces the project and links to the documentation. When you add, move, or remove a document, update the README and any relative links.

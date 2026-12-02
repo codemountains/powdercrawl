@@ -1,13 +1,153 @@
-# Powdercrawl
+<p align="center">
+  <img src="apps/worker/public/powdercrawl-icon.svg" alt="" width="72" height="72">
+</p>
 
-Find your next powder day.
+<h1 align="center">Powdercrawl</h1>
 
-Powdercrawlは、気象庁の観測データから日本全国の積雪・降雪を調べられるサービスです。観測所ごとの最新値、直近の推移、地域別ランキングをHTML・Markdown・MCPで提供します。
+<p align="center"><strong>Find your next powder day.</strong></p>
 
-[製品概要](docs/product-spec.md) · [分野別の仕様一覧](docs/product-spec.md#仕様一覧)
+<p align="center">
+  <a href="https://powdercrawl.com/en">Website</a> ·
+  <a href="https://powdercrawl.com/en/docs/mcp">MCP guide</a> ·
+  <a href="https://powdercrawl.com/en/methodology">Methodology</a> ·
+  <a href="docs/product-spec.md">Specs (Japanese)</a>
+</p>
 
-[ローカル起動・検証・運用](docs/operations.md) · [MVPの実装範囲](docs/implementation-plan.md#mvpの範囲)
+<p align="center">
+  <a href="https://github.com/codemountains/powdercrawl/actions/workflows/check.yml"><img src="https://github.com/codemountains/powdercrawl/actions/workflows/check.yml/badge.svg" alt="Check"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
+</p>
 
-## ライセンス
+Powdercrawl is an AI-native snow data service for Japan. It collects observations from the Japan Meteorological Agency (JMA), normalizes them, and serves snow depth, snowfall totals, station history, and regional snowfall rankings as HTML, Markdown, and a read-only [MCP](https://modelcontextprotocol.io/) server.
 
-[Apache License 2.0](LICENSE)で公開しています。名称・ロゴの扱いと同梱する第三者の素材は、[サービス仕様](docs/service-scope.md#ライセンス)を参照してください。
+Ask your AI assistant where the fresh snow is. Powdercrawl gives it numbers it can check and cite.
+
+- **Observed, not predicted.** Every value comes from JMA observations or a documented calculation on top of them. Each reading includes its observation time, quality code, freshness, and source URL.
+- **One dataset, three formats.** HTML pages, Markdown pages, and MCP tools return the same definitions and the same numbers.
+- **Free and open.** No sign-up, no API key, no ads. Japanese and English.
+
+## Use it
+
+### Connect an AI client over MCP
+
+| | |
+| --- | --- |
+| Endpoint | `https://powdercrawl.com/mcp` |
+| Transport | Streamable HTTP |
+| Authentication | None |
+
+Add the endpoint as a custom MCP server in any client that supports remote MCP servers, such as ChatGPT, Claude, or Cursor. See the [connection guide](https://powdercrawl.com/en/docs/mcp) for client-specific steps.
+
+If your agent can read URLs, you can also tell it:
+
+```text
+Read and follow https://powdercrawl.com/agent-onboarding/SKILL.md
+```
+
+### Tools
+
+All tools are read-only.
+
+| Tool | What it returns |
+| --- | --- |
+| `search_stations` | Stations that match a place name, reading, romanized name, or station number |
+| `find_nearby_stations` | Stations within a radius of a coordinate, sorted by distance |
+| `get_latest_observations` | Latest snow depth, snowfall over 1–72 hours, 3- and 7-day snow depth change, and season-total snowfall |
+| `get_observation_history` | Hourly (up to 14 days) or daily (up to 30 days) history for one station |
+| `get_statistics` | Minimum, maximum, and mean hourly snow depth with data coverage |
+| `search_observations` | Stations filtered by region, elevation, snow depth, and snowfall |
+| `get_rankings` | Snowfall rankings over 3, 6, 12, 24, 48, or 72 hours, nationwide or by region |
+| `compare_stations` | Snow depth and snowfall for 2–10 stations at the same observation time |
+
+### Example questions
+
+- Where can I find fresh powder snow in Japan?
+- Which three stations in Nagano Prefecture recorded the most snowfall in the past 24 hours?
+- How much snow fell each hour at Hakuba over the last three hours?
+- Compare snowfall at Hakuba and Myoko over the past 12 hours.
+
+### Read the data without MCP
+
+Every data page has a Markdown version. Append `.md` to the path:
+
+```sh
+curl https://powdercrawl.com/en/stations/48141.md                     # Hakuba, latest
+curl "https://powdercrawl.com/en/stations/48141/hourly.md?hours=3"    # Hakuba, last 3 hours
+curl "https://powdercrawl.com/en/regions/nagano/rankings/snowfall/24h.md?limit=3"
+```
+
+Omit `/en` for Japanese. An overview for AI crawlers is at [`/llms.txt`](https://powdercrawl.com/llms.txt).
+
+## Data and limitations
+
+- **Source:** [Japan Meteorological Agency](https://www.jma.go.jp/) nationwide snow CSV files and AMeDAS data. Observation values are free to reuse; Powdercrawl's derived values (rankings, snow depth change, and so on) are too. Please credit JMA as the source and say that the data has been processed.
+- **Freshness:** Hourly data is collected every hour, and missed hours are backfilled automatically. Hourly values are kept for 14 days and daily values for 30 days. Powdercrawl focuses on recent conditions and does not keep a long-term archive.
+- **Scope:** Powdercrawl does not forecast weather, score powder, or rate snow quality. It leaves interpretation to the AI client and the final decision to you.
+
+> [!WARNING]
+> Stations are often far below the summit or the upper slopes. Powdercrawl says nothing about avalanche risk, snow quality, lift operations, or whether a slope is safe to ride. Always check local conditions and avalanche forecasts before heading out.
+
+See [Methodology](https://powdercrawl.com/en/methodology) for how each metric, quality code, and freshness state is defined.
+
+## Development
+
+Powdercrawl runs on Cloudflare Workers with D1 and R2. The repository is an npm workspace:
+
+| Path | Contents |
+| --- | --- |
+| [`apps/worker`](apps/worker) | Worker: scheduled ingestion, web pages, and the MCP server |
+| [`packages/snow-data`](packages/snow-data) | JMA parsers, station master, and query logic |
+| [`migrations`](migrations) | D1 schema and the station master seed |
+| [`plugins/powdercrawl`](plugins/powdercrawl) | ChatGPT plugin manifest and the agent skill |
+| [`scripts`](scripts) | Build, backfill, packaging, and release measurement scripts |
+| [`tests`](tests) | Unit, end-to-end, and browser tests with JMA fixtures |
+| [`docs`](docs) | Product and technical specifications (Japanese) |
+
+### Run locally
+
+Requires Node.js 24 or later.
+
+```sh
+npm ci
+npm run db:local   # apply D1 migrations locally
+npm run dev        # http://localhost:8787
+```
+
+Open `http://localhost:8787` for Japanese, `/en` for English, and connect an MCP client to `http://localhost:8787/mcp`. Local runs use local D1 and R2; nothing touches the deployed environments. To ingest the latest hour of real JMA data into your local database, see [Operations](docs/operations.md#ローカルで起動する).
+
+### Test
+
+```sh
+npm run check         # type check
+npm test              # unit and integration tests
+npm run build         # Wrangler dry run (required before test:e2e)
+npm run test:e2e      # end-to-end: cron, D1, R2, web, and MCP on a local Worker
+npm run test:browser  # browser tests (requires Google Chrome)
+```
+
+CI runs all of these on every pull request.
+
+### Documentation
+
+The specifications in [`docs/`](docs) are written in Japanese. Start from the [product spec index](docs/product-spec.md#仕様一覧).
+
+| Document | Topic |
+| --- | --- |
+| [data-collection.md](docs/data-collection.md) | JMA data sources, update schedule, backfill, retention |
+| [data-methodology.md](docs/data-methodology.md) | Metric definitions, quality codes, freshness |
+| [search-and-rankings.md](docs/search-and-rankings.md) | Station search and ranking rules |
+| [web.md](docs/web.md) | URLs, HTML and Markdown delivery |
+| [mcp.md](docs/mcp.md) | MCP tools and ChatGPT integration |
+| [operations.md](docs/operations.md) | Local development, deployment, and backfill |
+
+## Contributing
+
+Bug reports, data accuracy reports, and pull requests are welcome. Please [open an issue](https://github.com/codemountains/powdercrawl/issues) first for larger changes. Powdercrawl intentionally stays small, so check the [out-of-scope list](docs/service-scope.md#対象外) (Japanese) before proposing a new feature.
+
+When you change behavior, update the matching document in `docs/` in the same pull request, and make sure `npm run check` and `npm test` pass.
+
+## License
+
+The source code, including page text and design, is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+The Powdercrawl name and logo are not covered by the license, except for use as attribution. Bundled third-party assets (fonts and client logos) keep their own licenses. See [Licensing](docs/service-scope.md#ライセンス) (Japanese) for details.

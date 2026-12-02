@@ -25,8 +25,8 @@
         "logo": "./assets/powdercrawl-icon.png",
         "composerIcon": "./assets/powdercrawl-icon.png",
         "defaultPrompt": [
-          "By how many centimetres has the snow depth at Hakuba changed over the past three days?",
-          "白馬の積雪深は3日前から何cm変わった？"
+          "How much snow fell in Hakuba over the past three days?",
+          "白馬では過去3日間にどれくらい雪が降った？"
         ]
       },
       "review": {

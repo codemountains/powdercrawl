@@ -25,7 +25,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
   const elevation = t('標高', 'Elevation')
   const depth = t('積雪深', 'Snow depth')
   const observed = t('観測時刻', 'Observed')
-  const sourceLabel = t('出典', 'Source')
+  const sourceLabel = t('データソース', 'Source')
   if (path === '/stations/nearby') {
     const latitude = numeric(q, 'latitude')
     const longitude = numeric(q, 'longitude')
@@ -82,7 +82,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
           [t('充足率', 'Coverage'), (snowDepth.coverage * 100).toLocaleString(lang, { maximumFractionDigits: 2 }) + '%'],
           [t('準正常値（品質5）の観測数', 'Quasi-normal readings (quality 5)'), String(snowDepth.quasiNormalCount)],
         ] },
-        links: [link(t('集計に使った毎時の観測値と出典', 'Hourly readings and their sources'), result.historyUrl)],
+        links: [link(t('集計に使った毎時の観測値とデータソース', 'Hourly readings and their sources'), result.historyUrl)],
       }],
     }
   }

@@ -29,7 +29,7 @@ export function renderCell(cell: Cell, lang: Locale): string {
       if (!notes.length) return reading
       const info = '<small class="reading-notes">' + notes.join(' · ') + '</small>'
       if (!cell.collapseNotes) return reading + info
-      const summary = cell.source ? (lang === 'ja' ? '品質・出典' : 'Quality and source') : (lang === 'ja' ? '品質' : 'Quality')
+      const summary = cell.source ? (lang === 'ja' ? '品質・データソース' : 'Quality and source') : (lang === 'ja' ? '品質' : 'Quality')
       return reading + '<details class="reading-details"><summary>' + summary + '</summary>' + info + '</details>'
     }
   }

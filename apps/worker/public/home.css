@@ -83,8 +83,8 @@ main { min-height: 0; padding: 0; }
 .headline-line { display: block; text-wrap: balance; }
 .headline-line em, .headline-phrase em { color: var(--accent); font-style: normal; white-space: nowrap; }
 .hero-description { margin: 2rem auto 0; font-size: 1rem; line-height: 1.5; text-wrap: balance; }
-.hero-description:lang(ja) { text-wrap: wrap; }
-.hero-description:lang(ja) span { display: inline-block; max-inline-size: 100%; }
+.wrap-phrases:lang(ja) { text-wrap: wrap; }
+.wrap-phrases:lang(ja) span { display: inline-block; max-inline-size: 100%; }
 .hero-actions { display: flex; justify-content: center; margin-top: 1.5rem; }
 .connect-trigger, .send-query {
   display: inline-flex;

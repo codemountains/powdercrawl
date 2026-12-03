@@ -5,19 +5,24 @@ import { renderHomeChat } from './home-chat'
 import { renderHomeFaq } from './home-faq'
 import { localPath, translator, type HomeContent, type Locale } from './model'
 
+function renderPhrases(phrases: string[]) {
+  return phrases.map(phrase => `<span>${escapeHtml(phrase)}</span>`).join('')
+}
+
 export function renderHome(home: HomeContent, lang: Locale) {
   const t = translator(lang)
   const path = (route: string) => localPath(route, lang)
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl')
-  const description = home.descriptionLines.map(line =>
-    line.map(phrase => `<span>${escapeHtml(phrase)}</span>`).join('')).join('<br>')
-  const { label, headline: [opening, continuation, emphasis], instructions, prompt } = home.gettingStarted
+  const description = home.descriptionLines.map(renderPhrases).join('<br>')
+  const { label, headline: [opening, continuation, emphasis], instructionSteps, prompt } = home.gettingStarted
+  const steps = instructionSteps.map(phrases => `<span>${renderPhrases(phrases)}</span>`).join('')
+  const instructions = `<p class="wrap-phrases">${steps}</p>`
   return `<div class="home-frame">
     <div class="landing-hero">
       <div class="hero-copy">
         <span class="hero-badge" lang="en">AI-READY SNOW DATA</span>
         <h1 lang="en"><span class="headline-line">${escapeHtml(home.titleLines[0])}<em>${escapeHtml(home.titleLines[1])}</em></span> <span class="headline-line">Explore fresh snowfall across Japan.</span></h1>
-        <p class="hero-description">${description}</p>
+        <p class="hero-description wrap-phrases">${description}</p>
       </div>
       <div class="hero-actions">
         <div class="connect">
@@ -38,7 +43,7 @@ export function renderHome(home: HomeContent, lang: Locale) {
             </button></li>
           </ul>
           <div id="agent-instructions" popover="auto">
-            <p>${escapeHtml(instructions)}</p>
+            ${instructions}
             <textarea id="agent-prompt" aria-label="${t('エージェントへの指示文', 'Agent instructions')}" readonly rows="3" spellcheck="false">${escapeHtml(prompt)}</textarea>
           </div>
         </div>
@@ -58,7 +63,7 @@ export function renderHome(home: HomeContent, lang: Locale) {
         <span class="getting-started-label">${escapeHtml(label)}</span>
         <span class="headline-phrase">${escapeHtml(opening)}</span> <span class="headline-phrase">${escapeHtml(continuation)} <em>${escapeHtml(emphasis)}</em></span>
       </h2>
-      <p>${escapeHtml(instructions)}</p>
+      ${instructions}
       <div class="prompt-snippet">
         <pre><code id="getting-started-prompt">${escapeHtml(prompt)}</code></pre>
         <button id="copy-prompt" type="button" aria-live="polite" aria-atomic="true" hidden>

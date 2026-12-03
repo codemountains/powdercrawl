@@ -1,6 +1,6 @@
 import { DAY, HOUR, jstDayStart, jma as source, sourceUrl } from '../jma/source.ts';
 import { hourlySnowfallSourceUrl, type HourlySnowfallReading } from '../jma/hourly-snowfall.ts';
-import { ageMinutes, expectedObservationHour, historyLimitHours, hourlyFreshness, retainedAfter } from './hourly-time.ts';
+import { expectedObservationHour, historyLimitHours, hourlyFreshness, retainedAfter } from './hourly-time.ts';
 import { dailyHistoryDefaultDays, dailyHistoryLimitDays, dailyObservation, jstDate, type DailyRow } from './daily.ts';
 import { seasonSnowfall, seasonSnowfallSql, type SeasonSnowfallRow } from './season.ts';
 import { areaByName, type Language } from '../stations/regions.ts';
@@ -33,7 +33,7 @@ export interface Metric {
   value: number | null; quality: number | null; unit: 'cm'; state: MetricState; freshness: Freshness; sourceUrl: string | null;
 }
 export interface Observation {
-  observedAt: string | null; ageMinutes: number | null; fetchedAt: string | null; publishedAt: string | null;
+  observedAt: string | null; fetchedAt: string | null; publishedAt: string | null;
   snowDepth: Metric; snowfall24h: Metric;
 }
 type Status = MetricState | null;
@@ -53,7 +53,7 @@ type SnowfallRow = Omit<HourlySnowfallReading, 'state'> & {
 const stamp = (epoch: number | null | undefined) => epoch == null ? null : new Date(epoch).toISOString();
 
 type HourlySnowfall = Metric & {
-  qualitySystem: 'amedas_aqc'; observedAt: string | null; ageMinutes: number | null; fetchedAt: string | null; publishedAt: string | null;
+  qualitySystem: 'amedas_aqc'; observedAt: string | null; fetchedAt: string | null; publishedAt: string | null;
 };
 
 function hourlySnowfall(row: SnowfallRow, hour: number | null, now: number): HourlySnowfall {
@@ -61,8 +61,7 @@ function hourlySnowfall(row: SnowfallRow, hour: number | null, now: number): Hou
   return {
     value: row.value, quality: row.quality, unit: 'cm', state, qualitySystem: 'amedas_aqc',
     freshness: hour === null ? 'missing' : state === 'observed' ? hourlyFreshness(hour, now) : state,
-    observedAt: stamp(hour), ageMinutes: state === 'observed' ? ageMinutes(hour, now) : null,
-    fetchedAt: stamp(row.snowfall_fetched_at), publishedAt: stamp(row.snowfall_published_at),
+    observedAt: stamp(hour), fetchedAt: stamp(row.snowfall_fetched_at), publishedAt: stamp(row.snowfall_published_at),
     sourceUrl: row.state !== null && hour !== null ? hourlySnowfallSourceUrl(hour) : null,
   };
 }
@@ -81,19 +80,13 @@ export function hasReading(metric: Metric) {
   return metric.state === 'observed' || metric.state === 'no_phenomenon';
 }
 
-function observation(row: ObservedRow | undefined, hour: number | null, now: number, hasPeriodReading = false): Observation {
+function observation(row: ObservedRow | undefined, hour: number | null, now: number): Observation {
   const hasRow = row?.observed_at != null;
-  const snowDepth = metric('snc', row?.snow_depth ?? null, row?.snow_depth_quality ?? null, row?.snow_depth_status ?? null, hour, now, hasRow);
-  const snowfall24h = metric('sndall', row?.snowfall_24h ?? null, row?.snowfall_24h_quality ?? null, row?.snowfall_24h_status ?? null, hour, now, hasRow);
   return {
-    ageMinutes: hasReading(snowDepth) || hasReading(snowfall24h) || hasPeriodReading ? ageMinutes(hour, now) : null,
     observedAt: stamp(hour), fetchedAt: stamp(row?.fetched_at), publishedAt: stamp(row?.published_at),
-    snowDepth, snowfall24h,
+    snowDepth: metric('snc', row?.snow_depth ?? null, row?.snow_depth_quality ?? null, row?.snow_depth_status ?? null, hour, now, hasRow),
+    snowfall24h: metric('sndall', row?.snowfall_24h ?? null, row?.snowfall_24h_quality ?? null, row?.snowfall_24h_status ?? null, hour, now, hasRow),
   };
-}
-
-function depthEndpoint({ observedAt, ageMinutes, snowDepth }: Observation) {
-  return { observedAt, ageMinutes: hasReading(snowDepth) ? ageMinutes : null, snowDepth };
 }
 
 function periodState(row: ObservedRow | undefined, hours: SnowfallHours, value: number | null, quality: number | null) {
@@ -143,7 +136,10 @@ function observedDepthSpan(rows: Joined[], startHour: number, now: number) {
   const first = rows.find(valid);
   const last = rows.findLast(valid);
   if (!first || !last || first === last) return null;
-  const point = (row: Joined) => depthEndpoint(observation(row, row.observed_at, now));
+  const point = (row: Joined) => ({
+    observedAt: new Date(row.observed_at!).toISOString(),
+    snowDepth: observation(row, row.observed_at, now).snowDepth,
+  });
   return { value: last.snow_depth! - first.snow_depth!, start: point(first), end: point(last) };
 }
 
@@ -295,18 +291,19 @@ export class SnowData {
     if (!row) return null;
     const station = this.station(row);
     const sampleAt = (hour: number | null) => observation(rows.find(sample => sample.observed_at === hour), hour, this.now);
+    const current = sampleAt(row.hour);
     const currentRow = rows.find(sample => sample.observed_at === row.hour);
     const cells: (number | null)[] = JSON.parse(currentRow?.snowfall_cells ?? '[]') ?? [];
     const snowfallPeriods = snowfallHours.map(hours => {
       const offset = snowfallOffset(hours);
       return { hours, ...officialSnowfall(currentRow, hours, row.hour, this.now, cells[offset] ?? null, cells[offset + 1] ?? null) };
     });
-    const current = observation(currentRow, row.hour, this.now, snowfallPeriods.some(hasReading));
-    const end = depthEndpoint(current);
+    const end = { observedAt: current.observedAt, snowDepth: current.snowDepth };
     const cutoff = retainedAfter(this.now);
     const snowDepthChanges = snowDepthChangeHours.map(hours => {
       const startHour = row.hour === null ? null : row.hour - hours * HOUR;
-      const start = depthEndpoint(sampleAt(startHour));
+      const previous = sampleAt(startHour);
+      const start = { observedAt: previous.observedAt, snowDepth: previous.snowDepth };
       const retained = startHour !== null && startHour > cutoff;
       const change = depthChange(start.snowDepth, end.snowDepth, retained);
       const observedSpan = retained && (missingDepth(start.snowDepth) || missingDepth(end.snowDepth))
@@ -333,8 +330,7 @@ export class SnowData {
       WHERE s.active=1 AND (s.region_id=?3 OR s.prefecture_id=?3) ORDER BY s.id`, [retainedAfter(this.now), this.now, area.id]);
     if (!rows.length) return null;
     return { stations: rows.map(row => ({ station: this.station(row), observation: observation(row, row.hour, this.now) })),
-      observedAt: stamp(rows[0].hour), ageMinutes: ageMinutes(rows[0].hour, this.now),
-      name: area[this.lang], source, url: this.base + '/regions/' + area.id };
+      observedAt: stamp(rows[0].hour), name: area[this.lang], source, url: this.base + '/regions/' + area.id };
   }
 
   async history(id: string, hours = 72) {
@@ -426,7 +422,7 @@ export class SnowData {
       end: new Date(row.end_hour).toISOString(), unit: 'cm' as const,
       snowDepth: { min: row.minimum, max: row.maximum, mean: row.mean, validCount: row.valid_count, expectedCount: hours,
         coverage: row.valid_count / hours, quasiNormalCount: row.quasi_normal },
-      lastValidObservedAt: stamp(row.last_valid), ageMinutes: ageMinutes(row.last_valid, this.now), freshness, source,
+      lastValidObservedAt: stamp(row.last_valid), freshness, source,
       url: citationUrl(station.url + '/statistics', { hours: hours === 168 ? undefined : hours }),
       historyUrl: citationUrl(station.url + '/hourly', { hours: hours === 72 ? undefined : hours }) };
   }
@@ -445,7 +441,7 @@ export class SnowData {
 
   private periodObservation(row: PeriodRow, hours: SnowfallHours) {
     const snowfall = officialSnowfall(row, hours, row.hour, this.now, row.period_value, row.period_quality);
-    return { station: this.station(row), observation: observation(row, row.hour, this.now, hasReading(snowfall)), snowfall };
+    return { station: this.station(row), observation: observation(row, row.hour, this.now), snowfall };
   }
 
   async compare(stationIds: string[], hours: SnowfallHours = 24) {
@@ -464,7 +460,7 @@ export class SnowData {
       station_ids: stationIds.join(','), period_hours: hours === 24 ? undefined : hours,
     });
     return { rows: ordered, missingStationIds: stationIds.filter(id => !byId.has(id)), observedAt: stamp(rows[0]?.hour),
-      ageMinutes: ageMinutes(rows[0]?.hour, this.now), hours, source, url };
+      hours, source, url };
   }
 
   async searchObservations(filters: ObservationFilters = {}) {
@@ -499,7 +495,7 @@ export class SnowData {
       sort: sort === 'snowfall' ? undefined : sort, order: order === 'desc' ? undefined : order, limit: limit === 20 ? undefined : limit,
     });
     return { rows: candidates.slice(0, limit).map(row => this.periodObservation(row, hours)), observedAt: stamp(hour),
-      ageMinutes: ageMinutes(hour, this.now), hours, total: candidates.length, source, url };
+      hours, total: candidates.length, source, url };
   }
 
   async rankings({ region, limit = 20, hours = 24 }: {region?: string; limit?: number; hours?: SnowfallHours} = {}) {
@@ -521,7 +517,7 @@ export class SnowData {
         const { station, observation, snowfall: reading } = this.periodObservation(row, hours);
         return { rank, station, observation, reading };
       }),
-      observedAt: stamp(hour), ageMinutes: ageMinutes(hour, this.now), hours, total, excluded: total - eligible, eligible,
+      observedAt: stamp(hour), hours, total, excluded: total - eligible, eligible,
       source, url: citationUrl(path, { limit: limit === 20 ? undefined : limit }),
     };
   }

@@ -5,7 +5,7 @@ import { renderMarkdown } from './markdown'
 import { linkList, renderSection } from './sections'
 import { renderSiteHeader } from './site-header'
 import { css } from './style'
-import { canonicalPageUrl, link, localPath, showsObservationAge, type Link, type Locale, type Page } from './model'
+import { canonicalPageUrl, link, localPath, type Link, type Locale, type Page } from './model'
 
 function renderMain(page: Page, lang: Locale, formats: Link[]) {
   if (page.home) return renderHome(page.home, page.description, lang)
@@ -64,7 +64,6 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style><link rel="stylesheet" href="/site-header.css">' +
     (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css">' : '<link rel="stylesheet" href="/data-pages.css">') +
     '<script defer src="/site-header.js"></script>' +
-    (page.dataset && showsObservationAge(path) ? '<script defer src="/observation-age.js"></script>' : '') +
     (page.home ? '<script defer src="/home-setup.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script>' : '') + '<script type="application/ld+json">' +
     json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a>' + renderSiteHeader(lang, alternate) + '<main id="main">' + renderMain(page, lang, formats) + '</main><footer><div class="foot"><b>Powdercrawl</b>' +
     footer + '</div></footer></body></html>'

@@ -14,12 +14,6 @@ export function matchSnowfallRanking(path: string) {
   return hours ? { region: match[1], hours } : null
 }
 
-export function showsObservationAge(path: string) {
-  return path === '/rankings' || !!matchSnowfallRanking(path) || /^\/regions\/[a-z][a-z0-9-]*$/.test(path)
-    || /^\/stations\/\d{5}(?:\/(?:hourly|statistics))?$/.test(path)
-    || path === '/stations/compare' || path === '/observations/search'
-}
-
 export const rankingOverviewLimit = 10
 
 export function localPath(path: string, lang: Locale) {
@@ -76,7 +70,6 @@ export interface TimeCell {
   kind: 'time'
   iso: string
   label: string
-  ageMinutes?: number
 }
 
 export type Cell =

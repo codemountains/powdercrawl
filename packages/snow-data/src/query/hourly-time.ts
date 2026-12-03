@@ -5,10 +5,6 @@ const delayedThrough = 120 * 60_000;
 const publicationDelay = 55 * 60_000;
 export const historyLimitHours = 336;
 
-export function ageMinutes(observedAt: number | null | undefined, now: number) {
-  return observedAt == null ? null : Math.floor((now - observedAt) / 60_000);
-}
-
 export function hourlyFreshness(observedAt: number, now: number) {
   if (now - observedAt <= freshFor) return 'fresh';
   if (now - observedAt <= delayedThrough) return 'delayed';

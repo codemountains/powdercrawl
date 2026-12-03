@@ -276,7 +276,7 @@ test('station depth changes compare exact endpoints in the retained national sna
   assert.equal(sevenDays.start.observedAt, time(-168));
   assert.equal(sevenDays.start.snowDepth.quality, 5);
   assert.match(sevenDays.start.snowDepth.sourceUrl, /snc00_202611230900.csv$/);
-  assert.deepEqual(sevenDays.end, { observedAt: time(0), ageMinutes: 0, snowDepth: missingStart.observation.snowDepth });
+  assert.deepEqual(sevenDays.end, { observedAt: time(0), snowDepth: missingStart.observation.snowDepth });
 
   // With valid endpoints, filling intermediate hours must not increase read costs.
   await depth(-72, 7).run();
@@ -397,7 +397,7 @@ test('a publication between endpoint and span reads applies to the whole station
   assert.deepEqual([sevenDays.value, sevenDays.zeroAssumedAt, sevenDays.observedSpan], [-9, null, null]);
 });
 
-test('Web cache keys track observation minutes, hourly freshness, retention and daily reporting boundaries', async t => {
+test('Web cache keys track hourly freshness, retention and daily reporting boundaries', async t => {
   const db = await database(t);
   const observedAt = Date.UTC(2026, 10, 30);
   const station = '48141';
@@ -410,15 +410,6 @@ test('Web cache keys track observation minutes, hourly freshness, retention and 
     (await cacheKey({ DB: db } as Env, new URL(path, origin), 'html', now)).url;
 
   const latestPath = '/stations/' + station;
-  const nextMinute = observedAt + 71 * 60_000;
-  for (const path of [latestPath, '/en' + latestPath + '/hourly.md?hours=72', latestPath + '/statistics',
-    '/regions/nagano', '/rankings', '/en/regions/nagano/rankings/snowfall/24h.md']) {
-    assert.equal(await keyAt(path, nextMinute - 2), await keyAt(path, nextMinute - 1));
-    assert.notEqual(await keyAt(path, nextMinute - 1), await keyAt(path, nextMinute));
-  }
-  for (const path of ['/stations', '/en/regions.md', latestPath + '/daily']) {
-    assert.equal(await keyAt(path, nextMinute - 1), await keyAt(path, nextMinute));
-  }
   const dayStart = Date.parse('2026-11-30T00:00:00+09:00');
   const seasonUpdate = dayStart + 5 * HOUR + 15 * 60_000;
   for (const path of [latestPath, '/en' + latestPath + '.md']) {
@@ -429,7 +420,7 @@ test('Web cache keys track observation minutes, hourly freshness, retention and 
   const stateAt = async (now: number) => (await dataAt(now).latest(station))?.observation.snowfall24h.freshness;
   assert.equal(await stateAt(freshEnd), 'fresh');
   assert.equal(await stateAt(freshEnd + 1), 'delayed');
-  assert.notEqual(await keyAt(latestPath, freshEnd - 1), await keyAt(latestPath, freshEnd));
+  assert.equal(await keyAt(latestPath, freshEnd - 1), await keyAt(latestPath, freshEnd));
   assert.notEqual(await keyAt(latestPath, freshEnd), await keyAt(latestPath, freshEnd + 1));
 
   const rankedThrough = observedAt + 120 * 60_000;

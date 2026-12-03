@@ -56,24 +56,6 @@ async function serveData(page: Page, site = origin) {
   })
 }
 
-test('observation ages update at the minute boundary and when returning to the page', async t => {
-  const page = await browser.newPage()
-  t.after(() => page.close())
-  await serveData(page)
-  await page.clock.install({ time: new Date(hour) })
-  await page.clock.pauseAt(new Date(hour + 59_999))
-  await page.goto(origin + '/en/stations/48141')
-  const age = page.locator('[data-observed-at="' + new Date(hour).toISOString() + '"]').first()
-  assert.equal(await age.textContent(), '0 minutes ago')
-  await page.clock.runFor(1)
-  assert.equal(await age.textContent(), '1 minute ago')
-  await page.clock.setSystemTime(new Date(hour + 111 * 60_000))
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-  assert.equal(await age.textContent(), '111 minutes ago')
-  await page.goto(origin + '/stations/48141')
-  assert.equal(await age.textContent(), '111分前')
-})
-
 // Narrow screens list the header links in a disclosure menu.
 async function clickHeaderLink(page: Page, selector: string) {
   const menu = page.locator('.site-mobile-nav')
@@ -264,10 +246,11 @@ for (const { prefix, query, name, width } of [
       ? ['Metric', 'Snow depth', '1-hour snowfall', '24-hour snowfall']
       : ['指標', '積雪深', '1時間降雪量', '24時間降雪量']
     assert.deepEqual(await latest.getByRole('columnheader').allTextContents(), headers)
-    const fields = prefix ? ['Value', 'Quality', 'Source'] : ['値', '品質', 'データソース']
+    const fields = prefix ? ['Value', 'Observed', 'Quality', 'Source'] : ['値', '観測時刻', '品質', 'データソース']
     assert.deepEqual(await latest.getByRole('rowheader').allTextContents(), fields)
-    assert.equal(await page.locator('[data-observed-at]').count(), 1)
-    assert.match(await page.locator('.data-facts [data-observed-at]').innerText(), prefix ? /\d+ minutes? ago/ : /\d+分前/)
+    const timestamps = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[1], exact: true }) })
+    assert.equal(await timestamps.locator('time[datetime="' + new Date(hour).toISOString() + '"]').count(), 3)
+    assert.equal(await page.locator('.data-facts time').count(), 0)
     const values = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[0], exact: true }) })
     assert.deepEqual(await values.getByRole('cell').allTextContents(), ['47 cm', '3 cm', '0 cm'])
 
@@ -385,8 +368,7 @@ test('national and regional rankings show real results and retain citation detai
   await amount.press('Enter')
   assert.ok(await detail.isVisible())
   assert.match(await detail.innerText(), /5.*quasi-normal/i)
-  assert.equal(await main.locator('[data-observed-at="' + new Date(hour).toISOString() + '"]').count(), 1)
-  assert.match(await main.locator('[data-observed-at]').innerText(), /\d+ minutes? ago/)
+  assert.equal(await main.locator('.data-facts time[datetime="' + new Date(hour).toISOString() + '"]').count(), 1)
   const csv = sourceUrl('sndall', hour)
   assert.ok(await detail.locator('a[href="' + csv + '"]').isVisible())
   const published = new Date(hour + 120_000).toISOString()

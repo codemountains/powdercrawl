@@ -1,5 +1,5 @@
 import { calendarDate, jstTime } from './data-format'
-import { escapeHtml, readingPopover, renderAge, renderCell } from './html'
+import { escapeHtml, readingPopover, renderCell } from './html'
 import type { Cell, Locale, Table } from './model'
 
 function shortTime(cell: Cell, lang: Locale) {
@@ -8,7 +8,7 @@ function shortTime(cell: Cell, lang: Locale) {
   const clock = local.slice(11, 16)
   const date = calendarDate(local, lang, false) + (!clock && lang === 'ja' ? '分' : '')
   return '<time class="history-time" datetime="' + escapeHtml(cell.iso) + '" aria-label="' + escapeHtml(cell.label) +
-    '"><span>' + date + '</span>' + (clock ? ' <span>' + escapeHtml(clock) + '</span>' : '') + '</time>' + renderAge(cell, lang)
+    '"><span>' + date + '</span>' + (clock ? ' <span>' + escapeHtml(clock) + '</span>' : '') + '</time>'
 }
 
 function historyValue(cell: Cell, lang: Locale) {

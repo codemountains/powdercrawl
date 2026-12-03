@@ -68,7 +68,6 @@ html { scroll-padding-top: calc(6.25rem + 1.25rem); }
 .data-sections .latest-readings tbody th { color: var(--muted); font-size: .8rem; }
 .latest-readings .quantity-number { font-size: clamp(1.65rem, 3vw, 2.25rem); font-weight: 550; letter-spacing: -.045em; }
 .latest-readings .quantity-unit { font-size: .82rem; }
-.latest-readings .reading-value:has(+ time) { display: block; margin-bottom: .25rem; }
 .latest-readings tbody tr:first-child td { padding-block: .7rem; }
 .latest-readings time { font-size: .9em; }
 .data-sections .latest-readings td time { min-width: 0; }

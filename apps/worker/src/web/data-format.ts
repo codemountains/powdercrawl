@@ -33,10 +33,6 @@ export function calendarDate(day: string, lang: Locale, includeYear = true) {
     : months[month - 1] + ' ' + date + (includeYear ? ', ' + year : '')
 }
 
-export function minutesAgo(minutes: number, lang: Locale) {
-  return lang === 'ja' ? minutes + '分前' : minutes + (minutes === 1 ? ' minute ago' : ' minutes ago')
-}
-
 export function schema(variables: string[], place: Station | string, coverage?: string | null) {
   return {
     variableMeasured: variables.map(name => ({ '@type': 'PropertyValue', name, unitText: 'cm' })),
@@ -61,10 +57,10 @@ export function dataFormat(lang: Locale) {
   const href = (target: string) => localPath(target, lang)
   const name = (station: Station) => lang === 'en' && station.nameEn ? station.nameEn : station.name
   const stationCell = (s: Station): StationCell => ({ kind: 'station', name: name(s), number: s.id, url: s.url })
-  const observedTime = (iso: string | null, ageMinutes: number | null): Cell => {
-    if (!iso || ageMinutes == null) return timestamp(iso)
+  const observedTime = (iso: string | null): TimeCell | string => {
+    if (!iso) return '—'
     const jst = jstTime(iso)
-    return { kind: 'time', iso, ageMinutes, label: calendarDate(jst, lang) + ' ' + jst.slice(11, 16) + t(' JST 観測', ' JST') }
+    return { kind: 'time', iso, label: calendarDate(jst, lang) + ' ' + jst.slice(11, 16) + ' JST' }
   }
   const reportingDate = (day: string, through = false): TimeCell => ({
     kind: 'time', iso: day, label: calendarDate(day, lang) + t(through ? 'まで' : '分', ''),

@@ -67,7 +67,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
         { label: t('対象の観測時刻', 'Observation hours'), value: { kind: 'parts', parts: [timestamp(start), ' – ', timestamp(end)] } },
         { label: t('集計期間', 'Period'), value: hours + t('時間', ' hours') },
         { label: t('最後の有効な観測', 'Last valid observation'), value: result.lastValidObservedAt
-          ? observedTime(result.lastValidObservedAt, result.ageMinutes) : t('有効な観測なし', 'No valid observations') },
+          ? observedTime(result.lastValidObservedAt) : t('有効な観測なし', 'No valid observations') },
         { label: sourceLabel, value: link(t('気象庁', 'JMA'), result.source) },
       ], navigation: [
         link(t('最新', 'Latest'), station.url), link(t('1時間ごと', 'Hourly'), result.historyUrl),
@@ -108,7 +108,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
       dataset: schema(['Snow depth', hours + '-hour snowfall'], result.rows.map(r => name(r.station)).join(', '), result.observedAt),
       dataView: { facts: [
         { label: t('指定した観測所番号', 'Requested station numbers'), value: ids.join(', ') },
-        { label: observed, value: observedTime(result.observedAt, result.ageMinutes) },
+        { label: observed, value: observedTime(result.observedAt) },
         { label: t('降雪量の集計期間', 'Snowfall period'), value: hours + t('時間', ' hours') },
         { label: sourceLabel, value: link(t('気象庁', 'JMA'), result.source) },
       ] },
@@ -140,7 +140,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
     description: t('最新の共通観測時刻について、指定したすべての条件に一致する観測所を表示します。', 'Stations matching all requested conditions at the latest common observation time.'),
     dataset: schema(['Snow depth', hours + '-hour snowfall'], area, result.observedAt),
     dataView: { facts: [
-      { label: t('対象地域', 'Area'), value: area }, { label: observed, value: observedTime(result.observedAt, result.ageMinutes) },
+      { label: t('対象地域', 'Area'), value: area }, { label: observed, value: observedTime(result.observedAt) },
       { label: t('降雪量の集計期間', 'Snowfall period'), value: hours + t('時間', ' hours') },
       ...bounds.flatMap(([label, value, unit]) => value === undefined ? [] : [{ label, value: value + ' ' + unit }]),
       { label: t('並べ替え', 'Sort order'), value: (sort === 'snow_depth' ? depth : snowfall) + ' · ' + (order === 'asc' ? t('昇順', 'ascending') : t('降順', 'descending')) },

@@ -15,8 +15,6 @@ const jstDate = time => new Date(time + 9 * HOUR).toISOString().slice(0, 10);
 const displayDate = (date, lang) => new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", {
   year: "numeric", month: lang === "ja" ? "long" : "short", day: "numeric", timeZone: "UTC",
 }).format(new Date(date));
-// Compare the source data across requests, which can land in different minutes.
-const observationData = result => JSON.stringify(result, (key, value) => key === "ageMinutes" ? undefined : value);
 const today = Date.parse(jstDate(now) + "T00:00:00+09:00");
 const seasonCheck = today + 5 * HOUR + 15 * 60_000 - (now < today + 5 * HOUR + 15 * 60_000 ? DAY : 0);
 const seasonalDate = jstDate(seasonCheck - DAY);
@@ -238,8 +236,6 @@ try {
   assert.equal(Date.parse(snowfall.observedAt), recent);
   assert.ok(snowfall.fetchedAt && snowfall.publishedAt);
   assert.equal(Date.parse(latest.observation.observedAt), recent);
-  assert.ok(Number.isInteger(latest.observation.ageMinutes));
-  assert.equal(snowfall.ageMinutes, latest.observation.ageMinutes);
   assert.deepEqual(latest.snowDepthChanges.map(({ hours, value, unit }) => [hours, value, unit]), [
     [72, 28, "cm"], [168, -18, "cm"],
   ]);
@@ -248,14 +244,13 @@ try {
     assert.equal(change.zeroAssumedAt, null);
     assert.equal(change.observedSpan, null);
     assert.equal(Date.parse(change.start.observedAt), start);
-    assert.equal(change.start.ageMinutes, latest.observation.ageMinutes + change.hours * 60);
     assert.equal(change.start.snowDepth.value, snowDepths.get(start));
     assert.equal(change.start.snowDepth.quality, change.hours === 72 ? 5 : 8);
     assert.equal(change.end.observedAt, latest.observation.observedAt);
     assert.deepEqual(change.end.snowDepth, latest.observation.snowDepth);
   }
   const enLatest = await call("get_latest_observations", { ...args, lang: "en" });
-  assert.equal(observationData(enLatest.snowDepthChanges), observationData(latest.snowDepthChanges));
+  assert.deepEqual(enLatest.snowDepthChanges, latest.snowDepthChanges);
   const changeValues = ["+28 cm", "-18 cm", ...latest.snowDepthChanges.map(c => c.start.snowDepth.sourceUrl)];
   const seasonValues = ["68 cm", latest.seasonSnowfall.sourceUrl, "/48141/daily"];
   await formats(latest.url, ["白馬", "47 cm", "6 cm", snowfall.sourceUrl, "23 cm", "3日前比", "7日前比", "準正常値・注意",
@@ -273,7 +268,6 @@ try {
   const wakkanai = await call("get_latest_observations", { station_id: "11016" });
   const endMissing = wakkanai.snowDepthChanges[0];
   assert.equal(endMissing.end.snowDepth.state, "missing");
-  assert.equal(endMissing.end.ageMinutes, null);
   assert.equal(endMissing.end.snowDepth.value, null);
   assert.equal(endMissing.zeroAssumedAt, "end");
   assert.equal(endMissing.value, -2);
@@ -399,12 +393,12 @@ try {
   const twoHoursAgo = history.observations.at(-3);
   assert.deepEqual(threeDay.observedSpan, {
     value: 16,
-    start: { observedAt: twoHoursAgo.observedAt, ageMinutes: threeDay.end.ageMinutes + 120, snowDepth: twoHoursAgo.snowDepth },
+    start: { observedAt: twoHoursAgo.observedAt, snowDepth: twoHoursAgo.snowDepth },
     end: threeDay.end,
   });
-  assert.equal(observationData(sevenDay), observationData(latest.snowDepthChanges[1]));
+  assert.deepEqual(sevenDay, latest.snowDepthChanges[1]);
   const correctedEn = await call("get_latest_observations", { ...args, lang: "en" });
-  assert.equal(observationData(correctedEn.snowDepthChanges), observationData(correctedLatest.snowDepthChanges));
+  assert.deepEqual(correctedEn.snowDepthChanges, correctedLatest.snowDepthChanges);
   const observedChange = ["+16 cm", "-18 cm", twoHoursAgo.snowDepth.sourceUrl];
   await formats(latest.url, ["+47 cm（参考値）", "欠測", "観測で確認できた変化", ...observedChange], ["欠測（0 cmと仮定）", "1 (資料なし)"]);
   await formats(enLatest.url, ["+47 cm (estimate)", "missing", "Change between available observations", ...observedChange], ["missing (assumed 0 cm)", "1 (unreported)"]);

@@ -1,4 +1,3 @@
-import { minutesAgo } from './data-format'
 import { stationLink, type Cell, type Link, type Locale, type Page } from './model'
 
 function mdText(text: string) {
@@ -16,11 +15,7 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, references: L
     switch (cell.kind) {
       case 'station': return mdLink(stationLink(cell))
       case 'quantity': return cell.value + ' ' + cell.unit
-      case 'time': {
-        if (cell.ageMinutes === undefined) return mdText(cell.label)
-        const age = minutesAgo(cell.ageMinutes, lang)
-        return mdText(cell.label + (lang === 'ja' ? '（' + age + '）' : ' (' + age + ')'))
-      }
+      case 'time': return mdText(cell.label)
       case 'parts': return cell.parts.map(mdCell).join('')
       case 'reading': {
         const parts = [mdCell(cell.value)]

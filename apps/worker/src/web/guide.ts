@@ -103,7 +103,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
           ], links: [link(t('気象庁のCSV更新時間', 'JMA CSV update schedule'), jma + 'docs/csv_dl_readme.html')] },
           { heading: t('Powdercrawlの計算・表示ルール', 'Powdercrawl calculations and display rules') },
           { heading: t('毎時データの鮮度', 'Freshness of hourly data'), headingLevel: 3, paragraphs: [
-            t('観測時刻と、観測から何分たったかを表示します。たとえば11:51に10:00の観測値を見ると「111分前」です。1時間降雪量は、アメダスが観測した1時間の終了時刻を使います。', 'Hourly readings show the observation time and the number of whole minutes since that observation. At 11:51, a 10:00 reading is 111 minutes old. For 1-hour snowfall, the observation time is the end of the hour measured by AMeDAS.'),
+            t('観測所の最新データ表には、各指標の観測日時を日本時間で表示します。積雪深が「2026年12月3日 10:00 JST」、1時間降雪量が「2026年12月3日 11:00 JST」なら、積雪深は10時時点の値、降雪量は11時までの1時間に降った量です。', 'The latest station tables show the observation date and time for each metric in Japan Standard Time. For example, snow depth at 10:00 JST on Dec 3, 2026 describes snow on the ground at 10:00. A 1-hour snowfall reading at 11:00 JST on the same day covers the hour ending at 11:00.'),
             t('期間統計では、集計に使えた最後の積雪深の観測時刻を示します。MCPの鮮度区分は観測から90分以内が fresh、90分超から120分以内が delayed、120分超が stale です。', 'Period statistics show the time of the last valid snow depth reading in the period. MCP classifies hourly observations as fresh through 90 minutes, delayed after 90 minutes through 120 minutes, and stale after 120 minutes.'),
           ] },
           { heading: t('日別データの鮮度', 'Freshness of daily data'), headingLevel: 3, paragraphs: [

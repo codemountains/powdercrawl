@@ -1,5 +1,4 @@
-import { minutesAgo } from './data-format'
-import { stationLink, type Cell, type Link, type Locale, type TimeCell } from './model'
+import { stationLink, type Cell, type Link, type Locale } from './model'
 
 export function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
@@ -9,12 +8,6 @@ export function anchor({ label, href, current }: Link) {
   return '<a href="' + escapeHtml(href) + '"' + (current ? ' aria-current="page"' : '') + '>' + escapeHtml(label) + '</a>'
 }
 
-export function renderAge(cell: TimeCell, lang: Locale) {
-  if (cell.ageMinutes === undefined) return ''
-  const age = '<span data-observed-at="' + escapeHtml(cell.iso) + '">' + minutesAgo(cell.ageMinutes, lang) + '</span>'
-  return lang === 'ja' ? '（' + age + '）' : ' (' + age + ')'
-}
-
 export function renderCell(cell: Cell, lang: Locale): string {
   if (typeof cell === 'string') return escapeHtml(cell)
   if ('href' in cell) return anchor(cell)
@@ -22,7 +15,7 @@ export function renderCell(cell: Cell, lang: Locale): string {
     case 'station': return anchor(stationLink(cell))
     case 'quantity': return '<span class="quantity"><span class="quantity-number">' + cell.value +
       '</span> <span class="quantity-unit">' + cell.unit + '</span></span>'
-    case 'time': return '<time datetime="' + escapeHtml(cell.iso) + '">' + escapeHtml(cell.label) + '</time>' + renderAge(cell, lang)
+    case 'time': return '<time datetime="' + escapeHtml(cell.iso) + '">' + escapeHtml(cell.label) + '</time>'
     case 'parts': return cell.parts.map(part => renderCell(part, lang)).join('')
     case 'reading': {
       const notes = []

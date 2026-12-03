@@ -52,7 +52,7 @@ export async function verifyReadTools(call, runtime, latest) {
       assert.equal(page.headers.get("content-language"), lang);
       const body = await page.text();
       assert.ok(body.includes(date + " " + time + " JST"), "Ranking page includes the MCP observation time");
-      assert.match(body, lang === "ja" ? /\d+分前/ : /\d+ minutes? ago/);
+      assert.doesNotMatch(body, /\d+分前|\d+ minutes? ago/);
       const html = format === "text/html";
       const webRows = html ? body.match(/<tr><td>\d+<\/td>.*?<\/tr>/gs) : body.match(/^\| \d+ \|.*$/gm);
       assert.equal(webRows?.length, topThree.rows.length);

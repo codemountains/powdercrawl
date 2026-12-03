@@ -23,13 +23,19 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
       const faq = homeFaqContent(lang)
       const titleLines: [string, string] = ['Find your next ', 'powder day.']
       const agentSkillUrl = origin + agentSkillPath
-      const agentPrompt = t(`${agentSkillUrl} を読み、記載の手順に従ってください。`, `Read and follow ${agentSkillUrl}`)
+      const gettingStarted = {
+        label: 'GETTING STARTED',
+        headline: ['Find fresh snow', 'with your', 'AI agent.'] as const,
+        instructions: t('次のプロンプトをコピーして、AI エージェントに貼り付けてください。', 'Copy the text below and paste it into your AI agent.'),
+        prompt: t(`${agentSkillUrl} を読み、記載の手順に従ってください。`, `Read and follow ${agentSkillUrl}`),
+      }
       return {
-        home: { titleLines, chat, faq, agentPrompt },
+        home: { titleLines, chat, gettingStarted, faq },
         title: titleLines.join(''),
         description: t('新雪は、どこに何cm降った？AI エージェントに聞けば、積雪深と降雪量がすぐわかる。', 'Find where fresh snow has fallen across Japan. Explore hourly snow depth and snowfall from JMA stations.'),
         sections: [
           ...homeChatSections(chat, lang),
+          { heading: gettingStarted.label, paragraphs: [gettingStarted.headline.join(' '), gettingStarted.instructions, gettingStarted.prompt] },
           { heading: faq.heading },
           ...faq.groups.flatMap<Section>(group => [
             { heading: group.title, headingLevel: 3 },

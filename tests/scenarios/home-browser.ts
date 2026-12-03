@@ -34,6 +34,28 @@ const setupLabels = {
 
 const japaneseAgentPrompt = `${origin}/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。`
 
+test('GETTING STARTED copies the displayed prompt for the AI agent', async t => {
+  const siteOrigin = 'https://powdercrawl.com'
+  const expected = 'https://powdercrawl.com/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。'
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, permissions: ['clipboard-read', 'clipboard-write'] })
+  t.after(() => page.close())
+  await serveHome(page, siteOrigin)
+  await page.goto(siteOrigin)
+  const section = page.getByRole('region', { name: 'GETTING STARTED Find fresh snow with your AI agent.', exact: true })
+  assert.equal(await section.locator('code').innerText(), expected)
+  const button = section.getByRole('button', { name: 'コピー', exact: true })
+  await button.waitFor()
+  const textBox = await section.locator('pre').boundingBox()
+  const buttonBox = await button.boundingBox()
+  assert.ok(textBox && buttonBox)
+  assert.ok(textBox.x + textBox.width <= buttonBox.x, 'the button sits beside the prompt on mobile')
+  assert.ok(Math.abs(textBox.y + textBox.height / 2 - (buttonBox.y + buttonBox.height / 2)) <= 1,
+    'the button is vertically centered alongside the wrapped text')
+  await page.evaluate(() => navigator.clipboard.writeText(''))
+  await button.click()
+  await page.waitForFunction(async prompt => await navigator.clipboard.readText() === prompt, expected)
+})
+
 test('the left logo is in front at each overlap on the connect button', async t => {
   const page = await browser.newPage()
   t.after(() => page.close())

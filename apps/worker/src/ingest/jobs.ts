@@ -1,4 +1,5 @@
 import { DAY, HOUR, jstDayStart } from "@powdercrawl/snow-data/jma/source";
+import { dailyHistoryLimitDays } from "@powdercrawl/snow-data/query";
 import { retainedAfter } from "@powdercrawl/snow-data/query/hourly-time";
 import { scheduledHourlySnowfall } from "./hourly-snowfall";
 import { ingestHour, type IngestEnv } from "./store";
@@ -25,8 +26,8 @@ async function expire(env: IngestEnv, now: number, usage: Usage) {
     env.DB.prepare("DELETE FROM ingest_hours WHERE observed_at <= ?").bind(retainedAfter(now)),
     env.DB.prepare("DELETE FROM hourly_snowfall WHERE observed_at <= ?").bind(retainedAfter(now)),
     env.DB.prepare("DELETE FROM hourly_snowfall_ingests WHERE observed_at <= ?").bind(retainedAfter(now)),
-    env.DB.prepare("DELETE FROM daily_observations WHERE day < ?").bind(jstDayStart(now) - 30 * DAY),
-    env.DB.prepare("DELETE FROM daily_ingests WHERE day < ?").bind(jstDayStart(now) - 30 * DAY),
+    env.DB.prepare("DELETE FROM daily_observations WHERE day < ?").bind(jstDayStart(now) - dailyHistoryLimitDays * DAY),
+    env.DB.prepare("DELETE FROM daily_ingests WHERE day < ?").bind(jstDayStart(now) - dailyHistoryLimitDays * DAY),
     env.DB.prepare("DELETE FROM daily_staging WHERE checked_for < ?").bind(jstDayStart(now) - 7 * DAY),
     env.DB.prepare("DELETE FROM ingest_events WHERE event_at <= ?").bind(now - 7 * DAY),
     env.DB.prepare("DELETE FROM ingest_failures WHERE observed_at < ?").bind(horizon),

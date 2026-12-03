@@ -1,6 +1,10 @@
-import { dailyHistoryDefaultDays, dailyHistoryLimitDays, hasReading, snowfallHours, type Metric, type Observation, type SnowData, type Station } from '@powdercrawl/snow-data/query'
+import {
+  dailyHistoryDayChoices, dailyHistoryDefaultDays, dailyHistoryLimitDays, defaultHistoryHours, defaultResultLimit, defaultSnowfallHours,
+  hasReading, historyHourChoices, maxResultLimit, resultLimitChoices, snowfallHours,
+  type Metric, type Observation, type SnowData, type Station,
+} from '@powdercrawl/snow-data/query'
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
-import { comparisonCutoff, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
+import { comparisonCutoff, comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { masterSource } from '@powdercrawl/snow-data/stations/master'
 import { areaByName, orderedRegionLists, prefectures } from '@powdercrawl/snow-data/stations/regions'
@@ -114,7 +118,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
         ] },
         sections: [
           { heading: t('日ごとの最大値', 'Daily maxima'),
-            controls: [7, 14, 30].map(d => ({ ...link(d + t('日間', ' days'), href(path) + '?days=' + d), current: d === days })),
+            controls: dailyHistoryDayChoices.map(d => ({ ...link(d + t('日間', ' days'), href(path) + '?days=' + d), current: d === days })),
             table: { presentation: 'daily', headers: [t('対象日（JST）', 'Date (JST)'), t('日最深積雪', 'Maximum snow depth'),
               t('24時間降雪量の日最大値', 'Maximum 24-hour snowfall'), readTime, published],
             rows: result.observations.toReversed().map(o => [reportingDate(o.date), annotatedMetric(o.snowDepthMax, 'snowDepth'),
@@ -124,7 +128,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       }
     }
     if (interval === 'hourly') {
-      const hours = integer(query, 'hours', 72, historyLimitHours)
+      const hours = integer(query, 'hours', defaultHistoryHours, historyLimitHours)
       const result = await data.history(id, hours)
       if (!result) return null
       const s = result.station
@@ -142,7 +146,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
         ] },
         sections: [
           { heading: t('時間ごとの観測値', 'Hourly observations'),
-            controls: [24, 72, 168, 336].map(h => ({
+            controls: historyHourChoices.map(h => ({
               ...link(h === 24 ? t('24時間', '24 hours') : h / 24 + t('日間', ' days'), href(path) + '?hours=' + h), current: h === hours,
             })),
             table: {
@@ -169,7 +173,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     })
     const time = observedTime(obs.observedAt)
     const summaryTime: Cell = obs.observedAt && Date.parse(obs.observedAt) < comparisonCutoff(data.now)
-      ? { kind: 'parts', parts: [time, t('（2時間超前）', ' (over 2 hours old)')] } : time
+      ? { kind: 'parts', parts: [time, t('（' + comparisonWindowHours + '時間超前）', ' (over ' + comparisonWindowHours + ' hours old)')] } : time
     const metricRow = (label: string, m: Metric, kind: MetricKind, observedAt: string | null): Cell[] => [
       label, { kind: 'reading', value: value(m, kind) }, hasReading(m) ? observedTime(observedAt) : '—',
       quality(m), m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—',
@@ -305,9 +309,9 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
   const ranking = matchSnowfallRanking(path)
   const overview = path === '/rankings'
   if (overview || ranking) {
-    const limit = overview ? rankingOverviewLimit : integer(query, 'limit', 20, 100)
+    const limit = overview ? rankingOverviewLimit : integer(query, 'limit', defaultResultLimit, maxResultLimit)
     const region = overview ? undefined : ranking?.region ?? query.get('region') ?? undefined
-    const hours = ranking?.hours ?? 24
+    const hours = ranking?.hours ?? defaultSnowfallHours
     const area = resolveRegionFilter(region)
     if (!area || (ranking?.region && !area.id)) return null
     const [result, regions] = await Promise.all([
@@ -378,14 +382,14 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
           ] : []),
           chooseArea,
           ...snowfallHours.map(period => ({
-            ...link(t(period + '時間', period + 'h'), href(snowfallRankingPath(period, area.id)) + (limit === 20 ? '' : '?limit=' + limit)),
+            ...link(t(period + '時間', period + 'h'), href(snowfallRankingPath(period, area.id)) + (limit === defaultResultLimit ? '' : '?limit=' + limit)),
             current: period === hours,
           })),
         ],
       },
       sections: [{
-        ...ranked, controls: [...new Set([10, 20, limit, 100])].sort((a, b) => a - b).map(n => ({
-          ...link(t(n + '件', String(n)), href(resultPath) + (n === 20 ? '' : '?limit=' + n)), current: n === limit,
+        ...ranked, controls: [...new Set([...resultLimitChoices, limit])].sort((a, b) => a - b).map(n => ({
+          ...link(t(n + '件', String(n)), href(resultPath) + (n === defaultResultLimit ? '' : '?limit=' + n)), current: n === limit,
         })),
       }],
     }

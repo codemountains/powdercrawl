@@ -108,6 +108,7 @@ export interface Section {
 
 export interface HomeContent {
   titleLines: [string, string]
+  descriptionLines: string[][]
   gettingStarted: {
     label: string
     headline: readonly [opening: string, continuation: string, emphasis: string]

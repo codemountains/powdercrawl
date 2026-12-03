@@ -34,6 +34,22 @@ const setupLabels = {
 
 const japaneseAgentPrompt = `${origin}/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。`
 
+test('the Japanese hero wraps after 降雪量が when the first two phrases fit', async t => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.goto(origin)
+  const [openingTop, metricsTop, endingTop] = await page.locator('.hero-description').evaluate(copy => {
+    const phrases = Array.from(copy.querySelectorAll('br ~ span'))
+    const [opening, metrics] = phrases
+    const firstLineWidth = opening.getBoundingClientRect().width + metrics.getBoundingClientRect().width
+    copy.style.inlineSize = Math.ceil(firstLineWidth) + 'px'
+    return phrases.map(phrase => phrase.getBoundingClientRect().top)
+  })
+  assert.equal(metricsTop, openingTop)
+  assert.ok(endingTop > metricsTop)
+})
+
 test('GETTING STARTED copies the displayed prompt for the AI agent', async t => {
   const siteOrigin = 'https://powdercrawl.com'
   const expected = 'https://powdercrawl.com/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。'

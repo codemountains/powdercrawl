@@ -5,17 +5,19 @@ import { renderHomeChat } from './home-chat'
 import { renderHomeFaq } from './home-faq'
 import { localPath, translator, type HomeContent, type Locale } from './model'
 
-export function renderHome(home: HomeContent, description: string, lang: Locale) {
+export function renderHome(home: HomeContent, lang: Locale) {
   const t = translator(lang)
   const path = (route: string) => localPath(route, lang)
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl')
+  const description = home.descriptionLines.map(line =>
+    line.map(phrase => `<span>${escapeHtml(phrase)}</span>`).join('')).join('<br>')
   const { label, headline: [opening, continuation, emphasis], instructions, prompt } = home.gettingStarted
   return `<div class="home-frame">
     <div class="landing-hero">
       <div class="hero-copy">
         <span class="hero-badge" lang="en">AI-READY SNOW DATA</span>
         <h1 lang="en"><span class="headline-line">${escapeHtml(home.titleLines[0])}<em>${escapeHtml(home.titleLines[1])}</em></span> <span class="headline-line">Explore fresh snowfall across Japan.</span></h1>
-        <p class="hero-description">${escapeHtml(description).replace(/([。？]|\. )(?=.)/g, '$1<br>')}</p>
+        <p class="hero-description">${description}</p>
       </div>
       <div class="hero-actions">
         <div class="connect">

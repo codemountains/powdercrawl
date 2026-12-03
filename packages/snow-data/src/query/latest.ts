@@ -1,0 +1,112 @@
+import { HOUR, jma as source } from '../jma/source.ts';
+import { retainedAfter } from './hourly-time.ts';
+import { seasonSnowfall, seasonSnowfallSql, type SeasonSnowfallRow } from './season.ts';
+import { snowfallHours, snowfallOffset } from '../jma/snowfall-periods.ts';
+import { latestSnowfallHour, reference, type QueryContext } from './context.ts';
+import {
+  hourlySnowfall, observation, observedColumns, officialSnowfall, snowfallColumns, usableValue,
+  type Joined, type LatestRow, type Metric, type SnowfallRow,
+} from './readings.ts';
+
+export const snowDepthChangeHours = [72, 168] as const;
+
+function depthChange(start: Metric, end: Metric, retained: boolean): { value: number | null; zeroAssumedAt: 'start' | 'end' | null } {
+  const from = start.value;
+  const to = end.value;
+  const validStart = usableValue(from, start.state, start.quality);
+  const validEnd = usableValue(to, end.state, end.quality);
+  if (validStart && validEnd) return { value: to - from, zeroAssumedAt: null };
+  if (retained && missingDepth(start) && validEnd) {
+    return { value: to, zeroAssumedAt: 'start' };
+  }
+  if (retained && missingDepth(end) && validStart) {
+    return { value: 0 - from, zeroAssumedAt: 'end' };
+  }
+  return { value: null, zeroAssumedAt: null };
+}
+
+function missingDepth(reading: Metric) {
+  return reading.state === 'missing' && reading.value === null;
+}
+
+function observedDepthSpan(rows: Joined[], startHour: number) {
+  const valid = (row: Joined) => row.observed_at !== null && row.observed_at >= startHour
+    && usableValue(row.snow_depth, row.snow_depth_status, row.snow_depth_quality);
+  // The range query returns one row per observed hour in ascending order.
+  const first = rows.find(valid);
+  const last = rows.findLast(valid);
+  if (!first || !last || first === last) return null;
+  const point = (row: Joined) => ({
+    observedAt: new Date(row.observed_at!).toISOString(),
+    snowDepth: observation(row, row.observed_at).snowDepth,
+  });
+  return { value: last.snow_depth! - first.snow_depth!, start: point(first), end: point(last) };
+}
+
+async function latestRows(q: QueryContext, id: string) {
+  const cutoff = retainedAfter(q.now);
+  const params = [cutoff, q.now, id, ...snowDepthChangeHours.map(hours => hours * HOUR)];
+  const latestColumns = `${observedColumns},ref.hour,
+    CASE WHEN o.observed_at=ref.hour THEN json_extract(o.extras,'$.sndall') END AS snowfall_cells`;
+  const rows = await q.read<LatestRow>('latest', `${reference}, offsets(ms) AS (VALUES (0),(?4),(?5))
+    SELECT s.*, ${latestColumns} FROM stations s CROSS JOIN ref CROSS JOIN offsets
+    LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour-offsets.ms AND o.observed_at>?1
+    WHERE s.active=1 AND s.id=?3`, params);
+  const endHour = rows[0]?.hour;
+  if (endHour == null) return rows;
+  const missingAt = (hour: number) => {
+    const sample = rows.find(row => row.observed_at === hour);
+    return !sample || (sample.snow_depth_status === 'missing' && sample.snow_depth === null);
+  };
+  const missingEnd = missingAt(endHour);
+  const needsSpan = snowDepthChangeHours.some(hours => {
+    const startHour = endHour - hours * HOUR;
+    return startHour > cutoff && (missingEnd || missingAt(startHour));
+  });
+  if (!needsSpan) return rows;
+
+  // Re-read the national reference, station and whole 7-day window together.
+  // An intervening correction or new publication is reflected in the entire response.
+  return q.read<LatestRow>('latest', `${reference}
+    SELECT s.*, ${latestColumns} FROM stations s CROSS JOIN ref
+    LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at BETWEEN ref.hour-?4 AND ref.hour
+      AND o.observed_at>?1
+    WHERE s.active=1 AND s.id=?3 ORDER BY o.observed_at`,
+  [cutoff, q.now, id, Math.max(...snowDepthChangeHours) * HOUR]);
+}
+
+export async function latest(q: QueryContext, id: string) {
+  const rows = await latestRows(q, id);
+  const [row] = rows;
+  if (!row) return null;
+  const station = q.station(row);
+  const sampleAt = (hour: number | null) => observation(rows.find(sample => sample.observed_at === hour), hour);
+  const current = sampleAt(row.hour);
+  const currentRow = rows.find(sample => sample.observed_at === row.hour);
+  const cells: (number | null)[] = JSON.parse(currentRow?.snowfall_cells ?? '[]') ?? [];
+  const snowfallPeriods = snowfallHours.map(hours => {
+    const offset = snowfallOffset(hours);
+    return { hours, ...officialSnowfall(currentRow, hours, row.hour, cells[offset] ?? null, cells[offset + 1] ?? null) };
+  });
+  const end = { observedAt: current.observedAt, snowDepth: current.snowDepth };
+  const cutoff = retainedAfter(q.now);
+  const snowDepthChanges = snowDepthChangeHours.map(hours => {
+    const startHour = row.hour === null ? null : row.hour - hours * HOUR;
+    const previous = sampleAt(startHour);
+    const start = { observedAt: previous.observedAt, snowDepth: previous.snowDepth };
+    const retained = startHour !== null && startHour > cutoff;
+    const change = depthChange(start.snowDepth, end.snowDepth, retained);
+    const observedSpan = retained && (missingDepth(start.snowDepth) || missingDepth(end.snowDepth))
+      ? observedDepthSpan(rows, startHour) : null;
+    return { hours, ...change, unit: 'cm' as const, start, end, observedSpan };
+  });
+  // The AMeDAS map can publish before the CSV. Keep the CSV comparison times intact
+  // and never carry a previous hour's snowfall into a newer CSV observation.
+  const [snow] = await q.read<SnowfallRow & { hour: number | null }>('latest',
+    `WITH target AS (SELECT max(hour) AS hour FROM (SELECT ${latestSnowfallHour} AS hour UNION ALL SELECT ?3))
+     SELECT target.hour, ${snowfallColumns} FROM target LEFT JOIN hourly_snowfall f
+     ON f.station_id=?4 AND f.observed_at=target.hour`, [cutoff, q.now, row.hour, id]);
+  const [season] = await q.read<SeasonSnowfallRow>('latest', seasonSnowfallSql, [id]);
+  return { station, observation: { ...current, snowfallPeriods, snowfall1h: hourlySnowfall(snow, snow.hour) },
+    snowDepthChanges, seasonSnowfall: seasonSnowfall(season, q.now), source, url: station.url };
+}

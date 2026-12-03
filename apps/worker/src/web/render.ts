@@ -5,7 +5,8 @@ import { renderMarkdown } from './markdown'
 import { linkList, renderSection } from './sections'
 import { renderSiteHeader } from './site-header'
 import { css } from './style'
-import { canonicalPageUrl, link, localPath, translator, type Link, type Locale, type Page } from './model'
+import { link, localPath, translator, type Link, type Locale, type Page } from './model'
+import { canonicalPageUrl } from './routes'
 
 function renderMain(page: Page, lang: Locale, formats: Link[]) {
   if (page.home) return renderHome(page.home, page.description, lang)

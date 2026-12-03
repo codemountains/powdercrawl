@@ -1,4 +1,5 @@
 import type { Metric, Station } from '@powdercrawl/snow-data/query'
+import { areaByName } from '@powdercrawl/snow-data/stations/regions'
 import { link, localPath, translator, type Cell, type Locale, type Quantity, type Reading, type StationCell, type TimeCell } from './model'
 
 const unavailableLabels = {
@@ -77,6 +78,7 @@ export function dataFormat(lang: Locale) {
   const href = (target: string) => localPath(target, lang)
   const name = (station: Station) => lang === 'en' && station.nameEn ? station.nameEn : station.name
   const stationCell = (s: Station): StationCell => ({ kind: 'station', name: name(s), number: s.id, url: s.url })
+  const prefectureLink = (s: Station) => link(areaByName(s.prefectureId)?.[lang] ?? s.prefecture, href('/regions/' + s.prefectureId))
   const observedTime = (iso: string | null): TimeCell | string => {
     if (!iso) return '—'
     const jst = jstTime(iso)
@@ -116,5 +118,5 @@ export function dataFormat(lang: Locale) {
     return { ...reading, notice: meaning ? tr(meaning) : quality(m) }
   }
   const labels = dataLabels(lang)
-  return { t, tr, labels, href, name, stationCell, observedTime, reportingDate, value, quality, isNormalQuality, metricSource, metric, annotatedMetric }
+  return { t, tr, labels, href, name, stationCell, prefectureLink, observedTime, reportingDate, value, quality, isNormalQuality, metricSource, metric, annotatedMetric }
 }

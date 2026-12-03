@@ -2,7 +2,7 @@ import { jma } from '@powdercrawl/snow-data/jma/source'
 import { dailyHistoryLimitDays, snowfallHours, type SnowData } from '@powdercrawl/snow-data/query'
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { agentSkillPath, guidePaths } from './guide'
-import { localPath, rankingOverviewLimit, rankingPath, snowfallRankingPath } from './model'
+import { localPath, rankingOverviewLimit, rankingPath, snowfallRankingPath, stationPath, stationViews } from './model'
 import { escapeHtml } from './html'
 
 export async function discovery(path: string, origin: string, data: SnowData) {
@@ -37,7 +37,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
     const [ids, regions] = await Promise.all([data.stationIds(), data.regions()])
     const paths = [
       ...guidePaths, '/stations', '/regions', '/rankings', ...snowfallHours.map(hours => snowfallRankingPath(hours)),
-      ...ids.flatMap(id => ['/stations/' + id, '/stations/' + id + '/hourly', '/stations/' + id + '/daily', '/stations/' + id + '/statistics']),
+      ...ids.flatMap(id => stationViews.map(view => stationPath(id, view))),
       ...regions.flatMap(r => ['/regions/' + r.id, ...snowfallHours.map(hours => snowfallRankingPath(hours, r.id))]),
     ]
     const entries = paths.flatMap(target => (['ja', 'en'] as const).map(lang =>

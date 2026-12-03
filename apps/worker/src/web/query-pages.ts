@@ -94,7 +94,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
   const observationTable = (rows: Rows): Section['table'] => ({
     headers: [stationLabel, elevation, depth, snowfall, t('公開時刻', 'Published')],
     rows: rows.map(({ station, observation, snowfall: reading }) => [
-      stationCell(station), station.elevation + ' m', metric(observation.snowDepth), metric(reading), timestamp(observation.publishedAt),
+      stationCell(station), station.elevation + ' m', metric(observation.snowDepth, 'snowDepth'), metric(reading, 'snowfall'), timestamp(observation.publishedAt),
     ]),
   })
 

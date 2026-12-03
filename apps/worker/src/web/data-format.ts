@@ -43,6 +43,8 @@ export function coverage(from: string | null, to: string | null) {
   return from === to ? from : from + '/' + to
 }
 
+export type MetricKind = 'snowDepth' | 'snowfall'
+
 export function dataFormat(lang: Locale) {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   const tr = (labels: [string, string]) => t(...labels)
@@ -50,8 +52,10 @@ export function dataFormat(lang: Locale) {
   const name = (station: Station) => lang === 'en' && station.nameEn ? station.nameEn : station.name
   const stationCell = (s: Station): StationCell => ({ kind: 'station', name: name(s), number: s.id, url: s.url })
   const status = (m: Metric) => freshnessLabel(m.freshness, lang)
-  const value = (m: Metric): Quantity | string => {
-    if (m.state === 'no_phenomenon') return t('現象なし', 'No snow phenomenon')
+  const value = (m: Metric, kind: MetricKind): Quantity | string => {
+    if (m.state === 'no_phenomenon') {
+      return kind === 'snowDepth' ? t('積雪なし', 'No snow on the ground') : t('現象なし', 'No snow phenomenon')
+    }
     if (m.state !== 'observed') return tr(freshLabels[m.state])
     return m.value === null ? tr(freshLabels.missing) : { kind: 'quantity', value: m.value, unit: m.unit }
   }
@@ -64,15 +68,15 @@ export function dataFormat(lang: Locale) {
   }
   const metricSource = (m: Metric) => isAmedas(m)
     ? t('気象庁アメダス', 'JMA AMeDAS') : t('気象庁CSV', 'JMA CSV')
-  const metric = (m: Metric, notes: 'compact' | 'visible' = 'compact'): Reading => ({
-    kind: 'reading', value: value(m), freshness: m.value !== null || m.state === 'no_phenomenon' ? status(m) : undefined,
+  const metric = (m: Metric, kind: MetricKind, notes: 'compact' | 'visible' = 'compact'): Reading => ({
+    kind: 'reading', value: value(m, kind), freshness: m.value !== null || m.state === 'no_phenomenon' ? status(m) : undefined,
     quality: m.quality === null ? undefined : quality(m),
     source: m.sourceUrl ? link(metricSource(m), m.sourceUrl) : undefined,
     collapseNotes: notes === 'compact' && m.state === 'observed' && m.value !== null &&
       m.freshness === 'fresh' && m.quality === (isAmedas(m) ? 0 : 8),
   })
-  const annotatedMetric = (m: Metric, showFreshness: boolean): Reading => {
-    const reading = metric(m, 'visible')
+  const annotatedMetric = (m: Metric, kind: MetricKind, showFreshness: boolean): Reading => {
+    const reading = metric(m, kind, 'visible')
     const notes: string[] = []
     if (m.value !== null && m.quality !== null && m.quality !== (isAmedas(m) ? 0 : 8)) {
       const meaning = (isAmedas(m) ? amedasQualityLabels : qualityLabels)[m.quality]

@@ -41,7 +41,7 @@ test('GETTING STARTED copies the displayed prompt for the AI agent', async t => 
   t.after(() => page.close())
   await serveHome(page, siteOrigin)
   await page.goto(siteOrigin)
-  const section = page.getByRole('region', { name: 'GETTING STARTED' })
+  const section = page.getByRole('region', { name: 'GETTING STARTED Find fresh snow with your AI agent.', exact: true })
   assert.equal(await section.locator('code').innerText(), expected)
   const button = section.getByRole('button', { name: 'コピー', exact: true })
   await button.waitFor()

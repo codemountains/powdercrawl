@@ -159,11 +159,21 @@ main { min-height: 0; padding: 0; }
 .getting-started h2 {
   margin: 0;
   scroll-margin-top: 6.25rem;
-  font-size: clamp(1.5rem, 1.125rem + 1.25vw, 2.25rem);
+  font-size: clamp(1.5rem, 1rem + 1.5vw, 2rem);
   font-weight: 500;
   letter-spacing: -.035em;
   line-height: 1.15;
 }
+.getting-started-label {
+  display: block;
+  margin-bottom: .625rem;
+  color: var(--accent);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .075em;
+}
+.headline-phrase { display: inline-block; }
 .getting-started p { margin: 1rem auto; color: var(--muted); text-wrap: balance; }
 .prompt-snippet {
   display: flex;

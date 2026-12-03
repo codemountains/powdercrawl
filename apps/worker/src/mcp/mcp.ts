@@ -22,7 +22,6 @@ const station = z.object({
 const metric = z.object({
   value: z.number().nullable(), unit: z.literal("cm"), quality: z.number().nullable().describe("JMA quality: 8 normal, 5 quasi-normal (qualify when citing), 4 or below excluded from ranking"),
   state: z.enum(["observed", "missing", "not_observed", "out_of_season", "no_phenomenon"]).describe("no_phenomenon is JMA’s observed -- symbol. The numeric value stays null."),
-  freshness: z.enum(["fresh", "delayed", "stale", "missing", "not_observed", "out_of_season"]),
   sourceUrl: z.url().nullable(),
 });
 const time = z.string().nullable().describe("ISO 8601 timestamp with timezone, when available");
@@ -98,7 +97,7 @@ function serverFor(db: D1Database, origin: string, allowQuery: () => Promise<boo
 
   server.registerTool("get_latest_observations", {
     title: "Get the latest snow observations",
-    description: "Read the latest station snow depth, snowfall over 1, 3, 6, 12, 24, 48 and 72 hours, season snowfall total with its accumulation dates, and 3-day and 7-day snow depth changes. Cite snowfall1h with its own observedAt and AMeDAS quality. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page, JST observation time and quality for hourly readings. Give the reporting end date for season totals. Flag quasi-normal values.",
+    description: "Read the latest station snow depth, snowfall over 1, 3, 6, 12, 24, 48 and 72 hours, season snowfall total with its accumulation dates, and 3-day and 7-day snow depth changes. Report observation times in JST. Use observation.observedAt for snow depth and rolling totals. Cite 1-hour snowfall with observation.snowfall1h.observedAt and its AMeDAS quality. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page and quality for hourly readings. Give the reporting end date for season totals. Flag quasi-normal values.",
     annotations: readOnly, inputSchema: z.object({ station_id: stationId, lang: language }),
     outputSchema: z.object({
       station, observation: stationObservation.extend({ snowfallPeriods: z.array(metric.extend({ hours: snowfallPeriod })) }),
@@ -160,7 +159,7 @@ function serverFor(db: D1Database, origin: string, allowQuery: () => Promise<boo
         min: z.number().nullable(), max: z.number().nullable(), mean: z.number().nullable(),
         validCount: z.int(), expectedCount: z.int(), coverage: z.number().min(0).max(1), quasiNormalCount: z.int(),
       }),
-      lastValidObservedAt: time, freshness: metric.shape.freshness, historyUrl: z.url(), ...citation,
+      lastValidObservedAt: time, historyUrl: z.url(), ...citation,
     }),
   }, ({ station_id, hours, lang }) => query(lang, data => data.statistics(station_id, hours)));
 

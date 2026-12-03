@@ -63,10 +63,8 @@ test('official snowfall periods and station read queries', async t => {
     assert.equal(stats?.start, new Date(hour - 5 * HOUR).toISOString());
     assert.equal(stats?.end, new Date(hour).toISOString());
     assert.equal(stats?.lastValidObservedAt, stats?.end);
-    assert.equal(stats?.freshness, 'fresh');
     assert.equal(stats?.historyUrl, (await data().history(first, 6))?.url);
     const emptyWindow = await data().statistics(empty, 1);
-    assert.equal(emptyWindow?.freshness, 'missing');
     assert.equal(emptyWindow?.snowDepth.mean, null);
     assert.equal(emptyWindow?.lastValidObservedAt, null);
     const older = await data().statistics(empty, 2);

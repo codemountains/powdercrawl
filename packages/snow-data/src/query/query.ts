@@ -1,6 +1,6 @@
 import { DAY, HOUR, jstDayStart, jma as source, sourceUrl } from '../jma/source.ts';
 import { hourlySnowfallSourceUrl, type HourlySnowfallReading } from '../jma/hourly-snowfall.ts';
-import { expectedObservationHour, historyLimitHours, hourlyFreshness, retainedAfter } from './hourly-time.ts';
+import { comparisonCutoff, expectedObservationHour, historyLimitHours, retainedAfter } from './hourly-time.ts';
 import { dailyHistoryDefaultDays, dailyHistoryLimitDays, dailyObservation, jstDate, type DailyRow } from './daily.ts';
 import { seasonSnowfall, seasonSnowfallSql, type SeasonSnowfallRow } from './season.ts';
 import { areaByName, type Language } from '../stations/regions.ts';
@@ -28,9 +28,8 @@ export interface Station {
   latitude: number; longitude: number; elevation: number;
   regionId: string; region: string; prefectureId: string; prefecture: string; url: string;
 }
-export type Freshness = 'fresh' | 'delayed' | 'stale' | 'missing' | 'out_of_season' | 'not_observed';
 export interface Metric {
-  value: number | null; quality: number | null; unit: 'cm'; state: MetricState; freshness: Freshness; sourceUrl: string | null;
+  value: number | null; quality: number | null; unit: 'cm'; state: MetricState; sourceUrl: string | null;
 }
 export interface Observation {
   observedAt: string | null; fetchedAt: string | null; publishedAt: string | null;
@@ -56,36 +55,30 @@ type HourlySnowfall = Metric & {
   qualitySystem: 'amedas_aqc'; observedAt: string | null; fetchedAt: string | null; publishedAt: string | null;
 };
 
-function hourlySnowfall(row: SnowfallRow, hour: number | null, now: number): HourlySnowfall {
-  const state = row.state ?? 'missing';
+function hourlySnowfall(row: SnowfallRow, hour: number | null): HourlySnowfall {
   return {
-    value: row.value, quality: row.quality, unit: 'cm', state, qualitySystem: 'amedas_aqc',
-    freshness: hour === null ? 'missing' : state === 'observed' ? hourlyFreshness(hour, now) : state,
+    value: row.value, quality: row.quality, unit: 'cm', state: row.state ?? 'missing', qualitySystem: 'amedas_aqc',
     observedAt: stamp(hour), fetchedAt: stamp(row.snowfall_fetched_at), publishedAt: stamp(row.snowfall_published_at),
     sourceUrl: row.state !== null && hour !== null ? hourlySnowfallSourceUrl(hour) : null,
   };
 }
 
 function metric(kind: 'snc' | 'sndall', value: number | null, quality: number | null,
-  status: Status, hour: number | null, now: number, hasRow: boolean): Metric {
+  status: Status, hour: number | null, hasRow: boolean): Metric {
   const state = status ?? (value === null ? 'missing' : 'observed');
-  let freshness: Freshness;
-  if (state === 'out_of_season' || state === 'not_observed' || state === 'missing') freshness = state;
-  else if (hour === null) freshness = 'missing';
-  else freshness = hourlyFreshness(hour, now);
-  return { value, quality, unit: 'cm', state, freshness, sourceUrl: hasRow && hour !== null && state !== 'out_of_season' ? sourceUrl(kind, hour) : null };
+  return { value, quality, unit: 'cm', state, sourceUrl: hasRow && hour !== null && state !== 'out_of_season' ? sourceUrl(kind, hour) : null };
 }
 
 export function hasReading(metric: Metric) {
   return metric.state === 'observed' || metric.state === 'no_phenomenon';
 }
 
-function observation(row: ObservedRow | undefined, hour: number | null, now: number): Observation {
+function observation(row: ObservedRow | undefined, hour: number | null): Observation {
   const hasRow = row?.observed_at != null;
   return {
     observedAt: stamp(hour), fetchedAt: stamp(row?.fetched_at), publishedAt: stamp(row?.published_at),
-    snowDepth: metric('snc', row?.snow_depth ?? null, row?.snow_depth_quality ?? null, row?.snow_depth_status ?? null, hour, now, hasRow),
-    snowfall24h: metric('sndall', row?.snowfall_24h ?? null, row?.snowfall_24h_quality ?? null, row?.snowfall_24h_status ?? null, hour, now, hasRow),
+    snowDepth: metric('snc', row?.snow_depth ?? null, row?.snow_depth_quality ?? null, row?.snow_depth_status ?? null, hour, hasRow),
+    snowfall24h: metric('sndall', row?.snowfall_24h ?? null, row?.snowfall_24h_quality ?? null, row?.snowfall_24h_status ?? null, hour, hasRow),
   };
 }
 
@@ -96,14 +89,14 @@ function periodState(row: ObservedRow | undefined, hours: SnowfallHours, value: 
   return value === null ? 'missing' : 'observed';
 }
 
-function officialSnowfall(row: ObservedRow | undefined, hours: SnowfallHours, hour: number | null, now: number,
+function officialSnowfall(row: ObservedRow | undefined, hours: SnowfallHours, hour: number | null,
   value: number | null, quality: number | null) {
   if (hours === 24) {
     value = row?.snowfall_24h ?? null;
     quality = row?.snowfall_24h_quality ?? null;
   }
   const state = periodState(row, hours, value, quality);
-  return metric('sndall', value, quality, state, hour, now, row?.observed_at != null);
+  return metric('sndall', value, quality, state, hour, row?.observed_at != null);
 }
 
 function usableValue(value: number | null, status: Status, quality: number | null): value is number {
@@ -129,7 +122,7 @@ function missingDepth(reading: Metric) {
   return reading.state === 'missing' && reading.value === null;
 }
 
-function observedDepthSpan(rows: Joined[], startHour: number, now: number) {
+function observedDepthSpan(rows: Joined[], startHour: number) {
   const valid = (row: Joined) => row.observed_at !== null && row.observed_at >= startHour
     && usableValue(row.snow_depth, row.snow_depth_status, row.snow_depth_quality);
   // The range query returns one row per observed hour in ascending order.
@@ -138,7 +131,7 @@ function observedDepthSpan(rows: Joined[], startHour: number, now: number) {
   if (!first || !last || first === last) return null;
   const point = (row: Joined) => ({
     observedAt: new Date(row.observed_at!).toISOString(),
-    snowDepth: observation(row, row.observed_at, now).snowDepth,
+    snowDepth: observation(row, row.observed_at).snowDepth,
   });
   return { value: last.snow_depth! - first.snow_depth!, start: point(first), end: point(last) };
 }
@@ -290,13 +283,13 @@ export class SnowData {
     const [row] = rows;
     if (!row) return null;
     const station = this.station(row);
-    const sampleAt = (hour: number | null) => observation(rows.find(sample => sample.observed_at === hour), hour, this.now);
+    const sampleAt = (hour: number | null) => observation(rows.find(sample => sample.observed_at === hour), hour);
     const current = sampleAt(row.hour);
     const currentRow = rows.find(sample => sample.observed_at === row.hour);
     const cells: (number | null)[] = JSON.parse(currentRow?.snowfall_cells ?? '[]') ?? [];
     const snowfallPeriods = snowfallHours.map(hours => {
       const offset = snowfallOffset(hours);
-      return { hours, ...officialSnowfall(currentRow, hours, row.hour, this.now, cells[offset] ?? null, cells[offset + 1] ?? null) };
+      return { hours, ...officialSnowfall(currentRow, hours, row.hour, cells[offset] ?? null, cells[offset + 1] ?? null) };
     });
     const end = { observedAt: current.observedAt, snowDepth: current.snowDepth };
     const cutoff = retainedAfter(this.now);
@@ -307,7 +300,7 @@ export class SnowData {
       const retained = startHour !== null && startHour > cutoff;
       const change = depthChange(start.snowDepth, end.snowDepth, retained);
       const observedSpan = retained && (missingDepth(start.snowDepth) || missingDepth(end.snowDepth))
-        ? observedDepthSpan(rows, startHour, this.now) : null;
+        ? observedDepthSpan(rows, startHour) : null;
       return { hours, ...change, unit: 'cm' as const, start, end, observedSpan };
     });
     // The AMeDAS map can publish before the CSV. Keep the CSV comparison times intact
@@ -317,7 +310,7 @@ export class SnowData {
        SELECT target.hour, ${snowfallColumns} FROM target LEFT JOIN hourly_snowfall f
        ON f.station_id=?4 AND f.observed_at=target.hour`, [cutoff, this.now, row.hour, id]);
     const [season] = await this.read<SeasonSnowfallRow>('latest', seasonSnowfallSql, [id]);
-    return { station, observation: { ...current, snowfallPeriods, snowfall1h: hourlySnowfall(snow, snow.hour, this.now) },
+    return { station, observation: { ...current, snowfallPeriods, snowfall1h: hourlySnowfall(snow, snow.hour) },
       snowDepthChanges, seasonSnowfall: seasonSnowfall(season, this.now), source, url: station.url };
   }
 
@@ -329,7 +322,7 @@ export class SnowData {
       LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour
       WHERE s.active=1 AND (s.region_id=?3 OR s.prefecture_id=?3) ORDER BY s.id`, [retainedAfter(this.now), this.now, area.id]);
     if (!rows.length) return null;
-    return { stations: rows.map(row => ({ station: this.station(row), observation: observation(row, row.hour, this.now) })),
+    return { stations: rows.map(row => ({ station: this.station(row), observation: observation(row, row.hour) })),
       observedAt: stamp(rows[0].hour), name: area[this.lang], source, url: this.base + '/regions/' + area.id };
   }
 
@@ -348,7 +341,7 @@ export class SnowData {
     const rows = await this.read<Joined & SnowfallRow>('history', sql, [cutoff, this.now, expected, hours, HOUR, id]);
     if (!rows.length) return null;
     const station = this.station(rows[0]);
-    const observations = rows.map(row => ({ ...observation(row, row.hour, this.now), snowfall1h: hourlySnowfall(row, row.hour, this.now) }));
+    const observations = rows.map(row => ({ ...observation(row, row.hour), snowfall1h: hourlySnowfall(row, row.hour) }));
     const available = rows.filter(row => row.observed_at !== null || row.snowfall_published_at !== null);
     return { station, hours, observations, availableFrom: stamp(available[0]?.hour), availableTo: stamp(available.at(-1)?.hour),
       source, url: station.url + '/hourly' + (hours === 72 ? '' : '?hours=' + hours) };
@@ -369,7 +362,7 @@ export class SnowData {
     }
     const observations = [];
     for (let day = start; day <= end; day += DAY) {
-      observations.push(dailyObservation(byDay.get(day), day, end));
+      observations.push(dailyObservation(byDay.get(day), day));
     }
     const first = rows[0].day;
     const last = rows[rows.length - 1].day;
@@ -417,12 +410,11 @@ export class SnowData {
     [retainedAfter(this.now), this.now, expectedObservationHour(this.now), (hours - 1) * HOUR, id]);
     if (!row) return null;
     const station = this.station(row);
-    const freshness: Freshness = row.last_valid === null ? 'missing' : hourlyFreshness(row.last_valid, this.now);
     return { station, hours, start: new Date(row.end_hour - (hours - 1) * HOUR).toISOString(),
       end: new Date(row.end_hour).toISOString(), unit: 'cm' as const,
       snowDepth: { min: row.minimum, max: row.maximum, mean: row.mean, validCount: row.valid_count, expectedCount: hours,
         coverage: row.valid_count / hours, quasiNormalCount: row.quasi_normal },
-      lastValidObservedAt: stamp(row.last_valid), freshness, source,
+      lastValidObservedAt: stamp(row.last_valid), source,
       url: citationUrl(station.url + '/statistics', { hours: hours === 168 ? undefined : hours }),
       historyUrl: citationUrl(station.url + '/hourly', { hours: hours === 72 ? undefined : hours }) };
   }
@@ -440,8 +432,8 @@ export class SnowData {
   }
 
   private periodObservation(row: PeriodRow, hours: SnowfallHours) {
-    const snowfall = officialSnowfall(row, hours, row.hour, this.now, row.period_value, row.period_quality);
-    return { station: this.station(row), observation: observation(row, row.hour, this.now), snowfall };
+    const snowfall = officialSnowfall(row, hours, row.hour, row.period_value, row.period_quality);
+    return { station: this.station(row), observation: observation(row, row.hour), snowfall };
   }
 
   async compare(stationIds: string[], hours: SnowfallHours = 24) {
@@ -476,7 +468,7 @@ export class SnowData {
     const hour = rows[0]?.hour ?? null;
     const requiresSnowfall = sort === 'snowfall' || minSnowfall !== undefined || maxSnowfall !== undefined;
     const requiresDepth = sort === 'snow_depth' || minSnowDepth !== undefined || maxSnowDepth !== undefined;
-    const candidates = hour === null || hourlyFreshness(hour, this.now) === 'stale' ? [] : rows.filter(row => {
+    const candidates = hour === null || hour < comparisonCutoff(this.now) ? [] : rows.filter(row => {
       if (!within(row.elevation, minElevation, maxElevation)) return false;
       if (requiresDepth && (!usableValue(row.snow_depth, row.snow_depth_status, row.snow_depth_quality)
         || !within(row.snow_depth, minSnowDepth, maxSnowDepth))) return false;
@@ -505,7 +497,7 @@ export class SnowData {
     const rows = await this.snapshot('rankings', hours, areaFilter(id, 3), id ? [id] : []);
     const total = rows.length;
     const hour = rows[0]?.hour ?? null;
-    const candidates = hour === null || hourlyFreshness(hour, this.now) === 'stale' ? [] : rows.filter(row =>
+    const candidates = hour === null || hour < comparisonCutoff(this.now) ? [] : rows.filter(row =>
       usableValue(row.period_value, periodState(row, hours, row.period_value, row.period_quality), row.period_quality))
       .sort((a, b) => b.period_value! - a.period_value! || a.id.localeCompare(b.id));
     const eligible = candidates.length;

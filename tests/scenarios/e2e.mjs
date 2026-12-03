@@ -135,10 +135,13 @@ try {
   assert.ok(tools.every(tool => tool.annotations.readOnlyHint && tool.outputSchema));
   for (const tool of tools) {
     assert.ok(tool.title?.trim(), `Missing display title for ${tool.name}`);
+    assert.doesNotMatch(JSON.stringify(tool.outputSchema), /"freshness":/, tool.name);
   }
   async function call(name, args) {
     const result = await client.callTool({ name, arguments: args });
     assert.ok(!result.isError, JSON.stringify(result.content));
+    assert.doesNotMatch(JSON.stringify(result.structuredContent), /"freshness":/, name);
+    assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent, name);
     return result.structuredContent;
   }
   async function formats(url, expected, absent = []) {
@@ -159,7 +162,7 @@ try {
         if (hit) {
           assert.equal(nextBody, body);
         } else {
-          // The freshness window may have rolled over since the previous miss.
+          // The cache key can change at a reporting boundary.
           assert.equal(cache, "miss");
           assert.equal(cached.status, 200, url);
           body = nextBody;
@@ -225,7 +228,6 @@ try {
   assert.equal(latest.seasonSnowfall.value, 68);
   assert.equal(latest.seasonSnowfall.endDate, seasonalDate);
   assert.equal(latest.seasonSnowfall.quality, 8);
-  assert.equal(latest.seasonSnowfall.freshness, "fresh");
   assert.equal(latest.observation.snowDepth.value, observed.get("snc" + recent));
   assert.equal(latest.observation.snowDepth.quality, 8);
   assert.equal(latest.observation.snowfall24h.value, 23);

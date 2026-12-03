@@ -138,7 +138,7 @@ test('weekly master refresh reports usage once for updates, unchanged archives a
   await assert.rejects(refreshStations(db), /JMA snow_master returned 503/);
 });
 
-test('shared station search, freshness boundaries, gaps, quality, ties and retention', async t => {
+test('shared station search, ranking eligibility, gaps, quality, ties and retention', async t => {
   const db = await database(t);
   const at = Date.parse('2026-11-30T00:00:00+09:00');
   const data = (now = at) => new SnowData(db, 'https://powder.example', 'ja', now);
@@ -169,21 +169,19 @@ test('shared station search, freshness boundaries, gaps, quality, ties and reten
   ]);
   await db.prepare("UPDATE observations SET snow_depth=NULL,snow_depth_status='no_phenomenon' WHERE station_id=? AND observed_at=?")
     .bind(naganoIds[1], at).run();
-  for (const [age, freshness] of [[90*60_000, 'fresh'], [90*60_000+1, 'delayed'], [120*60_000, 'delayed'], [120*60_000+1, 'stale']]) {
+  for (const [age, ranks] of [[2 * HOUR, [1, 1, 3]], [2 * HOUR + 1, []]] as const) {
     const repo = data(at + age);
     const ranking = await repo.rankings({ region: 'nagano' });
     const latest = await repo.latest(naganoIds[0]);
-    assert.equal(latest.observation.snowfall24h.freshness, freshness);
+    assert.equal(latest.observation.observedAt, new Date(at).toISOString());
     assert.equal(latest.observation.snowDepth.state, 'observed');
     assert.equal(latest.observation.snowDepth.value, 0);
     const dry = (await repo.latest(naganoIds[1])).observation.snowDepth;
     assert.equal(dry.value, null);
     assert.equal(dry.quality, 8);
     assert.equal(dry.state, 'no_phenomenon');
-    assert.equal(dry.freshness, freshness);
     assert.equal(dry.sourceUrl, latest.observation.snowDepth.sourceUrl);
     assert.match(latest.observation.snowDepth.sourceUrl, /snc00_202611300000.csv$/);
-    const ranks = freshness === 'stale' ? [] : [1,1,3];
     assert.deepEqual(ranking.rows.map(row => row.rank), ranks);
     assert.equal(ranking.eligible, ranks.length);
     assert.equal(ranking.total, nagano.length);
@@ -199,8 +197,7 @@ test('shared station search, freshness boundaries, gaps, quality, ties and reten
   assert.deepEqual(recent.observations.slice(-3).map(row => row.snowfall24h.value), [3, null, 7]);
   assert.equal(recent.availableFrom, new Date(at-2*HOUR).toISOString());
   assert.equal(recent.availableTo, new Date(at).toISOString());
-  assert.equal((await repo.latest(naganoIds[5])).observation.snowfall24h.freshness, 'out_of_season');
-  assert.equal((await repo.latest(naganoIds[6])).observation.snowfall24h.freshness, 'missing');
+  assert.equal((await repo.latest(naganoIds[5])).observation.snowfall24h.state, 'out_of_season');
   assert.equal((await repo.latest(naganoIds[6])).observation.snowfall24h.state, 'missing');
   assert.equal((await repo.history(naganoIds[6])).observations.length, 72);
   await assert.rejects(repo.history(naganoIds[0],337), RangeError);
@@ -397,7 +394,7 @@ test('a publication between endpoint and span reads applies to the whole station
   assert.deepEqual([sevenDays.value, sevenDays.zeroAssumedAt, sevenDays.observedSpan], [-9, null, null]);
 });
 
-test('Web cache keys track hourly freshness, retention and daily reporting boundaries', async t => {
+test('Web cache keys track ranking eligibility, retention and reporting boundaries', async t => {
   const db = await database(t);
   const observedAt = Date.UTC(2026, 10, 30);
   const station = '48141';
@@ -416,12 +413,8 @@ test('Web cache keys track hourly freshness, retention and daily reporting bound
     assert.notEqual(await keyAt(path, seasonUpdate - 1), await keyAt(path, seasonUpdate));
   }
   assert.notEqual(await keyAt(latestPath + '/daily', dayStart - 1), await keyAt(latestPath + '/daily', dayStart));
-  const freshEnd = observedAt + 90 * 60_000;
-  const stateAt = async (now: number) => (await dataAt(now).latest(station))?.observation.snowfall24h.freshness;
-  assert.equal(await stateAt(freshEnd), 'fresh');
-  assert.equal(await stateAt(freshEnd + 1), 'delayed');
-  assert.equal(await keyAt(latestPath, freshEnd - 1), await keyAt(latestPath, freshEnd));
-  assert.notEqual(await keyAt(latestPath, freshEnd), await keyAt(latestPath, freshEnd + 1));
+  const halfPast = observedAt + 90 * 60_000;
+  assert.equal(await keyAt(latestPath, halfPast), await keyAt(latestPath, halfPast + 1));
 
   const rankedThrough = observedAt + 120 * 60_000;
   const rankingsPath = '/rankings/snowfall/24h';
@@ -436,7 +429,7 @@ test('Web cache keys track hourly freshness, retention and daily reporting bound
   assert.notEqual(await keyAt(latestPath + '/hourly', nextPublication - 1), await keyAt(latestPath + '/hourly', nextPublication));
 
   const expires = observedAt + 14 * 24 * HOUR;
-  assert.equal(await stateAt(expires - 1), 'stale');
-  assert.equal(await stateAt(expires), 'missing');
+  assert.equal((await dataAt(expires - 1).latest(station))?.observation.observedAt, new Date(observedAt).toISOString());
+  assert.equal((await dataAt(expires).latest(station))?.observation.observedAt, null);
   assert.notEqual(await keyAt(latestPath, expires - 1), await keyAt(latestPath, expires));
 });

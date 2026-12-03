@@ -70,11 +70,9 @@ test('daily season collection retries, restores raw, corrects and replaces the n
   assert.equal(await version(), initial! + 1);
   const hakuba = await latest('48141');
   assert.equal(hakuba?.value, 68);
-  assert.equal(hakuba?.freshness, 'fresh');
+  assert.equal(hakuba?.endDate, day);
   assert.equal(hakuba?.sourceUrl, seasonSourceUrl(day));
-  assert.equal((await latest('48141', time + 86_400_000 - 1))?.freshness, 'fresh');
-  assert.equal((await latest('48141', time + 86_400_000))?.freshness, 'delayed');
-  assert.equal((await latest('48141', time + 2 * 86_400_000))?.freshness, 'stale');
+  assert.deepEqual(await latest('48141', time + 2 * 86_400_000), hakuba);
   assert.equal(await latest('48141', Date.parse('2027-11-02T05:15:00+09:00')), null);
   await scheduledSeason(time + 1_800_000, env);
   assert.equal(requests, 2);

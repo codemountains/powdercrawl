@@ -40,7 +40,7 @@ The code is the source of truth. Look here, not in prose:
 | Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`jobs.ts`, `hourly-snowfall.ts`, `daily.ts`, `season.ts`) |
 | JMA file URLs and parsers | `packages/snow-data/src/jma/` |
 | Station master, regions, romanization | `packages/snow-data/src/stations/`, `migrations/0003_station_seed.sql`, `scripts/master-seed.ts` |
-| Quality, freshness, rankings, search, statistics | `packages/snow-data/src/query/` |
+| Quality, observation times, rankings, search, statistics | `packages/snow-data/src/query/` |
 | D1 schema | `migrations/` |
 | MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/mcp.ts` |
 | Web URLs, HTML, Markdown, JSON-LD, caching | `apps/worker/src/web/` |

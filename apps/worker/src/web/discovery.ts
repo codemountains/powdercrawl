@@ -21,7 +21,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '- [Regional ranking directory](' + origin + '/en/rankings.md) — the top ' + rankingOverviewLimit + ' stations nationwide and links to rankings for each area.',
       '- [Station directory in Japanese](' + origin + '/stations.md)',
       '', '## Access and interpretation', '',
-      'Append .md to a data page URL or request Accept: text/markdown. Times and dates use JST. Hourly history covers 14 days and daily maxima cover 30 completed days. Cite the station, reference time, unit and source. Missing data is unknown and rankings exclude stale readings. Station observations describe conditions at the sensor site.',
+      'Append .md to a data page URL or request Accept: text/markdown. Times and dates use JST. Hourly history covers 14 days and daily maxima cover 30 completed days. Cite the station, observation time or reporting date, unit and source. Missing data is unknown. Rankings only include readings observed within the past two hours. Station observations describe conditions at the sensor site.',
       '', '- [JMA source](' + jma + ') — normalized and ranked by Powdercrawl.',
       '- [Definitions and quality](' + origin + '/en/methodology)',
       '- [MCP connection instructions](' + origin + '/en/docs/mcp) — read-only Streamable HTTP at ' + origin + '/mcp',

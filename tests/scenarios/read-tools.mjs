@@ -82,6 +82,7 @@ export async function verifyReadTools(call, runtime, latest) {
     const { min, max, mean, validCount, expectedCount, coverage } = stats.snowDepth;
     assert.deepEqual([min, max, mean, validCount, expectedCount, coverage], [31, 47, 39, 2, 3, 2 / 3]);
     assert.equal(stats.end, comparison.observedAt);
+    assert.equal(stats.lastValidObservedAt, latest.observation.observedAt);
     await citation(stats.url, [name, "31 cm", "47 cm", "39 cm"], lang);
 
     const filtered = await call("search_observations", {

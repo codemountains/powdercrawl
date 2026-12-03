@@ -1,21 +1,14 @@
 import { hourlyWindowKey } from '@powdercrawl/snow-data/query/hourly-time'
 import { expectedSeasonDate } from '@powdercrawl/snow-data/jma/season'
-import { dailyHistoryDayChoices, historyHourChoices, resultLimitChoices } from '@powdercrawl/snow-data/query'
-import { matchSnowfallRanking } from './model'
+import { findRoute } from './routes'
 import type { Env } from '../env'
 
-// Cache a query only when it selects one of the choices that page controls link to.
-const onlyParam = (name: string, choices: number[]) => new RegExp('^\\?' + name + '=(' + choices.join('|') + ')$')
-const rankingQuery = onlyParam('limit', resultLimitChoices)
-const hourlyQuery = onlyParam('hours', historyHourChoices)
-const dailyQuery = onlyParam('days', dailyHistoryDayChoices)
-
+/** Whether the edge cache may store this page, as its route declares. */
 export function cacheable(path: string, url: URL) {
-  if (matchSnowfallRanking(path)) return !url.search || rankingQuery.test(url.search)
-  if (!url.search) return /^(?:\/stations(?:\/\d{5}(?:\/(?:hourly|daily|statistics))?)?|\/regions(?:\/[a-z-]+)?|\/rankings)$/.test(path)
-  if (/^\/stations\/\d{5}\/hourly$/.test(path)) return hourlyQuery.test(url.search)
-  if (/^\/stations\/\d{5}\/daily$/.test(path)) return dailyQuery.test(url.search)
-  return false
+  const cache = findRoute(path)?.route.cache
+  if (!cache) return false
+  if (!url.search) return true
+  return cache !== true && new RegExp('^\\?' + cache.param + '=(' + cache.choices.join('|') + ')$').test(url.search)
 }
 
 export async function cacheKey(env: Env, url: URL, format: string, now: number) {

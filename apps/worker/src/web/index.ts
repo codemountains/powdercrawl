@@ -3,11 +3,11 @@ import type { Env } from '../env'
 import { SnowData } from '@powdercrawl/snow-data/query'
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
 import { cacheKey, cacheable } from './cache'
-import { dataPage } from './data-pages'
 import { discovery } from './discovery'
 import { guide } from './guide'
 import { conditional, preferredFormat, representation } from './http'
-import { canonicalPageUrl, link, localPath, matchSnowfallRanking, snowfallRankingPath, translator, type Locale, type Page } from './model'
+import { link, localPath, matchSnowfallRanking, snowfallRankingPath, translator, type Locale, type Page } from './model'
+import { canonicalPageUrl, dataPage } from './routes'
 import { renderPage } from './render'
 
 export function createWebApp() {

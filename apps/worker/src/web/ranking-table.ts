@@ -6,10 +6,9 @@ function snowfallDetails(cell: Reading, stationName: string, published: Cell, id
   const amount = typeof cell.value === 'string' ? cell.value : cell.value.value + ' ' + cell.value.unit
   const label = ja ? stationName + 'の' + hours + '時間降雪量 ' + amount + ' の詳細' : stationName + ', ' + hours + '-hour snowfall ' + amount + ', details'
   const details = readingPopover({
-    group: 'ranking', id, label, triggerHtml: renderCell(cell.value, lang), titleHtml: escapeHtml(label),
+    group: 'ranking', id, triggerHtml: renderCell(cell.value, lang), titleHtml: escapeHtml(label),
     fields: [
       { label: ja ? '品質' : 'Quality', value: cell.quality ?? '—' },
-      { label: ja ? '鮮度' : 'Freshness', value: cell.freshness ?? '—' },
       { label: ja ? 'データソース' : 'Source', value: cell.source ?? '—' },
       { label: ja ? '公開時刻' : 'Published', value: published },
     ],

@@ -21,18 +21,14 @@ export function jstDate(day: number) {
   return new Date(day + JST).toISOString().slice(0, 10);
 }
 
-export function dailyObservation(row: DailyRow | undefined, day: number, lastCompleted: number) {
+export function dailyObservation(row: DailyRow | undefined, day: number) {
   const end = day + DAY;
   function metric(kind: 'mxsnc' | 'sndall', value: number | null, quality: number | null, state: MetricState): Metric {
-    const ageDays = (lastCompleted - day) / DAY;
-    const freshness = state === 'observed' || state === 'no_phenomenon'
-      ? (ageDays === 0 ? 'fresh' : ageDays === 1 ? 'delayed' : 'stale')
-      : state;
     let url = null;
     if (row && state !== 'out_of_season') {
       url = row.source_kind === 'hourly' ? sourceUrl(kind, end) : dailySourceUrl(kind, day);
     }
-    return { value, unit: 'cm', quality, state, freshness, sourceUrl: url };
+    return { value, unit: 'cm', quality, state, sourceUrl: url };
   }
   return {
     date: jstDate(day), observedAt: new Date(end).toISOString(),

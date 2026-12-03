@@ -27,6 +27,6 @@ Rules:
 
 - Write documentation in English.
 - Do not restate what the code defines: tool parameters, URLs, constants, schedules, retention periods, or UI behavior. Link to the defining file instead. Put intent that applies to one piece of code in a comment next to it.
-- User-facing definitions of metrics, quality, and freshness live on the public Metrics and quality page (`apps/worker/src/web/guide.ts`), not in `docs/`.
+- Keep user-facing explanations of metrics, quality, and observation times on the public Metrics and quality page (`apps/worker/src/web/guide.ts`).
 - Track planned features in GitHub Issues, not in documentation. Put measurement results and one-off verification records in the pull request or issue. Keep temporary results in `.tmp/`.
 - [README](README.md) introduces the project and links to the documentation. When you add, move, or remove a document, update the README and any relative links.

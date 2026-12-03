@@ -246,8 +246,11 @@ for (const { prefix, query, name, width } of [
       ? ['Metric', 'Snow depth', '1-hour snowfall', '24-hour snowfall']
       : ['指標', '積雪深', '1時間降雪量', '24時間降雪量']
     assert.deepEqual(await latest.getByRole('columnheader').allTextContents(), headers)
-    const fields = prefix ? ['Value', 'Observed', 'Quality', 'Freshness', 'Source'] : ['値', '観測時刻', '品質', '鮮度', 'データソース']
+    const fields = prefix ? ['Value', 'Observed', 'Quality', 'Source'] : ['値', '観測時刻', '品質', 'データソース']
     assert.deepEqual(await latest.getByRole('rowheader').allTextContents(), fields)
+    const timestamps = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[1], exact: true }) })
+    assert.equal(await timestamps.locator('time[datetime="' + new Date(hour).toISOString() + '"]').count(), 3)
+    assert.equal(await page.locator('.data-facts time').count(), 0)
     const values = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[0], exact: true }) })
     assert.deepEqual(await values.getByRole('cell').allTextContents(), ['47 cm', '3 cm', '0 cm'])
 
@@ -271,7 +274,7 @@ for (const { prefix, query, name, width } of [
       source: dailySourceUrl('mxsnc', day), updated: [day + DAY + 60_000, day + DAY + 120_000],
     })
     await main.getByRole('link', { name: /Markdown/i }).first().click()
-    const dayLine = (await page.locator('body').innerText()).split('\n').find(line => line.startsWith('| ' + date + ' |'))
+    const dayLine = (await page.locator('body').innerText()).split('\n').find(line => line.startsWith('|') && line.includes(dailySourceUrl('mxsnc', day)))
     assert.ok(dayLine)
     for (const expected of ['55 cm', '12 cm', dailySourceUrl('mxsnc', day), '00:01:00 JST', '00:02:00 JST']) {
       assert.ok(dayLine.includes(expected), expected)
@@ -365,7 +368,7 @@ test('national and regional rankings show real results and retain citation detai
   await amount.press('Enter')
   assert.ok(await detail.isVisible())
   assert.match(await detail.innerText(), /5.*quasi-normal/i)
-  assert.match(await detail.innerText(), /\bfresh\b/i)
+  assert.equal(await main.locator('.data-facts time[datetime="' + new Date(hour).toISOString() + '"]').count(), 1)
   const csv = sourceUrl('sndall', hour)
   assert.ok(await detail.locator('a[href="' + csv + '"]').isVisible())
   const published = new Date(hour + 120_000).toISOString()

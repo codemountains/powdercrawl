@@ -22,7 +22,7 @@ Powdercrawl is an AI-native snow data service for Japan. It collects observation
 
 Ask your AI assistant where the fresh snow is. Powdercrawl gives it numbers it can check and cite.
 
-- **Observed, not predicted.** Every value comes from JMA observations or a documented calculation on top of them. Each reading includes its observation time, quality code, freshness, and source URL.
+- **Observed, not predicted.** Every value comes from JMA observations or a documented calculation on top of them. Readings include quality information and source links. Use the observation time for hourly readings, the reporting date for daily values, and the reporting end date for season totals.
 - **One dataset, three formats.** HTML pages, Markdown pages, and MCP tools return the same definitions and the same numbers.
 - **Free and open.** No sign-up, no API key, no ads. Japanese and English.
 
@@ -81,13 +81,13 @@ Omit `/en` for Japanese. An overview for AI crawlers is at [`/llms.txt`](https:/
 ## Data and limitations
 
 - **Source:** [Japan Meteorological Agency](https://www.jma.go.jp/) nationwide snow CSV files and AMeDAS data. Observation values are free to reuse; Powdercrawl's derived values (rankings, snow depth change, and so on) are too. Please credit JMA as the source and say that the data has been processed.
-- **Freshness:** Hourly data is collected every hour, and missed hours are backfilled automatically. Hourly values are kept for 14 days and daily values for 30 days. Powdercrawl focuses on recent conditions and does not keep a long-term archive.
+- **Collection and retention.** Hourly data is collected every hour, and missed hours are backfilled automatically. Hourly values are kept for 14 days and daily values for 30 days. Powdercrawl focuses on recent conditions and does not keep a long-term archive.
 - **Scope:** Powdercrawl does not forecast weather, score powder, or rate snow quality. It leaves interpretation to the AI client and the final decision to you.
 
 > [!WARNING]
 > Stations are often far below the summit or the upper slopes. Powdercrawl says nothing about avalanche risk, snow quality, lift operations, or whether a slope is safe to ride. Always check local conditions and avalanche forecasts before heading out.
 
-See [Methodology](https://powdercrawl.com/en/methodology) for how each metric, quality code, and freshness state is defined.
+See [Methodology](https://powdercrawl.com/en/methodology) for how to interpret observation times and quality codes.
 
 ## Development
 
@@ -138,7 +138,7 @@ The code is the source of truth. The documents cover only what the code cannot e
 | [data-sources.md](docs/data-sources.md) | JMA sources, upstream behavior, reasons behind the data rules |
 | [operations.md](docs/operations.md) | Local development, recovery, deployment, ChatGPT plugin, release measurements |
 
-Metric, quality, and freshness definitions are on the public [Metrics and quality](https://powdercrawl.com/en/methodology) page.
+The public [Metrics and quality](https://powdercrawl.com/en/methodology) page explains metrics, quality codes, and reporting periods.
 
 ## Contributing
 

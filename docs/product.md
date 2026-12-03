@@ -46,14 +46,14 @@ The official name is **Powdercrawl**.
 
 - Start from the joy of looking for snow. Headlines speak plainly to someone choosing where to ride next.
 - Deliver numbers people can check: station name, reference time, unit, and source with every value. Make clear whether a value is a JMA observation, a JMA aggregate, or a Powdercrawl calculation.
-- Keep wording consistent across formats so values are easy to compare. Name the period in each metric ("24-hour snowfall"), place the source next to the value, and show delays or missing data next to the reading.
+- Keep wording consistent across formats so values are easy to compare. Name the period in each metric ("24-hour snowfall"), place the source next to the value, and identify missing readings.
 - Keep sentences short and concrete.
 
 ## Delivery principles
 
 **Web.** Every data page works without JavaScript and has a Markdown twin, available by appending `.md` or sending `Accept: text/markdown`. Pages use semantic HTML tables, JSON-LD, `llms.txt`, `sitemap.xml`, and `robots.txt`, and allow AI crawlers. URLs are permanent: the site serves the latest data and recent history at fixed URLs and does not generate a page per date. Pages for arbitrary search conditions are not indexed. Markdown, JSON-LD, and `llms.txt` help, but nothing guarantees that a page will be cited.
 
-**MCP.** The server needs no authentication and is read-only. Every result carries its source, observation time, quality, freshness, and the matching web page URL so that an AI can cite it. There is no powder-scoring tool and no custom rich UI; ChatGPT and other clients render text, tables, and charts themselves.
+**MCP.** The server needs no authentication and is read-only. AI clients can cite observations using their observation time or reporting date, quality information, source, and matching web page. There is no powder-scoring tool and no custom rich UI; ChatGPT and other clients render text, tables, and charts themselves.
 
 **Search and rankings.** Compare stations only at a common reference time. Rank by the metric value alone, give equal values the same rank, exclude missing, stale, and low-quality readings, and report how many stations were ranked and excluded. Use no weighting or scores. A recent-snowfall search can only show that snow fell, not that it is still falling.
 

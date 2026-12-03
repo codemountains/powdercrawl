@@ -57,8 +57,8 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
       <div class="prompt-snippet">
         <pre><code id="getting-started-prompt">${escapeHtml(prompt)}</code></pre>
         <button id="copy-prompt" type="button" aria-live="polite" aria-atomic="true" hidden>
-          <span data-copy-ready>${homeIcon('copy')}${t('コピー', 'Copy')}</span>
-          <span data-copy-done hidden>${homeIcon('check')}${t('コピー済み', 'Copied')}</span>
+          <span data-copy-ready>${homeIcon('copy')}<span class="visually-hidden">${t('コピー', 'Copy')}</span></span>
+          <span data-copy-done hidden>${homeIcon('check')}<span class="visually-hidden">${t('コピー済み', 'Copied')}</span></span>
         </button>
       </div>
       <p id="copy-help" role="status" hidden>${t('指示文を選択しました。手動でコピーしてください。', 'The text is selected. Copy it manually.')}</p>

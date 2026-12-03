@@ -12,7 +12,7 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
   return `<div class="home-frame">
     <div class="landing-hero">
       <div class="hero-copy">
-        <span class="hero-badge" lang="en">AI-READY DATA</span>
+        <span class="hero-badge" lang="en">AI-READY SNOW DATA</span>
         <h1 lang="en"><span class="headline-line">${escapeHtml(home.titleLines[0])}<em>${escapeHtml(home.titleLines[1])}</em></span> <span class="headline-line">Explore fresh snowfall across Japan.</span></h1>
         <p class="hero-description">${escapeHtml(description).replace(/([。？]|\. )(?=.)/g, '$1<br>')}</p>
       </div>

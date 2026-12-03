@@ -27,7 +27,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
       return {
         home: { titleLines, chat, faq, agentPrompt },
         title: titleLines.join(''),
-        description: t('新雪は、どこに何cm降った？AI エージェントに聞けば、全国の積雪深と降雪量がすぐわかる。', 'Find where fresh snow has fallen across Japan. Explore hourly snow depth and snowfall from JMA stations.'),
+        description: t('新雪は、どこに何cm降った？AI エージェントに聞けば、積雪深と降雪量がすぐわかる。', 'Find where fresh snow has fallen across Japan. Explore hourly snow depth and snowfall from JMA stations.'),
         sections: [
           ...homeChatSections(chat, lang),
           { heading: faq.heading },

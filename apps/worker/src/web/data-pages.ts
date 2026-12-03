@@ -1,6 +1,6 @@
 import { dailyHistoryDefaultDays, dailyHistoryLimitDays, hasReading, snowfallHours, type Metric, type Observation, type SnowData, type Station } from '@powdercrawl/snow-data/query'
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
-import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
+import { comparisonCutoff, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { masterSource } from '@powdercrawl/snow-data/stations/master'
 import { areaByName, orderedRegionLists, prefectures } from '@powdercrawl/snow-data/stations/regions'
@@ -161,6 +161,15 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const result = await data.latest(id)
     if (!result) return null
     const { station: s, observation: obs, seasonSnowfall } = result
+    const stationName = name(s)
+    const { prefecture } = s
+    const summaryReading = (m: Metric, kind: MetricKind): Cell => ({
+      kind: 'reading', value: value(m, kind),
+      quality: hasReading(m) && m.quality !== null && m.quality !== 8 ? quality(m) : undefined,
+    })
+    const time = observedTime(obs.observedAt)
+    const summaryTime: Cell = obs.observedAt && Date.parse(obs.observedAt) < comparisonCutoff(data.now)
+      ? { kind: 'parts', parts: [time, t('（2時間超前）', ' (over 2 hours old)')] } : time
     const metricRow = (label: string, m: Metric, kind: MetricKind, observedAt: string | null): Cell[] => [
       label, { kind: 'reading', value: value(m, kind) }, hasReading(m) ? observedTime(observedAt) : '—',
       quality(m), m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—',
@@ -183,13 +192,20 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       ]]
     })
     return {
-      title: name(s) + t('の最新積雪データ', ' snow observations'),
-      description: s.address,
+      title: t(stationName + '（' + prefecture + '）の積雪深・24時間降雪量',
+        stationName + ', ' + prefecture + ' – snow depth and 24-hour snowfall'),
+      description: t('気象庁の' + stationName + '観測所（' + prefecture + '、標高' + s.elevation + ' m）での積雪深と、過去24時間に降った雪の量です。',
+        'Snow depth and snowfall over the past 24 hours at the JMA station in ' + stationName + ', ' + prefecture + ' (elevation ' + s.elevation + ' m).'),
       dataset: {
         ...schema(['Snow depth', '1-hour snowfall', ...snowfallHours.map(h => h + '-hour snowfall'), 'Season snowfall total', 'Snow depth change'], s),
         isBasedOn: hourlySources,
       },
-      dataView: { navigation, facts: stationFacts(s) },
+      dataView: { navigation, facts: [
+        { label: depth, value: summaryReading(obs.snowDepth, 'snowDepth') },
+        { label: snowfall, value: summaryReading(obs.snowfall24h, 'snowfall') },
+        { label: t('積雪深・24時間降雪量の基準時刻', 'Reference time for depth and 24-hour snowfall'), value: summaryTime },
+        ...stationFacts(s),
+      ] },
       sections: [
         { heading: t('積雪深と降雪量', 'Snow depth and snowfall'), table: {
           presentation: 'latest',

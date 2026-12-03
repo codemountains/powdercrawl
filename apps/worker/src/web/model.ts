@@ -1,4 +1,4 @@
-import { snowfallHours } from '@powdercrawl/snow-data/query'
+import { snowfallHours, type SnowData } from '@powdercrawl/snow-data/query'
 
 export type Locale = 'ja' | 'en'
 
@@ -25,10 +25,12 @@ export function localPath(path: string, lang: Locale) {
   return lang === 'ja' ? path : path === '/' ? '/en' : '/en' + path
 }
 
-export function canonicalPageUrl(path: string, url: URL, lang: Locale) {
-  const queryDefinesView = path === '/stations/nearby' || path === '/stations/compare'
-    || path === '/observations/search' || /^\/stations\/\d{5}\/statistics$/.test(path)
-  return url.origin + localPath(path, lang) + (queryDefinesView ? url.search : '')
+// Each station has one page per view, in the order of its navigation tabs.
+export const stationViews = ['', '/hourly', '/daily', '/statistics'] as const
+export type StationView = typeof stationViews[number]
+
+export function stationPath(id: string, view: StationView = '') {
+  return '/stations/' + id + view
 }
 
 export function regionRanking(id: string) {
@@ -130,6 +132,14 @@ export interface HomeContent {
       items: Array<{ question: string; answer: string; link?: Link }>
     }>
   }
+}
+
+/** What a data page is built from: the request and the language-specific data source. */
+export interface PageContext {
+  data: SnowData
+  path: string
+  url: URL
+  lang: Locale
 }
 
 export interface Page {

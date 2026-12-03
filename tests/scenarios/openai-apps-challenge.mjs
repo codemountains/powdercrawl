@@ -19,6 +19,7 @@ export async function verifyOpenAIAppsChallenge() {
         });
         assert.equal(response.status, token ? 200 : 404);
         assert.equal(response.headers.get("cache-control"), "no-store");
+        assert.equal(response.headers.get("x-robots-tag"), "noindex, follow");
         if (token) assert.equal(response.headers.get("content-type"), "text/plain; charset=utf-8");
         assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from(token ?? ""));
       } finally {

@@ -276,6 +276,7 @@ main { min-height: 0; padding: 0; }
     padding: 1.75rem 0 1rem;
   }
   .hero-copy { padding-inline: .9rem; }
+  .hero-badge, .getting-started-label { font-size: .75rem; }
   .hero-copy h1 { font-size: 1.75rem; line-height: 1.11; }
   .hero-description { margin-top: .75rem; padding-inline: .625rem; font-size: 1rem; line-height: 1.445; }
   .hero-actions { margin-top: 2.75rem; }

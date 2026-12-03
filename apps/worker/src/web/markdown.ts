@@ -19,7 +19,6 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, references: L
       case 'parts': return cell.parts.map(mdCell).join('')
       case 'reading': {
         const parts = [mdCell(cell.value)]
-        if (cell.freshness) parts.push((lang === 'ja' ? '鮮度 ' : 'Freshness ') + mdText(cell.freshness))
         if (cell.quality) parts.push((lang === 'ja' ? '品質 ' : 'Quality ') + mdText(cell.quality))
         if (cell.source) parts.push(mdLink(cell.source))
         return parts.join(' · ')

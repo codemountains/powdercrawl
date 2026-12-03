@@ -13,6 +13,7 @@ export function matchSnowfallRanking(path: string) {
   const hours = snowfallHours.find(period => period === Number(match[2]))
   return hours ? { region: match[1], hours } : null
 }
+
 export const rankingOverviewLimit = 10
 
 export function localPath(path: string, lang: Locale) {
@@ -59,11 +60,16 @@ export interface Quantity {
 export interface Reading {
   kind: 'reading'
   value: string | Quantity
-  freshness?: string
   quality?: string
   source?: Link
   collapseNotes?: boolean
   notice?: string
+}
+
+export interface TimeCell {
+  kind: 'time'
+  iso: string
+  label: string
 }
 
 export type Cell =
@@ -72,7 +78,7 @@ export type Cell =
   | Quantity
   | Reading
   | StationCell
-  | { kind: 'time'; iso: string; label: string }
+  | TimeCell
   | { kind: 'parts'; parts: Cell[] }
 
 export type Table = {

@@ -45,13 +45,12 @@ test('daily history uses completed JST days, retains gaps and cites the original
   assert.equal(oldest.date, '2026-12-02');
   assert.equal(oldest.snowDepthMax.quality, 4);
   assert.match(oldest.snowDepthMax.sourceUrl!, /mxsnc00_202612030000\.csv$/);
-  assert.equal(oldest.snowDepthMax.freshness, 'stale');
   const [gap, dry, latest] = result.observations.slice(-3);
   assert.deepEqual([gap.date, gap.fetchedAt, gap.publishedAt, gap.snowfall24hMax.sourceUrl],
     ['2026-12-29', null, null, null]);
   assert.equal(gap.snowfall24hMax.state, 'missing');
-  assert.deepEqual([dry.snowDepthMax.state, dry.snowDepthMax.value, dry.snowDepthMax.freshness], ['no_phenomenon', null, 'delayed']);
-  assert.deepEqual([latest.snowDepthMax.value, latest.snowDepthMax.quality, latest.snowDepthMax.freshness], [13, 5, 'fresh']);
+  assert.deepEqual([dry.date, dry.snowDepthMax.state, dry.snowDepthMax.value], ['2026-12-30', 'no_phenomenon', null]);
+  assert.deepEqual([latest.date, latest.snowDepthMax.value, latest.snowDepthMax.quality], ['2026-12-31', 13, 5]);
   assert.equal(latest.snowfall24hMax.value, 0);
   assert.match(latest.snowfall24hMax.sourceUrl!, /sndall1231\.csv$/);
   assert.equal(latest.observedAt, new Date(now).toISOString());

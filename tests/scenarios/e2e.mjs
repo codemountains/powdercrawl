@@ -12,6 +12,9 @@ const DAY = 24 * HOUR;
 const now = Date.now();
 const recent = Math.floor(now / HOUR) * HOUR;
 const jstDate = time => new Date(time + 9 * HOUR).toISOString().slice(0, 10);
+const displayDate = (date, lang) => new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US", {
+  year: "numeric", month: lang === "ja" ? "long" : "short", day: "numeric", timeZone: "UTC",
+}).format(new Date(date));
 const today = Date.parse(jstDate(now) + "T00:00:00+09:00");
 const seasonCheck = today + 5 * HOUR + 15 * 60_000 - (now < today + 5 * HOUR + 15 * 60_000 ? DAY : 0);
 const seasonalDate = jstDate(seasonCheck - DAY);
@@ -132,10 +135,13 @@ try {
   assert.ok(tools.every(tool => tool.annotations.readOnlyHint && tool.outputSchema));
   for (const tool of tools) {
     assert.ok(tool.title?.trim(), `Missing display title for ${tool.name}`);
+    assert.doesNotMatch(JSON.stringify(tool.outputSchema), /"freshness":/, tool.name);
   }
   async function call(name, args) {
     const result = await client.callTool({ name, arguments: args });
     assert.ok(!result.isError, JSON.stringify(result.content));
+    assert.doesNotMatch(JSON.stringify(result.structuredContent), /"freshness":/, name);
+    assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent, name);
     return result.structuredContent;
   }
   async function formats(url, expected, absent = []) {
@@ -156,7 +162,7 @@ try {
         if (hit) {
           assert.equal(nextBody, body);
         } else {
-          // The freshness window may have rolled over since the previous miss.
+          // The cache key can change at a reporting boundary.
           assert.equal(cache, "miss");
           assert.equal(cached.status, 200, url);
           body = nextBody;
@@ -222,7 +228,6 @@ try {
   assert.equal(latest.seasonSnowfall.value, 68);
   assert.equal(latest.seasonSnowfall.endDate, seasonalDate);
   assert.equal(latest.seasonSnowfall.quality, 8);
-  assert.equal(latest.seasonSnowfall.freshness, "fresh");
   assert.equal(latest.observation.snowDepth.value, observed.get("snc" + recent));
   assert.equal(latest.observation.snowDepth.quality, 8);
   assert.equal(latest.observation.snowfall24h.value, 23);
@@ -249,9 +254,11 @@ try {
   const enLatest = await call("get_latest_observations", { ...args, lang: "en" });
   assert.deepEqual(enLatest.snowDepthChanges, latest.snowDepthChanges);
   const changeValues = ["+28 cm", "-18 cm", ...latest.snowDepthChanges.map(c => c.start.snowDepth.sourceUrl)];
-  const seasonValues = ["68 cm", seasonalDate, latest.seasonSnowfall.sourceUrl, "/48141/daily"];
-  await formats(latest.url, ["白馬", "47 cm", "6 cm", snowfall.sourceUrl, "23 cm", "3日前比", "7日前比", "準正常値・注意", ...changeValues, ...seasonValues], ["5 (準正常値・注意)"]);
-  await formats(enLatest.url, ["Hakuba", "3-day change", "7-day change", "quasi-normal, caution", ...changeValues, ...seasonValues], ["5 (quasi-normal, caution)"]);
+  const seasonValues = ["68 cm", latest.seasonSnowfall.sourceUrl, "/48141/daily"];
+  await formats(latest.url, ["白馬", "47 cm", "6 cm", snowfall.sourceUrl, "23 cm", "3日前比", "7日前比", "準正常値・注意",
+    displayDate(seasonalDate, "ja") + "まで", ...changeValues, ...seasonValues], ["5 (準正常値・注意)"]);
+  await formats(enLatest.url, ["Hakuba", "3-day change", "7-day change", "quasi-normal, caution",
+    displayDate(seasonalDate, "en"), ...changeValues, ...seasonValues], ["5 (quasi-normal, caution)"]);
 
   const sapporo = await call("get_latest_observations", { station_id: "14163" });
   assert.equal(sapporo.observation.snowDepth.state, "no_phenomenon");
@@ -303,7 +310,8 @@ try {
     assert.equal(last.snowDepthMax.value, 41);
     assert.equal(last.snowfall24hMax.value, 32);
     assert.equal(daily.observations[0].snowDepthMax.value, null);
-    await formats(daily.url, [lang === "ja" ? "日最深積雪" : "Maximum snow depth", last.date, "41 cm", "32 cm", last.snowfall24hMax.sourceUrl]);
+    await formats(daily.url, [lang === "ja" ? "日最深積雪" : "Maximum snow depth", displayDate(last.date, lang) + (lang === "ja" ? "分" : ""),
+      "41 cm", "32 cm", last.snowfall24hMax.sourceUrl]);
   }
   for (const invalid of [{ interval: "daily", hours: 24 }, { days: 7 }, { interval: "daily", days: 31 }]) {
     assert.equal((await client.callTool({ name: "get_observation_history", arguments: { ...args, ...invalid } })).isError, true);

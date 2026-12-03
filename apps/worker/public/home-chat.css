@@ -3,7 +3,6 @@
   scroll-margin-top: 6.25rem;
   padding: clamp(32px, 5vw, 72px) clamp(14px, 2.2vw, 28px) clamp(28px, 4vw, 52px);
 }
-.chat-note { margin: 0 0 .6rem; font-size: .8125rem; color: var(--muted); }
 .chat-window {
   position: relative;
   border: 1px solid #dedfe0;

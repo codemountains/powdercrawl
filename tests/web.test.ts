@@ -300,9 +300,9 @@ test('the bilingual landing pages show the same illustrative rankings and curren
     const controls = chat.match(/<button\b[^>]*>/g) ?? []
     assert.equal(controls.length, 1)
     assert.match(controls[0], /\bdata-chat-pause\b/)
-    for (const text of [chat.replace(/<[^>]+>/g, ''), markdown]) {
-      assert.match(text, prefix ? /example chats/i : /会話例/)
-      assert.match(text, prefix ? /illustrative/i : /架空のサンプル/)
+    for (const text of [chat, markdown]) {
+      assert.match(text, prefix ? /conversation examples|example ChatGPT conversations/i : /会話例/)
+      assert.doesNotMatch(text, prefix ? /example chats for a powder day|rankings are illustrative/i : /パウダーを探す朝の会話例です|架空のサンプル/)
     }
     assert.match(chat, /<div\b[^>]*\bdata-nosnippet\b[^>]*>\s*<article data-chat-scene/)
     assert.match(chat, /data-chat-composer\b[^>]*\bhidden\b/)

@@ -150,6 +150,60 @@ main { min-height: 0; padding: 0; }
 #agent-instructions p { margin: 0 0 .5rem; font-size: .875rem; }
 #agent-prompt { display: block; width: 100%; padding: .55rem; border: 1px solid var(--line); border-radius: .4rem; background: #f8fafb; color: var(--ink); font: .8125rem/1.5 monospace; resize: vertical; }
 
+.getting-started {
+  margin: 0;
+  padding: clamp(3rem, 6vw, 5rem) clamp(1.25rem, 4vw, 3.5rem);
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+.getting-started h2 {
+  margin: 0;
+  scroll-margin-top: 6.25rem;
+  font-size: clamp(1.5rem, 1.125rem + 1.25vw, 2.25rem);
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+}
+.getting-started p { margin: 1rem auto; color: var(--muted); text-wrap: balance; }
+.prompt-snippet {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 50rem;
+  margin: 1.5rem auto 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: #f8fafb;
+  text-align: start;
+}
+.prompt-snippet pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: .875rem/1.65 monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+#copy-prompt {
+  flex: none;
+  padding: .5rem .75rem;
+  border: 1px solid #d5dde0;
+  border-radius: .5rem;
+  background: white;
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 500;
+}
+#copy-prompt:hover { background: #edf8fc; }
+#copy-prompt span:not([hidden]) { display: flex; align-items: center; gap: .4rem; }
+#copy-prompt .icon { width: 1rem; height: 1rem; }
+@media (max-width: 38rem) {
+  .prompt-snippet { flex-direction: column; align-items: stretch; }
+  #copy-prompt { align-self: flex-end; }
+}
+
 .station-search {
   position: relative;
   display: flex;

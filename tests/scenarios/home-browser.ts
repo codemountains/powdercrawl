@@ -34,6 +34,20 @@ const setupLabels = {
 
 const japaneseAgentPrompt = `${origin}/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。`
 
+test('Getting Started copies the displayed prompt for the AI agent', async t => {
+  const siteOrigin = 'https://powdercrawl.com'
+  const expected = 'https://powdercrawl.com/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。'
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, permissions: ['clipboard-read', 'clipboard-write'] })
+  t.after(() => page.close())
+  await serveHome(page, siteOrigin)
+  await page.goto(siteOrigin)
+  const section = page.getByRole('region', { name: 'Getting Started' })
+  assert.equal(await section.locator('code').innerText(), expected)
+  await page.evaluate(() => navigator.clipboard.writeText(''))
+  await section.getByRole('button', { name: 'コピー', exact: true }).click()
+  await page.waitForFunction(async prompt => await navigator.clipboard.readText() === prompt, expected)
+})
+
 test('the left logo is in front at each overlap on the connect button', async t => {
   const page = await browser.newPage()
   t.after(() => page.close())

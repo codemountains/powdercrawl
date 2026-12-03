@@ -101,7 +101,7 @@ export interface Section {
 
 export interface HomeContent {
   titleLines: [string, string]
-  agentPrompt: string
+  gettingStarted: { heading: string; instructions: string; prompt: string }
   chat: {
     scenes: Array<{
       title: string

@@ -9,6 +9,7 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   const path = (route: string) => localPath(route, lang)
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl')
+  const { heading, instructions, prompt } = home.gettingStarted
   return `<div class="home-frame">
     <div class="landing-hero">
       <div class="hero-copy">
@@ -30,13 +31,13 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
           </button>
           <ul id="connect-options" popover="auto" aria-label="${t('接続先', 'Connection options')}">
             <li><button id="agent-setup" type="button" popovertarget="agent-instructions" lang="${lang}" aria-live="polite" aria-atomic="true">
-              <span id="agent-ready">${homeIcon('copy')}${t('AI エージェントで接続', 'Connect with your AI agent')}</span>
-              <span id="agent-copied" lang="en" hidden>${homeIcon('check')}Copied</span>
+              <span data-copy-ready>${homeIcon('copy')}${t('AI エージェントで接続', 'Connect with your AI agent')}</span>
+              <span data-copy-done lang="en" hidden>${homeIcon('check')}Copied</span>
             </button></li>
           </ul>
           <div id="agent-instructions" popover="auto">
-            <p>${t('この文をコピーして、AI エージェントに貼り付けてください。', 'Copy this text and paste it into your AI agent.')}</p>
-            <textarea id="agent-prompt" aria-label="${t('エージェントへの指示文', 'Agent instructions')}" readonly rows="3" spellcheck="false">${escapeHtml(home.agentPrompt)}</textarea>
+            <p>${escapeHtml(instructions)}</p>
+            <textarea id="agent-prompt" aria-label="${t('エージェントへの指示文', 'Agent instructions')}" readonly rows="3" spellcheck="false">${escapeHtml(prompt)}</textarea>
           </div>
         </div>
       </div>
@@ -50,6 +51,18 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
       </form>
     </div>
     ${renderHomeChat(home.chat, lang)}
+    <section class="getting-started" aria-labelledby="getting-started-heading">
+      <h2 id="getting-started-heading" lang="en">${escapeHtml(heading)}</h2>
+      <p>${escapeHtml(instructions)}</p>
+      <div class="prompt-snippet">
+        <pre><code id="getting-started-prompt">${escapeHtml(prompt)}</code></pre>
+        <button id="copy-prompt" type="button" aria-live="polite" aria-atomic="true" hidden>
+          <span data-copy-ready>${homeIcon('copy')}${t('コピー', 'Copy')}</span>
+          <span data-copy-done hidden>${homeIcon('check')}${t('コピー済み', 'Copied')}</span>
+        </button>
+      </div>
+      <p id="copy-help" role="status" hidden>${t('指示文を選択しました。手動でコピーしてください。', 'The text is selected. Copy it manually.')}</p>
+    </section>
     ${renderHomeFaq(home.faq)}
   </div>`
 }

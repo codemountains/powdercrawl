@@ -12,7 +12,7 @@ export function homeChatContent(lang: Locale): ChatDemo {
         title: t('中部の新雪ランキングと白馬の積雪', 'Fresh snow in Chubu and snow depth in Hakuba'),
         turns: [
           {
-            question: t('今朝はパウダーを狙いたい。中部で新雪がいちばん多かったのはどこ？', 'Looking for powder this morning. Where in Chubu got the most fresh snow?'),
+            question: t('今朝はパウダーを狙いたい。中部エリアで新雪がいちばん多かったのはどこ？', 'Looking for powder this morning. Where in Chubu got the most fresh snow?'),
             answer: t('白馬です。朝7時までの24時間で65cm降りました。中部の上位5地点はこちらです。', 'Hakuba leads with 65 cm in the 24 hours to 7 am JST. Here are the top five stations in Chubu.'),
             ranking: [
               { label: t('白馬', 'Hakuba'), cm: 65 },

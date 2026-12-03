@@ -19,16 +19,6 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
             question: t('AI-Ready Snow Data とは？', 'What is AI-Ready Snow Data?'),
             answer: t('AI が「どこで、いつ、何を測ったか」を読み取れるように整えたデータです。Powdercrawl では積雪深や降雪量に観測所・観測時刻・単位・データソースを添え、MCP と Markdown で提供しています。', 'AI-ready snow data tells an AI assistant what was measured, where and when. Powdercrawl provides snow depth and snowfall readings via MCP and in Markdown, with the station, observation time, unit and source.'),
           },
-        ],
-      },
-      {
-        title: 'Getting Started',
-        items: [
-          {
-            question: t('ChatGPT で白馬の雪を調べるには？', 'How can I check snowfall in Hakuba with ChatGPT?'),
-            answer: t('MCP接続ガイドに沿ってChatGPTにPowdercrawlを接続します。その後は「白馬では過去6時間に何cm降った？」のように、場所と期間を指定して聞いてみてください。', 'Follow the MCP guide to connect Powdercrawl to ChatGPT. Then ask about a place and a time period, for example, “How much snow fell in Hakuba in the past 6 hours?”'),
-            link: localLink('MCP接続ガイド', 'MCP connection guide', '/docs/mcp'),
-          },
           {
             question: t('無料で使えますか？', 'Is Powdercrawl free to use?'),
             answer: t(
@@ -43,7 +33,7 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
         title: 'Snow Data',
         items: [
           {
-            question: t('「積雪深」と「降雪量」はどう違いますか？', 'What’s the difference between snow depth and snowfall?'),
+            question: t('積雪深と降雪量はどう違いますか？', 'What’s the difference between snow depth and snowfall?'),
             answer: t('積雪深は、観測した時点で地面に積もっている雪の深さです。降雪量は、過去6時間や24時間など、一定の時間に新しく降った雪の量です。', 'Snow depth is the depth of snow on the ground at the time of observation. Snowfall is the amount of new snow that fell over a period such as the past 6 or 24 hours.'),
           },
           {

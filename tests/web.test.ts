@@ -261,7 +261,7 @@ test('both landing pages expose the headline, title, localized station search an
   }
 })
 
-test('both landing pages serve six FAQ disclosures with the same questions and answers in Markdown', async () => {
+test('both landing pages show GETTING STARTED before the same FAQ groups and answers in HTML and Markdown', async () => {
   for (const prefix of ['', '/en']) {
     const html = await (await get(prefix || '/')).text()
     const markdownPath = prefix + '/.md'
@@ -276,20 +276,39 @@ test('both landing pages serve six FAQ disclosures with the same questions and a
     assert.doesNotMatch(main, /japan-snow-map\.svg/)
     assert.ok(!main.replace(/<[^>]+>/g, '').includes(formerHeading))
 
-    const disclosures = main.match(/<details\b[^>]*>[\s\S]*?<\/details>/g) ?? []
-    assert.equal(disclosures.length, 6)
+    const htmlHeadings = main.match(/<h2\b[^>]*>[\s\S]*?<\/h2>/g) ?? []
+    const [gettingStarted, faqHeading] = htmlHeadings.slice(-2)
+    assert.match(gettingStarted, /\bid="getting-started-heading"/)
+    assert.equal(gettingStarted.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+      'GETTING STARTED Find fresh snow with your AI agent.')
+    assert.match(gettingStarted, /<span\b[^>]*>Find fresh snow<\/span>\s*<span\b[^>]*>with your <em>AI agent\.<\/em><\/span>/)
+    assert.match(faqHeading, />FAQ<\/h2>/)
+    assert.deepEqual(markdown.match(/^## .+$/gm)?.slice(-2), ['## GETTING STARTED', '## FAQ'])
+    const setup = markdown.split('## GETTING STARTED\n')[1].split('## FAQ\n')[0]
+    assert.equal(setup.trim().split('\n\n')[0], 'Find fresh snow with your AI agent.')
+    const skillUrl = origin + '/agent-onboarding/SKILL.md'
+    assert.match(setup, prefix ? /paste.*AI agent/i : /AI エージェントに貼り付け/)
+    assert.ok(setup.includes(prefix ? `Read and follow ${skillUrl}` : `${skillUrl} を読み、記載の手順に従ってください。`))
+
+    const faq = main.match(/<section\b[^>]*class="home-faq"[^>]*>([\s\S]*?)<\/section>/)?.[1]
+    assert.ok(faq)
+    const categories = [...faq.matchAll(/<h3\b[^>]*>([^<]+)<\/h3>/g)]
+    assert.deepEqual(categories.map(match => match[1]), ['Overview', 'Snow Data'])
+    const overview = faq.slice(categories[0].index, categories[1].index)
+    assert.equal(overview.match(/<details\b/g)?.length, 3)
+    const disclosures = faq.match(/<details\b[^>]*>[\s\S]*?<\/details>/g) ?? []
     const topics = prefix
-      ? [/Powdercrawl/i, /^What is AI-Ready Snow Data\?$/, /ChatGPT/i, /^Is Powdercrawl free to use\?$/, /snow depth/i, /update|often|data/i]
-      : [/Powdercrawl/, /^AI-Ready Snow Data とは？$/, /ChatGPT/, /^無料で使えますか？$/, /積雪深/, /更新/]
+      ? [/Powdercrawl/i, /^What is AI-Ready Snow Data\?$/, /^Is Powdercrawl free to use\?$/, /snow depth/i, /update/i]
+      : [/Powdercrawl/, /^AI-Ready Snow Data とは？$/, /^無料で使えますか？$/, /^積雪深と降雪量はどう違いますか？$/, /更新/]
+    assert.equal(disclosures.length, topics.length)
     const markdownText = escapeHtml(markdown)
-    const headings = ['## FAQ']
-    const categories = ['Overview', 'Getting Started', 'Snow Data']
+    const headings = ['## FAQ', '### Overview']
     for (const [index, disclosure] of disclosures.entries()) {
       const question = disclosure.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/)?.[1]
       assert.ok(question)
       const title = question.replace(/<[^>]+>/g, '').trim()
       assert.match(title, topics[index])
-      if (index % 2 === 0) headings.push('### ' + categories[index / 2])
+      if (index === 3) headings.push('### Snow Data')
       headings.push('#### ' + title)
       const paragraph = disclosure.match(/<p\b[^>]*>([\s\S]*?)<\/p>/)?.[1]
       assert.ok(paragraph)
@@ -299,9 +318,9 @@ test('both landing pages serve six FAQ disclosures with the same questions and a
     const faqStart = markdownText.indexOf('## FAQ\n')
     assert.ok(faqStart >= 0)
     assert.deepEqual(markdownText.slice(faqStart).match(/^#+ .+$/gm), headings)
-    for (const path of ['/rankings/snowfall/24h', '/docs/mcp']) {
+    for (const path of ['/rankings/snowfall/24h', '/stations']) {
       const target = prefix + path
-      assert.ok(disclosures.some(disclosure => disclosure.includes('href="' + target + '"')), target)
+      assert.ok(overview.includes('href="' + target + '"'), target)
       assert.ok(markdown.includes('](' + origin + target + ')'), target)
     }
   }

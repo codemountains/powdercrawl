@@ -67,7 +67,7 @@ main { min-height: 0; padding: 0; }
   border-radius: 999px;
   background: #edf8fc;
   color: #126b88;
-  font-size: .6875rem;
+  font-size: .875rem;
   font-weight: 650;
   line-height: 1.4;
   letter-spacing: .08em;
@@ -81,7 +81,7 @@ main { min-height: 0; padding: 0; }
   line-height: 1.077;
 }
 .headline-line { display: block; text-wrap: balance; }
-.headline-line em { color: var(--accent); font-style: normal; white-space: nowrap; }
+.headline-line em, .headline-phrase em { color: var(--accent); font-style: normal; white-space: nowrap; }
 .hero-description { margin: 2rem auto 0; font-size: 1rem; line-height: 1.5; text-wrap: balance; }
 .hero-actions { display: flex; justify-content: center; margin-top: 1.5rem; }
 .connect-trigger, .send-query {
@@ -150,6 +150,68 @@ main { min-height: 0; padding: 0; }
 #agent-instructions p { margin: 0 0 .5rem; font-size: .875rem; }
 #agent-prompt { display: block; width: 100%; padding: .55rem; border: 1px solid var(--line); border-radius: .4rem; background: #f8fafb; color: var(--ink); font: .8125rem/1.5 monospace; resize: vertical; }
 
+.getting-started {
+  margin: 0;
+  padding: clamp(3rem, 6vw, 5rem) clamp(1.25rem, 4vw, 3.5rem);
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+.getting-started h2 {
+  margin: 0;
+  scroll-margin-top: 6.25rem;
+  font-size: clamp(1.5rem, 1rem + 1.5vw, 2rem);
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+}
+.getting-started-label {
+  display: block;
+  margin-bottom: .625rem;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .075em;
+}
+.headline-phrase { display: inline-block; }
+.getting-started p { margin: 1rem auto; color: var(--muted); text-wrap: balance; }
+.prompt-snippet {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 50rem;
+  margin: 1.5rem auto 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: #f8fafb;
+  text-align: start;
+}
+.prompt-snippet pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: .875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.prompt-snippet code { font-family: ui-monospace, Menlo, Consolas, monospace; }
+#copy-prompt {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid #d5dde0;
+  border-radius: .5rem;
+  background: white;
+  color: var(--ink);
+}
+#copy-prompt:hover { background: #edf8fc; }
+#copy-prompt > span:not([hidden]) { display: grid; place-items: center; }
+@media (max-width: 38rem) {
+  .prompt-snippet { gap: .5rem; padding: .75rem; }
+}
+
 .station-search {
   position: relative;
   display: flex;
@@ -214,6 +276,8 @@ main { min-height: 0; padding: 0; }
     padding: 1.75rem 0 1rem;
   }
   .hero-copy { padding-inline: .9rem; }
+  .hero-badge { font-size: .6875rem; }
+  .getting-started-label { font-size: .75rem; }
   .hero-copy h1 { font-size: 1.75rem; line-height: 1.11; }
   .hero-description { margin-top: .75rem; padding-inline: .625rem; font-size: 1rem; line-height: 1.445; }
   .hero-actions { margin-top: 2.75rem; }

@@ -7,8 +7,6 @@ type ChatDemo = HomeContent['chat']
 export function homeChatContent(lang: Locale): ChatDemo {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   return {
-    note: t('パウダーを探す朝の会話例です。降雪量・積雪深・順位は架空のサンプルです。',
-      'Example chats for a powder day. Snowfall, snow depths and rankings are illustrative.'),
     scenes: [
       {
         title: t('中部の新雪ランキングと白馬の積雪', 'Fresh snow in Chubu and snow depth in Hakuba'),
@@ -95,7 +93,7 @@ export function homeChatContent(lang: Locale): ChatDemo {
 export function homeChatSections(chat: ChatDemo, lang: Locale): Section[] {
   const user = lang === 'ja' ? 'あなた' : 'You'
   return [
-    { heading: lang === 'ja' ? 'ChatGPTでの会話例' : 'Example ChatGPT conversations', paragraphs: [chat.note] },
+    { heading: lang === 'ja' ? 'ChatGPTでの会話例' : 'Example ChatGPT conversations' },
     ...chat.scenes.map(scene => ({
       heading: scene.title, headingLevel: 3 as const,
       paragraphs: scene.turns.flatMap((turn, i) => [
@@ -127,7 +125,6 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
     return `<article data-chat-scene aria-label="${escapeHtml(scene.title)}">${turns}</article>`
   }).join('')
   return `<section class="chat-stage" id="chat-title" aria-label="${t('Powdercrawlでの会話例', 'Powdercrawl conversation examples')}">
-    <p class="chat-note">${escapeHtml(chat.note)}</p>
     <div class="chat-window" data-chat-demo>
       <div class="chat-transcript"><div class="chat-scenes" data-nosnippet>${scenes}</div></div>
       <div class="chat-composer" data-chat-composer hidden aria-hidden="true">

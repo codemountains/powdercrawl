@@ -158,9 +158,9 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   assert.deepEqual((await db.prepare("SELECT outcome FROM ingest_events ORDER BY event_at").all()).results,
     [{outcome: "failed"}, {outcome: "failed"}, {outcome: "published"}]);
   assert.equal(await db.prepare("SELECT count(*) FROM observations").first("count(*)"), 3);
-  assert.equal((await ingestHour(env, midnight, true)).rowsWritten, 0);
+  assert.equal((await ingestHour(env, midnight, { refresh: true })).rowsWritten, 0);
   correction = true;
-  const revised = await ingestHour(env, midnight, true);
+  const revised = await ingestHour(env, midnight, { refresh: true });
   assert.equal(revised.r2Puts, 1);
   await t.test("D1 preserves both snow measurements and per-product extras", async () => {
     const select = db.prepare(`SELECT snow_depth, snow_depth_quality, snow_depth_status,
@@ -245,7 +245,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   });
 
   await t.test("a concurrent revision leaves the superseded final check eligible for another slot", async t => {
-    await ingestHour(env, midnight, true);
+    await ingestHour(env, midnight, { refresh: true });
     const started = Promise.withResolvers<void>();
     const resume = Promise.withResolvers<void>();
     const fallback = fetch;
@@ -260,17 +260,17 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
       return response;
     });
     const checkAt = midnight + 23 * HOUR + 40 * minute;
-    const check = ingestHour(env, midnight, true, undefined, { finalCheckAt: checkAt });
+    const check = ingestHour(env, midnight, { refresh: true, finalCheckAt: checkAt });
     try {
       await started.promise;
       correction = false;
-      await ingestHour(env, midnight, true);
+      await ingestHour(env, midnight, { refresh: true });
     } finally {
       resume.resolve();
     }
     await check;
     assert.equal(await finalCheck(midnight), null);
-    await ingestHour(env, midnight, true, undefined, { finalCheckAt: checkAt + 10 * minute });
+    await ingestHour(env, midnight, { refresh: true, finalCheckAt: checkAt + 10 * minute });
     assert.equal(await finalCheck(midnight), checkAt + 10 * minute);
     correction = true;
   });

@@ -1,8 +1,9 @@
 import { observationRows, parseCsv, type ParsedFile } from "@powdercrawl/snow-data/jma/csv";
 import { canBeSuspended, DAY, kinds, sourceUrl, type Kind } from "@powdercrawl/snow-data/jma/source";
 import { emptyUsage, measureD1, type Usage } from "./usage";
-
-export type IngestEnv = Pick<Env, "DB" | "RAW"> & { RAW_WRITES_ENABLED?: string };
+import { fetchJma, isUnpublished, readJmaBody } from "./fetch";
+import { activeStations, assertRawWrites, putRaw, readRaw, type IngestEnv } from "./raw";
+import { sha256Hex } from "@powdercrawl/snow-data/digest";
 
 interface RawVersion {
   key: string;
@@ -12,36 +13,6 @@ interface RawVersion {
 type Manifest = Partial<Record<Kind, RawVersion | null>>;
 type Loaded = Omit<ParsedFile, "rows"> & { rows: () => ParsedFile["rows"]; version: RawVersion | null };
 
-const maxFileSize = 2 * 1024 * 1024;
-export async function readJmaBody(response: Response): Promise<ArrayBuffer> {
-  if (!response.body) throw new Error("missing JMA response body");
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxFileSize) {
-      await reader.cancel();
-      throw new Error("JMA response exceeds size limit");
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes.buffer;
-}
-
-export async function digest(bytes: BufferSource): Promise<string> {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(hash, n => n.toString(16).padStart(2, "0")).join("");
-}
-
 async function loadFile(
   env: IngestEnv, hour: number, kind: Kind, stations: Set<string>, previous: Manifest | null, usage: Usage,
 ): Promise<Loaded> {
@@ -50,12 +21,9 @@ async function loadFile(
   // Until the initial commit, a deterministic immutable key recovers each successful
   // download even if the Worker stopped between writing the object and publishing D1.
   async function saved(): Promise<Loaded | null> {
-    usage.r2Gets++;
-    const object = await env.RAW.get(key);
-    if (!object) return null;
-    const bytes = await object.arrayBuffer();
-    const fetchedAt = Number(object.customMetadata?.fetchedAt ?? object.uploaded.getTime());
-    const sha256 = object.customMetadata?.sha256 ?? await digest(bytes);
+    const raw = await readRaw(env, key, usage);
+    if (!raw) return null;
+    const { bytes, sha256, fetchedAt } = raw;
     return { kind, fetchedAt, rows: () => parseCsv(kind, bytes, hour, stations), version: { key, sha256, fetchedAt } };
   }
   if (!previous) {
@@ -63,18 +31,18 @@ async function loadFile(
     if (raw) return raw;
   }
   usage.fetches++;
-  const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+  const response = await fetchJma(url);
   const fetchedAt = Date.now();
   if (!response.ok) {
     await response.body?.cancel();
     // Beyond JMA's publication window a 404 can mean the file has expired.
-    if ((response.status === 404 || response.status === 410) && hour >= fetchedAt - DAY && canBeSuspended(kind, hour)) {
+    if (isUnpublished(response) && hour >= fetchedAt - DAY && canBeSuspended(kind, hour)) {
       return { kind, rows: () => null, fetchedAt, version: null };
     }
     throw new Error(`${kind}: JMA HTTP ${response.status}`);
   }
   const bytes = await readJmaBody(response);
-  const sha256 = await digest(bytes);
+  const sha256 = await sha256Hex(bytes);
   const oldVersion = previous?.[kind];
   if (oldVersion?.sha256 === sha256) {
     // A matching digest identifies bytes validated in the previous transaction.
@@ -85,13 +53,7 @@ async function loadFile(
 
   // Corrections get separate immutable objects. A D1 reader always sees one entire revision.
   const objectKey = previous ? `raw/${hour}/${kind}-${sha256}.csv` : key;
-  usage.r2Puts++;
-  const stored = await env.RAW.put(objectKey, bytes, {
-    onlyIf: { etagDoesNotMatch: "*" },
-    httpMetadata: { contentType: "text/csv; charset=Shift_JIS" },
-    customMetadata: { sourceUrl: url, sha256, fetchedAt: String(fetchedAt) },
-  });
-  if (stored) usage.bytesStored += bytes.byteLength;
+  const stored = await putRaw(env, objectKey, bytes, { sourceUrl: url, sha256, fetchedAt }, usage);
   if (!stored && !previous) {
     const winner = await saved();
     if (!winner) throw new Error(`${kind}: concurrent raw write unavailable`);
@@ -117,18 +79,24 @@ const writeRows = `
     IS NOT (excluded.snow_depth, excluded.snow_depth_quality, excluded.snowfall_24h, excluded.snowfall_24h_quality,
             excluded.snow_depth_status, excluded.snowfall_24h_status, excluded.extras)`;
 
-/** Replay can explicitly re-fetch a completed hour to pick up a JMA correction. */
+export interface HourOptions {
+  /** Re-fetch an already published hour to pick up a JMA correction. */
+  refresh?: boolean;
+  usage?: Usage;
+  /** Publish nothing if a snow CSV is missing; it may still appear at the normal publication time. */
+  deferSuspension?: boolean;
+  /** Record that the hour's final correction check ran at this time. */
+  finalCheckAt?: number;
+}
+
 export async function ingestHour(
-  env: IngestEnv, hour: number, refresh = false, usage = emptyUsage(),
-  { deferSuspension = false, finalCheckAt }: { deferSuspension?: boolean; finalCheckAt?: number } = {},
+  env: IngestEnv, hour: number, { refresh = false, usage = emptyUsage(), deferSuspension = false, finalCheckAt }: HourOptions = {},
 ): Promise<Usage> {
-  if (env.RAW_WRITES_ENABLED === "false") throw new Error("R2 operations suspended by RAW_WRITES_ENABLED");
+  assertRawWrites(env);
   const { results: [old] } = await measureD1(usage, env.DB.prepare("SELECT manifest FROM ingest_hours WHERE observed_at = ?")
     .bind(hour).all<{ manifest: string }>());
   if (old && !refresh) return usage;
-  const { results: ids } = await measureD1(usage, env.DB.prepare("SELECT id FROM stations WHERE active = 1").all<{ id: string }>());
-  const stations = new Set(ids.map(row => row.id));
-  if (!stations.size) throw new Error("snow station master is empty");
+  const stations = await activeStations(env.DB, usage);
   const previous: Manifest | null = old ? JSON.parse(old.manifest) : null;
   usage.stations = stations.size;
   const files: Loaded[] = [];

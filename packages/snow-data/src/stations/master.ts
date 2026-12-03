@@ -1,6 +1,7 @@
 import { unzipSync } from 'fflate';
 import { prefectures } from './regions.ts';
 import { romanize } from './romaji.ts';
+import { sha256Hex } from '../digest.ts';
 
 export const masterSource = 'https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html';
 export const masterArchiveNames = ['ame_master', 'snow_master'] as const;
@@ -111,9 +112,6 @@ export function joinStationMasters(ameZip: Uint8Array, snowZip: Uint8Array) {
 }
 
 export async function masterDigest(archives: Uint8Array<ArrayBuffer>[]) {
-  const hashes = await Promise.all(archives.map(async bytes => {
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-    return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
-  }));
+  const hashes = await Promise.all(archives.map(sha256Hex));
   return hashes.join('/');
 }

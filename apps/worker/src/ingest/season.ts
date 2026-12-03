@@ -1,6 +1,10 @@
 import { expectedSeasonDate, parseSeason, seasonSourceUrl, type SeasonReading } from '@powdercrawl/snow-data/jma/season';
-import { canBeSuspended, HOUR, jstDayStart } from '@powdercrawl/snow-data/jma/source';
-import { digest, readJmaBody, type IngestEnv } from './store';
+import { canBeSuspended, HOUR } from '@powdercrawl/snow-data/jma/source';
+import { jstHour, morningReleaseHour } from '@powdercrawl/snow-data/jma/release-slots';
+import { sha256Hex } from '@powdercrawl/snow-data/digest';
+import { fetchJma, isUnpublished, readJmaBody } from './fetch';
+import { recordingFailure } from './failures';
+import { activeStations, assertRawWrites, putRaw, readRaw, type IngestEnv } from './raw';
 import { emptyUsage, measureCron, measureD1, type Usage } from './usage';
 
 interface SeasonFile {
@@ -18,48 +22,37 @@ async function loadSeason(env: IngestEnv, endDate: string, previous: Publication
   const prefix = 'raw/season/' + endDate + '/smsnd';
   // A retry can resume a changed file even if the Worker died before its D1 commit.
   // The first morning publication can also resume a raw file saved by the legacy schedule.
-  const initial = checkedFor === null || (!previous && checkedFor - jstDayStart(checkedFor) === 5 * HOUR);
+  const initial = checkedFor === null || (!previous && jstHour(checkedFor) === morningReleaseHour);
   const recoveryKey = initial ? prefix + '.csv' : prefix + '-' + checkedFor + '.csv';
   async function recover() {
-    usage.r2Gets++;
-    const object = await env.RAW.get(recoveryKey);
-    if (!object) return null;
-    const bytes = await object.arrayBuffer();
-    return {
-      readings: () => parseSeason(bytes, endDate, stations), key: recoveryKey,
-      digest: object.customMetadata?.sha256 ?? await digest(bytes),
-      fetchedAt: Number(object.customMetadata?.fetchedAt ?? object.uploaded.getTime()),
-    };
+    const raw = await readRaw(env, recoveryKey, usage);
+    if (!raw) return null;
+    const { bytes, sha256, fetchedAt } = raw;
+    return { readings: () => parseSeason(bytes, endDate, stations), key: recoveryKey, digest: sha256, fetchedAt };
   }
   if (checkedFor !== null || !previous) {
     const saved = await recover();
     if (saved) return saved;
   }
   usage.fetches++;
-  const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+  const response = await fetchJma(url);
   const fetchedAt = Date.now();
   if (!response.ok) {
     await response.body?.cancel();
-    if ((response.status === 404 || response.status === 410) && canBeSuspended('snc', Date.parse(endDate + 'T12:00:00+09:00'))) {
+    if (isUnpublished(response) && canBeSuspended('snc', Date.parse(endDate + 'T12:00:00+09:00'))) {
       return { readings: () => [], digest: 'suspended', key: null, fetchedAt };
     }
     throw new Error('smsnd: JMA HTTP ' + response.status);
   }
   const bytes = await readJmaBody(response);
-  const sha256 = await digest(bytes);
+  const sha256 = await sha256Hex(bytes);
   if (sha256 === previous?.digest) {
     return { readings: () => parseSeason(bytes, endDate, stations), key: previous.raw_key, digest: sha256, fetchedAt };
   }
   const readings = parseSeason(bytes, endDate, stations);
   const key = checkedFor === null && previous ? prefix + '-' + sha256 + '.csv' : recoveryKey;
-  usage.r2Puts++;
-  const stored = await env.RAW.put(key, bytes, {
-    onlyIf: { etagDoesNotMatch: '*' },
-    httpMetadata: { contentType: 'text/csv; charset=Shift_JIS' },
-    customMetadata: { sourceUrl: url, fetchedAt: String(fetchedAt), sha256 },
-  });
-  if (stored) usage.bytesStored += bytes.byteLength;
-  else if (key === recoveryKey) {
+  const stored = await putRaw(env, key, bytes, { sourceUrl: url, sha256, fetchedAt }, usage);
+  if (!stored && key === recoveryKey) {
     const saved = await recover();
     if (!saved) throw new Error('smsnd: concurrent raw write unavailable');
     return saved;
@@ -73,16 +66,23 @@ async function loadSeason(env: IngestEnv, endDate: string, previous: Publication
 const canPublish = `NOT EXISTS (SELECT 1 FROM season_publication
   WHERE end_date > ?1 OR (end_date = ?1 AND (checked_for > ?3 OR (checked_for = ?3 AND (?2 IS NULL OR digest <> ?2)))))`;
 
-export async function ingestSeason(env: IngestEnv, endDate: string, refresh = false, usage = emptyUsage(),
-  checkedFor: number | null = null): Promise<Usage> {
+export interface SeasonOptions {
+  /** Re-fetch the report already published for endDate to pick up a JMA correction. */
+  refresh?: boolean;
+  usage?: Usage;
+  /** The scheduled release slot this check covers. Omit for a manual run. */
+  checkedFor?: number;
+}
+
+export async function ingestSeason(env: IngestEnv, endDate: string, options: SeasonOptions = {}): Promise<Usage> {
+  const { refresh = false, usage = emptyUsage() } = options;
+  const checkedFor = options.checkedFor ?? null;
   const { results: [previous] } = await measureD1(usage, env.DB.prepare(
     'SELECT end_date,digest,raw_key,checked_for FROM season_publication WHERE id=1').all<Publication>());
   if (previous && (previous.end_date > endDate || (previous.end_date === endDate &&
     (!refresh || (checkedFor !== null && previous.checked_for >= checkedFor))))) return usage;
-  if (env.RAW_WRITES_ENABLED === 'false') throw new Error('R2 operations suspended by RAW_WRITES_ENABLED');
-  const { results: ids } = await measureD1(usage, env.DB.prepare('SELECT id FROM stations WHERE active=1').all<{ id: string }>());
-  const stations = new Set(ids.map(row => row.id));
-  if (!stations.size) throw new Error('snow station master is empty');
+  assertRawWrites(env);
+  const stations = await activeStations(env.DB, usage);
   const sameDay = previous?.end_date === endDate ? previous : undefined;
   const file = await loadSeason(env, endDate, sameDay, stations, usage, checkedFor);
   if (file.digest === sameDay?.digest) {
@@ -126,17 +126,8 @@ export async function scheduledSeason(now: number, env: IngestEnv): Promise<void
   const endDate = expectedSeasonDate(now);
   await measureCron('season', async usage => {
     usage.target = Date.parse(endDate + 'T00:00:00+09:00');
-    try {
-      await ingestSeason(env, endDate, true, usage, Math.floor(now / HOUR) * HOUR);
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      try {
-        await measureD1(usage, env.DB.prepare(`INSERT INTO ingest_events (event_at,observed_at,outcome,file_count,detail)
-          VALUES (?,?,'season_failed',?,?)`).bind(Date.now(), usage.target, usage.files, detail.slice(0, 500)).run());
-      } catch {
-        usage.usageComplete = false;
-      }
-      throw error;
-    }
+    await recordingFailure(usage, () => ingestSeason(env, endDate, { refresh: true, usage, checkedFor: Math.floor(now / HOUR) * HOUR }),
+      detail => measureD1(usage, env.DB.prepare(`INSERT INTO ingest_events (event_at,observed_at,outcome,file_count,detail)
+        VALUES (?,?,'season_failed',?,?)`).bind(Date.now(), usage.target, usage.files, detail).run()));
   });
 }

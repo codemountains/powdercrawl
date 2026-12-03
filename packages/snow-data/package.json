@@ -4,12 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./digest": "./src/digest.ts",
     "./query": "./src/query/query.ts",
     "./query/filters": "./src/query/filters.ts",
     "./query/hourly-time": "./src/query/hourly-time.ts",
     "./jma/source": "./src/jma/source.ts",
     "./jma/hourly-snowfall": "./src/jma/hourly-snowfall.ts",
     "./jma/season": "./src/jma/season.ts",
+    "./jma/release-slots": "./src/jma/release-slots.ts",
     "./jma/csv": "./src/jma/csv.ts",
     "./stations/master": "./src/stations/master.ts",
     "./stations/regions": "./src/stations/regions.ts"

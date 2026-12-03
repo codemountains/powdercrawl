@@ -1,6 +1,9 @@
 import { hourlySnowfallSourceUrl, parseHourlySnowfall } from '@powdercrawl/snow-data/jma/hourly-snowfall';
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
-import { digest, readJmaBody } from './store';
+import { sha256Hex } from '@powdercrawl/snow-data/digest';
+import { fetchJma, readJmaBody } from './fetch';
+import { recordingFailure } from './failures';
+import { activeStations } from './raw';
 import { measureCron, measureD1, type Usage } from './usage';
 
 // A slower fetch must not overwrite a correction published after its initial read.
@@ -12,23 +15,20 @@ async function publish(db: D1Database, hour: number, attempt: number, usage: Usa
     'SELECT digest FROM hourly_snowfall_ingests WHERE observed_at=?').bind(hour).all<{ digest: string | null }>());
   usage.fetches++;
   // The timestamp is encoded in this URL only. A redirect could select another hour.
-  const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(25_000) });
+  const response = await fetchJma(url, { redirect: 'manual' });
   if (!response.ok) {
     await response.body?.cancel();
     throw new Error('AMeDAS map: HTTP ' + response.status);
   }
   const bytes = await readJmaBody(response);
   const fetchedAt = Date.now();
-  const { results: ids } = await measureD1(usage, db.prepare(
-    'SELECT id FROM stations WHERE active=1 ORDER BY id').all<{ id: string }>());
-  const stations = new Set(ids.map(row => row.id));
-  if (!stations.size) throw new Error('snow station master is empty');
+  const stations = await activeStations(db, usage);
   const readings = parseHourlySnowfall(bytes, stations);
   // Hash only the requested snow values, in station order. The map also contains
   // unrelated weather measurements whose corrections do not change this dataset.
   const rows = JSON.stringify(Array.from(readings, ([id, reading]) =>
     [id, reading.value, reading.quality, reading.state]));
-  const revision = await digest(new TextEncoder().encode(rows));
+  const revision = await sha256Hex(new TextEncoder().encode(rows));
   usage.files = 1;
   usage.stations = stations.size;
   if (revision === previous?.digest) return;
@@ -74,20 +74,12 @@ export async function scheduledHourlySnowfall(now: number, db: D1Database) {
     }
     if (target === undefined) return;
     usage.target = target;
-    try {
-      await publish(db, target, now, usage);
-    } catch (error) {
-      // Leave prior good revisions intact, and avoid repeatedly fetching the
-      // same failed hour while other missing hours still need recovery.
-      try {
-        await measureD1(usage, db.prepare(`INSERT INTO hourly_snowfall_ingests(observed_at,source_url,last_attempt_at)
-          VALUES (?,?,?) ON CONFLICT(observed_at) DO UPDATE SET last_attempt_at=excluded.last_attempt_at
-          WHERE digest IS NULL AND last_attempt_at < excluded.last_attempt_at`)
-          .bind(target, hourlySnowfallSourceUrl(target), now).run());
-      } catch {
-        usage.usageComplete = false;
-      }
-      throw error;
-    }
+    // Leave prior good revisions intact, and avoid repeatedly fetching the
+    // same failed hour while other missing hours still need recovery.
+    await recordingFailure(usage, () => publish(db, target, now, usage),
+      () => measureD1(usage, db.prepare(`INSERT INTO hourly_snowfall_ingests(observed_at,source_url,last_attempt_at)
+        VALUES (?,?,?) ON CONFLICT(observed_at) DO UPDATE SET last_attempt_at=excluded.last_attempt_at
+        WHERE digest IS NULL AND last_attempt_at < excluded.last_attempt_at`)
+        .bind(target, hourlySnowfallSourceUrl(target), now).run()));
   });
 }

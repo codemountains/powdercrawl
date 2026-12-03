@@ -50,7 +50,20 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   }
   const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c')
   const title = escapeHtml(page.home ? 'Powdercrawl | ' + page.title.replace(/\.$/, '') : page.title + ' | Powdercrawl')
-  const description = page.description + t(' 日本の新雪を探すための積雪観測データ。', ' Japanese snow observations for powder hunting.')
+  const description = escapeHtml(page.description + t(' 日本の新雪を探すための積雪観測データ。', ' Japanese snow observations for powder hunting.'))
+  const imageUrl = escapeHtml(url.origin + '/powdercrawl-og.png')
+  const imageAlt = t('雪の結晶のアイコンと「Powdercrawl」の文字', 'Snowflake icon beside the word Powdercrawl')
+  const socialMeta = `<meta property="og:type" content="website">
+    <meta property="og:title" content="${title}">
+    <meta property="og:description" content="${description}">
+    <meta property="og:url" content="${escapeHtml(canonical)}">
+    <meta property="og:image" content="${imageUrl}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="${imageAlt}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="${imageUrl}">
+    <meta name="twitter:image:alt" content="${imageAlt}">`
   const hreflangs = (['ja', 'en'] as const).map(language => '<link rel="alternate" hreflang="' + language + '" href="' + escapeHtml(canonicalPageUrl(path, url, language)) + '">').join('')
   const footer = `<ul class="pills">
     <li>${a(l('利用規約', 'Terms of Use', '/terms'))}</li>
@@ -58,7 +71,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     <li>${a(l('お問い合わせ', 'Contact', '/privacy#contact'))}</li>
   </ul>`
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
-    title + '</title><meta name="description" content="' + escapeHtml(description) + '"><link rel="canonical" href="' + escapeHtml(canonical) + '">' + hreflangs +
+    title + '</title><meta name="description" content="' + description + '"><link rel="canonical" href="' + escapeHtml(canonical) + '">' + hreflangs + socialMeta +
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
     '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style><link rel="stylesheet" href="/site-header.css">' +

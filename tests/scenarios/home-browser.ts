@@ -285,7 +285,7 @@ for (const width of [320, 1308]) {
     assert.equal(await demo.getAttribute('data-chat-typing'), '')
     const activeScene = demo.locator('[data-chat-scene]:not([data-chat-concealed])')
     const scenes = demo.locator('[data-chat-scene]')
-    assert.equal(await scenes.count(), 3)
+    assert.equal(await scenes.count(), 4)
     assert.equal(await activeScene.getAttribute('aria-label'), await scenes.first().getAttribute('aria-label'))
     const paused = await layout()
     assert.ok(Math.abs(paused.chatHeight - initial.chatHeight) <= 1, JSON.stringify({ initial, paused }))
@@ -310,7 +310,8 @@ test('playback makes each conversation’s data link available in turn before lo
   await demo.scrollIntoViewIfNeeded()
   const links = demo.locator('a[href]:not([inert])')
   const visited: string[] = []
-  for (let tick = 0; tick < 90 && visited.length < 4; tick++) {
+  const expected = ['/stations/48141', '/regions/nagano/rankings/snowfall/6h', '/stations/16217/hourly', '/stations/31482', '/stations/48141']
+  for (let tick = 0; tick < 120 && visited.length < expected.length; tick++) {
     await page.clock.runFor(2000)
     const count = await links.count()
     assert.ok(count <= 1, 'only the currently displayed link can receive keyboard focus')
@@ -320,13 +321,11 @@ test('playback makes each conversation’s data link available in turn before lo
       if (visited.at(-1) !== href) visited.push(href)
     }
   }
-  assert.deepEqual(visited, [
-    '/stations/48141', '/regions/nagano/rankings/snowfall/6h', '/stations/16217/hourly', '/stations/48141',
-  ])
+  assert.deepEqual(visited, expected)
 })
 
 for (const mode of ['no JavaScript', 'reduced motion'] as const) {
-  test(`all three conversations and their data links are visible in reading order with ${mode}`, async t => {
+  test(`all four conversations and their data links are visible in reading order with ${mode}`, async t => {
     const page = await browser.newPage({
       javaScriptEnabled: mode !== 'no JavaScript',
       reducedMotion: mode === 'reduced motion' ? 'reduce' : 'no-preference',
@@ -337,7 +336,7 @@ for (const mode of ['no JavaScript', 'reduced motion'] as const) {
     await page.goto(origin + '/en')
     assert.equal(await page.locator('[data-chat-pause]').isVisible(), false)
     const scenes = await page.locator('[data-chat-scene]').all()
-    assert.equal(scenes.length, 3)
+    assert.equal(scenes.length, 4)
     let previousBottom = 0
     for (const scene of scenes) {
       const box = await scene.boundingBox()

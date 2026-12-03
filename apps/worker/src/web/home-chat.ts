@@ -69,6 +69,25 @@ export function homeChatContent(lang: Locale): ChatDemo {
         ],
         link: link(t('倶知安の直近の時間別観測', 'Recent hourly observations for Kutchan'), localPath('/stations/16217/hourly', lang)),
       },
+      {
+        title: t('東北の新雪ランキングと八甲田山麓の積雪', 'Fresh snow in Tohoku and snow depth near the Hakkoda Mountains'),
+        turns: [
+          {
+            question: t('東北では、昨日の朝からいちばん雪が降ったのはどこ？', 'Where in Tohoku got the most snow since yesterday morning?'),
+            answer: t('青森県の酸ケ湯です。朝7時までの24時間で72cm降りました。東北の上位3地点はこちらです。', 'Sukayu in Aomori led with 72 cm in the 24 hours to 7 am JST. Here are the top three stations in Tohoku.'),
+            ranking: [
+              { label: t('酸ケ湯', 'Sukayu'), cm: 72 },
+              { label: t('肘折', 'Hijiori'), cm: 64 },
+              { label: t('大井沢', 'Oisawa'), cm: 53 },
+            ],
+          },
+          {
+            question: t('八甲田の近くで、積雪の深さも分かる？', 'How deep is the snow near the Hakkoda Mountains?'),
+            answer: t('酸ケ湯は八甲田山麓にある標高890mの観測所です。朝7時には、新雪を含めて318cmの積雪がありました。', 'Sukayu station sits at 890 m in the Hakkoda foothills. At 7 am the snow on the ground there was 318 cm deep, including the fresh snow.'),
+          },
+        ],
+        link: link(t('酸ケ湯の最新の積雪深・降雪量', 'Latest snow depth and snowfall at Sukayu'), localPath('/stations/31482', lang)),
+      },
     ],
   }
 }

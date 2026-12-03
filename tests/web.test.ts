@@ -308,9 +308,12 @@ test('the bilingual landing pages show the same illustrative rankings and curren
     assert.match(chat, /data-chat-composer\b[^>]*\bhidden\b/)
     assert.match(chat, /<strong data-chat-draft-mention><\/strong><span data-chat-draft-text><\/span>/)
     const scenes = chat.match(/<article\b[^>]*\bdata-chat-scene\b[^>]*>[\s\S]*?<\/article>/g) ?? []
-    assert.equal(scenes.length, 3)
-    const paths = ['/stations/48141', '/regions/nagano/rankings/snowfall/6h', '/stations/16217/hourly']
-    const rankedAmounts = [[65, 58, 54, 47, 42], [34, 27, 21], [10, 8, 7]]
+    const paths = ['/stations/48141', '/regions/nagano/rankings/snowfall/6h', '/stations/16217/hourly', '/stations/31482']
+    assert.equal(scenes.length, paths.length)
+    const tohokuScene = scenes[3]
+    assert.match(tohokuScene, prefix ? /Hakk[oō]da/ : /八甲田/)
+    assert.match(tohokuScene, prefix ? /Sukayu/ : /酸ケ湯/)
+    const rankedAmounts = [[65, 58, 54, 47, 42], [34, 27, 21], [10, 8, 7], [72, 64, 53]]
     const markdownText = escapeHtml(markdown)
     const markdownRows = markdownText.split('\n').filter(line => /^\d+\. /.test(line))
     const expectedRows = []

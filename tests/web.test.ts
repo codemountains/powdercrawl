@@ -23,6 +23,22 @@ function structuredData(html: string) {
   return JSON.parse(json)
 }
 
+test('staging excludes pages from search while allowing crawlers to read their headers', async () => {
+  for (const NOINDEX of [true, false]) {
+    const request = (path: string, init?: RequestInit) => app.request(origin + path, init, { DB: {}, NOINDEX })
+    for (const path of ['/', '/en', '/methodology', '/robots.txt']) {
+      const response = await request(path)
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('x-robots-tag'), NOINDEX ? 'noindex, follow' : null)
+      if (path === '/robots.txt') assert.match(await response.text(), /^Allow: \/$/m)
+    }
+    const revalidated = await request('/', { headers: { 'If-None-Match': '*' } })
+    assert.equal(revalidated.status, 304)
+    assert.equal(revalidated.headers.get('x-robots-tag'), NOINDEX ? 'noindex, follow' : null)
+    assert.equal((await request('/en/.md')).headers.get('x-robots-tag'), 'noindex, follow')
+  }
+})
+
 test('content negotiation respects media specificity, quality and the md suffix', async () => {
   for (const [accept, format] of [
     ['*/*', 'html'], ['text/html;q=.1, text/markdown', 'markdown'],

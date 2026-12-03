@@ -39,6 +39,7 @@ The code is the source of truth. Look here, not in prose:
 | Cron schedule, bindings, environments | `wrangler.jsonc` |
 | Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`jobs.ts`, `hourly-snowfall.ts`, `daily.ts`, `season.ts`) |
 | JMA file URLs and parsers | `packages/snow-data/src/jma/` |
+| JMA daily and season release times | `packages/snow-data/src/jma/release-slots.ts` |
 | Station master, regions, romanization | `packages/snow-data/src/stations/`, `migrations/0003_station_seed.sql`, `scripts/master-seed.ts` |
 | Quality, observation times, rankings, search, statistics | `packages/snow-data/src/query/` |
 | D1 schema | `migrations/` |

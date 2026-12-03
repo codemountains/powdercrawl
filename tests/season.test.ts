@@ -83,7 +83,7 @@ test('daily season collection retries, restores raw, corrects and replaces the n
   assert.equal(await latest('48141', Date.parse('2027-11-02T05:15:00+09:00')), null);
   await scheduledSeason(time + 1_800_000, env);
   assert.equal(requests, 2);
-  assert.equal((await ingestSeason(env, day, true)).r2Puts, 0);
+  assert.equal((await ingestSeason(env, day, { refresh: true })).r2Puts, 0);
   assert.deepEqual(await latest('48141'), hakuba);
   assert.equal(await version(), initial! + 1);
   const beforeReplay = requests;
@@ -134,7 +134,7 @@ test('daily season collection retries, restores raw, corrects and replaces the n
   await scheduledSeason(nextDay + 600_000, env);
   assert.equal(requests, beforeCheck + 1);
   assert.equal(await version(), beforeVersion);
-  assert.equal((await ingestSeason(env, day, true)).fetches, 0);
+  assert.equal((await ingestSeason(env, day, { refresh: true })).fetches, 0);
   const before = requests;
   await assert.rejects(scheduledSeason(nextDay + 86_400_000, { ...env, RAW_WRITES_ENABLED: 'false' }), /R2 operations suspended/);
   assert.equal(requests, before);

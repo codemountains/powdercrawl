@@ -261,7 +261,7 @@ test('both landing pages expose the headline, title, localized station search an
   }
 })
 
-test('both landing pages show Getting Started before the same FAQ groups and answers in HTML and Markdown', async () => {
+test('both landing pages show GETTING STARTED before the same FAQ groups and answers in HTML and Markdown', async () => {
   for (const prefix of ['', '/en']) {
     const html = await (await get(prefix || '/')).text()
     const markdownPath = prefix + '/.md'
@@ -277,9 +277,9 @@ test('both landing pages show Getting Started before the same FAQ groups and ans
     assert.ok(!main.replace(/<[^>]+>/g, '').includes(formerHeading))
 
     const htmlHeadings = [...main.matchAll(/<h2\b[^>]*>([^<]+)<\/h2>/g)].map(match => match[1])
-    assert.deepEqual(htmlHeadings.slice(-2), ['Getting Started', 'FAQ'])
-    assert.deepEqual(markdown.match(/^## .+$/gm)?.slice(-2), ['## Getting Started', '## FAQ'])
-    const setup = markdown.split('## Getting Started\n')[1].split('## FAQ\n')[0]
+    assert.deepEqual(htmlHeadings.slice(-2), ['GETTING STARTED', 'FAQ'])
+    assert.deepEqual(markdown.match(/^## .+$/gm)?.slice(-2), ['## GETTING STARTED', '## FAQ'])
+    const setup = markdown.split('## GETTING STARTED\n')[1].split('## FAQ\n')[0]
     const skillUrl = origin + '/agent-onboarding/SKILL.md'
     assert.match(setup, prefix ? /paste.*AI agent/i : /AI エージェントに貼り付け/)
     assert.ok(setup.includes(prefix ? `Read and follow ${skillUrl}` : `${skillUrl} を読み、記載の手順に従ってください。`))

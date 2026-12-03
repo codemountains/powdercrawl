@@ -24,7 +24,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
       const titleLines: [string, string] = ['Find your next ', 'powder day.']
       const agentSkillUrl = origin + agentSkillPath
       const gettingStarted = {
-        heading: 'Getting Started',
+        heading: 'GETTING STARTED',
         instructions: t('次の文をコピーして、AI エージェントに貼り付けてください。', 'Copy the text below and paste it into your AI agent.'),
         prompt: t(`${agentSkillUrl} を読み、記載の手順に従ってください。`, `Read and follow ${agentSkillUrl}`),
       }

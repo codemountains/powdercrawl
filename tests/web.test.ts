@@ -263,8 +263,8 @@ test('both landing pages serve six FAQ disclosures with the same questions and a
     const disclosures = main.match(/<details\b[^>]*>[\s\S]*?<\/details>/g) ?? []
     assert.equal(disclosures.length, 6)
     const topics = prefix
-      ? [/Powdercrawl/i, /^What is AI-Ready Data\?$/, /ChatGPT/i, /^Is Powdercrawl free to use\?$/, /snow depth/i, /update|often|data/i]
-      : [/Powdercrawl/, /^AI-Ready Data とは？$/, /ChatGPT/, /^無料で使えますか？$/, /積雪深/, /更新/]
+      ? [/Powdercrawl/i, /^What is AI-Ready Snow Data\?$/, /ChatGPT/i, /^Is Powdercrawl free to use\?$/, /snow depth/i, /update|often|data/i]
+      : [/Powdercrawl/, /^AI-Ready Snow Data とは？$/, /ChatGPT/, /^無料で使えますか？$/, /積雪深/, /更新/]
     const markdownText = escapeHtml(markdown)
     const headings = ['## FAQ']
     const categories = ['Overview', 'Getting Started', 'Snow Data']

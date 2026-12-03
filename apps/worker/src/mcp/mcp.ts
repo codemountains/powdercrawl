@@ -1,7 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
-import { SnowData, dailyHistoryDefaultDays, dailyHistoryLimitDays, snowDepthChangeHours, snowfallHours } from "@powdercrawl/snow-data/query";
+import {
+  SnowData, dailyHistoryDefaultDays, dailyHistoryLimitDays, defaultHistoryHours, defaultNearbyRadiusKm, defaultResultLimit,
+  defaultSnowfallHours, defaultStatisticsHours, maxCompareStations, maxNearbyRadiusKm, maxResultLimit, minCompareStations,
+  snowDepthChangeHours, snowfallHours,
+} from "@powdercrawl/snow-data/query";
 import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from "@powdercrawl/snow-data/query/filters";
 import { historyLimitHours } from "@powdercrawl/snow-data/query/hourly-time";
 import type { Env } from "../env";
@@ -11,7 +15,7 @@ const stationId = z.string().regex(/^\d{5}$/).describe("JMA station number from 
 const region = z.string().min(1).max(maxRegionLength).optional().describe("Region or prefecture name or slug. Omit for all Japan.");
 const queryLength = `Up to ${maxStationQueryLength} UTF-16 code units after NFKC normalization and trimming.`;
 const stationQuery = z.string().refine(input => normalizeStationQuery(input) !== null, queryLength).describe(queryLength);
-const limit = z.int().min(1).max(100).default(20);
+const limit = z.int().min(1).max(maxResultLimit).default(defaultResultLimit);
 const snowfallPeriod = z.literal(snowfallHours).describe("Number of hours in the JMA rolling snowfall total.");
 const citation = { url: z.url(), source: z.url() };
 const station = z.object({
@@ -86,7 +90,7 @@ function serverFor(db: D1Database, origin: string, allowQuery: () => Promise<boo
     annotations: readOnly,
     inputSchema: z.object({
       latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180),
-      radius_km: z.number().positive().max(200).default(50), limit, lang: language,
+      radius_km: z.number().positive().max(maxNearbyRadiusKm).default(defaultNearbyRadiusKm), limit, lang: language,
     }),
     outputSchema: z.object({
       stations: z.array(z.object({ station, distanceKm: z.number().nonnegative() })),
@@ -107,11 +111,11 @@ function serverFor(db: D1Database, origin: string, allowQuery: () => Promise<boo
 
   server.registerTool("get_observation_history", {
     title: "Get snow observation history",
-    description: "Read hourly snow depth and 1-hour and 24-hour snowfall for the last 1–336 hours (default 72). Use get_latest_observations for rolling snowfall totals reported by JMA. For hourly readings, report observedAt in JST. Use snowfall1h’s own observation time for 1-hour snowfall. Sum only consecutive hours with numeric AMeDAS readings of quality 0 or 1. Flag quality 1 and report gaps. For daily history, set interval to daily and request 1–30 completed JST days (default 7). Daily rows give maximum snow depth and the maximum rolling 24-hour snowfall during each day.",
+    description: `Read hourly snow depth and 1-hour and 24-hour snowfall for the last 1–${historyLimitHours} hours (default ${defaultHistoryHours}). Use get_latest_observations for rolling snowfall totals reported by JMA. For hourly readings, report observedAt in JST. Use snowfall1h’s own observation time for 1-hour snowfall. Sum only consecutive hours with numeric AMeDAS readings of quality 0 or 1. Flag quality 1 and report gaps. For daily history, set interval to daily and request 1–${dailyHistoryLimitDays} completed JST days (default ${dailyHistoryDefaultDays}). Daily rows give maximum snow depth and the maximum rolling 24-hour snowfall during each day.`,
     annotations: readOnly,
     inputSchema: z.object({
       station_id: stationId, interval: z.enum(["hourly", "daily"]).default("hourly"),
-      hours: z.int().min(1).max(historyLimitHours).optional().describe("For hourly history only. Defaults to 72."),
+      hours: z.int().min(1).max(historyLimitHours).optional().describe(`For hourly history only. Defaults to ${defaultHistoryHours}.`),
       days: z.int().min(1).max(dailyHistoryLimitDays).optional().describe(`For daily history only. Defaults to ${dailyHistoryDefaultDays}.`),
       lang: language,
     }).refine(input => input.interval === "daily" ? input.hours === undefined : input.days === undefined,
@@ -127,8 +131,8 @@ function serverFor(db: D1Database, origin: string, allowQuery: () => Promise<boo
 
   server.registerTool("get_rankings", {
     title: "Rank stations by snowfall",
-    description: "Rank stations by rolling snowfall across Japan, one region or prefecture. Use period_hours for 3, 6, 12, 24, 48 or 72 hours (default 24). Each row's reading is the selected period's snowfall at the common observedAt. Report that time in JST. Equal totals share a rank. Qualify readings with CSV quality 5.",
-    annotations: readOnly, inputSchema: z.object({ region, period_hours: snowfallPeriod.default(24), limit, lang: language }),
+    description: `Rank stations by rolling snowfall across Japan, one region or prefecture. Use period_hours for 3, 6, 12, 24, 48 or 72 hours (default ${defaultSnowfallHours}). Each row's reading is the selected period's snowfall at the common observedAt. Report that time in JST. Equal totals share a rank. Qualify readings with CSV quality 5.`,
+    annotations: readOnly, inputSchema: z.object({ region, period_hours: snowfallPeriod.default(defaultSnowfallHours), limit, lang: language }),
     outputSchema: z.object({
       rows: z.array(z.object({ rank: z.int(), station, observation, reading: metric })), observedAt: time, hours: snowfallPeriod,
       total: z.int(), eligible: z.int(), excluded: z.int(), ...citation,
@@ -140,8 +144,8 @@ function serverFor(db: D1Database, origin: string, allowQuery: () => Promise<boo
     description: "Compare snow depth and rolling snowfall at selected stations at a common observation time. Look up their JMA numbers with search_stations or find_nearby_stations. Report the common observedAt in JST, and each station’s readings and quality.",
     annotations: readOnly,
     inputSchema: z.object({
-      station_ids: z.array(stationId).min(2).max(10).refine(ids => new Set(ids).size === ids.length, "Use distinct station numbers."),
-      period_hours: snowfallPeriod.default(24), lang: language,
+      station_ids: z.array(stationId).min(minCompareStations).max(maxCompareStations).refine(ids => new Set(ids).size === ids.length, "Use distinct station numbers."),
+      period_hours: snowfallPeriod.default(defaultSnowfallHours), lang: language,
     }),
     outputSchema: z.object({
       rows: z.array(snowfallRow), missingStationIds: z.array(stationId), observedAt: time, hours: snowfallPeriod, ...citation,
@@ -150,9 +154,9 @@ function serverFor(db: D1Database, origin: string, allowQuery: () => Promise<boo
 
   server.registerTool("get_statistics", {
     title: "Get snow depth statistics",
-    description: "Summarize hourly snow depth at one station over the last 1–336 hours (default 168). Minimum, maximum and mean use numeric observations with CSV quality 8 or 5. Cite the time span, valid and expected counts, coverage and any quasi-normal observations. Report lastValidObservedAt in JST for the last valid reading.",
+    description: `Summarize hourly snow depth at one station over the last 1–${historyLimitHours} hours (default ${defaultStatisticsHours}). Minimum, maximum and mean use numeric observations with CSV quality 8 or 5. Cite the time span, valid and expected counts, coverage and any quasi-normal observations. Report lastValidObservedAt in JST for the last valid reading.`,
     annotations: readOnly,
-    inputSchema: z.object({ station_id: stationId, hours: z.int().min(1).max(historyLimitHours).default(168), lang: language }),
+    inputSchema: z.object({ station_id: stationId, hours: z.int().min(1).max(historyLimitHours).default(defaultStatisticsHours), lang: language }),
     outputSchema: z.object({
       station, hours: z.int(), start: time, end: time, unit: z.literal("cm"),
       snowDepth: z.object({
@@ -171,7 +175,7 @@ function serverFor(db: D1Database, origin: string, allowQuery: () => Promise<boo
       region, min_elevation: z.number().optional(), max_elevation: z.number().optional(),
       min_snow_depth: z.number().nonnegative().optional(), max_snow_depth: z.number().nonnegative().optional(),
       min_snowfall: z.number().nonnegative().optional(), max_snowfall: z.number().nonnegative().optional(),
-      period_hours: snowfallPeriod.default(24), sort: z.enum(["snowfall", "snow_depth"]).default("snowfall"),
+      period_hours: snowfallPeriod.default(defaultSnowfallHours), sort: z.enum(["snowfall", "snow_depth"]).default("snowfall"),
       order: z.enum(["asc", "desc"]).default("desc"), limit, lang: language,
     }).refine(f => f.min_elevation === undefined || f.max_elevation === undefined || f.min_elevation <= f.max_elevation, "min_elevation must be at most max_elevation.")
       .refine(f => f.min_snow_depth === undefined || f.max_snow_depth === undefined || f.min_snow_depth <= f.max_snow_depth, "min_snow_depth must be at most max_snow_depth.")

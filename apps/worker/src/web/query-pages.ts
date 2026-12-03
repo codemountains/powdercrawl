@@ -1,4 +1,6 @@
-import { snowfallHours, type SnowData } from '@powdercrawl/snow-data/query'
+import {
+  defaultNearbyRadiusKm, defaultResultLimit, defaultSnowfallHours, historyHourChoices, snowfallHours, type SnowData,
+} from '@powdercrawl/snow-data/query'
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
 import { dataFormat, coverage, schema, timestamp } from './data-format'
 import { link, type Cell, type Locale, type Page, type Section } from './model'
@@ -12,7 +14,7 @@ function numeric(params: URLSearchParams, key: string) {
 }
 
 function period(params: URLSearchParams) {
-  const raw = numeric(params, 'period_hours') ?? 24
+  const raw = numeric(params, 'period_hours') ?? defaultSnowfallHours
   const hours = snowfallHours.find(hours => hours === raw)
   if (!hours) throw new RangeError('period_hours')
   return hours
@@ -30,8 +32,8 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
     const latitude = numeric(q, 'latitude')
     const longitude = numeric(q, 'longitude')
     if (latitude === undefined || longitude === undefined) throw new RangeError('latitude / longitude')
-    const radiusKm = numeric(q, 'radius_km') ?? 50
-    const limit = numeric(q, 'limit') ?? 20
+    const radiusKm = numeric(q, 'radius_km') ?? defaultNearbyRadiusKm
+    const limit = numeric(q, 'limit') ?? defaultResultLimit
     const result = await data.nearby({ latitude, longitude, radiusKm, limit })
     return {
       title: t('周辺の積雪観測所', 'Nearby snow stations'),
@@ -74,7 +76,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
         link(t('日ごと', 'Daily'), station.url + '/daily'), { ...link(t('期間統計', 'Statistics'), result.url), current: true },
       ] },
       sections: [{ heading: t('有効な実測値による集計', 'Statistics from valid readings'),
-        controls: [24, 72, 168, 336].map(n => ({ ...link(n + t('時間', ' h'), href(path) + '?hours=' + n), current: n === hours })),
+        controls: historyHourChoices.map(n => ({ ...link(n + t('時間', ' h'), href(path) + '?hours=' + n), current: n === hours })),
         table: { headers: [t('指標', 'Metric'), t('値', 'Value')], rows: [
           [t('最小積雪深', 'Minimum snow depth'), amount(snowDepth.min)],
           [t('最大積雪深', 'Maximum snow depth'), amount(snowDepth.max)],
@@ -119,7 +121,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
   }
 
   const region = q.get('region') ?? undefined
-  const limit = numeric(q, 'limit') ?? 20
+  const limit = numeric(q, 'limit') ?? defaultResultLimit
   const filters = {
     minElevation: numeric(q, 'min_elevation'), maxElevation: numeric(q, 'max_elevation'),
     minSnowDepth: numeric(q, 'min_snow_depth'), maxSnowDepth: numeric(q, 'max_snow_depth'),

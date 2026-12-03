@@ -8,10 +8,15 @@ import { masterSource, type StationRecord } from '../stations/master.ts';
 import { normalizeStationQuery, resolveRegionFilter } from './filters.ts';
 import { snowfallHours, snowfallOffset, type SnowfallHours } from '../jma/snowfall-periods.ts';
 import { citationUrl, distanceKm, validateBounds, within, type ObservationFilters } from './discovery.ts';
+import {
+  defaultHistoryHours, defaultNearbyRadiusKm, defaultResultLimit, defaultSnowfallHours, defaultStatisticsHours,
+  maxCompareStations, maxNearbyRadiusKm, maxResultLimit, minCompareStations,
+} from './defaults.ts';
 import type { MetricState } from '../jma/csv.ts';
 export type { MetricState } from '../jma/csv.ts';
 export { dailyHistoryDefaultDays, dailyHistoryLimitDays } from './daily.ts';
 export { snowfallHours, type SnowfallHours, type ObservationFilters };
+export * from './defaults.ts';
 
 const observedColumns = `o.observed_at,o.fetched_at,o.published_at,o.snow_depth,o.snow_depth_quality,
   o.snow_depth_status,o.snowfall_24h,o.snowfall_24h_quality,o.snowfall_24h_status`;
@@ -216,8 +221,8 @@ export class SnowData {
     return rows.map(row => this.station(row));
   }
 
-  async search({ limit = 20, offset = 0, ...filters }: StationFilters & { limit?: number; offset?: number } = {}) {
-    integer(limit, 1, 100, 'limit');
+  async search({ limit = defaultResultLimit, offset = 0, ...filters }: StationFilters & { limit?: number; offset?: number } = {}) {
+    integer(limit, 1, maxResultLimit, 'limit');
     integer(offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
     const { where, params, text, regionId } = stationFilter(filters);
     const result = await this.db.batch<StationRecord & { total: number }>([
@@ -326,7 +331,7 @@ export class SnowData {
       observedAt: stamp(rows[0].hour), name: area[this.lang], source, url: this.base + '/regions/' + area.id };
   }
 
-  async history(id: string, hours = 72) {
+  async history(id: string, hours = defaultHistoryHours) {
     integer(hours, 1, historyLimitHours, 'hours');
     // Include an already-collected current hour, without anchoring the window to stale data.
     const expected = expectedObservationHour(this.now);
@@ -344,7 +349,7 @@ export class SnowData {
     const observations = rows.map(row => ({ ...observation(row, row.hour), snowfall1h: hourlySnowfall(row, row.hour) }));
     const available = rows.filter(row => row.observed_at !== null || row.snowfall_published_at !== null);
     return { station, hours, observations, availableFrom: stamp(available[0]?.hour), availableTo: stamp(available.at(-1)?.hour),
-      source, url: station.url + '/hourly' + (hours === 72 ? '' : '?hours=' + hours) };
+      source, url: station.url + '/hourly' + (hours === defaultHistoryHours ? '' : '?hours=' + hours) };
   }
 
   async dailyHistory(id: string, days = dailyHistoryDefaultDays) {
@@ -371,12 +376,12 @@ export class SnowData {
       source, url: station.url + '/daily' + (days === dailyHistoryDefaultDays ? '' : '?days=' + days) };
   }
 
-  async nearby({ latitude, longitude, radiusKm = 50, limit = 20 }: {
+  async nearby({ latitude, longitude, radiusKm = defaultNearbyRadiusKm, limit = defaultResultLimit }: {
     latitude: number; longitude: number; radiusKm?: number; limit?: number;
   }) {
     if (!within(latitude, -90, 90) || !within(longitude, -180, 180)) throw new RangeError('Invalid coordinates');
-    if (!within(radiusKm, 0, 200) || radiusKm === 0) throw new RangeError('Invalid radius');
-    integer(limit, 1, 100, 'limit');
+    if (!within(radiusKm, 0, maxNearbyRadiusKm) || radiusKm === 0) throw new RangeError('Invalid radius');
+    integer(limit, 1, maxResultLimit, 'limit');
     // Any meridional degree exceeds 110 km; this range includes every station in the circle.
     const latitudeSpan = radiusKm / 110;
     const rows = await this.read<StationRecord>('nearby',
@@ -386,14 +391,15 @@ export class SnowData {
       .filter(item => item.distanceKm <= radiusKm)
       .sort((a, b) => a.distanceKm - b.distanceKm || a.row.id.localeCompare(b.row.id));
     const url = citationUrl(this.base + '/stations/nearby', {
-      latitude, longitude, radius_km: radiusKm === 50 ? undefined : radiusKm, limit: limit === 20 ? undefined : limit,
+      latitude, longitude, radius_km: radiusKm === defaultNearbyRadiusKm ? undefined : radiusKm,
+      limit: limit === defaultResultLimit ? undefined : limit,
     });
     return { stations: nearby.slice(0, limit).map(item => ({
       station: this.station(item.row), distanceKm: Math.round(item.distanceKm * 1000) / 1000,
     })), total: nearby.length, source: masterSource, url };
   }
 
-  async statistics(id: string, hours = 168) {
+  async statistics(id: string, hours = defaultStatisticsHours) {
     integer(hours, 1, historyLimitHours, 'hours');
     type StatisticsRow = StationRecord & {
       end_hour: number; minimum: number | null; maximum: number | null; mean: number | null;
@@ -415,8 +421,8 @@ export class SnowData {
       snowDepth: { min: row.minimum, max: row.maximum, mean: row.mean, validCount: row.valid_count, expectedCount: hours,
         coverage: row.valid_count / hours, quasiNormalCount: row.quasi_normal },
       lastValidObservedAt: stamp(row.last_valid), source,
-      url: citationUrl(station.url + '/statistics', { hours: hours === 168 ? undefined : hours }),
-      historyUrl: citationUrl(station.url + '/hourly', { hours: hours === 72 ? undefined : hours }) };
+      url: citationUrl(station.url + '/statistics', { hours: hours === defaultStatisticsHours ? undefined : hours }),
+      historyUrl: citationUrl(station.url + '/hourly', { hours: hours === defaultHistoryHours ? undefined : hours }) };
   }
 
   private snapshot(operation: string, hours: SnowfallHours, where: string, params: unknown[]) {
@@ -436,8 +442,8 @@ export class SnowData {
     return { station: this.station(row), observation: observation(row, row.hour), snowfall };
   }
 
-  async compare(stationIds: string[], hours: SnowfallHours = 24) {
-    integer(stationIds.length, 2, 10, 'station count');
+  async compare(stationIds: string[], hours: SnowfallHours = defaultSnowfallHours) {
+    integer(stationIds.length, minCompareStations, maxCompareStations, 'station count');
     if (new Set(stationIds).size !== stationIds.length || stationIds.some(id => !/^\d{5}$/.test(id))) {
       throw new RangeError('Station IDs must be distinct five-digit numbers');
     }
@@ -449,16 +455,16 @@ export class SnowData {
       return row ? [this.periodObservation(row, hours)] : [];
     });
     const url = citationUrl(this.base + '/stations/compare', {
-      station_ids: stationIds.join(','), period_hours: hours === 24 ? undefined : hours,
+      station_ids: stationIds.join(','), period_hours: hours === defaultSnowfallHours ? undefined : hours,
     });
     return { rows: ordered, missingStationIds: stationIds.filter(id => !byId.has(id)), observedAt: stamp(rows[0]?.hour),
       hours, source, url };
   }
 
   async searchObservations(filters: ObservationFilters = {}) {
-    const { hours = 24, region, sort = 'snowfall', order = 'desc', limit = 20,
+    const { hours = defaultSnowfallHours, region, sort = 'snowfall', order = 'desc', limit = defaultResultLimit,
       minElevation, maxElevation, minSnowDepth, maxSnowDepth, minSnowfall, maxSnowfall } = filters;
-    integer(limit, 1, 100, 'limit');
+    integer(limit, 1, maxResultLimit, 'limit');
     validateBounds('elevation', minElevation, maxElevation);
     validateBounds('snow depth', minSnowDepth, maxSnowDepth, 0);
     validateBounds('snowfall', minSnowfall, maxSnowfall, 0);
@@ -482,16 +488,19 @@ export class SnowData {
     const direction = order === 'desc' ? -1 : 1;
     candidates.sort((a, b) => direction * (a[key]! - b[key]!) || a.id.localeCompare(b.id));
     const url = citationUrl(this.base + '/observations/search', {
-      region: id, period_hours: hours === 24 ? undefined : hours, min_elevation: minElevation, max_elevation: maxElevation,
+      region: id, period_hours: hours === defaultSnowfallHours ? undefined : hours, min_elevation: minElevation, max_elevation: maxElevation,
       min_snow_depth: minSnowDepth, max_snow_depth: maxSnowDepth, min_snowfall: minSnowfall, max_snowfall: maxSnowfall,
-      sort: sort === 'snowfall' ? undefined : sort, order: order === 'desc' ? undefined : order, limit: limit === 20 ? undefined : limit,
+      sort: sort === 'snowfall' ? undefined : sort, order: order === 'desc' ? undefined : order,
+      limit: limit === defaultResultLimit ? undefined : limit,
     });
     return { rows: candidates.slice(0, limit).map(row => this.periodObservation(row, hours)), observedAt: stamp(hour),
       hours, total: candidates.length, source, url };
   }
 
-  async rankings({ region, limit = 20, hours = 24 }: {region?: string; limit?: number; hours?: SnowfallHours} = {}) {
-    integer(limit, 1, 100, 'limit');
+  async rankings({ region, limit = defaultResultLimit, hours = defaultSnowfallHours }: {
+    region?: string; limit?: number; hours?: SnowfallHours;
+  } = {}) {
+    integer(limit, 1, maxResultLimit, 'limit');
     const id = areaId(region);
     // Window functions re-read temporary tables several times in D1. Rank one shared snapshot in memory.
     const rows = await this.snapshot('rankings', hours, areaFilter(id, 3), id ? [id] : []);
@@ -510,7 +519,7 @@ export class SnowData {
         return { rank, station, observation, reading };
       }),
       observedAt: stamp(hour), hours, total, excluded: total - eligible, eligible,
-      source, url: citationUrl(path, { limit: limit === 20 ? undefined : limit }),
+      source, url: citationUrl(path, { limit: limit === defaultResultLimit ? undefined : limit }),
     };
   }
 }

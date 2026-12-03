@@ -3,7 +3,14 @@ import { homeChatContent, homeChatSections } from './home-chat'
 import { homeFaqContent } from './home-faq'
 import { privacyPage } from './privacy'
 import { termsPage } from './terms'
+import {
+  dailyHistoryDefaultDays, dailyHistoryLimitDays, defaultHistoryHours, defaultNearbyRadiusKm, defaultResultLimit,
+  defaultSnowfallHours, defaultStatisticsHours, maxNearbyRadiusKm, maxResultLimit,
+} from '@powdercrawl/snow-data/query'
+import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { link, localPath, rankingPath, type Locale, type Page, type Section } from './model'
+
+const historyLimitDays = historyLimitHours / 24
 
 export const guidePaths = ['/', '/docs', '/docs/mcp', '/methodology', '/terms', '/privacy']
 export const agentSkillPath = '/agent-onboarding/SKILL.md'
@@ -52,7 +59,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
         title: t('Powdercrawlの使い方', 'Using Powdercrawl'),
         description: t('行き先の近くにある観測所を探し、積雪の推移や周辺の降雪量を調べられます。', 'Find a station near your destination and check how snow depth and snowfall have changed.'),
         sections: [
-          { heading: t('観測所から調べる', 'Start with a station'), paragraphs: [t('トップページでは観測所名や番号、地域名、所在地から観測所を検索できます。たとえば「妙高」で検索すると、妙高市にある関山が見つかります。地点ページでは最新の積雪深とその3日前・7日前からの変化、直近1・3・6・12・24・48・72時間の降雪量を確認できます。シーズン累積降雪量には気象庁の起算日と集計終了日を添えます。毎時履歴は最大14日、日別履歴は最大30日まで確認できます。', 'Use the homepage to search by station name, number, region or Japanese address. Each station page shows the latest snow depth, how it has changed over 3 and 7 days, and snowfall over the preceding 1, 3, 6, 12, 24, 48 and 72 hours. Season totals include JMA’s reporting dates. Browse up to 14 days of hourly readings or 30 days of daily maxima.')], links: [stations, regions] },
+          { heading: t('観測所から調べる', 'Start with a station'), paragraphs: [t('トップページでは観測所名や番号、地域名、所在地から観測所を検索できます。たとえば「妙高」で検索すると、妙高市にある関山が見つかります。地点ページでは最新の積雪深とその3日前・7日前からの変化、直近1・3・6・12・24・48・72時間の降雪量を確認できます。シーズン累積降雪量には気象庁の起算日と集計終了日を添えます。毎時履歴は最大' + historyLimitDays + '日、日別履歴は最大' + dailyHistoryLimitDays + '日まで確認できます。', 'Use the homepage to search by station name, number, region or Japanese address. Each station page shows the latest snow depth, how it has changed over 3 and 7 days, and snowfall over the preceding 1, 3, 6, 12, 24, 48 and 72 hours. Season totals include JMA’s reporting dates. Browse up to ' + historyLimitDays + ' days of hourly readings or ' + dailyHistoryLimitDays + ' days of daily maxima.')], links: [stations, regions] },
           { heading: t('降雪量を比べる', 'Compare snowfall'), paragraphs: [t('全国または地域のランキングから、同じ基準時刻の降雪量を比較できます。', 'Use national and regional rankings to compare snowfall at the same reference time.')], links: [rankings, methodology] },
           { heading: t('AIで読む', 'Read with AI'), paragraphs: [t('データページのURLに .md を付けるか、Accept: text/markdown を指定するとMarkdownで取得できます。引用には観測所名、観測時刻、単位、データソースとページのURLを添えてください。', 'Append .md to a data page URL or send Accept: text/markdown. Cite the station, observation time, unit, source and page URL.')], links: [mcp] },
         ],
@@ -72,12 +79,12 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
             headers: ['Tool', t('用途', 'Use')],
             rows: [
               ['search_stations', t('名前・番号・地域・所在地から観測所を探す', 'Find stations by name, number, region or Japanese address')],
-              ['find_nearby_stations', t('指定した緯度・経度から近い順に観測所を探す。検索半径は既定50 km、最大200 km', 'Find stations nearest to the supplied coordinates within a radius of 50 km by default, up to 200 km')],
+              ['find_nearby_stations', t('指定した緯度・経度から近い順に観測所を探す。検索半径は既定' + defaultNearbyRadiusKm + ' km、最大' + maxNearbyRadiusKm + ' km', 'Find stations nearest to the supplied coordinates within a radius of ' + defaultNearbyRadiusKm + ' km by default, up to ' + maxNearbyRadiusKm + ' km')],
               ['get_latest_observations', t('積雪深と3日前・7日前からの変化、直近1・3・6・12・24・48・72時間の降雪量、シーズン累積降雪量を確認する', 'Read snow depth, its 3-day and 7-day changes, snowfall for 1, 3, 6, 12, 24, 48 and 72 hours, and the season total')],
-              ['get_observation_history', t('各時刻の1時間降雪量を含む毎時値を取得する（既定72時間、最大336時間）。interval に daily を指定すると日別値を取得でき、days は既定7日・最大30日', 'Get hourly readings including 1-hour snowfall (default 72 hours, maximum 336), or set interval to daily for daily maxima (days defaults to 7, maximum 30)')],
-              ['get_rankings', t('全国・地方・都道府県で降雪量の順位を調べる。期間は3・6・12・24・48・72時間から選択（既定24時間）。既定20件、最大100件', 'Rank stations nationwide or by region or prefecture using snowfall for 3, 6, 12, 24, 48 or 72 hours (default 24 hours, 20 results, maximum 100)')],
+              ['get_observation_history', t('各時刻の1時間降雪量を含む毎時値を取得する（既定' + defaultHistoryHours + '時間、最大' + historyLimitHours + '時間）。interval に daily を指定すると日別値を取得でき、days は既定' + dailyHistoryDefaultDays + '日・最大' + dailyHistoryLimitDays + '日', 'Get hourly readings including 1-hour snowfall (default ' + defaultHistoryHours + ' hours, maximum ' + historyLimitHours + '), or set interval to daily for daily maxima (days defaults to ' + dailyHistoryDefaultDays + ', maximum ' + dailyHistoryLimitDays + ')')],
+              ['get_rankings', t('全国・地方・都道府県で降雪量の順位を調べる。期間は3・6・12・24・48・72時間から選択（既定' + defaultSnowfallHours + '時間）。既定' + defaultResultLimit + '件、最大' + maxResultLimit + '件', 'Rank stations nationwide or by region or prefecture using snowfall for 3, 6, 12, 24, 48 or 72 hours (default ' + defaultSnowfallHours + ' hours, ' + defaultResultLimit + ' results, maximum ' + maxResultLimit + ')')],
               ['compare_stations', t('指定した2〜10地点の積雪深と期間降雪量を同一時刻で比較する', 'Compare snow depth and rolling snowfall for 2–10 selected stations at a common observation time')],
-              ['get_statistics', t('1地点の積雪深の最小・最大・平均と、有効な観測数・充足率を調べる。対象は直近1〜336時間（既定168時間）', 'Get minimum, maximum and mean snow depth, the valid observation count and coverage at one station over the last 1–336 hours (default 168)')],
+              ['get_statistics', t('1地点の積雪深の最小・最大・平均と、有効な観測数・充足率を調べる。対象は直近1〜' + historyLimitHours + '時間（既定' + defaultStatisticsHours + '時間）', 'Get minimum, maximum and mean snow depth, the valid observation count and coverage at one station over the last 1–' + historyLimitHours + ' hours (default ' + defaultStatisticsHours + ')')],
               ['search_observations', t('地域、標高、積雪深、期間降雪量を組み合わせて観測所を絞り込み、降雪量または積雪深で並べる', 'Filter stations by region, elevation, snow depth and rolling snowfall, then sort by snowfall or snow depth')],
             ],
           } },
@@ -118,7 +125,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
             t('日別の値には日本時間の対象日（MCPでは date）が付きます。シーズン累積の集計終了日（endDate）は、その日までの降雪量を合計したことを示します。', 'Daily values carry their reporting date in Japan (date in MCP responses). The end date for a season total (endDate) is the last day included in the sum.'),
           ] },
           { heading: t('ランキングの採用条件', 'Which readings count in rankings'), headingLevel: 3, paragraphs: [
-            t('最新の同一観測時刻で、指定期間の降雪量を多い順に並べます。期間は3・6・12・24・48・72時間から選べます。観測から120分以内で、CSV品質コード8（正常値）と5（準正常値）の数値を採用し、5には注記を付けます。同じ降雪量は同順位です。', 'Powdercrawl ranks snowfall totals at the latest common observation time, highest first, for periods of 3, 6, 12, 24, 48 or 72 hours. Numeric readings up to 120 minutes old with CSV quality code 8 (normal) or 5 (quasi-normal) qualify, with a note for code 5. Equal totals share a rank.'),
+            t('最新の同一観測時刻で、指定期間の降雪量を多い順に並べます。期間は3・6・12・24・48・72時間から選べます。観測から' + comparisonWindowHours * 60 + '分以内で、CSV品質コード8（正常値）と5（準正常値）の数値を採用し、5には注記を付けます。同じ降雪量は同順位です。', 'Powdercrawl ranks snowfall totals at the latest common observation time, highest first, for periods of 3, 6, 12, 24, 48 or 72 hours. Numeric readings up to ' + comparisonWindowHours * 60 + ' minutes old with CSV quality code 8 (normal) or 5 (quasi-normal) qualify, with a note for code 5. Equal totals share a rank.'),
           ] },
           { heading: t('3日前・7日前からの積雪深の変化', '3-day and 7-day snow depth changes'), headingLevel: 3, paragraphs: [
             t('Powdercrawlは最新の基準時刻と、その72時間前・168時間前の積雪深を観測所ごとに比較します。終了時の値から開始時の値を引いてcmで示します。品質8・5の観測値を使用し、品質5には注意を添えます。', 'Powdercrawl compares snow depth at the latest reference time with snow depth exactly 72 or 168 hours earlier at the same station. The change is the ending depth minus the starting depth in centimetres. Readings with JMA quality code 8 or 5 qualify. Quality 5 carries a caution.'),
@@ -130,7 +137,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
           ] },
           { heading: t('観測状態・時刻・履歴の表示', 'Observation status, timestamps and history'), headingLevel: 3, paragraphs: [
             t('積雪深が数値のゼロとして報告された場合は「0 cm」、観測値が欠けている場合は「欠測」と表示します。観測対象外・季節休止は、それぞれの状態を表示します。', 'A reported snow depth of zero appears as “0 cm”. A missing reading appears as “missing”. Measurements outside a station’s scope and seasonal suspensions each have their own label.'),
-            t('WebページとMarkdownでは時刻を日本標準時（JST、UTC+09:00）で表示します。観測時刻は測定の基準、取得時刻はPowdercrawlがデータを取得した時刻、公開時刻はPowdercrawlで配信可能になった時刻です。毎時履歴は直近14日分を保持し、欠測した時刻も表示します。', 'Web and Markdown pages show times in Japan Standard Time (JST, UTC+09:00). Observation time is the time the reading refers to. Fetch time is when Powdercrawl retrieved it. Publication time is when it became available on Powdercrawl. Hourly history covers the most recent 14 days and shows gaps at the hours when readings are missing.'),
+            t('WebページとMarkdownでは時刻を日本標準時（JST、UTC+09:00）で表示します。観測時刻は測定の基準、取得時刻はPowdercrawlがデータを取得した時刻、公開時刻はPowdercrawlで配信可能になった時刻です。毎時履歴は直近' + historyLimitDays + '日分を保持し、欠測した時刻も表示します。', 'Web and Markdown pages show times in Japan Standard Time (JST, UTC+09:00). Observation time is the time the reading refers to. Fetch time is when Powdercrawl retrieved it. Publication time is when it became available on Powdercrawl. Hourly history covers the most recent ' + historyLimitDays + ' days and shows gaps at the hours when readings are missing.'),
           ] },
         ],
       }

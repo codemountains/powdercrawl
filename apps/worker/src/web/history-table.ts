@@ -1,17 +1,14 @@
-import { escapeHtml, readingPopover, renderCell } from './html'
+import { calendarDate, jstTime } from './data-format'
+import { escapeHtml, readingPopover, renderAge, renderCell } from './html'
 import type { Cell, Locale, Table } from './model'
-
-const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 function shortTime(cell: Cell, lang: Locale) {
   if (typeof cell !== 'object' || !('kind' in cell) || cell.kind !== 'time') return renderCell(cell, lang)
-  // The shared timestamp label is already in JST, including observations spanning a UTC date boundary.
-  const month = Number(cell.label.slice(5, 7))
-  const day = Number(cell.label.slice(8, 10))
-  const date = lang === 'ja' ? month + '月' + day + '日' : monthNames[month - 1] + ' ' + day
-  const clock = cell.label.slice(11, 16)
+  const local = jstTime(cell.iso)
+  const clock = local.slice(11, 16)
+  const date = calendarDate(local, lang, false) + (!clock && lang === 'ja' ? '分' : '')
   return '<time class="history-time" datetime="' + escapeHtml(cell.iso) + '" aria-label="' + escapeHtml(cell.label) +
-    '"><span>' + date + '</span>' + (clock ? ' <span>' + escapeHtml(clock) + '</span>' : '') + '</time>'
+    '"><span>' + date + '</span>' + (clock ? ' <span>' + escapeHtml(clock) + '</span>' : '') + '</time>' + renderAge(cell, lang)
 }
 
 function historyValue(cell: Cell, lang: Locale) {
@@ -31,11 +28,9 @@ export function renderHistoryTable(table: Table, title: string, lang: Locale) {
   const heads = columns.map(label => '<th scope="col">' + escapeHtml(label) + '</th>').join('')
   const body = table.rows.map(([time, ...values], i) => {
     const id = 'history-' + table.presentation + '-' + i
-    const timeLabel = typeof time === 'object' && 'kind' in time && time.kind === 'time' ? time.label : ''
     const zone = hourly ? '' : ' (JST)'
-    const detailLabel = timeLabel + zone + (ja ? 'の詳細' : ' details')
     const info = readingPopover({
-      group: 'history', id, label: detailLabel, triggerHtml: shortTime(time, lang),
+      group: 'history', id, triggerHtml: shortTime(time, lang),
       titleHtml: renderCell(time, lang) + zone + (ja ? ' の詳細' : ' details'),
       fields: values.map((cell, index) => ({ label: table.headers[index + 1], value: cell })),
     }, lang)

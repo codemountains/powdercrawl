@@ -35,6 +35,7 @@ test('official snowfall periods and station read queries', async t => {
       snowfallHours.map((p, i) => [p, i, 8]));
     assert.deepEqual((await data().latest(legacy))?.observation.snowfallPeriods.map(p => p.value), [null, null, null, 3, null, null]);
     const tied = await data().rankings({ hours: 3 });
+    assert.equal(tied.ageMinutes, 30);
     assert.deepEqual(tied.rows.map(r => [r.rank, r.station.id, r.reading.value, r.reading.quality]),
       [[1, first, 0, 8], [1, second, 0, 5]]);
     assert.equal(tied.eligible, 2);
@@ -50,6 +51,8 @@ test('official snowfall periods and station read queries', async t => {
     assert.deepEqual(compared.rows.map(r => [r.station.id, r.snowfall.value, r.observation.observedAt]),
       [[second, 10, compared.observedAt], [empty, null, compared.observedAt], [first, 5, compared.observedAt]]);
     assert.deepEqual(compared.missingStationIds, ['00000']);
+    assert.equal(compared.ageMinutes, 30);
+    assert.deepEqual(compared.rows.map(row => row.observation.ageMinutes), [30, null, 30]);
     assert.equal(compared.rows[1].observation.snowDepth.value, null);
     assert.equal(new URL(compared.url).searchParams.get('station_ids'), [second, empty, first, '00000'].join(','));
     await assert.rejects(data().compare([first, first]), RangeError);
@@ -62,10 +65,18 @@ test('official snowfall periods and station read queries', async t => {
       coverage: 2 / 6, quasiNormalCount: 1 });
     assert.equal(stats?.start, new Date(hour - 5 * HOUR).toISOString());
     assert.equal(stats?.end, new Date(hour).toISOString());
+    assert.equal(stats?.lastValidObservedAt, stats?.end);
+    assert.equal(stats?.ageMinutes, 30);
     assert.equal(stats?.freshness, 'fresh');
     assert.equal(stats?.historyUrl, (await data().history(first, 6))?.url);
-    assert.equal((await data().statistics(empty, 1))?.freshness, 'missing');
-    assert.equal((await data().statistics(empty, 1))?.snowDepth.mean, null);
+    const emptyWindow = await data().statistics(empty, 1);
+    assert.equal(emptyWindow?.freshness, 'missing');
+    assert.equal(emptyWindow?.snowDepth.mean, null);
+    assert.equal(emptyWindow?.lastValidObservedAt, null);
+    assert.equal(emptyWindow?.ageMinutes, null);
+    const older = await data().statistics(empty, 2);
+    assert.equal(older?.lastValidObservedAt, new Date(hour - HOUR).toISOString());
+    assert.equal(older?.ageMinutes, 90);
     assert.equal((await data().statistics(first))?.snowDepth.expectedCount, 168);
     assert.equal(await data().statistics('00000', 1), null);
     await assert.rejects(data().statistics(first, 337), RangeError);
@@ -77,6 +88,7 @@ test('official snowfall periods and station read queries', async t => {
     const found = await data().searchObservations({ region: '長野県', hours: 6, minElevation: 418,
       maxElevation: 703, minSnowDepth: 1, maxSnowDepth: 6, minSnowfall: 1, maxSnowfall: 2, limit: 1 });
     assert.equal(found.total, 2);
+    assert.equal(found.ageMinutes, 30);
     assert.deepEqual(found.rows.map(r => r.station.id), [second]);
     assert.equal(new URL(found.url).searchParams.get('period_hours'), '6');
     assert.equal(new URL(found.url).searchParams.get('region'), 'nagano');
@@ -87,6 +99,23 @@ test('official snowfall periods and station read queries', async t => {
     assert.equal((await data(hour + 2 * HOUR + 1).searchObservations()).total, 0);
     await assert.rejects(data().searchObservations({ minElevation: 3, maxElevation: 2 }), RangeError);
     await assert.rejects(data().searchObservations({ minSnowDepth: -1 }), RangeError);
+  });
+
+  await t.test('hourly ages follow each source and omit unavailable readings', async () => {
+    const next = hour + HOUR;
+    await db.batch([
+      db.prepare('INSERT INTO hourly_snowfall_ingests VALUES (?,?,?,?)').bind(next, 'source', 'digest', next),
+      db.prepare("INSERT INTO hourly_snowfall VALUES (?,?,0,0,'observed',?,?)").bind(first, next, next, next),
+    ]);
+    const at1151 = data(hour + 111 * 60_000 + 59_999);
+    const latest = await at1151.latest(first);
+    assert.equal(latest?.observation.ageMinutes, 111);
+    assert.equal(latest?.observation.snowfall1h.ageMinutes, 51);
+    const history = await at1151.history(first, 2);
+    assert.deepEqual(history?.observations.map(o => [o.ageMinutes, o.snowfall1h.ageMinutes]), [[111, null], [null, 51]]);
+    assert.equal((await data(hour + 112 * 60_000).latest(first))?.observation.ageMinutes, 112);
+    const afterMidnight = data(Date.parse('2026-12-02T00:01:00+09:00'));
+    assert.equal((await afterMidnight.latest(first))?.observation.ageMinutes, 14 * 60 + 1);
   });
 
   await t.test('nearby filters by great-circle distance before limiting, including across the date line', async () => {

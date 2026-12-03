@@ -1,14 +1,9 @@
 import type { Metric, Station } from '@powdercrawl/snow-data/query'
-import { link, localPath, type Cell, type Locale, type Quantity, type Reading, type StationCell } from './model'
+import { link, localPath, type Cell, type Locale, type Quantity, type Reading, type StationCell, type TimeCell } from './model'
 
-const freshLabels: Record<Metric['freshness'], [string, string]> = {
-  fresh: ['通常', 'fresh'], delayed: ['遅延', 'delayed'], stale: ['期限切れ', 'stale'],
+const unavailableLabels = {
   missing: ['欠測', 'missing'], out_of_season: ['季節休止', 'out of season'], not_observed: ['観測対象外', 'not observed'],
-}
-
-export function freshnessLabel(freshness: Metric['freshness'], lang: Locale) {
-  return freshLabels[freshness][lang === 'ja' ? 0 : 1]
-}
+} satisfies Record<string, [string, string]>
 
 export const qualityLabels: Record<number, [string, string]> = {
   8: ['正常値', 'normal'], 5: ['準正常値・注意', 'quasi-normal, caution'], 4: ['資料不足値', 'insufficient data'],
@@ -21,10 +16,25 @@ const amedasQualityLabels: Record<number, [string, string]> = {
 }
 
 // Use JST throughout the page, independent of the Worker's default timezone.
-export function timestamp(iso: string | null): Cell {
+export function jstTime(iso: string) {
+  return iso.length === 10 ? iso : new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 19).replace('T', ' ')
+}
+
+export function timestamp(iso: string | null): TimeCell | string {
   if (!iso) return '—'
-  const label = iso.length === 10 ? iso : new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 19).replace('T', ' ') + ' JST'
-  return { kind: 'time', iso, label }
+  return { kind: 'time', iso, label: jstTime(iso) + (iso.length === 10 ? '' : ' JST') }
+}
+
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+export function calendarDate(day: string, lang: Locale, includeYear = true) {
+  const [year, month, date] = day.slice(0, 10).split('-').map(Number)
+  return lang === 'ja' ? (includeYear ? year + '年' : '') + month + '月' + date + '日'
+    : months[month - 1] + ' ' + date + (includeYear ? ', ' + year : '')
+}
+
+export function minutesAgo(minutes: number, lang: Locale) {
+  return lang === 'ja' ? minutes + '分前' : minutes + (minutes === 1 ? ' minute ago' : ' minutes ago')
 }
 
 export function schema(variables: string[], place: Station | string, coverage?: string | null) {
@@ -51,13 +61,20 @@ export function dataFormat(lang: Locale) {
   const href = (target: string) => localPath(target, lang)
   const name = (station: Station) => lang === 'en' && station.nameEn ? station.nameEn : station.name
   const stationCell = (s: Station): StationCell => ({ kind: 'station', name: name(s), number: s.id, url: s.url })
-  const status = (m: Metric) => freshnessLabel(m.freshness, lang)
+  const observedTime = (iso: string | null, ageMinutes: number | null): Cell => {
+    if (!iso || ageMinutes == null) return timestamp(iso)
+    const jst = jstTime(iso)
+    return { kind: 'time', iso, ageMinutes, label: calendarDate(jst, lang) + ' ' + jst.slice(11, 16) + t(' JST 観測', ' JST') }
+  }
+  const reportingDate = (day: string, through = false): TimeCell => ({
+    kind: 'time', iso: day, label: calendarDate(day, lang) + t(through ? 'まで' : '分', ''),
+  })
   const value = (m: Metric, kind: MetricKind): Quantity | string => {
     if (m.state === 'no_phenomenon') {
       return t('積雪なし', kind === 'snowDepth' ? 'No snow on the ground' : 'No snow phenomenon')
     }
-    if (m.state !== 'observed') return tr(freshLabels[m.state])
-    return m.value === null ? tr(freshLabels.missing) : { kind: 'quantity', value: m.value, unit: m.unit }
+    if (m.state !== 'observed') return tr(unavailableLabels[m.state])
+    return m.value === null ? tr(unavailableLabels.missing) : { kind: 'quantity', value: m.value, unit: m.unit }
   }
   const isAmedas = (m: Metric) => 'qualitySystem' in m && m.qualitySystem === 'amedas_aqc'
   const quality = (m: Metric) => {
@@ -69,21 +86,17 @@ export function dataFormat(lang: Locale) {
   const metricSource = (m: Metric) => isAmedas(m)
     ? t('気象庁アメダス', 'JMA AMeDAS') : t('気象庁CSV', 'JMA CSV')
   const metric = (m: Metric, kind: MetricKind, notes: 'compact' | 'visible' = 'compact'): Reading => ({
-    kind: 'reading', value: value(m, kind), freshness: m.value !== null || m.state === 'no_phenomenon' ? status(m) : undefined,
+    kind: 'reading', value: value(m, kind),
     quality: m.quality === null ? undefined : quality(m),
     source: m.sourceUrl ? link(metricSource(m), m.sourceUrl) : undefined,
     collapseNotes: notes === 'compact' && m.state === 'observed' && m.value !== null &&
-      m.freshness === 'fresh' && m.quality === (isAmedas(m) ? 0 : 8),
+      m.quality === (isAmedas(m) ? 0 : 8),
   })
-  const annotatedMetric = (m: Metric, kind: MetricKind, showFreshness: boolean): Reading => {
+  const annotatedMetric = (m: Metric, kind: MetricKind): Reading => {
     const reading = metric(m, kind, 'visible')
-    const notes: string[] = []
-    if (m.value !== null && m.quality !== null && m.quality !== (isAmedas(m) ? 0 : 8)) {
-      const meaning = (isAmedas(m) ? amedasQualityLabels : qualityLabels)[m.quality]
-      notes.push(meaning ? tr(meaning) : quality(m))
-    }
-    if (showFreshness && (m.freshness === 'delayed' || m.freshness === 'stale')) notes.push(status(m))
-    return { ...reading, notice: notes.join(' · ') }
+    if (m.value === null || m.quality === null || m.quality === (isAmedas(m) ? 0 : 8)) return reading
+    const meaning = (isAmedas(m) ? amedasQualityLabels : qualityLabels)[m.quality]
+    return { ...reading, notice: meaning ? tr(meaning) : quality(m) }
   }
-  return { t, tr, href, name, stationCell, value, status, quality, metricSource, metric, annotatedMetric }
+  return { t, tr, href, name, stationCell, observedTime, reportingDate, value, quality, metricSource, metric, annotatedMetric }
 }

@@ -1,6 +1,6 @@
 import { hourlyWindowKey } from '@powdercrawl/snow-data/query/hourly-time'
 import { expectedSeasonDate } from '@powdercrawl/snow-data/jma/season'
-import { matchSnowfallRanking } from './model'
+import { matchSnowfallRanking, showsObservationAge } from './model'
 import type { Env } from '../env'
 
 export function cacheable(path: string, url: URL) {
@@ -20,6 +20,8 @@ export async function cacheKey(env: Env, url: URL, format: string, now: number) 
   key.searchParams.set('__pc_format', format)
   key.searchParams.set('__pc_revision', String(results[0].version))
   key.searchParams.set('__pc_window', hourlyWindowKey(now))
+  const path = url.pathname.replace(/^\/en\//, '/').replace(/\.md$/, '')
+  if (showsObservationAge(path)) key.searchParams.set('__pc_minute', String(Math.floor(now / 60_000)))
   if (/\/stations\/\d{5}(?:\.md)?$/.test(url.pathname)) key.searchParams.set('__pc_season', expectedSeasonDate(now))
   key.searchParams.set('__pc_build', env.WORKER_VERSION?.id ?? 'local')
   return new Request(key)

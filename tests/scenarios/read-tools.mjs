@@ -41,13 +41,18 @@ export async function verifyReadTools(call, runtime, latest) {
     assert.equal(topThree.eligible, 4);
     assert.deepEqual(topThree.rows.map(({ rank, station, reading }) => [rank, station.id, reading.value, reading.unit]),
       [[1, "48141", 23, "cm"], [2, "48031", 17, "cm"], [2, "48061", 17, "cm"]]);
-    const observedJst = new Date(Date.parse(topThree.observedAt) + 9 * 3_600_000).toISOString().slice(0, 19).replace("T", " ") + " JST";
+    const observed = new Date(topThree.observedAt);
+    const date = observed.toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US", {
+      timeZone: "Asia/Tokyo", year: "numeric", month: lang === "ja" ? "long" : "short", day: "numeric",
+    });
+    const time = observed.toLocaleTimeString("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" });
     for (const format of ["text/html", "text/markdown"]) {
       const page = await runtime.dispatchFetch(topThree.url, { headers: { accept: format } });
       assert.equal(page.status, 200);
       assert.equal(page.headers.get("content-language"), lang);
       const body = await page.text();
-      assert.ok(body.includes(observedJst), "Ranking page includes the MCP observation time");
+      assert.ok(body.includes(date + " " + time + " JST"), "Ranking page includes the MCP observation time");
+      assert.match(body, lang === "ja" ? /\d+分前/ : /\d+ minutes? ago/);
       const html = format === "text/html";
       const webRows = html ? body.match(/<tr><td>\d+<\/td>.*?<\/tr>/gs) : body.match(/^\| \d+ \|.*$/gm);
       assert.equal(webRows?.length, topThree.rows.length);

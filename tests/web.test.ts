@@ -198,7 +198,7 @@ test('methodology attributes official data and service rules to their respective
       assert.match(official, extension
         ? /^\| 5 \| (?:準正常値|Quasi-normal) \|$/im
         : /<th scope="row">5<\/th><td>(?:準正常値|Quasi-normal)<\/td>/i)
-      for (const minutes of [90, 120, 100]) assert.match(service, new RegExp(minutes + '\\s*(?:分|minutes)'))
+      for (const minutes of [90, 120, 111]) assert.match(service, new RegExp(minutes + '\\s*(?:分|minutes)'))
       assert.match(service, prefix ? /rankings?/i : /ランキング/)
     }
   }
@@ -450,9 +450,10 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
   const observations = states.map((snowDepth, index) => {
     const time = (minute: number) => new Date(Date.UTC(2026, 10, 30, index, minute)).toISOString()
     const observedAt = time(0)
-    const snowfall24h = { ...fresh, quality: [5, 8, 8][index], freshness: ['fresh', 'delayed', 'stale'][index] }
-    return { observedAt, fetchedAt: time(1), publishedAt: time(2), snowDepth, snowfall24h,
-      snowfall1h: { ...(index === 2 ? states[2] : fresh), observedAt, fetchedAt: time(3), publishedAt: time(4),
+    const ageMinutes = 171 - index * 60
+    const snowfall24h = { ...fresh, quality: [5, 8, 8][index], freshness: ['stale', 'delayed', 'fresh'][index] }
+    return { observedAt, ageMinutes, fetchedAt: time(1), publishedAt: time(2), snowDepth, snowfall24h,
+      snowfall1h: { ...(index === 2 ? states[2] : fresh), observedAt, ageMinutes: index === 2 ? null : ageMinutes, fetchedAt: time(3), publishedAt: time(4),
         value: [0, 3, null][index], quality: [0, 4, 6][index], qualitySystem: 'amedas_aqc', sourceUrl: origin + '/hourly-source/' + index },
     }
   })
@@ -512,8 +513,8 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
           const target = row.match(/<button\b[^>]*\bpopovertarget="([^"]+)"/)?.[1]
           assert.ok(target && row.includes('id="' + target + '"'))
           const dataCells = row.slice(row.indexOf('</th>'))
-          const warning = prefix ? ['quasi-normal, caution', 'insufficient data', 'stale'] : ['準正常値・注意', '資料不足値', '期限切れ']
-          assert.ok(dataCells.includes(warning[i]))
+          const warning = prefix ? ['quasi-normal, caution', 'insufficient data'] : ['準正常値・注意', '資料不足値']
+          if (i < warning.length) assert.ok(dataCells.includes(warning[i]))
           assert.ok(!dataCells.includes(source), 'source details belong in the row popover')
           for (const time of [observations[i].fetchedAt, observations[i].publishedAt, observations[i].snowfall1h.fetchedAt, observations[i].snowfall1h.publishedAt]) {
             assert.ok(row.includes('datetime="' + time + '"'), time)
@@ -525,6 +526,7 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
           }
         }
         const text = row.replace(/<[^>]+>/g, '')
+        assert.ok(text.includes(observations[i].ageMinutes + (prefix ? ' minutes ago' : '分前')))
         for (const value of values) assert.ok(text.includes(value), value)
       }
     }
@@ -535,6 +537,7 @@ test('station details show signed changes, exact JST comparison times, source li
   const { SnowData } = await import('@powdercrawl/snow-data/query')
   const endpoint = (day: number, value: number | null, quality: number, state: Metric['state'] = 'observed') => ({
     observedAt: new Date(Date.UTC(2026, 10, day, 15)).toISOString(),
+    ageMinutes: state === 'missing' ? null : (29 - day) * 1440 + 111,
     snowDepth: { value, unit: 'cm', quality, state, freshness: state === 'missing' ? 'missing' : day === 29 ? 'fresh' : 'stale',
       sourceUrl: origin + '/sources/' + day } satisfies Metric,
   })
@@ -542,7 +545,7 @@ test('station details show signed changes, exact JST comparison times, source li
   const threeDayStart = endpoint(26, 16, 5)
   const latest: NonNullable<Awaited<ReturnType<SnowData['latest']>>> = {
     station, observation: { ...end, snowfall1h: { ...end.snowDepth, value: 4, quality: 1, qualitySystem: 'amedas_aqc',
-      observedAt: '2026-11-29T16:00:00.000Z', fetchedAt: '2026-11-29T16:10:00.000Z', publishedAt: '2026-11-29T16:11:00.000Z', sourceUrl: origin + '/hourly-source' },
+      observedAt: '2026-11-29T16:00:00.000Z', ageMinutes: 51, fetchedAt: '2026-11-29T16:10:00.000Z', publishedAt: '2026-11-29T16:11:00.000Z', sourceUrl: origin + '/hourly-source' },
       snowfallPeriods: [{ hours: 3, ...end.snowDepth }], snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null }, source: origin, url: station.url,
     seasonSnowfall: { ...end.snowDepth, value: null, state: 'no_phenomenon', startDate: '2026-11-01', endDate: '2026-11-29',
       fetchedAt: end.observedAt, publishedAt: end.observedAt },
@@ -581,7 +584,7 @@ test('station details show signed changes, exact JST comparison times, source li
         assert.match(details, prefix ? /Season snowfall total[\s\S]*No snow phenomenon/ : /シーズン累積降雪量[\s\S]*積雪なし/)
         assert.doesNotMatch(responseText, /公式(?:\d+時間)?降雪量|official (?:\d+-hour )?snowfall/i)
         for (const text of ['4 cm', 'AQC 1 ' + (prefix ? '(quasi-normal, caution)' : '(準正常値・注意)'),
-          '2026-11-30 01:00:00 JST', origin + '/hourly-source']) assert.ok(details.includes(text), text)
+          '01:00 JST', prefix ? '51 minutes ago' : '51分前', origin + '/hourly-source']) assert.ok(details.includes(text), text)
         assert.ok(body.slice(end).includes('2026-11-30 01:10:00 JST') && body.slice(end).includes('2026-11-30 01:11:00 JST'))
         assert.ok(details.includes(prefix ? '8 (normal)' : '8 (正常値)'))
         if (latest.observation.snowDepth.quality === 1) assert.ok(details.includes(prefix ? '1 (unreported)' : '1 (資料なし)'))

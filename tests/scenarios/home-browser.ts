@@ -258,9 +258,10 @@ test('Tab leaves the mobile menu unobscured and Escape restores the toggle focus
 })
 
 for (const width of [320, 1308]) {
-  test(`chat initialization preserves layout and paused conversations stay readable at ${width}px`, async t => {
+  test(`the opening composer sits at the top of a stable chat window at ${width}px`, async t => {
     const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: 'no-preference' })
     t.after(() => page.close())
+    await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') })
     await serveHome(page)
     const script = Promise.withResolvers<void>()
     await page.route('**/home-chat.js', async route => { await script.promise; await route.fallback() })
@@ -282,6 +283,7 @@ for (const width of [320, 1308]) {
     }
     const pause = demo.getByRole('button', { name: '一時停止' })
     await pause.click()
+    await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'))
     assert.equal(await demo.getAttribute('data-chat-typing'), '')
     const activeScene = demo.locator('[data-chat-scene]:not([data-chat-concealed])')
     const scenes = demo.locator('[data-chat-scene]')
@@ -295,8 +297,31 @@ for (const width of [320, 1308]) {
       const prompt = await scene.locator('[data-chat-prompt]').first().textContent()
       assert.ok(prompt && transcript.includes(prompt), 'screen readers can read each conversation')
     }
+    const composer = demo.locator('[data-chat-composer]')
+    const composerPosition = () => composer.evaluate(async element => {
+      await Promise.all(element.getAnimations().map(animation => animation.finished))
+      const frame = element.closest('[data-chat-demo]')!.getBoundingClientRect()
+      const input = element.getBoundingClientRect()
+      return (input.top + input.height / 2 - frame.top) / frame.height
+    })
+    const openingPosition = await composerPosition()
+    assert.ok(openingPosition > 0 && openingPosition < 0.35, 'the first input starts near the top')
     await demo.getByRole('button', { name: '再開' }).click()
-    await pause.waitFor()
+    await page.clock.runFor(3000)
+    const turns = activeScene.locator('[data-chat-turn]')
+    assert.equal(await turns.first().locator('[data-chat-answer]').getAttribute('data-chat-concealed'), null,
+      'the first answer appears within three seconds')
+    assert.equal(await turns.last().getAttribute('data-chat-concealed'), '')
+    const sentPosition = await composerPosition()
+    assert.ok(sentPosition > 0.65 && sentPosition < 1, 'the composer returns to the bottom after sending')
+    assert.deepEqual(await layout(), paused)
+    for (let tick = 0; tick < 30 && await turns.last().getAttribute('data-chat-concealed') !== null; tick++) {
+      await page.clock.runFor(250)
+    }
+    assert.equal(await turns.last().getAttribute('data-chat-concealed'), null)
+    assert.equal(await turns.last().locator('[data-chat-question]').getAttribute('data-chat-concealed'), '',
+      'the follow-up is still being typed')
+    assert.equal(await composerPosition(), sentPosition)
   })
 }
 
@@ -310,9 +335,16 @@ test('playback makes each conversation’s data link available in turn before lo
   await demo.scrollIntoViewIfNeeded()
   const links = demo.locator('a[href]:not([inert])')
   const visited: string[] = []
+  const openings: string[] = []
   const expected = ['/stations/48141', '/regions/nagano/rankings/snowfall/6h', '/stations/16217/hourly', '/stations/31482', '/stations/48141']
   for (let tick = 0; tick < 120 && visited.length < expected.length; tick++) {
-    await page.clock.runFor(2000)
+    await page.clock.runFor(750)
+    const opening = demo.locator('[data-chat-scene]:not([data-chat-concealed]) a')
+    if (await demo.getAttribute('data-chat-typing') !== null) {
+      const href = await opening.getAttribute('href')
+      assert.ok(href)
+      if (openings.at(-1) !== href) openings.push(href)
+    }
     const count = await links.count()
     assert.ok(count <= 1, 'only the currently displayed link can receive keyboard focus')
     if (count) {
@@ -321,6 +353,7 @@ test('playback makes each conversation’s data link available in turn before lo
       if (visited.at(-1) !== href) visited.push(href)
     }
   }
+  assert.deepEqual(openings, expected)
   assert.deepEqual(visited, expected)
 })
 

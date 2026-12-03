@@ -200,8 +200,7 @@ main { min-height: 0; padding: 0; }
 #copy-prompt:hover { background: #edf8fc; }
 #copy-prompt > span:not([hidden]) { display: grid; place-items: center; }
 @media (max-width: 38rem) {
-  .prompt-snippet { flex-direction: column; align-items: stretch; }
-  #copy-prompt { align-self: flex-end; }
+  .prompt-snippet { gap: .5rem; padding: .75rem; }
 }
 
 .station-search {

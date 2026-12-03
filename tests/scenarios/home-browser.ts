@@ -43,8 +43,16 @@ test('GETTING STARTED copies the displayed prompt for the AI agent', async t => 
   await page.goto(siteOrigin)
   const section = page.getByRole('region', { name: 'GETTING STARTED' })
   assert.equal(await section.locator('code').innerText(), expected)
+  const button = section.getByRole('button', { name: 'コピー', exact: true })
+  await button.waitFor()
+  const textBox = await section.locator('pre').boundingBox()
+  const buttonBox = await button.boundingBox()
+  assert.ok(textBox && buttonBox)
+  assert.ok(textBox.x + textBox.width <= buttonBox.x, 'the button sits beside the prompt on mobile')
+  assert.ok(Math.abs(textBox.y + textBox.height / 2 - (buttonBox.y + buttonBox.height / 2)) <= 1,
+    'the button is vertically centered alongside the wrapped text')
   await page.evaluate(() => navigator.clipboard.writeText(''))
-  await section.getByRole('button', { name: 'コピー', exact: true }).click()
+  await button.click()
   await page.waitForFunction(async prompt => await navigator.clipboard.readText() === prompt, expected)
 })
 

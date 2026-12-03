@@ -215,7 +215,7 @@ main { min-height: 0; padding: 0; }
   }
   .hero-copy { padding-inline: .9rem; }
   .hero-copy h1 { font-size: 1.75rem; line-height: 1.11; }
-  .hero-description { margin-top: .75rem; font-size: 1rem; line-height: 1.445; }
+  .hero-description { margin-top: .75rem; padding-inline: .625rem; font-size: 1rem; line-height: 1.445; }
   .hero-actions { margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
   .connect { width: min(20rem, calc(100% - 2rem)); }
   .connect-trigger { width: 100%; gap: .375rem; padding-inline: .5rem; }

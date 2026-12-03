@@ -578,7 +578,7 @@ test('station details show signed changes, exact JST comparison times, source li
         assert.ok(details.includes(prefix ? '1-hour snowfall' : '1時間降雪量'))
         assert.ok(details.includes(prefix ? 'Snowfall by period' : '期間別の降雪量'))
         assert.ok(details.includes(prefix ? '3-hour snowfall' : '3時間降雪量'))
-        assert.ok(details.includes(prefix ? 'No snow phenomenon' : '現象なし'))
+        assert.match(details, prefix ? /Season snowfall total[\s\S]*No snow phenomenon/ : /シーズン累積降雪量[\s\S]*積雪なし/)
         assert.doesNotMatch(responseText, /公式(?:\d+時間)?降雪量|official (?:\d+-hour )?snowfall/i)
         for (const text of ['4 cm', 'AQC 1 ' + (prefix ? '(quasi-normal, caution)' : '(準正常値・注意)'),
           '2026-11-30 01:00:00 JST', origin + '/hourly-source']) assert.ok(details.includes(text), text)

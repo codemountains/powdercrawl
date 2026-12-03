@@ -18,7 +18,7 @@ export function homeChatContent(lang: Locale): ChatDemo {
             answer: t('白馬観測所では、18時までの24時間で0cmでした。', 'Hakuba station recorded 0 cm in the 24 hours up to 6 pm.'),
           },
           {
-            question: t('じゃあ、前に降った雪は残ってる？', 'Is there any snow left on the ground, though?'),
+            question: t('それ以前に降った雪は残ってる？', 'Is there any snow left on the ground, though?'),
             answer: t('白馬村北城の観測所では、18時の積雪深も0cmでした。', 'At the station in Hokujo, the snow depth was also 0 cm at 6 pm.'),
           },
         ],
@@ -32,7 +32,7 @@ export function homeChatContent(lang: Locale): ChatDemo {
             answer: t('同じでした。18時までの24時間は、どちらの観測所も0cmです。', 'It was a tie. Both stations recorded 0 cm in the 24 hours up to 6 pm.'),
           },
           {
-            question: t('そっか。長野県のほかの場所はどう？', 'How about the rest of Nagano?'),
+            question: t('長野県のほかの場所はどう？', 'How about the rest of Nagano?'),
             answer: t('県内13か所の観測所を見ても、この24時間はすべて0cmでした。', 'All 13 stations in Nagano recorded 0 cm over those same 24 hours.'),
           },
         ],

@@ -1,4 +1,4 @@
-import { stationLink, type Cell, type Link, type Locale } from './model'
+import { stationLink, translator, type Cell, type Link, type Locale } from './model'
 
 export function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
@@ -9,6 +9,7 @@ export function anchor({ label, href, current }: Link) {
 }
 
 export function renderCell(cell: Cell, lang: Locale): string {
+  const t = translator(lang)
   if (typeof cell === 'string') return escapeHtml(cell)
   if ('href' in cell) return anchor(cell)
   switch (cell.kind) {
@@ -19,7 +20,7 @@ export function renderCell(cell: Cell, lang: Locale): string {
     case 'parts': return cell.parts.map(part => renderCell(part, lang)).join('')
     case 'reading': {
       const notes = []
-      if (cell.quality) notes.push((lang === 'ja' ? '品質 ' : 'Quality ') + escapeHtml(cell.quality))
+      if (cell.quality) notes.push(t('品質 ', 'Quality ') + escapeHtml(cell.quality))
       if (cell.source) notes.push(anchor(cell.source))
       const value = typeof cell.value === 'string'
         ? '<span class="reading-state">' + escapeHtml(cell.value) + '</span>'
@@ -28,7 +29,7 @@ export function renderCell(cell: Cell, lang: Locale): string {
       if (!notes.length) return reading
       const info = '<small class="reading-notes">' + notes.join(' · ') + '</small>'
       if (!cell.collapseNotes) return reading + info
-      const summary = cell.source ? (lang === 'ja' ? '品質・データソース' : 'Quality and source') : (lang === 'ja' ? '品質' : 'Quality')
+      const summary = cell.source ? t('品質・データソース', 'Quality and source') : t('品質', 'Quality')
       return reading + '<details class="reading-details"><summary>' + summary + '</summary>' + info + '</details>'
     }
   }
@@ -51,5 +52,5 @@ export function readingPopover(options: {
     '</button><div class="reading-popover" id="' + id + '" popover="auto" role="dialog" aria-labelledby="' + id +
     '-title"><p id="' + id + '-title">' + titleHtml + '</p><dl>' + terms +
     '</dl><button type="button" popovertarget="' + id + '" popovertargetaction="hide">' +
-    (lang === 'ja' ? '閉じる' : 'Close') + '</button></div>'
+    translator(lang)('閉じる', 'Close') + '</button></div>'
 }

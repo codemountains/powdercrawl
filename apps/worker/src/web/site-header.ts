@@ -1,9 +1,9 @@
 import { anchor, escapeHtml } from './html'
-import { localPath, type Locale } from './model'
+import { localPath, translator, type Locale } from './model'
 import { homeIcon } from './home-icons'
 
 export function renderSiteHeader(lang: Locale, alternate: string) {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const t = translator(lang)
   const path = (route: string) => localPath(route, lang)
   const navigation = [
     { label: t('観測所', 'Stations'), href: path('/stations') },

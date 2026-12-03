@@ -1,5 +1,5 @@
 import type { Metric, Station } from '@powdercrawl/snow-data/query'
-import { link, localPath, type Cell, type Locale, type Quantity, type Reading, type StationCell, type TimeCell } from './model'
+import { link, localPath, translator, type Cell, type Locale, type Quantity, type Reading, type StationCell, type TimeCell } from './model'
 
 const unavailableLabels = {
   missing: ['欠測', 'missing'], out_of_season: ['季節休止', 'out of season'], not_observed: ['観測対象外', 'not observed'],
@@ -51,8 +51,28 @@ export function coverage(from: string | null, to: string | null) {
 
 export type MetricKind = 'snowDepth' | 'snowfall'
 
+/** Column and fact labels shared by data pages and their tables. */
+export function dataLabels(lang: Locale) {
+  const t = translator(lang)
+  return {
+    station: t('観測所（番号）', 'Station (number)'),
+    prefecture: t('都道府県', 'Prefecture'),
+    elevation: t('標高', 'Elevation'),
+    area: t('対象地域', 'Area'),
+    snowDepth: t('積雪深', 'Snow depth'),
+    metric: t('指標', 'Metric'),
+    value: t('値', 'Value'),
+    period: t('集計期間', 'Period'),
+    observed: t('観測時刻', 'Observed'),
+    published: t('公開時刻', 'Published'),
+    quality: t('品質', 'Quality'),
+    source: t('データソース', 'Source'),
+    stationDirectory: t('気象庁の観測所一覧', 'JMA station directory'),
+  }
+}
+
 export function dataFormat(lang: Locale) {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const t = translator(lang)
   const tr = (labels: [string, string]) => t(...labels)
   const href = (target: string) => localPath(target, lang)
   const name = (station: Station) => lang === 'en' && station.nameEn ? station.nameEn : station.name
@@ -73,11 +93,13 @@ export function dataFormat(lang: Locale) {
     return m.value === null ? tr(unavailableLabels.missing) : { kind: 'quantity', value: m.value, unit: m.unit }
   }
   const isAmedas = (m: Metric) => 'qualitySystem' in m && m.qualitySystem === 'amedas_aqc'
+  // CSV readings use 8 for normal and AMeDAS readings use 0.
+  const isNormalQuality = (m: Metric) => m.quality === (isAmedas(m) ? 0 : 8)
+  const qualityMeaning = (m: Metric) => m.quality === null ? undefined : (isAmedas(m) ? amedasQualityLabels : qualityLabels)[m.quality]
   const quality = (m: Metric) => {
     if (m.quality === null) return '—'
-    const amedas = isAmedas(m)
-    const label = (amedas ? amedasQualityLabels : qualityLabels)[m.quality]
-    return (amedas ? 'AQC ' : '') + m.quality + (label ? ' (' + tr(label) + ')' : '')
+    const label = qualityMeaning(m)
+    return (isAmedas(m) ? 'AQC ' : '') + m.quality + (label ? ' (' + tr(label) + ')' : '')
   }
   const metricSource = (m: Metric) => isAmedas(m)
     ? t('気象庁アメダス', 'JMA AMeDAS') : t('気象庁CSV', 'JMA CSV')
@@ -85,14 +107,14 @@ export function dataFormat(lang: Locale) {
     kind: 'reading', value: value(m, kind),
     quality: m.quality === null ? undefined : quality(m),
     source: m.sourceUrl ? link(metricSource(m), m.sourceUrl) : undefined,
-    collapseNotes: notes === 'compact' && m.state === 'observed' && m.value !== null &&
-      m.quality === (isAmedas(m) ? 0 : 8),
+    collapseNotes: notes === 'compact' && m.state === 'observed' && m.value !== null && isNormalQuality(m),
   })
   const annotatedMetric = (m: Metric, kind: MetricKind): Reading => {
     const reading = metric(m, kind, 'visible')
-    if (m.value === null || m.quality === null || m.quality === (isAmedas(m) ? 0 : 8)) return reading
-    const meaning = (isAmedas(m) ? amedasQualityLabels : qualityLabels)[m.quality]
+    if (m.value === null || m.quality === null || isNormalQuality(m)) return reading
+    const meaning = qualityMeaning(m)
     return { ...reading, notice: meaning ? tr(meaning) : quality(m) }
   }
-  return { t, tr, href, name, stationCell, observedTime, reportingDate, value, quality, metricSource, metric, annotatedMetric }
+  const labels = dataLabels(lang)
+  return { t, tr, labels, href, name, stationCell, observedTime, reportingDate, value, quality, isNormalQuality, metricSource, metric, annotatedMetric }
 }

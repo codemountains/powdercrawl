@@ -8,7 +8,7 @@ import {
   defaultSnowfallHours, defaultStatisticsHours, maxNearbyRadiusKm, maxResultLimit,
 } from '@powdercrawl/snow-data/query'
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
-import { link, localPath, rankingPath, type Locale, type Page, type Section } from './model'
+import { link, localPath, rankingPath, translator, type Locale, type Page, type Section } from './model'
 
 const historyLimitDays = historyLimitHours / 24
 
@@ -16,7 +16,7 @@ export const guidePaths = ['/', '/docs', '/docs/mcp', '/methodology', '/terms', 
 export const agentSkillPath = '/agent-onboarding/SKILL.md'
 
 export function guide(path: string, lang: Locale, origin: string): Page | null {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const t = translator(lang)
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang))
   const rankings = l('過去24時間の降雪量ランキング', '24-hour snowfall ranking', rankingPath)
   const stations = l('観測所一覧', 'Station directory', '/stations')

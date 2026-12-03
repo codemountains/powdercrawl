@@ -23,24 +23,24 @@ function integer(params: URLSearchParams, name: string, defaultValue: number, ma
 }
 
 export async function dataPage(data: SnowData, path: string, url: URL, lang: Locale): Promise<Page | null> {
-  const { t, tr, href, name, stationCell, observedTime, reportingDate, value, quality, metricSource, metric, annotatedMetric } = dataFormat(lang)
+  const { t, labels, tr, href, name, stationCell, observedTime, reportingDate, value, quality, isNormalQuality, metricSource, metric, annotatedMetric } = dataFormat(lang)
   const regionLink = (s: Station) => link(areaByName(s.prefectureId)?.[lang] ?? s.prefecture, href('/regions/' + s.prefectureId))
-  const stationLabel = t('観測所（番号）', 'Station (number)')
-  const depth = t('積雪深', 'Snow depth')
+  const stationLabel = labels.station
+  const depth = labels.snowDepth
   const periodSnowfall = (hours: number) => t(hours + '時間降雪量', hours + '-hour snowfall')
   const hourlySnowfall = periodSnowfall(1)
   const snowfall = periodSnowfall(24)
-  const published = t('公開時刻', 'Published')
+  const published = labels.published
   const readTime = t('取得時刻', 'Fetched')
-  const refTime = t('観測時刻', 'Observed')
-  const regionLabel = t('対象地域', 'Area')
-  const stationMaster = link(t('気象庁の観測所一覧', 'JMA station directory'), masterSource)
-  const elevation = t('標高', 'Elevation')
+  const refTime = labels.observed
+  const regionLabel = labels.area
+  const stationMaster = link(labels.stationDirectory, masterSource)
+  const elevation = labels.elevation
   const query = url.searchParams
   const location = (s: Station): Section => ({
     heading: t('観測地点', 'Observation site'),
     table: {
-      headers: [stationLabel, t('所在地', 'Address'), t('都道府県', 'Prefecture'), t('緯度・経度', 'Latitude, longitude'), elevation],
+      headers: [stationLabel, t('所在地', 'Address'), labels.prefecture, t('緯度・経度', 'Latitude, longitude'), elevation],
       rows: [[stationCell(s), s.address, regionLink(s), s.latitude.toFixed(5) + ', ' + s.longitude.toFixed(5), s.elevation + ' m']],
     },
   })
@@ -69,14 +69,14 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
           { label: regionLabel, value: area[lang] },
           ...(term ? [{ label: t('検索語', 'Search term'), value: term }] : []),
           { label: t('観測所数', 'Station count'), value: String(stations.length) },
-          { label: t('データソース', 'Source'), value: stationMaster },
+          { label: labels.source, value: stationMaster },
         ],
       },
       sections: [
         {
           heading: t('該当する観測所', 'Matching stations'),
           paragraphs: stations.length === 0 ? [t('この条件に該当する観測所はありません。', 'No stations match this query.')] : [],
-          table: { headers: [stationLabel, t('都道府県', 'Prefecture'), elevation], rows: stations.map(s => [stationCell(s), regionLink(s), s.elevation + ' m']) },
+          table: { headers: [stationLabel, labels.prefecture, elevation], rows: stations.map(s => [stationCell(s), regionLink(s), s.elevation + ' m']) },
         },
       ],
     }
@@ -96,7 +96,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     ]
     const stationFacts = (s: Station) => [
       { label: t('観測所番号', 'Station number'), value: s.id },
-      { label: t('都道府県', 'Prefecture'), value: regionLink(s) },
+      { label: labels.prefecture, value: regionLink(s) },
     ]
     const availablePeriod = (from: string | null, to: string | null): Cell => {
       if (!from || !to) return t('期間内に保存された観測値はありません。', 'No observations stored in this window.')
@@ -169,7 +169,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const { prefecture } = s
     const summaryReading = (m: Metric, kind: MetricKind): Cell => ({
       kind: 'reading', value: value(m, kind),
-      quality: hasReading(m) && m.quality !== null && m.quality !== 8 ? quality(m) : undefined,
+      quality: hasReading(m) && m.quality !== null && !isNormalQuality(m) ? quality(m) : undefined,
     })
     const time = observedTime(obs.observedAt)
     const summaryTime: Cell = obs.observedAt && Date.parse(obs.observedAt) < comparisonCutoff(data.now)
@@ -213,13 +213,13 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       sections: [
         { heading: t('積雪深と降雪量', 'Snow depth and snowfall'), table: {
           presentation: 'latest',
-          headers: [t('指標', 'Metric'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('データソース', 'Source')],
+          headers: [labels.metric, labels.value, refTime, labels.quality, labels.source],
           rows: [metricRow(depth, obs.snowDepth, 'snowDepth', obs.observedAt),
             metricRow(hourlySnowfall, obs.snowfall1h, 'snowfall', obs.snowfall1h.observedAt),
             metricRow(snowfall, obs.snowfall24h, 'snowfall', obs.observedAt)],
         } },
         { heading: t('期間別の降雪量', 'Snowfall by period'), table: {
-          headers: [t('集計期間', 'Period'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('データソース', 'Source')],
+          headers: [labels.period, labels.value, refTime, labels.quality, labels.source],
           rows: obs.snowfallPeriods.map(reading => metricRow(periodSnowfall(reading.hours), reading, 'snowfall', obs.observedAt)),
         } },
         { heading: t('シーズン累積降雪量', 'Season snowfall total'),
@@ -244,7 +244,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
           table: { headers: [t('対象期間', 'Period'), t('実測値の差', 'Observed change'), t('最初の実測', 'First reading'), t('最後の実測', 'Last reading')], rows: observedRows },
         }] : []),
         { heading: t('観測と更新', 'Observation and update times'), table: {
-          headers: [t('指標', 'Metric'), refTime, readTime, published],
+          headers: [labels.metric, refTime, readTime, published],
           rows: [
             [hourlySnowfall, timestamp(obs.snowfall1h.observedAt), timestamp(obs.snowfall1h.fetchedAt), timestamp(obs.snowfall1h.publishedAt)],
             [csvMetrics, timestamp(obs.observedAt), timestamp(obs.fetchedAt), timestamp(obs.publishedAt)],
@@ -272,7 +272,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       dataView: { schemaType: 'CollectionPage', facts: [
         { label: t('掲載地方数', 'Regions listed'), value: String(regions.length) },
         { label: t('掲載都道府県数', 'Prefectures listed'), value: String(prefectures.length) },
-        { label: t('データソース', 'Source'), value: stationMaster },
+        { label: labels.source, value: stationMaster },
       ] },
       sections: [
         areaSection(t('地方', 'Regions'), t('地方名', 'Region'), regions),
@@ -331,7 +331,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       ],
       table: {
         presentation: 'ranking', periodHours: hours, rowHeader: 1,
-        headers: [t('順位', 'Rank'), stationLabel, periodSnowfall(hours), t('都道府県', 'Prefecture'), published],
+        headers: [t('順位', 'Rank'), stationLabel, periodSnowfall(hours), labels.prefecture, published],
         rows: result.rows.map(({ rank, station, observation, reading }) => [
           String(rank), stationCell(station), annotatedMetric(reading, 'snowfall'), regionLink(station), timestamp(observation.publishedAt),
         ]),
@@ -361,7 +361,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
           { ...ranked, links: [link(t('全国ランキングを見る', 'View the national ranking'), href(rankingPath))] },
           {
             id: 'areas', heading: t('地方・都道府県別のランキング', 'Rankings by region and prefecture'),
-            ...(rows.length ? { table: { headers: [t('地方', 'Region'), t('都道府県', 'Prefecture')], rows } }
+            ...(rows.length ? { table: { headers: [t('地方', 'Region'), labels.prefecture], rows } }
               : { paragraphs: [t('掲載できる地域はありません。', 'There are no areas with active stations.')] }),
           },
         ],

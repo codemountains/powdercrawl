@@ -81,7 +81,7 @@ main { min-height: 0; padding: 0; }
   line-height: 1.077;
 }
 .headline-line { display: block; text-wrap: balance; }
-.headline-line em { color: var(--accent); font-style: normal; white-space: nowrap; }
+.headline-line em, .headline-phrase em { color: var(--accent); font-style: normal; white-space: nowrap; }
 .hero-description { margin: 2rem auto 0; font-size: 1rem; line-height: 1.5; text-wrap: balance; }
 .hero-actions { display: flex; justify-content: center; margin-top: 1.5rem; }
 .connect-trigger, .send-query {
@@ -167,8 +167,7 @@ main { min-height: 0; padding: 0; }
 .getting-started-label {
   display: block;
   margin-bottom: .625rem;
-  color: var(--accent);
-  font-size: .75rem;
+  font-size: .875rem;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: .075em;

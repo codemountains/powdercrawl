@@ -281,7 +281,7 @@ test('both landing pages show GETTING STARTED before the same FAQ groups and ans
     assert.match(gettingStarted, /\bid="getting-started-heading"/)
     assert.equal(gettingStarted.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
       'GETTING STARTED Find fresh snow with your AI agent.')
-    assert.match(gettingStarted, /<span\b[^>]*>Find fresh snow<\/span>\s*<span\b[^>]*>with your AI agent\.<\/span>/)
+    assert.match(gettingStarted, /<span\b[^>]*>Find fresh snow<\/span>\s*<span\b[^>]*>with your <em>AI agent\.<\/em><\/span>/)
     assert.match(faqHeading, />FAQ<\/h2>/)
     assert.deepEqual(markdown.match(/^## .+$/gm)?.slice(-2), ['## GETTING STARTED', '## FAQ'])
     const setup = markdown.split('## GETTING STARTED\n')[1].split('## FAQ\n')[0]

@@ -9,7 +9,7 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   const path = (route: string) => localPath(route, lang)
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl')
-  const { label, headline, instructions, prompt } = home.gettingStarted
+  const { label, headline: [opening, continuation, emphasis], instructions, prompt } = home.gettingStarted
   return `<div class="home-frame">
     <div class="landing-hero">
       <div class="hero-copy">
@@ -54,7 +54,7 @@ export function renderHome(home: HomeContent, description: string, lang: Locale)
     <section class="getting-started" aria-labelledby="getting-started-heading">
       <h2 id="getting-started-heading" lang="en">
         <span class="getting-started-label">${escapeHtml(label)}</span>
-        ${headline.map(phrase => `<span class="headline-phrase">${escapeHtml(phrase)}</span>`).join(' ')}
+        <span class="headline-phrase">${escapeHtml(opening)}</span> <span class="headline-phrase">${escapeHtml(continuation)} <em>${escapeHtml(emphasis)}</em></span>
       </h2>
       <p>${escapeHtml(instructions)}</p>
       <div class="prompt-snippet">

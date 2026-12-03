@@ -258,7 +258,7 @@ try {
   assert.equal(sapporo.observation.snowDepth.value, null);
   assert.equal(sapporo.observation.snowDepth.quality, 8);
   assert.deepEqual(sapporo.snowDepthChanges.map(c => c.value), [null, null]);
-  await formats(sapporo.url, ["札幌", "現象なし", "算出不可"]);
+  await formats(sapporo.url, ["札幌", "積雪なし", "算出不可"], ["現象なし"]);
 
   const wakkanai = await call("get_latest_observations", { station_id: "11016" });
   const endMissing = wakkanai.snowDepthChanges[0];

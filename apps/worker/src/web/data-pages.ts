@@ -4,7 +4,7 @@ import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { jma } from '@powdercrawl/snow-data/jma/source'
 import { masterSource } from '@powdercrawl/snow-data/stations/master'
 import { areaByName, orderedRegionLists, prefectures } from '@powdercrawl/snow-data/stations/regions'
-import { dataFormat, coverage, qualityLabels, schema, timestamp } from './data-format'
+import { dataFormat, coverage, qualityLabels, schema, timestamp, type MetricKind } from './data-format'
 import { queryPage } from './query-pages'
 import { link, rankingOverviewLimit, rankingPath, regionRanking, matchSnowfallRanking, snowfallRankingPath, type Cell, type Locale, type Page, type Section } from './model'
 
@@ -115,8 +115,8 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
             controls: [7, 14, 30].map(d => ({ ...link(d + t('日間', ' days'), href(path) + '?days=' + d), current: d === days })),
             table: { presentation: 'daily', headers: [t('対象日（JST）', 'Date (JST)'), t('日最深積雪', 'Maximum snow depth'),
               t('24時間降雪量の日最大値', 'Maximum 24-hour snowfall'), readTime, published],
-            rows: result.observations.toReversed().map((o, i) => [timestamp(o.date), annotatedMetric(o.snowDepthMax, i === 0),
-              annotatedMetric(o.snowfall24hMax, i === 0), timestamp(o.fetchedAt), timestamp(o.publishedAt)]) } },
+            rows: result.observations.toReversed().map((o, i) => [timestamp(o.date), annotatedMetric(o.snowDepthMax, 'snowDepth', i === 0),
+              annotatedMetric(o.snowfall24hMax, 'snowfall', i === 0), timestamp(o.fetchedAt), timestamp(o.publishedAt)]) } },
           location(s),
         ],
       }
@@ -146,8 +146,8 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
             table: {
               presentation: 'hourly',
               headers: [refTime, depth, hourlySnowfall, snowfall, readTime, published],
-              rows: result.observations.toReversed().map((o, i) => [timestamp(o.observedAt), annotatedMetric(o.snowDepth, i === 0),
-                annotatedMetric(o.snowfall1h, i === 0), annotatedMetric(o.snowfall24h, i === 0),
+              rows: result.observations.toReversed().map((o, i) => [timestamp(o.observedAt), annotatedMetric(o.snowDepth, 'snowDepth', i === 0),
+                annotatedMetric(o.snowfall1h, 'snowfall', i === 0), annotatedMetric(o.snowfall24h, 'snowfall', i === 0),
                 updateTimes(o.snowfall1h.fetchedAt, o.fetchedAt), updateTimes(o.snowfall1h.publishedAt, o.publishedAt)]),
             },
           }, location(s),
@@ -157,11 +157,11 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const result = await data.latest(id)
     if (!result) return null
     const { station: s, observation: obs, seasonSnowfall } = result
-    const metricRow = (label: string, m: Metric, observedAt: string | null): Cell[] => [
-      label, { kind: 'reading', value: value(m) }, timestamp(observedAt), quality(m), status(m), m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—',
+    const metricRow = (label: string, m: Metric, kind: MetricKind, observedAt: string | null): Cell[] => [
+      label, { kind: 'reading', value: value(m, kind) }, timestamp(observedAt), quality(m), status(m), m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—',
     ]
     const endpoint = ({ observedAt, snowDepth }: Pick<Observation, 'observedAt' | 'snowDepth'>): Cell => {
-      const reading = snowDepth.state === 'observed' || snowDepth.state === 'no_phenomenon' ? value(snowDepth) : status(snowDepth)
+      const reading = snowDepth.state === 'observed' || snowDepth.state === 'no_phenomenon' ? value(snowDepth, 'snowDepth') : status(snowDepth)
       const code = snowDepth.quality
       const note = code !== null && code >= 2 && code <= 5 ? qualityLabels[code] : undefined
       return { kind: 'parts', parts: [timestamp(observedAt), ' ', {
@@ -192,19 +192,19 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
         { heading: t('積雪深と降雪量', 'Snow depth and snowfall'), table: {
           presentation: 'latest',
           headers: [t('指標', 'Metric'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('鮮度', 'Freshness'), t('データソース', 'Source')],
-          rows: [metricRow(depth, obs.snowDepth, obs.observedAt),
-            metricRow(hourlySnowfall, obs.snowfall1h, obs.snowfall1h.observedAt),
-            metricRow(snowfall, obs.snowfall24h, obs.observedAt)],
+          rows: [metricRow(depth, obs.snowDepth, 'snowDepth', obs.observedAt),
+            metricRow(hourlySnowfall, obs.snowfall1h, 'snowfall', obs.snowfall1h.observedAt),
+            metricRow(snowfall, obs.snowfall24h, 'snowfall', obs.observedAt)],
         } },
         { heading: t('期間別の降雪量', 'Snowfall by period'), table: {
           headers: [t('集計期間', 'Period'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('鮮度', 'Freshness'), t('データソース', 'Source')],
-          rows: obs.snowfallPeriods.map(reading => metricRow(periodSnowfall(reading.hours), reading, obs.observedAt)),
+          rows: obs.snowfallPeriods.map(reading => metricRow(periodSnowfall(reading.hours), reading, 'snowfall', obs.observedAt)),
         } },
         { heading: t('シーズン累積降雪量', 'Season snowfall total'),
           ...(seasonSnowfall ? { table: {
             headers: [t('起算日（JST）', 'Start date (JST)'), t('集計終了日（JST）', 'Through (JST)'),
               t('気象庁の累積値', 'JMA total'), readTime, published],
-            rows: [[timestamp(seasonSnowfall.startDate), timestamp(seasonSnowfall.endDate), metric(seasonSnowfall, 'visible'),
+            rows: [[timestamp(seasonSnowfall.startDate), timestamp(seasonSnowfall.endDate), metric(seasonSnowfall, 'snowfall', 'visible'),
               timestamp(seasonSnowfall.fetchedAt), timestamp(seasonSnowfall.publishedAt)]],
           } } : { paragraphs: [t('この観測所のシーズン累積値はまだ取得されていません。', 'No season total is available for this station yet.')] }) },
         { heading: t('積雪深の変化', 'Snow depth change'),
@@ -278,7 +278,9 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       },
       sections: [{
         heading: t('地域内の観測所', 'Stations in this area'),
-        table: { headers: [stationLabel, depth, snowfall, published], rows: result.stations.map(({ station, observation }) => [stationCell(station), metric(observation.snowDepth), metric(observation.snowfall24h), timestamp(observation.publishedAt)]) },
+        table: { headers: [stationLabel, depth, snowfall, published], rows: result.stations.map(({ station, observation }) => [
+          stationCell(station), metric(observation.snowDepth, 'snowDepth'), metric(observation.snowfall24h, 'snowfall'), timestamp(observation.publishedAt),
+        ]) },
       }],
     }
   }
@@ -309,7 +311,7 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
         presentation: 'ranking', periodHours: hours, rowHeader: 1,
         headers: [t('順位', 'Rank'), stationLabel, periodSnowfall(hours), t('都道府県', 'Prefecture'), published],
         rows: result.rows.map(({ rank, station, observation, reading }) => [
-          String(rank), stationCell(station), annotatedMetric(reading, true), regionLink(station), timestamp(observation.publishedAt),
+          String(rank), stationCell(station), annotatedMetric(reading, 'snowfall', true), regionLink(station), timestamp(observation.publishedAt),
         ]),
       },
     }

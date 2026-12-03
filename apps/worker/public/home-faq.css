@@ -9,7 +9,7 @@
   padding: clamp(3rem, 7vw, 6rem) var(--faq-inset);
   scroll-margin-top: 6.25rem;
   text-align: center;
-  font-size: clamp(2rem, 4vw, 3.25rem);
+  font-size: clamp(1.5rem, 1.125rem + 1.25vw, 2.25rem);
   font-weight: 500;
   letter-spacing: -.035em;
   line-height: 1.15;
@@ -24,7 +24,7 @@
   margin: 0;
   padding: 1.5rem var(--faq-inset);
   color: var(--accent);
-  font-size: clamp(1rem, 1.5vw, 1.1875rem);
+  font-size: .875rem;
   font-weight: 600;
   letter-spacing: .075em;
   text-transform: uppercase;
@@ -37,7 +37,7 @@
   display: block;
   padding: 1.5rem calc(var(--faq-inset) + 2rem) 1.5rem var(--faq-inset);
   color: var(--ink);
-  font-size: 1rem;
+  font-size: clamp(1rem, .9375rem + .25vw, 1.125rem);
   font-weight: 550;
   line-height: 1.5;
   list-style: none;
@@ -62,7 +62,7 @@
   margin: 0;
   padding: 0 var(--faq-inset) 1.5rem;
   color: var(--muted);
-  font-size: .9375rem;
+  font-size: 1rem;
   line-height: 1.75;
 }
 

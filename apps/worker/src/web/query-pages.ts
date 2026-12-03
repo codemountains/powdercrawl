@@ -22,12 +22,12 @@ function period(params: URLSearchParams) {
 
 export async function queryPage(data: SnowData, path: string, url: URL, lang: Locale): Promise<Page | null> {
   const q = url.searchParams
-  const { t, href, name, stationCell, observedTime, metric } = dataFormat(lang)
-  const stationLabel = t('観測所（番号）', 'Station (number)')
-  const elevation = t('標高', 'Elevation')
-  const depth = t('積雪深', 'Snow depth')
-  const observed = t('観測時刻', 'Observed')
-  const sourceLabel = t('データソース', 'Source')
+  const { t, labels, href, name, stationCell, observedTime, metric } = dataFormat(lang)
+  const stationLabel = labels.station
+  const elevation = labels.elevation
+  const depth = labels.snowDepth
+  const observed = labels.observed
+  const sourceLabel = labels.source
   if (path === '/stations/nearby') {
     const latitude = numeric(q, 'latitude')
     const longitude = numeric(q, 'longitude')
@@ -44,11 +44,11 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
         { label: t('検索半径', 'Radius'), value: radiusKm + ' km' },
         { label: t('表示件数 / 該当件数', 'Shown / matched'), value: result.stations.length + ' / ' + result.total },
         { label: t('表示上限', 'Limit'), value: String(limit) },
-        { label: sourceLabel, value: link(t('気象庁の観測所一覧', 'JMA station directory'), result.source) },
+        { label: sourceLabel, value: link(labels.stationDirectory, result.source) },
       ] },
       sections: [{ heading: t('指定地点に近い観測所', 'Stations near this point'),
         paragraphs: result.total ? [] : [t('半径内に観測所はありません。', 'There are no stations within this radius.')],
-        table: { headers: [stationLabel, t('距離', 'Distance'), elevation, t('都道府県', 'Prefecture')], rows: result.stations.map(({ station, distanceKm }) =>
+        table: { headers: [stationLabel, t('距離', 'Distance'), elevation, labels.prefecture], rows: result.stations.map(({ station, distanceKm }) =>
           [stationCell(station), distanceKm + ' km', station.elevation + ' m', station.prefecture]) } }],
     }
   }
@@ -67,7 +67,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
       dataView: { facts: [
         { label: stationLabel, value: stationCell(station) },
         { label: t('対象の観測時刻', 'Observation hours'), value: { kind: 'parts', parts: [timestamp(start), ' – ', timestamp(end)] } },
-        { label: t('集計期間', 'Period'), value: hours + t('時間', ' hours') },
+        { label: labels.period, value: hours + t('時間', ' hours') },
         { label: t('最後の有効な観測', 'Last valid observation'), value: result.lastValidObservedAt
           ? observedTime(result.lastValidObservedAt) : t('有効な観測なし', 'No valid observations') },
         { label: sourceLabel, value: link(t('気象庁', 'JMA'), result.source) },
@@ -77,7 +77,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
       ] },
       sections: [{ heading: t('有効な実測値による集計', 'Statistics from valid readings'),
         controls: historyHourChoices.map(n => ({ ...link(n + t('時間', ' h'), href(path) + '?hours=' + n), current: n === hours })),
-        table: { headers: [t('指標', 'Metric'), t('値', 'Value')], rows: [
+        table: { headers: [labels.metric, labels.value], rows: [
           [t('最小積雪深', 'Minimum snow depth'), amount(snowDepth.min)],
           [t('最大積雪深', 'Maximum snow depth'), amount(snowDepth.max)],
           [t('平均積雪深', 'Mean snow depth'), amount(snowDepth.mean)],
@@ -95,7 +95,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
   const snowfall = t(hours + '時間降雪量', hours + '-hour snowfall')
   type Rows = Awaited<ReturnType<SnowData['compare']>>['rows']
   const observationTable = (rows: Rows): Section['table'] => ({
-    headers: [stationLabel, elevation, depth, snowfall, t('公開時刻', 'Published')],
+    headers: [stationLabel, elevation, depth, snowfall, labels.published],
     rows: rows.map(({ station, observation, snowfall: reading }) => [
       stationCell(station), station.elevation + ' m', metric(observation.snowDepth, 'snowDepth'), metric(reading, 'snowfall'), timestamp(observation.publishedAt),
     ]),
@@ -142,7 +142,7 @@ export async function queryPage(data: SnowData, path: string, url: URL, lang: Lo
     description: t('最新の共通観測時刻について、指定したすべての条件に一致する観測所を表示します。', 'Stations matching all requested conditions at the latest common observation time.'),
     dataset: schema(['Snow depth', hours + '-hour snowfall'], area, result.observedAt),
     dataView: { facts: [
-      { label: t('対象地域', 'Area'), value: area }, { label: observed, value: observedTime(result.observedAt) },
+      { label: labels.area, value: area }, { label: observed, value: observedTime(result.observedAt) },
       { label: t('降雪量の集計期間', 'Snowfall period'), value: hours + t('時間', ' hours') },
       ...bounds.flatMap(([label, value, unit]) => value === undefined ? [] : [{ label, value: value + ' ' + unit }]),
       { label: t('並べ替え', 'Sort order'), value: (sort === 'snow_depth' ? depth : snowfall) + ' · ' + (order === 'asc' ? t('昇順', 'ascending') : t('降順', 'descending')) },

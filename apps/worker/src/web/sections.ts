@@ -1,7 +1,7 @@
 import { anchor, escapeHtml, renderCell } from './html'
 import { renderHistoryTable } from './history-table'
 import { renderRankingTable } from './ranking-table'
-import type { Link, Locale, Section, Table } from './model'
+import { translator, type Link, type Locale, type Section, type Table } from './model'
 
 export function linkList(items: Link[], className = 'pills') {
   return '<ul class="' + className + '">' + items.map(item => '<li>' + anchor(item) + '</li>').join('') + '</ul>'
@@ -42,7 +42,8 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
   }
   let controls = section.controls?.length ? linkList(section.controls, 'data-controls') : ''
   if ((history || ranking) && controls) {
-    const label = ranking ? (lang === 'ja' ? '表示件数' : 'Results') : (lang === 'ja' ? '期間' : 'Period')
+    const t = translator(lang)
+    const label = ranking ? t('表示件数', 'Results') : t('期間', 'Period')
     controls = '<nav class="table-filter" aria-label="' + label + '"><span aria-hidden="true">' +
       label + '</span>' + controls + '</nav>'
   }

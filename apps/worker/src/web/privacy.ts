@@ -1,7 +1,7 @@
-import { link, type Locale, type Page } from './model'
+import { link, translator, type Locale, type Page } from './model'
 
 export function privacyPage(lang: Locale): Page {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const t = translator(lang)
   return {
     title: t('プライバシーポリシー', 'Privacy Policy'),
     description: t('2026年12月1日制定', 'Adopted December 1, 2026'),

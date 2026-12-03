@@ -12,6 +12,10 @@ import { renderPage } from './render'
 
 export function createWebApp() {
   const app = new Hono<{ Bindings: Env }>()
+  app.use('*', async (c, next) => {
+    await next()
+    if (c.env.NOINDEX) c.header('X-Robots-Tag', 'noindex, follow')
+  })
   // Configured tokens are served by Workers Static Assets before this fallback.
   app.get('/.well-known/openai-apps-challenge', c => c.body(null, 404, { 'Cache-Control': 'no-store' }))
   app.get('*', async c => {

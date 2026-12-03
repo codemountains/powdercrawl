@@ -4,6 +4,7 @@ node_modules/
 .tmp/
 dist/
 apps/worker/public/pagefind/
+apps/worker/public/_headers
 apps/worker/public/agent-onboarding/SKILL.md
 apps/worker/public/.well-known/openai-apps-challenge
 .dev.vars*

@@ -399,9 +399,10 @@ test('Web cache keys track ranking eligibility, retention and reporting boundari
   const observedAt = Date.UTC(2026, 10, 30);
   const station = '48141';
   const origin = 'https://powder.example';
-  await db.prepare(`INSERT INTO observations
+  const insertObservation = db.prepare(`INSERT INTO observations
     (station_id,observed_at,snow_depth_status,snowfall_24h,snowfall_24h_quality,snowfall_24h_status,extras,fetched_at,published_at)
-    VALUES(?,?,'missing',7,8,'observed','{}',?,?)`).bind(station, observedAt, observedAt, observedAt).run();
+    VALUES(?,?,'missing',7,8,'observed','{}',?,?)`);
+  await insertObservation.bind(station, observedAt, observedAt, observedAt).run();
   const dataAt = (now: number) => new SnowData(db, origin, 'ja', now);
   const keyAt = async (path: string, now: number) =>
     (await cacheKey({ DB: db } as Env, new URL(path, origin), 'html', now)).url;
@@ -432,4 +433,9 @@ test('Web cache keys track ranking eligibility, retention and reporting boundari
   assert.equal((await dataAt(expires - 1).latest(station))?.observation.observedAt, new Date(observedAt).toISOString());
   assert.equal((await dataAt(expires).latest(station))?.observation.observedAt, null);
   assert.notEqual(await keyAt(latestPath, expires - 1), await keyAt(latestPath, expires));
+
+  const nextHour = observedAt + HOUR;
+  const earlyPublication = nextHour + 53 * 60_000;
+  await insertObservation.bind(station, nextHour, earlyPublication, earlyPublication).run();
+  assert.equal(await lastHour(earlyPublication), new Date(nextHour).toISOString());
 });

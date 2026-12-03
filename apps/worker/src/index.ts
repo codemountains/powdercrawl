@@ -1,7 +1,7 @@
 import type { Env } from "./env";
 import { refreshStations } from "./ingest/station-master";
 import { scheduledIngestion } from "./ingest/jobs";
-import { scheduledDaily } from "./ingest/daily";
+import { isDailyReleaseHour, scheduledDaily } from "./ingest/daily";
 import { scheduledSeason } from "./ingest/season";
 import { serveMcp } from "./mcp/mcp";
 import { createWebApp } from "./web";
@@ -24,10 +24,16 @@ export default {
       await refreshStations(env.DB);
       return;
     }
-    if (cron === "15,25,35,45 0-3,20-23 * * *") {
-      // UTC 20:xx is 05:xx JST. The next seven hours each check one completed JST day.
-      if (new Date(scheduledTime).getUTCHours() === 20) await scheduledSeason(scheduledTime, env);
-      else await scheduledDaily(scheduledTime, env);
+    // Cloudflare can deliver either expression while the new triggers propagate.
+    if (cron === "15,25,35,45 0-4,10,16,20,22-23 * * *" || cron === "15,25,35,45 0-3,20-23 * * *") {
+      if (isDailyReleaseHour(scheduledTime)) {
+        const results = await Promise.allSettled([scheduledDaily(scheduledTime, env), scheduledSeason(scheduledTime, env)]);
+        for (const result of results) {
+          if (result.status === "rejected") throw result.reason;
+        }
+      } else {
+        await scheduledDaily(scheduledTime, env);
+      }
       return;
     }
     await scheduledIngestion(cron, scheduledTime, env);

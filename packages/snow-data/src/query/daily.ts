@@ -1,5 +1,6 @@
 import { DAY, JST, dailySourceUrl, sourceUrl } from '../jma/source.ts';
-import type { Metric, MetricState } from './query.ts';
+import type { MetricState } from '../jma/csv.ts';
+import type { Metric } from './readings.ts';
 
 export const dailyHistoryDefaultDays = 7;
 export const dailyHistoryLimitDays = 30;

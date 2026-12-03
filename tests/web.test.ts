@@ -47,6 +47,9 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
       assert.match(body, /application\/ld\+json/)
       assert.match(body, /hreflang="en"/)
       assert.match(body, /<link rel="canonical"/)
+      assert.ok(body.includes(`<meta property="og:image" content="${origin}/powdercrawl-og.png">`))
+      assert.ok(body.includes(`<meta name="twitter:image" content="${origin}/powdercrawl-og.png">`))
+      assert.match(body, /<meta name="twitter:card" content="summary_large_image">/)
       assert.match(body, /<main\b[^>]*\bid="main"/)
     }
   }

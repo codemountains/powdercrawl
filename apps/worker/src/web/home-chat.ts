@@ -7,47 +7,64 @@ type ChatDemo = HomeContent['chat']
 export function homeChatContent(lang: Locale): ChatDemo {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   return {
-    note: t('会話例 · 2026年12月3日18時（日本時間）の気象庁観測データ',
-      'Example chats · JMA observations from December 3, 2026 at 6 pm JST'),
+    note: t('パウダーを探す朝の会話例です。降雪量・積雪深・順位は架空のサンプルです。',
+      'Example chats for a powder day. Snowfall, snow depths and rankings are illustrative.'),
     scenes: [
       {
-        title: t('白馬の降雪量と積雪深', 'Snowfall and snow depth in Hakuba'),
+        title: t('中部の新雪ランキングと白馬の積雪', 'Fresh snow in Chubu and snow depth in Hakuba'),
         turns: [
           {
-            question: t('白馬、昨日からどれくらい降った？', 'How much snow has Hakuba had since yesterday?'),
-            answer: t('白馬観測所では、18時までの24時間で0cmでした。', 'Hakuba station recorded 0 cm in the 24 hours up to 6 pm.'),
+            question: t('今朝はパウダーを狙いたい。中部で新雪がいちばん多かったのはどこ？', 'Looking for powder this morning. Where in Chubu got the most fresh snow?'),
+            answer: t('白馬です。朝7時までの24時間で65cm降りました。中部の上位5地点はこちらです。', 'Hakuba leads with 65 cm in the 24 hours to 7 am JST. Here are the top five stations in Chubu.'),
+            ranking: [
+              { label: t('白馬', 'Hakuba'), cm: 65 },
+              { label: t('津南', 'Tsunan'), cm: 58 },
+              { label: t('野沢温泉', 'Nozawa Onsen'), cm: 54 },
+              { label: t('小谷', 'Otari'), cm: 47 },
+              { label: t('守門', 'Sumon'), cm: 42 },
+            ],
           },
           {
             question: t('それ以前に降った雪は残ってる？', 'Is there any snow left on the ground, though?'),
-            answer: t('白馬村北城の観測所では、18時の積雪深も0cmでした。', 'At the station in Hokujo, the snow depth was also 0 cm at 6 pm.'),
+            answer: t('はい。白馬観測所では昨日の朝7時にすでに120cmの積雪があり、今朝7時の積雪深は172cmです。', 'Yes. Hakuba station already had 120 cm on the ground at 7 am yesterday. By 7 am this morning the snow depth was 172 cm.'),
           },
         ],
         link: link(t('白馬の最新の積雪深・降雪量', 'Latest snow depth and snowfall in Hakuba'), localPath('/stations/48141', lang)),
       },
       {
-        title: t('長野県の24時間降雪量', 'Comparing 24-hour snowfall across Nagano'),
+        title: t('長野県の6時間降雪量ランキング', 'Six-hour snowfall ranking for Nagano'),
         turns: [
           {
-            question: t('白馬と野沢温泉、この24時間でどっちが降った？', 'Did Hakuba or Nozawa Onsen get more snow in the past 24 hours?'),
-            answer: t('同じでした。18時までの24時間は、どちらの観測所も0cmです。', 'It was a tie. Both stations recorded 0 cm in the 24 hours up to 6 pm.'),
+            question: t('白馬と野沢温泉、夜中から今朝にかけて多く降ったのはどっち？', 'Which got more snow overnight, Hakuba or Nozawa Onsen?'),
+            answer: t('野沢温泉です。午前1時から7時までに34cm降りました。同じ6時間で白馬は27cmです。', 'Nozawa Onsen got 34 cm between 1 and 7 am JST. Hakuba got 27 cm in those same six hours.'),
           },
           {
             question: t('長野県のほかの場所はどう？', 'How about the rest of Nagano?'),
-            answer: t('県内13か所の観測所を見ても、この24時間はすべて0cmでした。', 'All 13 stations in Nagano recorded 0 cm over those same 24 hours.'),
+            answer: t('小谷でも21cm降りました。朝7時までの6時間降雪量で並べると、県内の上位3地点はこの順です。', 'Otari picked up 21 cm, too. Here are the top three stations in Nagano for the six hours to 7 am.'),
+            ranking: [
+              { label: t('野沢温泉', 'Nozawa Onsen'), cm: 34 },
+              { label: t('白馬', 'Hakuba'), cm: 27 },
+              { label: t('小谷', 'Otari'), cm: 21 },
+            ],
           },
         ],
-        link: link(t('長野県の最新24時間降雪量ランキング', 'Latest 24-hour snowfall ranking for Nagano'), localPath(snowfallRankingPath(24, 'nagano'), lang)),
+        link: link(t('長野県の最新6時間降雪量ランキング', 'Latest 6-hour snowfall ranking for Nagano'), localPath(snowfallRankingPath(6, 'nagano'), lang)),
       },
       {
         title: t('帯広の時間ごとの降雪量', 'Hourly snowfall in Obihiro'),
         turns: [
           {
-            question: t('帯広はけっこう降ったって聞いたけど、どれくらい？', 'I heard Obihiro got a lot of snow. How much?'),
-            answer: t('帯広観測所では、18時までの24時間で24cm降りました。', 'Obihiro station recorded 24 cm in the 24 hours up to 6 pm.'),
+            question: t('帯広は一晩でどれくらい降った？', 'How much fresh snow did Obihiro get overnight?'),
+            answer: t('昨夜7時から今朝7時までの12時間で、帯広観測所には42cm降りました。', 'Obihiro station got 42 cm in the 12 hours from 7 pm to 7 am JST.'),
           },
           {
-            question: t('夕方にも降ってたの？', 'Was it still coming down in the evening?'),
-            answer: t('はい。17時から18時までの1時間で4cm降りました。', 'Yes. The station recorded 4 cm in the hour from 5 to 6 pm.'),
+            question: t('その中で、いちばん降ったのは何時ごろ？', 'Which hour had the heaviest snowfall?'),
+            answer: t('明け方の4時から5時です。その1時間だけで10cm降りました。降雪量が多かった3つの時間帯を並べます。', 'Between 4 and 5 am, when 10 cm fell in just one hour. These were the three snowiest hours overnight.'),
+            ranking: [
+              { label: t('午前4時〜5時', '4–5 am'), cm: 10 },
+              { label: t('午前5時〜6時', '5–6 am'), cm: 8 },
+              { label: t('午前3時〜4時', '3–4 am'), cm: 7 },
+            ],
           },
         ],
         link: link(t('帯広の直近の時間別観測', 'Recent hourly observations for Obihiro'), localPath('/stations/20432/hourly', lang)),
@@ -65,6 +82,7 @@ export function homeChatSections(chat: ChatDemo, lang: Locale): Section[] {
       paragraphs: scene.turns.flatMap((turn, i) => [
         user + ' · ' + (i === 0 ? '@Powdercrawl ' : '') + turn.question,
         'AI · ' + turn.answer,
+        ...(turn.ranking ?? []).map((row, rank) => (rank + 1) + '. ' + row.label + ' — ' + row.cm + ' cm'),
       ]),
       links: [scene.link],
     })),
@@ -81,6 +99,8 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
         <div class="chat-pending" data-chat-pending hidden aria-hidden="true"><img src="/powdercrawl-icon.png" alt="" width="22" height="22">${t('Powdercrawl に問い合わせ中...', 'Checking with Powdercrawl...')}</div>
         <div class="chat-answer" data-chat-answer>
           <p><span class="visually-hidden">AI · </span>${escapeHtml(turn.answer)}</p>
+          ${turn.ranking ? '<ol class="chat-ranking">' + turn.ranking.map(row =>
+            '<li><span>' + escapeHtml(row.label) + '</span><b>' + row.cm + ' cm</b></li>').join('') + '</ol>' : ''}
           ${i === scene.turns.length - 1 ? anchor(scene.link) : ''}
         </div>
       </div>

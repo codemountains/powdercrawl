@@ -77,6 +77,11 @@
 .chat-pending, .chat-answer { font-size: .9375rem; line-height: 1.6; }
 .chat-pending { display: flex; align-self: start; align-items: center; gap: 10px; color: var(--muted); }
 .chat-answer p { margin: 0; }
+.chat-ranking { width: min(100%, 18rem); margin: .45rem 0; padding-left: 1.65rem; font-variant-numeric: tabular-nums; }
+.chat-ranking li { padding: .15rem .2rem; border-bottom: 1px solid var(--line); }
+.chat-ranking li::marker { font-weight: 600; }
+.chat-ranking li:first-child { color: #086785; font-weight: 600; }
+.chat-ranking b { float: right; margin-left: .75rem; white-space: nowrap; }
 .chat-answer a { display: inline-block; margin-top: .35rem; font-size: .875rem; }
 .chat-window:not([data-chat-enhanced]) [data-chat-scene] + [data-chat-scene] { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 24px; }
 

@@ -291,7 +291,7 @@ test('both landing pages serve six FAQ disclosures with the same questions and a
   }
 })
 
-test('the bilingual landing pages serve three dated conversations with links to current observations in HTML and Markdown', async () => {
+test('the bilingual landing pages show the same illustrative rankings and current-data links in HTML and Markdown', async () => {
   for (const prefix of ['', '/en']) {
     const html = await (await get(prefix || '/')).text()
     const markdown = await (await get(prefix + '/.md')).text()
@@ -301,16 +301,19 @@ test('the bilingual landing pages serve three dated conversations with links to 
     assert.equal(controls.length, 1)
     assert.match(controls[0], /\bdata-chat-pause\b/)
     for (const text of [chat.replace(/<[^>]+>/g, ''), markdown]) {
-      assert.match(text, prefix ? /December 3, 2026 at 6 pm JST/ : /2026年12月3日18時（日本時間）/)
       assert.match(text, prefix ? /example chats/i : /会話例/)
+      assert.match(text, prefix ? /illustrative/i : /架空のサンプル/)
     }
     assert.match(chat, /<div\b[^>]*\bdata-nosnippet\b[^>]*>\s*<article data-chat-scene/)
     assert.match(chat, /data-chat-composer\b[^>]*\bhidden\b/)
     assert.match(chat, /<strong data-chat-draft-mention><\/strong><span data-chat-draft-text><\/span>/)
     const scenes = chat.match(/<article\b[^>]*\bdata-chat-scene\b[^>]*>[\s\S]*?<\/article>/g) ?? []
     assert.equal(scenes.length, 3)
-    const paths = ['/stations/48141', '/regions/nagano/rankings/snowfall/24h', '/stations/20432/hourly']
+    const paths = ['/stations/48141', '/regions/nagano/rankings/snowfall/6h', '/stations/20432/hourly']
+    const rankedAmounts = [[65, 58, 54, 47, 42], [34, 27, 21], [10, 8, 7]]
     const markdownText = escapeHtml(markdown)
+    const markdownRows = markdownText.split('\n').filter(line => /^\d+\. /.test(line))
+    const expectedRows = []
     for (const [index, scene] of scenes.entries()) {
       assert.doesNotMatch(scene.slice(0, scene.indexOf('>')), /\bhidden\b/)
       const prompts = [...scene.matchAll(/<span data-chat-prompt>([^<]+)<\/span>/g)]
@@ -320,10 +323,16 @@ test('the bilingual landing pages serve three dated conversations with links to 
       for (const [, message] of [...prompts, ...answers]) {
         assert.ok(markdownText.includes(message.replace(/<[^>]+>/g, '')), message)
       }
+      const ranking = scene.match(/<ol\b[^>]*>([\s\S]*?)<\/ol>/)?.[1]
+      assert.ok(ranking, 'each conversation should have a numbered snowfall ranking')
+      const rows = [...ranking.matchAll(/<li><span>([^<]+)<\/span><b>(\d+) cm<\/b><\/li>/g)]
+      assert.deepEqual(rows.map(row => Number(row[2])), rankedAmounts[index])
+      expectedRows.push(...rows.map(([, label, amount], rank) => (rank + 1) + '. ' + label + ' — ' + amount + ' cm'))
       const path = prefix + paths[index]
       assert.ok(scene.includes('href="' + path + '"'), path)
       assert.ok(markdown.includes('](' + origin + path + ')'), path)
     }
+    assert.deepEqual(markdownRows, expectedRows)
   }
 })
 

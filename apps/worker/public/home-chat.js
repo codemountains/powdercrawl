@@ -76,7 +76,10 @@ function initChatDemo(demo) {
       scene.link.inert = !staticView && (index !== selected || turnIndex < scene.turns.length - 1 || phase !== 'answer')
     })
 
-    const durations = { typing: 450, question: 1200, pending: 1500, answer: turnIndex === scenes[selected].turns.length - 1 ? 8000 : 3500 }
+    const scene = scenes[selected]
+    const rankedAnswer = scene.turns[turnIndex].answer.querySelector('.chat-ranking')
+    const answerDuration = rankedAnswer ? 10000 : turnIndex === scene.turns.length - 1 ? 8000 : 3500
+    const durations = { typing: 450, question: 1200, pending: 1500, answer: answerDuration }
     remaining = durations[phase]
     syncPlayback()
   }

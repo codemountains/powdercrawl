@@ -106,7 +106,11 @@ export interface HomeContent {
     note: string
     scenes: Array<{
       title: string
-      turns: Array<{ question: string; answer: string }>
+      turns: Array<{
+        question: string
+        answer: string
+        ranking?: Array<{ label: string; cm: number }>
+      }>
       link: Link
     }>
   }

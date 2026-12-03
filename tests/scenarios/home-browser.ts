@@ -321,7 +321,7 @@ test('playback makes each conversation’s data link available in turn before lo
     }
   }
   assert.deepEqual(visited, [
-    '/stations/48141', '/regions/nagano/rankings/snowfall/24h', '/stations/20432/hourly', '/stations/48141',
+    '/stations/48141', '/regions/nagano/rankings/snowfall/6h', '/stations/20432/hourly', '/stations/48141',
   ])
 })
 
@@ -330,7 +330,7 @@ for (const mode of ['no JavaScript', 'reduced motion'] as const) {
     const page = await browser.newPage({
       javaScriptEnabled: mode !== 'no JavaScript',
       reducedMotion: mode === 'reduced motion' ? 'reduce' : 'no-preference',
-      viewport: { width: 375, height: 568 },
+      viewport: { width: 320, height: 568 },
     })
     t.after(() => page.close())
     await serveHome(page)
@@ -342,6 +342,9 @@ for (const mode of ['no JavaScript', 'reduced motion'] as const) {
     for (const scene of scenes) {
       const box = await scene.boundingBox()
       assert.ok(box && box.height > 0 && box.y >= previousBottom)
+      const ranking = scene.getByRole('list')
+      assert.ok(await ranking.isVisible())
+      assert.ok(await ranking.evaluate(list => list.scrollWidth <= list.clientWidth), 'ranking rows fit on a narrow screen')
       assert.equal(await scene.getByRole('link').first().isVisible(), true)
       previousBottom = box.y + box.height
     }

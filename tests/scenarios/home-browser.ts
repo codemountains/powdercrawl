@@ -32,6 +32,8 @@ const setupLabels = {
   en: 'Connect with your AI agent',
 }
 
+const japaneseAgentPrompt = `${origin}/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。`
+
 test('the left logo is in front at each overlap on the connect button', async t => {
   const page = await browser.newPage()
   t.after(() => page.close())
@@ -86,7 +88,7 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     await copied.waitFor()
     assert.ok(await copied.getByText('Copied', { exact: true }).evaluate(label => label.matches(':lang(en)')))
     assert.ok(await page.locator('#agent-instructions').isHidden())
-    const expected = `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`
+    const expected = lang === 'ja' ? japaneseAgentPrompt : `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)
     await page.clock.fastForward(2000)
     await page.evaluate(() => navigator.clipboard.writeText(''))
@@ -115,7 +117,7 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
     const prompt = page.locator('#agent-prompt')
     await prompt.waitFor()
     assert.equal(await page.locator('#agent-setup').innerText(), setupLabels.ja)
-    assert.equal(await prompt.inputValue(), `Read and follow ${origin}/agent-onboarding/SKILL.md`)
+    assert.equal(await prompt.inputValue(), japaneseAgentPrompt)
   })
 }
 

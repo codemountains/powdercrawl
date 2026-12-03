@@ -22,8 +22,10 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
       const chat = homeChatContent(lang)
       const faq = homeFaqContent(lang)
       const titleLines: [string, string] = ['Find your next ', 'powder day.']
+      const agentSkillUrl = origin + agentSkillPath
+      const agentPrompt = t(`${agentSkillUrl} を読み、記載の手順に従ってください。`, `Read and follow ${agentSkillUrl}`)
       return {
-        home: { titleLines, chat, faq, agentPrompt: 'Read and follow ' + origin + agentSkillPath },
+        home: { titleLines, chat, faq, agentPrompt },
         title: titleLines.join(''),
         description: t('新雪は、どこに何cm降った？全国の積雪深と降雪量がすぐわかる。', 'Find where fresh snow has fallen across Japan. Explore hourly snow depth and snowfall from JMA stations.'),
         sections: [

@@ -3,6 +3,7 @@
   scroll-margin-top: 6.25rem;
   padding: clamp(32px, 5vw, 72px) clamp(14px, 2.2vw, 28px) clamp(28px, 4vw, 52px);
 }
+.chat-note { margin: 0 0 .6rem; font-size: .8125rem; color: var(--muted); }
 .chat-window {
   position: relative;
   border: 1px solid #dedfe0;
@@ -60,6 +61,7 @@
 [data-chat-has-draft] .chat-submit { color: white; background: var(--accent); }
 [data-chat-has-draft] .chat-submit svg:last-child { display: block; }
 [data-chat-scene] { display: grid; align-content: start; gap: 20px; }
+.chat-turn { display: grid; gap: 10px; }
 .chat-question {
   justify-self: end;
   max-width: 88%;
@@ -75,16 +77,16 @@
 .chat-pending, .chat-answer { font-size: .9375rem; line-height: 1.6; }
 .chat-pending { display: flex; align-self: start; align-items: center; gap: 10px; color: var(--muted); }
 .chat-answer p { margin: 0; }
-.chat-ranking { margin: 9px 0; padding-left: 1.55rem; width: min(100%, 18rem); }
-.chat-ranking li { padding: 2px 0 2px 3px; border-bottom: 1px solid #eeeeef; }
-.chat-ranking li::marker { color: #616a6d; font-size: .8125rem; font-variant-numeric: tabular-nums; }
-.chat-ranking li b { float: right; margin-left: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.chat-ranking { width: min(100%, 18rem); margin: .45rem 0; padding-left: 1.65rem; font-variant-numeric: tabular-nums; }
+.chat-ranking li { padding: .15rem .2rem; border-bottom: 1px solid var(--line); }
+.chat-ranking li::marker { font-weight: 600; }
 .chat-ranking li:first-child { color: #086785; font-weight: 600; }
-.chat-recommendation { font-weight: 550; }
+.chat-ranking b { float: right; margin-left: .75rem; white-space: nowrap; }
+.chat-answer a { display: inline-block; margin-top: .35rem; font-size: .875rem; }
 .chat-window:not([data-chat-enhanced]) [data-chat-scene] + [data-chat-scene] { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 24px; }
 
 /* Reserve the tallest scene's height even while the playback script is loading.
-   If it never loads, the two static scenes can still be scrolled horizontally. */
+   If it never loads, the static scenes can still be scrolled horizontally. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .chat-window:not([data-chat-enhanced]) { padding: 14px 0 72px; }
   .chat-window:not([data-chat-enhanced]) .chat-scenes {
@@ -100,7 +102,7 @@
 [data-chat-enhanced] .chat-reply { display: grid; }
 [data-chat-enhanced] [data-chat-scene], [data-chat-enhanced] .chat-reply > * { grid-area: 1 / 1; }
 [data-chat-enhanced] [data-chat-scene] { align-content: center; }
-/* Keep both complete transcripts in reading order throughout playback. */
+/* Keep the complete transcripts in reading order throughout playback. */
 [data-chat-concealed] { clip-path: inset(50%); pointer-events: none; user-select: none; }
 
 @media (prefers-reduced-motion: no-preference) {

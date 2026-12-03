@@ -241,6 +241,15 @@ for (const { prefix, query, name, width } of [
     await results.getByRole('link', { name: new RegExp(name) }).click()
     const station = prefix + '/stations/48141'
     assert.equal(new URL(page.url()).pathname, station)
+    const title = prefix ? 'Hakuba, Nagano – snow depth and 24-hour snowfall' : '白馬（長野県）の積雪深・24時間降雪量'
+    assert.equal(await page.title(), title + ' | Powdercrawl')
+    assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), title)
+    const description = await page.locator('meta[name="description"]').getAttribute('content')
+    assert.ok(description?.includes(prefix ? 'JMA station in Hakuba, Nagano (elevation 703 m)' : '気象庁の白馬観測所（長野県、標高703 m）'))
+    const facts = page.locator('.data-facts')
+    assert.deepEqual(await facts.locator('.reading-value').allTextContents(), ['47 cm', '0 cm'])
+    assert.match(await facts.innerText(), prefix ? /quasi-normal, caution/ : /準正常値・注意/)
+    assert.equal(await facts.locator('time').getAttribute('datetime'), new Date(hour).toISOString())
     const latest = await checkDataTable(page, '47 cm')
     const headers = prefix
       ? ['Metric', 'Snow depth', '1-hour snowfall', '24-hour snowfall']
@@ -250,7 +259,6 @@ for (const { prefix, query, name, width } of [
     assert.deepEqual(await latest.getByRole('rowheader').allTextContents(), fields)
     const timestamps = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[1], exact: true }) })
     assert.equal(await timestamps.locator('time[datetime="' + new Date(hour).toISOString() + '"]').count(), 3)
-    assert.equal(await page.locator('.data-facts time').count(), 0)
     const values = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[0], exact: true }) })
     assert.deepEqual(await values.getByRole('cell').allTextContents(), ['47 cm', '3 cm', '0 cm'])
 

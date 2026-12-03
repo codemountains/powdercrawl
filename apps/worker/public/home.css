@@ -83,6 +83,8 @@ main { min-height: 0; padding: 0; }
 .headline-line { display: block; text-wrap: balance; }
 .headline-line em, .headline-phrase em { color: var(--accent); font-style: normal; white-space: nowrap; }
 .hero-description { margin: 2rem auto 0; font-size: 1rem; line-height: 1.5; text-wrap: balance; }
+.hero-description:lang(ja) { text-wrap: wrap; }
+.hero-description:lang(ja) span { display: inline-block; max-inline-size: 100%; }
 .hero-actions { display: flex; justify-content: center; margin-top: 1.5rem; }
 .connect-trigger, .send-query {
   display: inline-flex;
@@ -280,6 +282,7 @@ main { min-height: 0; padding: 0; }
   .getting-started-label { font-size: .75rem; }
   .hero-copy h1 { font-size: 1.75rem; line-height: 1.11; }
   .hero-description { margin-top: .75rem; padding-inline: .625rem; font-size: 1rem; line-height: 1.445; }
+  .hero-description:lang(ja) { padding-inline: .5rem; }
   .hero-actions { margin-top: 2.75rem; }
   .connect { width: min(20rem, calc(100% - 2rem)); }
   .connect-trigger { width: 100%; gap: .375rem; padding-inline: .5rem; }

@@ -233,6 +233,9 @@ test('both landing pages expose the headline, title, localized station search an
     const website = structuredData(html)
     assert.equal(website['@type'], 'WebSite')
     assert.equal(website.name, 'Powdercrawl')
+    assert.equal(website.description, prefix
+      ? 'Find where fresh snow has fallen across Japan. Explore hourly snow depth and snowfall from JMA stations.'
+      : '新雪は、どこに何cm降った？AI エージェントに聞けば、積雪深と降雪量がすぐわかる。')
     const trigger = html.match(/<button\b[^>]*\bpopovertarget="([^"]+)"[^>]*>[\s\S]*?<\/button>/)
     const popupId = trigger?.[1]
     assert.ok(popupId, 'connection dropdown on ' + home)

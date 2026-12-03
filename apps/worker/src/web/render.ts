@@ -9,7 +9,7 @@ import { link, localPath, translator, type Link, type Locale, type Page } from '
 import { canonicalPageUrl } from './routes'
 
 function renderMain(page: Page, lang: Locale, formats: Link[]) {
-  if (page.home) return renderHome(page.home, page.description, lang)
+  if (page.home) return renderHome(page.home, lang)
   const sections = page.sections.map(section => renderSection(section, page.title, lang)).join('')
   const { facts, navigation } = page.dataView ?? {}
   const references = linkList(formats, 'data-references')

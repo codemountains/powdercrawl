@@ -9,6 +9,9 @@ import { ingestHour } from "../apps/worker/src/ingest/store";
 import { scheduledIngestion } from "../apps/worker/src/ingest/jobs";
 
 const midnight = Date.parse("2026-11-30T00:00:00+09:00");
+const hourlyCron = "0,5,10,53,55 * * * *";
+const recoveryCron = "7,20,27,30,40,47,50,54 * * * *";
+const minute = 60_000;
 const stations = new Set(["11016", "20356", "48141"]);
 const root = new URL("../", import.meta.url);
 const fixtures = new Map(await Promise.all(kinds.map(async kind => [
@@ -71,7 +74,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   const env = { DB: db, RAW: raw };
   await db.prepare("CREATE TABLE stations (id TEXT PRIMARY KEY, active INTEGER DEFAULT 1)").run();
   await db.prepare("CREATE TABLE station_master(id INTEGER PRIMARY KEY)").run();
-  for (const file of ["0001_initial.sql", "0004_web_revision.sql", "0005_daily.sql", "0007_hourly_snowfall.sql"]) {
+  for (const file of ["0001_initial.sql", "0004_web_revision.sql", "0005_daily.sql", "0007_hourly_snowfall.sql", "0009_hourly_checks.sql"]) {
     const migration = await readFile(new URL("migrations/" + file, root), "utf8");
     await db.batch(splitSql(migration).map(sql => db.prepare(sql)));
   }
@@ -188,18 +191,89 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
     assert.equal(await db.prepare("SELECT count(*) n FROM observations WHERE observed_at=?").bind(hour).first("n"), 3);
   }
   assert.equal(await db.prepare("SELECT max(observed_at) m FROM ingest_hours").first("m"), missed.at(-1));
-  // The next hour fails the primary run plus all three retries. A 20-minute
-  // correction must not issue a fifth fetch while that unpublished hour is cooling down.
+  const finalCheck = (hour: number) => db.prepare("SELECT checked_at FROM hourly_final_checks WHERE observed_at=?")
+    .bind(hour).first<number>("checked_at");
+  await t.test("a gap at :40 leaves the final correction due at :50", async () => {
+    const gap = now - 4 * HOUR;
+    const oldest = now - 23 * HOUR;
+    await db.prepare("DELETE FROM ingest_hours WHERE observed_at=?").bind(gap).run();
+    await scheduledIngestion(recoveryCron, now + 40 * minute, env);
+    assert.ok(await db.prepare("SELECT 1 FROM ingest_hours WHERE observed_at=?").bind(gap).first());
+    assert.equal(await finalCheck(oldest), null);
+    requested.length = 0;
+    await scheduledIngestion(recoveryCron, now + 50 * minute, env);
+    assert.equal(requested.length, 8);
+    assert.equal(await finalCheck(oldest), now + 50 * minute);
+  });
+
   unavailable = true;
-  await assert.rejects(scheduledIngestion("0,5,10,55 * * * *", now + 55 * 60_000, env), /503/);
-  const nextHour = now + HOUR;
-  for (const minute of [0, 5, 10]) {
-    await assert.rejects(scheduledIngestion("0,5,10,55 * * * *", nextHour + minute * 60_000, env), /503/);
+  for (const offset of [53, 55]) {
+    await assert.rejects(scheduledIngestion(hourlyCron, now + offset * minute, env), /503/);
   }
+  const nextHour = now + HOUR;
+  for (const offset of [0, 5, 10]) {
+    await assert.rejects(scheduledIngestion(hourlyCron, nextHour + offset * minute, env), /503/);
+  }
+  assert.equal(await db.prepare("SELECT attempts FROM ingest_failures WHERE observed_at=?").bind(now).first("attempts"), 5);
+  // The :20 slot recovers the delayed latest file, then :30 handles an older gap.
+  const olderGap = now - 2 * HOUR;
+  await db.prepare("DELETE FROM ingest_hours WHERE observed_at=?").bind(olderGap).run();
+  unavailable = false;
   requested.length = 0;
-  await scheduledIngestion("20,30,40,50 * * * *", nextHour + 20 * 60_000, env);
-  assert.deepEqual(requested, []);
-  assert.equal(await db.prepare("SELECT attempts FROM ingest_failures WHERE observed_at=?").bind(now).first("attempts"), 4);
+  await scheduledIngestion(recoveryCron, nextHour + 20 * minute, env);
+  assert.deepEqual(requested, ["gust"]);
+  assert.ok(await db.prepare("SELECT 1 FROM ingest_hours WHERE observed_at=?").bind(now).first());
+  await scheduledIngestion(recoveryCron, nextHour + 30 * minute, env);
+  assert.ok(await db.prepare("SELECT 1 FROM ingest_hours WHERE observed_at=?").bind(olderGap).first());
+
+  await t.test("an unchanged final check is recorded once without invalidating the web cache", async () => {
+    const oldest = nextHour - 23 * HOUR;
+    const revision = () => db.prepare("SELECT version FROM web_revision").first("version");
+    const previous = await revision();
+    unavailable = true;
+    await assert.rejects(scheduledIngestion(recoveryCron, nextHour + 40 * minute, env), /503/);
+    assert.equal(await finalCheck(oldest), null);
+    unavailable = false;
+    requested.length = 0;
+    await scheduledIngestion(recoveryCron, nextHour + 50 * minute, env);
+    assert.equal(requested.length, 8);
+    assert.equal(await finalCheck(oldest), nextHour + 50 * minute);
+    assert.equal(await db.prepare("SELECT 1 FROM ingest_failures WHERE observed_at=?").bind(oldest).first(), null);
+    await scheduledIngestion(recoveryCron, nextHour + 50 * minute, env);
+    assert.equal(requested.length, 8);
+    assert.equal(await revision(), previous);
+  });
+
+  await t.test("a concurrent revision leaves the superseded final check eligible for another slot", async t => {
+    await ingestHour(env, midnight, true);
+    const started = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const fallback = fetch;
+    let paused = false;
+    t.mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) => {
+      const response = await fallback(input, init);
+      if (input.includes("/gust00_") && !paused) {
+        paused = true;
+        started.resolve();
+        await resume.promise;
+      }
+      return response;
+    });
+    const checkAt = midnight + 23 * HOUR + 40 * minute;
+    const check = ingestHour(env, midnight, true, undefined, { finalCheckAt: checkAt });
+    try {
+      await started.promise;
+      correction = false;
+      await ingestHour(env, midnight, true);
+    } finally {
+      resume.resolve();
+    }
+    await check;
+    assert.equal(await finalCheck(midnight), null);
+    await ingestHour(env, midnight, true, undefined, { finalCheckAt: checkAt + 10 * minute });
+    assert.equal(await finalCheck(midnight), checkAt + 10 * minute);
+    correction = true;
+  });
 
   await t.test("hourly snowfall publishes, retries and corrects independently of CSVs", async t => {
     const cron = "7,20,27,30,40,47,50,54 * * * *";
@@ -247,8 +321,29 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
 
   await scheduledIngestion("17 18 * * *", midnight + 14 * 24 * HOUR, env);
   assert.equal(await db.prepare("SELECT 1 FROM observations WHERE station_id='48141' AND observed_at=?").bind(midnight).first(), null);
-  assert.equal(await db.prepare("SELECT count(*) n FROM observations").first("n"), 3);
+  assert.equal(await db.prepare("SELECT count(*) n FROM observations").first("n"), 6);
   assert.equal(await db.prepare("SELECT min(observed_at) h FROM hourly_snowfall").first("h"), midnight + HOUR);
   assert.equal(await db.prepare("SELECT min(observed_at) h FROM hourly_snowfall_ingests").first("h"), midnight + HOUR);
   assert.ok(Number(await db.prepare("SELECT count(*) n FROM ingest_failures WHERE expired=1").first("n")) > 0);
+  assert.equal(await db.prepare("SELECT count(*) n FROM hourly_final_checks").first("n"), 0);
+
+  await t.test("a May–October snow 404 at :53 is retried before declaring the product suspended", async t => {
+    const summer = Date.parse("2026-08-01T12:00:00+09:00");
+    t.mock.method(Date, "now", () => summer + 55 * minute);
+    let delayed = true;
+    const fallback = fetch;
+    t.mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) =>
+      delayed && input.includes("/snc00_") ? new Response(null, { status: 404 }) : fallback(input, init));
+    await scheduledIngestion(hourlyCron, summer + 53 * minute, env);
+    assert.equal(await db.prepare("SELECT 1 FROM ingest_hours WHERE observed_at=?").bind(summer).first(), null);
+    delayed = false;
+    await scheduledIngestion(hourlyCron, summer + 55 * minute, env);
+    assert.equal(await db.prepare("SELECT snow_depth_status FROM observations WHERE station_id='48141' AND observed_at=?")
+      .bind(summer).first("snow_depth_status"), "observed");
+
+    await scheduledIngestion(hourlyCron, summer + HOUR + 53 * minute, env);
+    requested.length = 0;
+    await scheduledIngestion(hourlyCron, summer + HOUR + 55 * minute, env);
+    assert.deepEqual(requested, []);
+  });
 });

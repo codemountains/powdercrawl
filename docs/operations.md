@@ -14,12 +14,12 @@ npm run dev        # http://localhost:8787
 
 `db:local` and `dev` use the staging configuration with local D1 and R2. Open `/` for Japanese, `/en` for English, and connect an MCP client to `/mcp`.
 
-To ingest the previous hour of real JMA data (AMeDAS 1-hour snowfall, then the hourly CSV files), trigger the scheduled handler through Wrangler's test URL:
+To ingest the previous hour of real JMA data (hourly CSV files and AMeDAS 1-hour snowfall), trigger the scheduled handler through Wrangler's test URL:
 
 ```sh
 node --input-type=module <<'JS'
 const hour = (Math.floor(Date.now() / 3_600_000) - 1) * 3_600_000;
-for (const [cron, minute] of [["7,20,27,30,40,47,50,54 * * * *", 54], ["0,5,10,55 * * * *", 55]]) {
+for (const [cron, minute] of [["0,5,10,53,55 * * * *", 53], ["7,20,27,30,40,47,50,54 * * * *", 54]]) {
   const query = new URLSearchParams({ cron, time: String(hour + minute * 60_000) });
   const response = await fetch("http://localhost:8787/cdn-cgi/local/scheduled?" + query);
   console.log(response.status, await response.text());
@@ -44,7 +44,6 @@ JS
 Normal collection, retries, and gap filling are automatic. Step in only in these cases:
 
 - **Gaps older than the automatic window.** Use the [manual backfill](#backfill-from-github-actions).
-- **Season total corrections for the same day.** Re-run the 05:15 JST (20:15 UTC) season job.
 - **Resume station master auto-refresh** (currently paused). Add `32 18 * * SUN` (Monday 03:32 JST) to `triggers.crons` in `wrangler.jsonc` and redeploy. Keep the [Cron trigger limit](#cron-trigger-limit) in mind, and rebuild the station search index from the updated master.
 - **R2 budget.** When monthly R2 usage approaches the budget, stop any replay testing first. If normal collection alone would exceed it, set `RAW_WRITES_ENABLED` to the string `false`. R2 reads and writes stop and the affected hours are recorded as failures in D1. After re-enabling, gap filling recovers anything within the last 24 hours.
 

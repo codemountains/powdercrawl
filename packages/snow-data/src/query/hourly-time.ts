@@ -1,5 +1,6 @@
 import { HOUR } from '../jma/source.ts';
 
+// History includes early publications immediately and shows a gap once the fallback is due.
 const publicationDelay = 55 * 60_000;
 export const historyLimitHours = 336;
 

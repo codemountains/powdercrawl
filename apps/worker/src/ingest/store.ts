@@ -118,7 +118,10 @@ const writeRows = `
             excluded.snow_depth_status, excluded.snowfall_24h_status, excluded.extras)`;
 
 /** Replay can explicitly re-fetch a completed hour to pick up a JMA correction. */
-export async function ingestHour(env: IngestEnv, hour: number, refresh = false, usage = emptyUsage()): Promise<Usage> {
+export async function ingestHour(
+  env: IngestEnv, hour: number, refresh = false, usage = emptyUsage(),
+  { deferSuspension = false, finalCheckAt }: { deferSuspension?: boolean; finalCheckAt?: number } = {},
+): Promise<Usage> {
   if (env.RAW_WRITES_ENABLED === "false") throw new Error("R2 operations suspended by RAW_WRITES_ENABLED");
   const { results: [old] } = await measureD1(usage, env.DB.prepare("SELECT manifest FROM ingest_hours WHERE observed_at = ?")
     .bind(hour).all<{ manifest: string }>());
@@ -142,8 +145,20 @@ export async function ingestHour(env: IngestEnv, hour: number, refresh = false, 
     const failure = results.find(result => result.status === "rejected");
     if (failure) throw failure.reason;
   }
+  if (deferSuspension && files.some(file => file.version === null)) return usage;
   const manifest = JSON.stringify(Object.fromEntries(files.map(file => [file.kind, file.version])));
-  if (old?.manifest === manifest) return usage;
+  // A concurrent publication can supersede these downloads. Only the matching
+  // revision qualifies, including when all eight files were unchanged.
+  const finalCheck = finalCheckAt === undefined ? null : env.DB.prepare(`INSERT INTO hourly_final_checks(observed_at, checked_at)
+    SELECT observed_at, ?3 FROM ingest_hours WHERE observed_at = ?1 AND manifest = ?2
+    ON CONFLICT(observed_at) DO NOTHING`).bind(hour, manifest, finalCheckAt);
+  const clearFailure = env.DB.prepare(`DELETE FROM ingest_failures WHERE observed_at = ?1
+    AND EXISTS (SELECT 1 FROM ingest_hours WHERE observed_at = ?1 AND manifest = ?2)`)
+    .bind(hour, manifest);
+  if (old?.manifest === manifest) {
+    if (finalCheck) await measureD1(usage, env.DB.batch([finalCheck, clearFailure]));
+    return usage;
+  }
   const fetchedAt = Math.max(...files.map(f => f.fetchedAt));
   const publishedAt = Date.now();
   const observations = observationRows(stations, files.map(file => ({ ...file, rows: file.rows() })));
@@ -163,7 +178,8 @@ export async function ingestHour(env: IngestEnv, hour: number, refresh = false, 
     SELECT ?1, ?3, ?4 WHERE ${matchesGeneration}
     ON CONFLICT(observed_at) DO UPDATE SET manifest = excluded.manifest, published_at = excluded.published_at`)
     .bind(hour, old?.manifest ?? "", manifest, publishedAt));
-  statements.push(env.DB.prepare("DELETE FROM ingest_failures WHERE observed_at = ?").bind(hour));
+  statements.push(clearFailure);
+  if (finalCheck) statements.push(finalCheck);
   await measureD1(usage, env.DB.batch(statements));
   return usage;
 }

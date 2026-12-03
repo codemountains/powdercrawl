@@ -44,12 +44,19 @@ test('daily season collection retries, restores raw, corrects and replaces the n
   let status = 503;
   let data = csv;
   let requests = 0;
+  let pauseNext: (() => Promise<void>) | undefined;
   const original = fetch;
   t.mock.method(globalThis, 'fetch', async (input: string | Request, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
     if (url.host !== 'www.data.jma.go.jp') return original(input, init);
     requests++;
-    return new Response(status === 200 ? data : null, { status });
+    const response = new Response(status === 200 ? data : null, { status });
+    if (pauseNext) {
+      const pause = pauseNext;
+      pauseNext = undefined;
+      await pause();
+    }
+    return response;
   });
   const latest = async (id: string, now = time) => {
     const row = await db.prepare(seasonSnowfallSql).bind(id).first<SeasonSnowfallRow>();
@@ -62,7 +69,7 @@ test('daily season collection retries, restores raw, corrects and replaces the n
   status = 200;
   await db.prepare("CREATE TRIGGER season_interrupted BEFORE INSERT ON season_publication BEGIN SELECT RAISE(ABORT, 'interrupted'); END").run();
   await assert.rejects(scheduledSeason(time + 600_000, env), /interrupted/);
-  assert.equal((await env.RAW.list()).objects.length, 1);
+  assert.deepEqual((await env.RAW.list()).objects.map(object => object.key), ['raw/season/2026-11-29/smsnd.csv']);
   assert.equal(await db.prepare('SELECT COUNT(*) n FROM season_readings').first('n'), 0);
   await db.prepare('DROP TRIGGER season_interrupted').run();
   await scheduledSeason(time + 1_200_000, env);
@@ -79,11 +86,40 @@ test('daily season collection retries, restores raw, corrects and replaces the n
   assert.equal((await ingestSeason(env, day, true)).r2Puts, 0);
   assert.deepEqual(await latest('48141'), hakuba);
   assert.equal(await version(), initial! + 1);
-  data = Buffer.from(csv.toString('latin1').replace(',68,8,', ',70,5,'), 'latin1');
+  const beforeReplay = requests;
   await scheduledSeason(time, env);
+  assert.equal(requests, beforeReplay);
+  const hour = 3_600_000;
+  const afternoon = time + 8 * hour;
+  status = 503;
+  await assert.rejects(scheduledSeason(afternoon, env), /HTTP 503/);
+  status = 200;
+  data = Buffer.from(csv.toString('latin1').replace(',68,8,', ',70,5,'), 'latin1');
+  await db.prepare("CREATE TRIGGER season_retry BEFORE INSERT ON season_publication BEGIN SELECT RAISE(ABORT, 'retry'); END").run();
+  await assert.rejects(scheduledSeason(afternoon + 600_000, env), /retry/);
+  await db.prepare('DROP TRIGGER season_retry').run();
+  const afterRaw = requests;
+  await scheduledSeason(afternoon + 1_200_000, env);
+  assert.equal(requests, afterRaw);
   assert.equal((await env.RAW.list()).objects.length, 2);
   assert.equal((await latest('48141'))?.value, 70);
   assert.equal((await latest('48141'))?.quality, 5);
+  // The 01 JST file matches the 13 JST publication, but 19 JST finishes while it is in flight.
+  const waiting = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  pauseNext = () => { waiting.resolve(); return resume.promise; };
+  const overnight = scheduledSeason(time + 20 * hour, env);
+  await waiting.promise;
+  data = csv;
+  await scheduledSeason(time + 14 * hour, env);
+  assert.equal((await latest('48141'))?.value, 68);
+  resume.resolve();
+  await overnight;
+  assert.equal((await latest('48141'))?.value, 70);
+  const afterOvernight = requests;
+  await scheduledSeason(time + 14 * hour + 600_000, env);
+  await scheduledSeason(time + 20 * hour + 600_000, env);
+  assert.equal(requests, afterOvernight);
   await assert.rejects(ingestSeason(env, '2026-11-30'), /wrong observation date/);
   assert.equal((await latest('48141'))?.value, 70);
   data = Buffer.from(csv.toString('latin1').replaceAll('2026,11,29,,,', '2026,11,30,,,')
@@ -92,6 +128,12 @@ test('daily season collection retries, restores raw, corrects and replaces the n
   const nextDay = time + 86_400_000;
   assert.equal((await latest('48141', nextDay))?.state, 'missing');
   assert.equal((await latest('11016', nextDay))?.value, 45);
+  const beforeCheck = requests;
+  const beforeVersion = await version();
+  await scheduledSeason(nextDay, env);
+  await scheduledSeason(nextDay + 600_000, env);
+  assert.equal(requests, beforeCheck + 1);
+  assert.equal(await version(), beforeVersion);
   assert.equal((await ingestSeason(env, day, true)).fetches, 0);
   const before = requests;
   await assert.rejects(scheduledSeason(nextDay + 86_400_000, { ...env, RAW_WRITES_ENABLED: 'false' }), /R2 operations suspended/);

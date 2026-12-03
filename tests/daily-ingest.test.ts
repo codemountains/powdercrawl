@@ -38,6 +38,7 @@ test("published midnight migration, daily sources, retries, corrections and rete
       .bind(stamp, JSON.stringify({ mxsnc: [6, 8, 17, 5, 8], sndall: periods }), stamp, stamp).run();
   }
   await migration("0005_daily.sql");
+  await migration("0006_season.sql");
   await migration("0007_hourly_snowfall.sql");
   assert.deepEqual((await db.prepare(`SELECT day,source_kind,snow_depth_max,snowfall_24h_max,
     snowfall_24h_max_quality FROM daily_observations`).all()).results, [{
@@ -51,6 +52,7 @@ test("published midnight migration, daily sources, retries, corrections and rete
   let corrected = false;
   let oldFile = false;
   let fetches = 0;
+  let pauseNextSnow: (() => Promise<void>) | undefined;
   const log = t.mock.method(console, "log", () => {});
   const lastUsage = () => JSON.parse(log.mock.calls.at(-1)!.arguments[0]);
   const nativeFetch = fetch;
@@ -72,9 +74,14 @@ test("published midnight migration, daily sources, retries, corrections and rete
       }
       return cells.join(",");
     });
+    if (match[1] === "sndall" && pauseNextSnow) {
+      const pause = pauseNextSnow;
+      pauseNextSnow = undefined;
+      await pause();
+    }
     return new Response(Buffer.from(rows.join("\r\n"), "latin1"));
   });
-  const scheduled = day + DAY + 6.25 * HOUR;
+  const scheduled = day + DAY + 5.25 * HOUR;
   const rowsForDay = () => db.prepare(`SELECT station_id,snow_depth_max,snow_depth_max_status,
     snowfall_24h_max,snowfall_24h_max_quality,source_kind FROM daily_observations WHERE day=? ORDER BY station_id`).bind(day).all();
   await assert.rejects(scheduledDaily(scheduled, { ...env, RAW_WRITES_ENABLED: "false" }), /R2 operations suspended/);
@@ -85,6 +92,12 @@ test("published midnight migration, daily sources, retries, corrections and rete
   await assert.rejects(scheduledDaily(scheduled, env), /503/);
   assert.equal((await rowsForDay()).results.length, 0);
   assert.equal(await revision(), startingVersion);
+  // Recreate the legacy midnight marker left by an interrupted morning check.
+  const today = day + DAY;
+  await db.prepare("UPDATE daily_staging SET checked_for=?").bind(today).run();
+  await db.prepare("INSERT INTO daily_ingests VALUES (?,?,?)").bind(day - DAY, today, "{}").run();
+  await migration("0010_daily_publication_checks.sql");
+  assert.equal(await db.prepare("SELECT checked_for FROM daily_ingests WHERE day=?").bind(day - DAY).first("checked_for"), today + 5 * HOUR);
   enabled = true;
   oldFile = true;
   await assert.rejects(scheduledDaily(scheduled + HOUR / 6, env), /wrong observation time/);
@@ -113,17 +126,41 @@ test("published midnight migration, daily sources, retries, corrections and rete
   assert.equal(await revision(), startingVersion + 1);
   const successfulFetchCount = fetches;
   await scheduledDaily(scheduled + HOUR / 2, env);
+  await scheduledDaily(scheduled + HOUR, env); // legacy 06:15 delivery shares the 05 JST check
   assert.equal(fetches, successfulFetchCount);
 
   corrected = true;
-  await scheduledDaily(scheduled + DAY + HOUR, env); // tomorrow's check of two days ago
+  enabled = false;
+  const afternoon = scheduled + 8 * HOUR;
+  await assert.rejects(scheduledDaily(afternoon, env), /503/);
+  enabled = true;
+  await scheduledDaily(afternoon + HOUR / 6, env);
+  assert.deepEqual([lastUsage().fetches, lastUsage().r2Gets], [1, 1]);
+  await scheduledDaily(afternoon + HOUR / 3, env);
+  assert.equal(lastUsage().fetches, 0);
   assert.deepEqual((await rowsForDay()).results.at(-1), {
     station_id: "48141", snow_depth_max: 1, snow_depth_max_status: "observed", snowfall_24h_max: 7,
     snowfall_24h_max_quality: 5, source_kind: "daily",
   });
   assert.equal(await revision(), startingVersion + 2);
   assert.equal((await raw.list()).objects.length, 3);
-  await scheduledDaily(scheduled + 6 * (DAY + HOUR), env); // seventh day's final correction check
+  // A late 19 JST response must not undo the unchanged correction verified at 01 JST.
+  corrected = false;
+  const waiting = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  pauseNextSnow = () => { waiting.resolve(); return resume.promise; };
+  const evening = scheduledDaily(scheduled + 14 * HOUR, env);
+  await waiting.promise;
+  corrected = true;
+  await scheduledDaily(scheduled + 20 * HOUR, env);
+  resume.resolve();
+  await evening;
+  assert.equal((await rowsForDay()).results.at(-1)?.snowfall_24h_max, 7);
+  await scheduledDaily(scheduled + 20 * HOUR + HOUR / 6, env);
+  assert.equal(lastUsage().fetches, 0);
+  await scheduledDaily(scheduled + DAY + 2 * HOUR, env); // 07 JST still checks two days ago after 01 JST
+  assert.equal(lastUsage().fetches, 2);
+  await scheduledDaily(scheduled + 6 * DAY + 7 * HOUR, env); // seventh day's final correction check
   assert.deepEqual([lastUsage().r2Gets, lastUsage().r2Puts, lastUsage().fetches], [0, 0, 2]);
   assert.equal(await revision(), startingVersion + 2);
   assert.equal((await raw.list()).objects.length, 3);
@@ -135,7 +172,7 @@ test("published midnight migration, daily sources, retries, corrections and rete
   assert.equal(await db.prepare("SELECT day FROM daily_ingests WHERE day=?").bind(day).first(), null);
 
   const summerDay = Date.UTC(2026, 7, 1) - JST;
-  await scheduledDaily(summerDay + DAY + 6.25 * HOUR, env);
+  await scheduledDaily(summerDay + 7 * DAY + 12.25 * HOUR, env);
   const summer = await db.prepare("SELECT DISTINCT snow_depth_max_status,snowfall_24h_max_status FROM daily_observations WHERE day=?")
     .bind(summerDay).all();
   assert.deepEqual(summer.results, [{ snow_depth_max_status: "out_of_season", snowfall_24h_max_status: "out_of_season" }]);

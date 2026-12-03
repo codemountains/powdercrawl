@@ -1,4 +1,4 @@
-import { stationLink, type Cell, type Link, type Locale, type Page } from './model'
+import { stationLink, translator, type Cell, type Link, type Locale, type Page } from './model'
 
 function mdText(text: string) {
   return text.replace(/\\/g, '\\\\').replace(/[\[\]*_|<>]/g, '\\$&').replace(/[\r\n]+/g, ' ')
@@ -19,7 +19,7 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, references: L
       case 'parts': return cell.parts.map(mdCell).join('')
       case 'reading': {
         const parts = [mdCell(cell.value)]
-        if (cell.quality) parts.push((lang === 'ja' ? '品質 ' : 'Quality ') + mdText(cell.quality))
+        if (cell.quality) parts.push(translator(lang)('品質 ', 'Quality ') + mdText(cell.quality))
         if (cell.source) parts.push(mdLink(cell.source))
         return parts.join(' · ')
       }

@@ -3,10 +3,10 @@ import { escapeHtml } from './html'
 import { homeIcon } from './home-icons'
 import { renderHomeChat } from './home-chat'
 import { renderHomeFaq } from './home-faq'
-import { localPath, type HomeContent, type Locale } from './model'
+import { localPath, translator, type HomeContent, type Locale } from './model'
 
 export function renderHome(home: HomeContent, description: string, lang: Locale) {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const t = translator(lang)
   const path = (route: string) => localPath(route, lang)
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl')
   const { label, headline: [opening, continuation, emphasis], instructions, prompt } = home.gettingStarted

@@ -5,7 +5,7 @@ import { renderMarkdown } from './markdown'
 import { linkList, renderSection } from './sections'
 import { renderSiteHeader } from './site-header'
 import { css } from './style'
-import { canonicalPageUrl, link, localPath, type Link, type Locale, type Page } from './model'
+import { canonicalPageUrl, link, localPath, translator, type Link, type Locale, type Page } from './model'
 
 function renderMain(page: Page, lang: Locale, formats: Link[]) {
   if (page.home) return renderHome(page.home, page.description, lang)
@@ -14,7 +14,7 @@ function renderMain(page: Page, lang: Locale, formats: Link[]) {
   const references = linkList(formats, 'data-references')
   const context = facts?.length ? '<dl class="data-facts">' + facts.map(({ label, value }) =>
     '<div><dt>' + escapeHtml(label) + '</dt><dd>' + renderCell(value, lang) + '</dd></div>').join('') + '</dl>' : ''
-  const views = navigation?.length ? '<nav class="data-views" aria-label="' + (lang === 'ja' ? '関連するデータ' : 'Related data') + '">' +
+  const views = navigation?.length ? '<nav class="data-views" aria-label="' + translator(lang)('関連するデータ', 'Related data') + '">' +
     linkList(navigation, 'data-controls') + '</nav>' : ''
   const pageClass = page.dataView ? 'wrap data-page' : 'wrap data-page guide-page'
   return '<div class="' + pageClass + '"><div class="data-heading"><h1>' + escapeHtml(page.title) + '</h1>' +
@@ -23,7 +23,7 @@ function renderMain(page: Page, lang: Locale, formats: Link[]) {
 }
 
 export function renderPage(page: Page, path: string, url: URL, lang: Locale, markdown: boolean) {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const t = translator(lang)
   const here = localPath(path, lang)
   // Even an unrecognized pathname beginning with // belongs to the current site.
   const viewHref = (pathname: string) => (pathname.startsWith('//') ? url.origin + pathname : pathname) + url.search

@@ -1,6 +1,11 @@
 import { snowfallHours } from '@powdercrawl/snow-data/query'
 
 export type Locale = 'ja' | 'en'
+
+/** Picks the Japanese or English text for the page language. */
+export function translator(lang: Locale) {
+  return (ja: string, en: string) => lang === 'ja' ? ja : en
+}
 export function snowfallRankingPath(hours: number, region?: string) {
   return (region ? '/regions/' + encodeURIComponent(region) : '') + '/rankings/snowfall/' + hours + 'h'
 }

@@ -7,7 +7,7 @@ import { dataPage } from './data-pages'
 import { discovery } from './discovery'
 import { guide } from './guide'
 import { conditional, preferredFormat, representation } from './http'
-import { canonicalPageUrl, link, localPath, matchSnowfallRanking, snowfallRankingPath, type Locale, type Page } from './model'
+import { canonicalPageUrl, link, localPath, matchSnowfallRanking, snowfallRankingPath, translator, type Locale, type Page } from './model'
 import { renderPage } from './render'
 
 export function createWebApp() {
@@ -67,13 +67,13 @@ export function createWebApp() {
     }
     if (page === null) {
       const bad = status === 400
-      const ja = lang === 'ja'
+      const t = translator(lang)
       const errorPage: Page = {
-        title: bad ? (ja ? '検索条件を確認してください' : 'Invalid query') : (ja ? 'ページが見つかりません' : 'Page not found'),
+        title: bad ? t('検索条件を確認してください', 'Invalid query') : t('ページが見つかりません', 'Page not found'),
         description: bad
-          ? (ja ? '地域名、観測所番号、対象期間、検索条件の範囲をご確認ください。' : 'Check the area, station numbers, time window and filter bounds.')
-          : (ja ? '観測所一覧から地点を選べます。' : 'Choose a station from the station directory.'),
-        sections: [{ links: [link(ja ? '観測所一覧' : 'Station directory', localPath('/stations', lang))] }],
+          ? t('地域名、観測所番号、対象期間、検索条件の範囲をご確認ください。', 'Check the area, station numbers, time window and filter bounds.')
+          : t('観測所一覧から地点を選べます。', 'Choose a station from the station directory.'),
+        sections: [{ links: [link(t('観測所一覧', 'Station directory'), localPath('/stations', lang))] }],
       }
       page = errorPage
     }

@@ -1,10 +1,10 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
-import { link, localPath, type Locale, type Page, type Section } from './model'
+import { link, localPath, translator, type Locale, type Page, type Section } from './model'
 
 const license = 'https://github.com/codemountains/powdercrawl/blob/main/LICENSE'
 
 export function termsPage(lang: Locale): Page {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const t = translator(lang)
 
   const sections: Section[] = [
     {

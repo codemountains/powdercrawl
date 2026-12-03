@@ -1,8 +1,8 @@
 import { anchor, escapeHtml } from './html'
-import { link, localPath, rankingPath, type HomeContent, type Locale } from './model'
+import { link, localPath, rankingPath, translator, type HomeContent, type Locale } from './model'
 
 export function homeFaqContent(lang: Locale): HomeContent['faq'] {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const t = translator(lang)
   const localLink = (ja: string, en: string, path: string) => link(t(ja, en), localPath(path, lang))
   return {
     heading: 'FAQ',

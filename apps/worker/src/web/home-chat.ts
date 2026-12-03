@@ -1,11 +1,11 @@
 import { anchor, escapeHtml } from './html'
 import { homeIcon } from './home-icons'
-import { link, localPath, snowfallRankingPath, type HomeContent, type Locale, type Section } from './model'
+import { link, localPath, snowfallRankingPath, translator, type HomeContent, type Locale, type Section } from './model'
 
 type ChatDemo = HomeContent['chat']
 
 export function homeChatContent(lang: Locale): ChatDemo {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const t = translator(lang)
   return {
     scenes: [
       {
@@ -91,9 +91,10 @@ export function homeChatContent(lang: Locale): ChatDemo {
 }
 
 export function homeChatSections(chat: ChatDemo, lang: Locale): Section[] {
-  const user = lang === 'ja' ? 'あなた' : 'You'
+  const t = translator(lang)
+  const user = t('あなた', 'You')
   return [
-    { heading: lang === 'ja' ? 'ChatGPTでの会話例' : 'Example ChatGPT conversations' },
+    { heading: t('ChatGPTでの会話例', 'Example ChatGPT conversations') },
     ...chat.scenes.map(scene => ({
       heading: scene.title, headingLevel: 3 as const,
       paragraphs: scene.turns.flatMap((turn, i) => [
@@ -107,7 +108,7 @@ export function homeChatSections(chat: ChatDemo, lang: Locale): Section[] {
 }
 
 export function renderHomeChat(chat: ChatDemo, lang: Locale) {
-  const t = (ja: string, en: string) => lang === 'ja' ? ja : en
+  const t = translator(lang)
   const pause = t('一時停止', 'Pause')
   const scenes = chat.scenes.map(scene => {
     const turns = scene.turns.map((turn, i) => `<div class="chat-turn" data-chat-turn>

@@ -4,9 +4,11 @@ import { pathToFileURL } from "node:url";
 
 const queries = ["search", "latest", "history", "dailyHistory", "rankings", "nearby", "compare", "statistics", "searchObservations"];
 const protocols = ["initialize", "notifications/initialized", "tools/list", "stream"];
+const dailyCron = "15,25,35,45 0-4,10,16,20,22-23 * * *";
 const cronOperations = new Map([
   ["55 * * * *", "hourly"], ["0,5,10 * * * *", "retry"],
   ["0,5,10,55 * * * *", "hourly_or_retry"], ["15,25,35,45 0-3,20-23 * * *", "season_or_daily"],
+  ["0,5,10,53,55 * * * *", "hourly_or_retry"], [dailyCron, "daily"],
   ["20,30,40,50 * * * *", "backfill_or_correction"],
   ["7,20,27,30,40,47,50,54 * * * *", "snowfall_or_csv_recovery"],
   ["17 18 * * *", "expire"], ["32 18 * * SUN", "station_master"],
@@ -92,12 +94,13 @@ function readTrace(trace) {
   }
   const time = trace.eventTimestamp ?? trace.EventTimestampMs;
   const date = new Date(nonnegative(time) ? time : NaN);
+  const scheduledHour = new Date(event?.scheduledTime ?? event?.ScheduledTime ?? time).getUTCHours();
   const response = event?.response ?? event?.Response;
   const status = response?.status ?? response?.Status;
   const exceptions = trace.exceptions ?? trace.Exceptions;
   const outcome = trace.outcome ?? trace.Outcome;
   return {
-    kind, ray, cron, logs, intact, outcome, status, date: Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : null,
+    kind, ray, cron, scheduledHour, logs, intact, outcome, status, date: Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : null,
     failed: (outcome && outcome !== "ok" && outcome !== "unknown") || exceptions?.length > 0
       || logs.some(log => log.outcome === "failed"),
     cpu: trace.cpuTime ?? trace.cpuTimeMs ?? trace.CPUTimeMs,
@@ -109,14 +112,19 @@ function groupFor(trace, probe) {
   if (probe) return probe.group;
   const label = { kind: trace.kind, operation: "unclassified", lang: null, format: null, cache: null };
   if (trace.kind !== "cron") return label;
-  const log = trace.logs.find(item => scheduledOperations.includes(item.operation));
-  const operation = log?.operation ?? cronOperations.get(trace.cron) ?? "unknown";
+  const jobs = trace.logs.filter(item => scheduledOperations.includes(item.operation));
+  const log = jobs[0];
+  const hasSeason = jobs.some(item => item.operation === "season");
+  const joint = (trace.cron === dailyCron && ([4, 10, 16, 20].includes(trace.scheduledHour) || hasSeason))
+    || (hasSeason && jobs.some(item => item.operation === "daily"));
+  const operation = joint ? "daily_and_season" : log?.operation ?? cronOperations.get(trace.cron) ?? "unknown";
   let activity = "unknown";
   if (trace.failed) activity = "failed";
   else if (log && trace.outcome === "ok") {
     if (operation === "station_master" && nonnegative(log.rowsWritten)) activity = log.rowsWritten ? "updated" : "unchanged";
     else if (operation === "expire") activity = "active";
-    else if (nonnegative(log.stations)) activity = log.stations ? "active" : "idle";
+    else if (jobs.some(job => job.stations > 0)) activity = "active";
+    else if ((!joint || jobs.length === 2) && jobs.every(job => job.stations === 0)) activity = "idle";
   }
   return { ...label, operation, activity };
 }
@@ -137,7 +145,7 @@ function measuredUsage(trace, group) {
   }
   const has = operation => logs.some(log => log.operation === operation);
   if (group.kind === "cron") {
-    complete &&= has(group.operation);
+    complete &&= group.operation === "daily_and_season" ? has("daily") && has("season") : has(group.operation);
   } else if (queries.includes(group.operation)) {
     if (group.cache === "hit" || group.cache === "miss") complete &&= has("web.cache_revision");
     if (group.cache !== "hit") complete &&= has("query." + group.operation);
@@ -223,8 +231,12 @@ export async function releaseReport(traceRecords, probeRecords) {
     }
     if (trace.kind === "cron") {
       if (!trace.date) { coverage.undatedCronTraces++; continue; }
-      if (!days.has(trace.date)) days.set(trace.date, { date: trace.date, ...newTotals() });
-      addUsage(days.get(trace.date), measured);
+      if (!days.has(trace.date)) days.set(trace.date, { date: trace.date, ...newTotals(), loggedJobs: {} });
+      const day = days.get(trace.date);
+      addUsage(day, measured);
+      for (const { operation } of trace.logs) {
+        if (scheduledOperations.includes(operation)) day.loggedJobs[operation] = (day.loggedJobs[operation] ?? 0) + 1;
+      }
     }
   }
   return {

@@ -18,8 +18,9 @@ const displayDate = (date, lang) => new Intl.DateTimeFormat(lang === "ja" ? "ja-
 const today = Date.parse(jstDate(now) + "T00:00:00+09:00");
 const seasonCheck = today + 5 * HOUR + 15 * 60_000 - (now < today + 5 * HOUR + 15 * 60_000 ? DAY : 0);
 const seasonalDate = jstDate(seasonCheck - DAY);
-const dailyDates = [jstDate(today - DAY), jstDate(today - 2 * DAY)];
-const dailyCron = "15,25,35,45 0-3,20-23 * * *";
+const dailyDates = [seasonalDate, jstDate(seasonCheck - 2 * DAY)];
+const hourlyCron = "0,5,10,53,55 * * * *";
+const dailyCron = "15,25,35,45 0-4,10,16,20,22-23 * * *";
 const snowfallCron = "7,20,27,30,40,47,50,54 * * * *";
 const threeDaysAgo = recent - 72 * HOUR;
 const sevenDaysAgo = recent - 168 * HOUR;
@@ -29,6 +30,8 @@ const observed = new Map();
 let correct = false;
 let correctDaily = false;
 let correctHourlySnow = false;
+let dailySnowUnavailable = false;
+const dailyRequests = [];
 
 // Shift the fixture's ASCII timestamps without re-encoding the original Shift_JIS
 // fields. Distinct numbers make cross-format or cached-hour mixups observable.
@@ -48,6 +51,8 @@ async function jma(request) {
     const kind = daily[1] === "smsnd_sm" ? "smsnd" : daily[1];
     const date = (kind === "smsnd" ? [seasonalDate] : dailyDates).find(d => d.slice(5).replace("-", "") === daily[2]);
     assert.ok(date, "Unexpected JMA day " + path);
+    dailyRequests.push(kind);
+    if (dailySnowUnavailable && kind === "sndall") return new Response(null, { status: 503 });
     const file = await readFile(new URL(`../fixtures/jma/20261129-${kind}.csv`, import.meta.url), "latin1");
     const [header, ...rows] = file.trimEnd().split(/\r?\n/);
     const shifted = rows.map(line => {
@@ -115,7 +120,7 @@ try {
   const count = activeStations.length;
   assert.ok(count > 300);
   for (const hour of snowDepths.keys()) {
-    await scheduled("0,5,10,55 * * * *", hour + 55 * 60_000);
+    await scheduled(hourlyCron, hour + 53 * 60_000);
   }
   assert.equal((await db.prepare("SELECT count(*) AS n FROM observations").first("n")), snowDepths.size * count);
   const transport = new StreamableHTTPClientTransport(new URL("/mcp", origin), {
@@ -221,9 +226,16 @@ try {
   for (const time of [recent - 2 * HOUR, recent - HOUR, recent]) {
     await scheduled(snowfallCron, time + 54 * 60_000);
   }
-  await scheduled(dailyCron, seasonCheck);
-  await scheduled(dailyCron, today - DAY + 6 * HOUR + 15 * 60_000);
-  await scheduled(dailyCron, today + 6 * HOUR + 15 * 60_000);
+  dailySnowUnavailable = true;
+  await assert.rejects(scheduled(dailyCron, seasonCheck));
+  assert.equal(await db.prepare("SELECT end_date FROM season_publication").first("end_date"), seasonalDate);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM daily_ingests").first("n"), 0);
+  assert.deepEqual(dailyRequests.sort(), ["mxsnc", "smsnd", "sndall"]);
+  dailyRequests.length = 0;
+  dailySnowUnavailable = false;
+  await scheduled(dailyCron, seasonCheck + 10 * 60_000);
+  assert.deepEqual(dailyRequests, ["sndall"], "Resume only the unfinished daily file after season success");
+  await scheduled(dailyCron, seasonCheck + 2 * HOUR);
   const latest = await call("get_latest_observations", args);
   assert.equal(latest.seasonSnowfall.value, 68);
   assert.equal(latest.seasonSnowfall.endDate, seasonalDate);
@@ -304,9 +316,7 @@ try {
     const daily = await call("get_observation_history", { ...args, interval: "daily", lang });
     assert.equal(daily.days, 7);
     assert.equal(daily.observations.length, 7);
-    assert.equal(daily.observations.at(-2).date, dailyDates[1]);
-    const last = daily.observations.at(-1);
-    assert.equal(last.date, dailyDates[0]);
+    const last = daily.observations.find(day => day.date === dailyDates[0]);
     assert.equal(last.snowDepthMax.value, 41);
     assert.equal(last.snowfall24hMax.value, 32);
     assert.equal(daily.observations[0].snowDepthMax.value, null);
@@ -316,11 +326,11 @@ try {
   for (const invalid of [{ interval: "daily", hours: 24 }, { days: 7 }, { interval: "daily", days: 31 }]) {
     assert.equal((await client.callTool({ name: "get_observation_history", arguments: { ...args, ...invalid } })).isError, true);
   }
-  // On the next day's correction pass, the same fixed URL must serve the revised official maximum.
+  // The afternoon update revises the morning's value on the same citation URL.
   correctDaily = true;
-  await scheduled(dailyCron, today + 7 * HOUR + 15 * 60_000);
+  await scheduled(dailyCron, seasonCheck + 8 * HOUR);
   const correctedDaily = await call("get_observation_history", { ...args, interval: "daily" });
-  assert.equal(correctedDaily.observations.at(-2).snowfall24hMax.value, 36);
+  assert.equal(correctedDaily.observations.find(day => day.date === dailyDates[0]).snowfall24hMax.value, 36);
   await formats(correctedDaily.url, ["36 cm", "32 cm"]);
 
   const ranking = await call("get_rankings", { region: "nagano" });
@@ -379,13 +389,13 @@ try {
   // Re-run the hour after JMA changes the snowfall field. Previous HTML/MD
   // requests have already populated any caches for the same citation URLs.
   correct = true;
-  await scheduled("0,5,10,55 * * * *", recent + 55 * 60_000);
+  await scheduled(snowfallCron, recent + 23 * HOUR + 50 * 60_000);
   const revised = await call("get_rankings", { region: "nagano" });
   assert.equal(revised.rows[0].observation.snowfall24h.value, 29);
   await formats(ranking.url, ["白馬", "29 cm"]);
   await formats(latest.url, ["29 cm", "+28 cm", "-18 cm"]);
   // A correction at the older endpoint must invalidate the cached comparison.
-  await scheduled("0,5,10,55 * * * *", threeDaysAgo + 55 * 60_000);
+  await scheduled(snowfallCron, threeDaysAgo + 23 * HOUR + 50 * 60_000);
   const correctedLatest = await call("get_latest_observations", args);
   const [threeDay, sevenDay] = correctedLatest.snowDepthChanges;
   assert.equal(threeDay.value, 47);

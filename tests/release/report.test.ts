@@ -67,6 +67,27 @@ test("idle retry checks have their own CPU distribution", async () => {
   assert.equal(report.groups.find(group => group.activity === "idle").cpuMs.p95, 1);
 });
 
+test("count each combined daily and season invocation once and flag a missing job log", async () => {
+  const cron = "15,25,35,45 0-4,10,16,20,22-23 * * *";
+  const run = (hour: number, jobs: string[]) => {
+    const scheduledTime = Date.UTC(2026, 11, 2, hour, 15);
+    return { event: { cron, scheduledTime }, eventTimestamp: scheduledTime, outcome: "ok", cpuTime: 4,
+      logs: jobs.map(operation => ({ message: [{ operation, stations: operation === "daily" ? 0 : 336,
+        rowsRead: 3, rowsWritten: 0, r2Gets: 0, r2Puts: 0, bytesStored: 0 }] })) };
+  };
+  const report = await releaseReport([run(20, ["daily", "season"]), run(4, ["season", "daily"]),
+    run(10, ["daily"]), run(23, ["daily"])], []);
+  const combined = report.groups.find(item => item.operation === "daily_and_season" && item.activity === "active");
+  assert.equal(combined.cpuMs.samples, 2);
+  assert.equal(combined.usageSamples, 2);
+  assert.equal(combined.usage.rowsRead, 12);
+  assert.equal(report.coverage.incompleteUsage, 1);
+  assert.equal(report.cronDays[0].samples, 4);
+  assert.equal(report.cronDays[0].usageSamples, 3);
+  assert.equal(report.cronDays[0].usage.rowsRead, 18);
+  assert.deepEqual(report.cronDays[0].loggedJobs, { daily: 4, season: 2 });
+});
+
 test("count failed Web probes without a response and allow only the expected MCP GET 405", async () => {
   const http = (ray: string) => ({
     event: { request: { headers: { "cf-ray": ray } }, response: { status: 405 } }, logs: [], outcome: "ok",

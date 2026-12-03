@@ -25,7 +25,7 @@ Not collected: climatological normals, ratios to normal, all-time records, past 
 These facts come from JMA, not from Powdercrawl's code, and explain several design choices.
 
 - **Publication window.** JMA lists time-specified hourly CSV files for 24 hours, and the daily files for each day's 24:00 for 7 days. Files sometimes stay available longer, which is why the manual backfill tries a wider range. This window is why automatic backfill covers only the last 24 hours. Older observations can be downloaded per station from [Past weather data](https://www.data.jma.go.jp/risk/obsdl/).
-- **Update timing.** An hour's CSV appears a little after 50 minutes past that hour. Collection runs at 55 minutes past the hour.
+- **Update timing.** JMA publishes each hour's snow observations after 50 minutes past the hour. It updates the daily files, including season totals, around 05:00, 13:00, 19:00, and 01:00 the following day (JST). See [JMA's CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_readme.html).
 - **Midnight.** The file stamped `YYYYMMDD0000` contains the previous day's 24:00 observation.
 - **Encoding.** CSV files are Shift_JIS with CRLF line endings.
 - **AMeDAS JSON has no timestamp.** The hour comes only from the JST timestamp in the URL.

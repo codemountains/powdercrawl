@@ -23,6 +23,7 @@ const latest = end + 55 * 60_000;
 const amedasHours = slots.filter(time => files.has(stamp(time) + "-amedas.json")).length;
 assert.ok(amedasHours === 0 || amedasHours === 24, "Supply AMeDAS maps for all 24 replay hours");
 const combinedCron = "7,20,27,30,40,47,50,54 * * * *";
+const hourlyCron = "0,5,10,53,55 * * * *";
 const { runtime, db, scheduled } = await localWorker(async request => {
   const path = new URL(request.url).pathname;
   const map = path.match(/^\/bosai\/amedas\/data\/map\/(\d{12})00\.json$/);
@@ -58,8 +59,8 @@ async function sourceValues(time, kind, column) {
 try {
   const skipped = new Set([slots[0], slots[18], slots[21]]);
   for (const time of slots.filter(t => !skipped.has(t))) {
+    await scheduled(hourlyCron, time + 53 * 60_000);
     if (amedasHours) await scheduled(combinedCron, time + 54 * 60_000);
-    await scheduled("0,5,10,55 * * * *", time + 55 * 60_000);
   }
   const recoveryMinutes = [27, 47, 87];
   for (const [index, target] of [...skipped].entries()) {
@@ -93,7 +94,7 @@ try {
     ]);
     assert.ok(Buffer.from(saved).equals(upstream), "Raw bytes differ: " + key);
   }
-  await scheduled("0,5,10,55 * * * *", latest);
+  await scheduled(combinedCron, end + hour + 20 * 60_000);
   assert.equal((await raw.list()).objects.length, 192);
 
   // Reuse the complete measured day, including ancillary readings, to fill the

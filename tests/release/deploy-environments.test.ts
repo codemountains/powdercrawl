@@ -14,3 +14,10 @@ for (const [env, worker, namespace] of [
     assert.equal(config.ratelimits.find(limit => limit.name === 'REQUEST_LIMIT')?.namespace_id, namespace);
   });
 }
+
+test('production inherits the staging Cron triggers', () => {
+  const staging = readConfig({ config: 'wrangler.jsonc', env: '' });
+  const production = readConfig({ config: 'wrangler.jsonc', env: 'production' });
+  assert.ok(staging.triggers.crons.length > 0);
+  assert.deepEqual(production.triggers.crons, staging.triggers.crons);
+});

@@ -78,8 +78,8 @@ function initChatDemo(demo) {
 
     const scene = scenes[selected]
     const rankedAnswer = scene.turns[turnIndex].answer.querySelector('.chat-ranking')
-    const answerDuration = rankedAnswer ? 10000 : turnIndex === scene.turns.length - 1 ? 8000 : 3500
-    const durations = { typing: 450, question: 1200, pending: 1500, answer: answerDuration }
+    const answerDuration = rankedAnswer ? 6000 : turnIndex === scene.turns.length - 1 ? 4500 : 2300
+    const durations = { typing: 150, question: 250, pending: 400, answer: answerDuration }
     remaining = durations[phase]
     syncPlayback()
   }
@@ -96,9 +96,9 @@ function initChatDemo(demo) {
     typed += 1
     if (typed === 1) demo.setAttribute('data-chat-has-draft', '')
 
-    if (typed === characters.length) remaining = 650
-    else if (typed === mentionLength) remaining = 220
-    else remaining = /[\s、,]/.test(character) ? 100 : 65
+    if (typed === characters.length) remaining = 220
+    else if (typed === mentionLength) remaining = 90
+    else remaining = /[\s、,]/.test(character) ? 50 : 28
     schedule()
   }
 

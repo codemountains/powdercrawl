@@ -193,6 +193,7 @@ test('methodology attributes official data and service rules to their respective
       assert.match(official, subheading)
       assert.match(service, subheading)
       assert.match(official, /csv_dl_readme\.html/)
+      assert.match(official, prefix ? /No snow on the ground.*\(--\)/ : /積雪なし.*現象なし（--）/)
       assert.doesNotMatch(service, /csv_dl_readme\.html/)
       assert.match(official, extension
         ? /^\| 5 \| (?:準正常値|Quasi-normal) \|$/im
@@ -459,8 +460,8 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
     station, observations, availableFrom: observations[0].observedAt, availableTo: observations[2].observedAt, hours: 3,
   }))
   for (const [prefix, none, missing, normal, unreported] of [
-    ['', '現象なし', '欠測', '8 (正常値)', '1 (資料なし)'],
-    ['/en', 'No snow phenomenon', 'missing', '8 (normal)', '1 (unreported)'],
+    ['', '積雪なし', '欠測', '8 (正常値)', '1 (資料なし)'],
+    ['/en', 'No snow on the ground', 'missing', '8 (normal)', '1 (unreported)'],
   ]) {
     for (const accept of ['text/html', 'text/markdown']) {
       const response = await get(prefix + '/stations/48141/hourly?hours=3', { accept })
@@ -493,10 +494,14 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
         ['0 cm', '3 cm', 'AQC 4 ' + (prefix ? '(insufficient data)' : '(資料不足値)')],
         [missing, unreported, 'AQC 6'],
       ]
-      for (const [i, values] of expectedRows.entries()) {
+      for (const [i, [depth, ...values]] of expectedRows.entries()) {
         const source = origin + '/hourly-source/' + i
         const row = rows.find(row => row.includes(source))
         assert.ok(row, source)
+        const depthValue = isHtml
+          ? row.match(/<\/th><td>(.*?)<\/td>/)?.[1].replace(/<[^>]+>/g, '')
+          : row.split('|')[2].split(' · ')[0].trim()
+        assert.equal(depthValue, depth)
         const linkLabel = isHtml
           ? [...row.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].find(m => m[1] === source)?.[2]
           : [...row.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].find(m => m[2] === source)?.[1]
@@ -539,7 +544,7 @@ test('station details show signed changes, exact JST comparison times, source li
     station, observation: { ...end, snowfall1h: { ...end.snowDepth, value: 4, quality: 1, qualitySystem: 'amedas_aqc',
       observedAt: '2026-11-29T16:00:00.000Z', fetchedAt: '2026-11-29T16:10:00.000Z', publishedAt: '2026-11-29T16:11:00.000Z', sourceUrl: origin + '/hourly-source' },
       snowfallPeriods: [{ hours: 3, ...end.snowDepth }], snowfall24h: end.snowDepth, fetchedAt: null, publishedAt: null }, source: origin, url: station.url,
-    seasonSnowfall: { ...end.snowDepth, startDate: '2026-11-01', endDate: '2026-11-29',
+    seasonSnowfall: { ...end.snowDepth, value: null, state: 'no_phenomenon', startDate: '2026-11-01', endDate: '2026-11-29',
       fetchedAt: end.observedAt, publishedAt: end.observedAt },
     snowDepthChanges: [
       { hours: 72, unit: 'cm', value: 12, start: threeDayStart, end, zeroAssumedAt: null, observedSpan: null },
@@ -573,6 +578,7 @@ test('station details show signed changes, exact JST comparison times, source li
         assert.ok(details.includes(prefix ? '1-hour snowfall' : '1時間降雪量'))
         assert.ok(details.includes(prefix ? 'Snowfall by period' : '期間別の降雪量'))
         assert.ok(details.includes(prefix ? '3-hour snowfall' : '3時間降雪量'))
+        assert.ok(details.includes(prefix ? 'No snow phenomenon' : '現象なし'))
         assert.doesNotMatch(responseText, /公式(?:\d+時間)?降雪量|official (?:\d+-hour )?snowfall/i)
         for (const text of ['4 cm', 'AQC 1 ' + (prefix ? '(quasi-normal, caution)' : '(準正常値・注意)'),
           '2026-11-30 01:00:00 JST', origin + '/hourly-source']) assert.ok(details.includes(text), text)
@@ -592,7 +598,7 @@ test('station details show signed changes, exact JST comparison times, source li
     { ...threeDays, value: 0, start: endpoint(26, 28, 8) },
     { ...sevenDays, value: null, start: endpoint(22, null, 8, 'no_phenomenon') },
   ]
-  await check(['0 cm'], ['算出不可', '現象なし'], ['Unavailable', 'No snow phenomenon'], ['参考値', '(estimate)'])
+  await check(['0 cm'], ['算出不可', '積雪なし'], ['Unavailable', 'No snow on the ground'], ['参考値', '(estimate)'])
   latest.snowDepthChanges[1] = { ...sevenDays, value: null, start: endpoint(22, 37, 4) }
   await check([], ['算出不可', '37 cm · 資料不足値'], ['Unavailable', '37 cm · insufficient data'])
   latest.snowDepthChanges[1] = { ...sevenDays, value: null, start: endpoint(22, 37, 4.5) }

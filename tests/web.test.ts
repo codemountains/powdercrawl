@@ -533,6 +533,55 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
   }
 })
 
+test('station pages show a shared observation time and date the 1-hour value only when it differs', async t => {
+  const { SnowData } = await import('@powdercrawl/snow-data/query')
+  const now = Date.parse('2026-12-03T00:51:00+09:00')
+  const reading = (age: number | null): Metric => ({
+    value: age === null ? null : 4, state: age === null ? 'missing' : 'observed', unit: 'cm',
+    quality: age === null ? null : 8, freshness: age === null ? 'missing' : age > 90 ? 'delayed' : 'fresh', sourceUrl: null,
+  })
+  const timing = (age: number | null) => ({
+    observedAt: new Date(now - (age ?? 51) * 60_000).toISOString(), ageMinutes: age, fetchedAt: null, publishedAt: null,
+  })
+  const ages = (section: string) => [...section.matchAll(/(\d+)(?:分前| minutes ago)/g)].map(match => Number(match[1]))
+  for (const [csv, hourly] of [[51, 51], [111, 51], [51, 111], [null, 51], [51, null], [null, null]] as const) {
+    const differentTimes = csv !== null && hourly !== null && csv !== hourly
+    const latest = t.mock.method(SnowData.prototype, 'latest', async () => ({
+      station, observation: { ...timing(csv), snowDepth: reading(csv), snowfall24h: reading(csv),
+        snowfall1h: { ...reading(hourly), ...timing(hourly), qualitySystem: 'amedas_aqc', quality: hourly === null ? null : 0 },
+        snowfallPeriods: [{ ...reading(csv), hours: 24 }] }, snowDepthChanges: [], seasonSnowfall: null,
+    }))
+    for (const prefix of ['', '/en']) {
+      for (const accept of ['text/html', 'text/markdown']) {
+        const response = await get(prefix + '/stations/48141', { accept })
+        assert.equal(response.status, 200)
+        const body = await response.text()
+        const heading = (name: string) => accept === 'text/html' ? '<h2>' + name + '</h2>' : '## ' + name + '\n'
+        const [intro, tables] = body.split(heading(prefix ? 'Snow depth and snowfall' : '積雪深と降雪量'))
+        assert.ok(tables)
+        const [values, periods] = tables.split(heading(prefix ? 'Snowfall by period' : '期間別の降雪量'))
+        assert.ok(periods)
+        const reference = csv ?? hourly
+        assert.deepEqual(ages(intro), reference === null ? [] : [reference])
+        assert.equal(intro.includes(prefix ? 'Observed (except 1-hour snowfall)' : '観測時刻（1時間降雪量を除く）'), differentTimes)
+        assert.deepEqual(ages(values), differentTimes ? [hourly] : [])
+        assert.deepEqual(ages(periods), [])
+        if (differentTimes) {
+          const label = hourly === 111
+            ? (prefix ? 'Dec 2, 2026 23:00 JST' : '2026年12月2日 23:00 JST')
+            : (prefix ? 'Dec 3, 2026 00:00 JST' : '2026年12月3日 00:00 JST')
+          assert.ok(values.includes(label), label)
+          if (accept === 'text/markdown') {
+            const hourlyRow = values.split('\n').find(line => line.startsWith(prefix ? '| 1-hour snowfall |' : '| 1時間降雪量 |'))
+            assert.ok(hourlyRow?.split('|')[2].includes(label))
+          }
+        }
+      }
+    }
+    latest.mock.restore()
+  }
+})
+
 test('station details show signed changes, exact JST comparison times, source links and endpoint quality', async t => {
   const { SnowData } = await import('@powdercrawl/snow-data/query')
   const endpoint = (day: number, value: number | null, quality: number, state: Metric['state'] = 'observed') => ({

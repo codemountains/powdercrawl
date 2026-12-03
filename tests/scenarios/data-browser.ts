@@ -264,12 +264,10 @@ for (const { prefix, query, name, width } of [
       ? ['Metric', 'Snow depth', '1-hour snowfall', '24-hour snowfall']
       : ['指標', '積雪深', '1時間降雪量', '24時間降雪量']
     assert.deepEqual(await latest.getByRole('columnheader').allTextContents(), headers)
-    const fields = prefix ? ['Value', 'Observed', 'Quality', 'Source'] : ['値', '観測時刻', '品質', 'データソース']
+    const fields = prefix ? ['Value', 'Quality', 'Source'] : ['値', '品質', 'データソース']
     assert.deepEqual(await latest.getByRole('rowheader').allTextContents(), fields)
-    const observed = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[1], exact: true }) })
-    for (const age of await observed.getByRole('cell').allInnerTexts()) {
-      assert.match(age, prefix ? /\d+ minutes? ago/ : /\d+分前/)
-    }
+    assert.equal(await page.locator('[data-observed-at]').count(), 1)
+    assert.match(await page.locator('.data-facts [data-observed-at]').innerText(), prefix ? /\d+ minutes? ago/ : /\d+分前/)
     const values = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[0], exact: true }) })
     assert.deepEqual(await values.getByRole('cell').allTextContents(), ['47 cm', '3 cm', '0 cm'])
 

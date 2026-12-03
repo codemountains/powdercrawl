@@ -1,4 +1,4 @@
-import { dailyHistoryDefaultDays, dailyHistoryLimitDays, hasReading, snowfallHours, type Metric, type Observation, type SnowData, type Station } from '@powdercrawl/snow-data/query'
+import { dailyHistoryDefaultDays, dailyHistoryLimitDays, snowfallHours, type Metric, type Observation, type SnowData, type Station } from '@powdercrawl/snow-data/query'
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
 import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { jma } from '@powdercrawl/snow-data/jma/source'
@@ -43,9 +43,9 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
   const csvMetrics = path.endsWith('/hourly')
     ? t('積雪深・24時間降雪量', 'Depth and 24-hour snowfall')
     : t('積雪深・3〜72時間の降雪量', 'Depth and 3–72-hour snowfall')
-  const updateTimes = (hourly: string | null, csv: string | null, hourlyAge: number | null = null, csvAge: number | null = null): Cell =>
-    hourly === csv ? observedTime(csv, csvAge ?? hourlyAge) : { kind: 'parts', parts: [
-      t('1時間降雪量 ', '1-hour snowfall '), observedTime(hourly, hourlyAge), ' / ', csvMetrics + ' ', observedTime(csv, csvAge),
+  const updateTimes = (hourly: string | null, csv: string | null): Cell =>
+    hourly === csv ? timestamp(csv) : { kind: 'parts', parts: [
+      t('1時間降雪量 ', '1-hour snowfall '), timestamp(hourly), ' / ', csvMetrics + ' ', timestamp(csv),
     ] }
 
   if (path === '/stations') {
@@ -163,10 +163,14 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
     const result = await data.latest(id)
     if (!result) return null
     const { station: s, observation: obs, seasonSnowfall } = result
-    const metricRow = (label: string, m: Metric, kind: MetricKind, at: Pick<Observation, 'observedAt' | 'ageMinutes'>): Cell[] => [
-      label, { kind: 'reading', value: value(m, kind) }, hasReading(m) ? observedTime(at.observedAt, at.ageMinutes) : '—',
-      quality(m), m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—',
-    ]
+    const hour = obs.snowfall1h
+    const reference = obs.ageMinutes !== null ? obs : hour
+    const separateHour = hour.ageMinutes !== null && hour.observedAt !== reference.observedAt
+    const metricRow = (label: string, m: Metric, kind: MetricKind, note?: Cell): Cell[] => {
+      const reading: Cell = { kind: 'reading', value: value(m, kind) }
+      return [label, note ? { kind: 'parts', parts: [reading, ' ', note] } : reading,
+        quality(m), m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—']
+    }
     const endpoint = ({ observedAt, snowDepth }: Pick<Observation, 'observedAt' | 'snowDepth'>): Cell => {
       const reading = value(snowDepth, 'snowDepth')
       const code = snowDepth.quality
@@ -193,20 +197,22 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
       },
       dataView: { navigation, facts: [
         ...stationFacts(s),
-        { label: refTime, value: updateTimes(obs.snowfall1h.observedAt, obs.observedAt,
-          obs.snowfall1h.ageMinutes, obs.ageMinutes) },
+        ...(reference.ageMinutes === null ? [] : [{
+          label: separateHour ? t('観測時刻（1時間降雪量を除く）', 'Observed (except 1-hour snowfall)') : refTime,
+          value: observedTime(reference.observedAt, reference.ageMinutes),
+        }]),
       ] },
       sections: [
         { heading: t('積雪深と降雪量', 'Snow depth and snowfall'), table: {
           presentation: 'latest',
-          headers: [t('指標', 'Metric'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('データソース', 'Source')],
-          rows: [metricRow(depth, obs.snowDepth, 'snowDepth', obs),
-            metricRow(hourlySnowfall, obs.snowfall1h, 'snowfall', obs.snowfall1h),
-            metricRow(snowfall, obs.snowfall24h, 'snowfall', obs)],
+          headers: [t('指標', 'Metric'), t('値', 'Value'), t('品質', 'Quality'), t('データソース', 'Source')],
+          rows: [metricRow(depth, obs.snowDepth, 'snowDepth'),
+            metricRow(hourlySnowfall, hour, 'snowfall', separateHour ? observedTime(hour.observedAt, hour.ageMinutes) : undefined),
+            metricRow(snowfall, obs.snowfall24h, 'snowfall')],
         } },
         { heading: t('期間別の降雪量', 'Snowfall by period'), table: {
-          headers: [t('集計期間', 'Period'), t('値', 'Value'), refTime, t('品質', 'Quality'), t('データソース', 'Source')],
-          rows: obs.snowfallPeriods.map(reading => metricRow(periodSnowfall(reading.hours), reading, 'snowfall', obs)),
+          headers: [t('集計期間', 'Period'), t('値', 'Value'), t('品質', 'Quality'), t('データソース', 'Source')],
+          rows: obs.snowfallPeriods.map(reading => metricRow(periodSnowfall(reading.hours), reading, 'snowfall')),
         } },
         { heading: t('シーズン累積降雪量', 'Season snowfall total'),
           ...(seasonSnowfall ? { table: {

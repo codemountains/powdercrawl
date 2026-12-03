@@ -321,7 +321,7 @@ test('playback makes each conversation’s data link available in turn before lo
     }
   }
   assert.deepEqual(visited, [
-    '/stations/48141', '/regions/nagano/rankings/snowfall/6h', '/stations/20432/hourly', '/stations/48141',
+    '/stations/48141', '/regions/nagano/rankings/snowfall/6h', '/stations/16217/hourly', '/stations/48141',
   ])
 })
 

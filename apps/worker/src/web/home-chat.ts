@@ -51,11 +51,11 @@ export function homeChatContent(lang: Locale): ChatDemo {
         link: link(t('長野県の最新6時間降雪量ランキング', 'Latest 6-hour snowfall ranking for Nagano'), localPath(snowfallRankingPath(6, 'nagano'), lang)),
       },
       {
-        title: t('帯広の時間ごとの降雪量', 'Hourly snowfall in Obihiro'),
+        title: t('倶知安の時間ごとの降雪量', 'Hourly snowfall in Kutchan'),
         turns: [
           {
-            question: t('帯広は一晩でどれくらい降った？', 'How much fresh snow did Obihiro get overnight?'),
-            answer: t('昨夜7時から今朝7時までの12時間で、帯広観測所には42cm降りました。', 'Obihiro station got 42 cm in the 12 hours from 7 pm to 7 am JST.'),
+            question: t('倶知安は一晩でどれくらい降った？', 'How much fresh snow did Kutchan get overnight?'),
+            answer: t('昨夜7時から今朝7時までの12時間で、倶知安観測所には42cm降りました。', 'Kutchan station got 42 cm in the 12 hours from 7 pm to 7 am JST.'),
           },
           {
             question: t('その中で、いちばん降ったのは何時ごろ？', 'Which hour had the heaviest snowfall?'),
@@ -67,7 +67,7 @@ export function homeChatContent(lang: Locale): ChatDemo {
             ],
           },
         ],
-        link: link(t('帯広の直近の時間別観測', 'Recent hourly observations for Obihiro'), localPath('/stations/20432/hourly', lang)),
+        link: link(t('倶知安の直近の時間別観測', 'Recent hourly observations for Kutchan'), localPath('/stations/16217/hourly', lang)),
       },
     ],
   }

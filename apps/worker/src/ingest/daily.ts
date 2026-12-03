@@ -1,7 +1,11 @@
 import { dailySnowRows, parseDailyCsv } from "@powdercrawl/snow-data/jma/csv";
-import { canBeSuspended, dailySourceUrl, DAY, HOUR, jstDayStart, type DailyKind } from "@powdercrawl/snow-data/jma/source";
-import { digest, readJmaBody, type IngestEnv } from "./store";
-import { measureCron, measureD1, type Usage } from "./usage";
+import { canBeSuspended, dailySourceUrl, DAY, jstDayStart, type DailyKind } from "@powdercrawl/snow-data/jma/source";
+import { dailyCheck } from "@powdercrawl/snow-data/jma/release-slots";
+import { sha256Hex } from "@powdercrawl/snow-data/digest";
+import { fetchJma, isUnpublished, readJmaBody } from "./fetch";
+import { recordingFailure, settleAll } from "./failures";
+import { activeStations, assertRawWrites, putRaw, readRaw, type IngestEnv } from "./raw";
+import { emptyUsage, measureCron, measureD1, type Usage } from "./usage";
 
 type Manifest = Record<DailyKind, string | null>;
 interface Staged { kind: DailyKind; hash: string | null; fetched_at: number }
@@ -12,17 +16,16 @@ async function download(check: Check, kind: DailyKind, previousHash: string | nu
   const key = (hash: string) => `raw/daily/${day}/${kind}-${hash}.csv`;
   if (staged) {
     if (staged.hash === null) return { kind, fetchedAt: staged.fetched_at, rows: null, hash: null };
-    usage.r2Gets++;
-    const object = await env.RAW.get(key(staged.hash));
-    if (object) {
-      const rows = parseDailyCsv(kind, await object.arrayBuffer(), day, stations);
+    const raw = await readRaw(env, key(staged.hash), usage);
+    if (raw) {
+      const rows = parseDailyCsv(kind, raw.bytes, day, stations);
       usage.files++;
       return { kind, fetchedAt: staged.fetched_at, rows, hash: staged.hash };
     }
   }
   const url = dailySourceUrl(kind, day);
   usage.fetches++;
-  const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+  const response = await fetchJma(url);
   const fetchedAt = Date.now();
   // Record the content address before the PUT. A retry can resume an existing object,
   // or fetch again if the Worker stopped just before storing it.
@@ -34,7 +37,7 @@ async function download(check: Check, kind: DailyKind, previousHash: string | nu
   }
   if (!response.ok) {
     await response.body?.cancel();
-    if ((response.status === 404 || response.status === 410) && day >= jstDayStart(checkedFor) - 7 * DAY && canBeSuspended(kind, day)) {
+    if (isUnpublished(response) && day >= jstDayStart(checkedFor) - 7 * DAY && canBeSuspended(kind, day)) {
       await stage(null);
       return { kind, fetchedAt, rows: null, hash: null };
     }
@@ -42,16 +45,10 @@ async function download(check: Check, kind: DailyKind, previousHash: string | nu
   }
   const bytes = await readJmaBody(response);
   const rows = parseDailyCsv(kind, bytes, day, stations);
-  const hash = await digest(bytes);
+  const hash = await sha256Hex(bytes);
   await stage(hash);
   if (hash !== previousHash || staged) {
-    usage.r2Puts++;
-    const stored = await env.RAW.put(key(hash), bytes, {
-      onlyIf: { etagDoesNotMatch: "*" },
-      httpMetadata: { contentType: "text/csv; charset=Shift_JIS" },
-      customMetadata: { sourceUrl: url, sha256: hash, fetchedAt: String(fetchedAt) },
-    });
-    if (stored) usage.bytesStored += bytes.byteLength;
+    await putRaw(env, key(hash), bytes, { sourceUrl: url, sha256: hash, fetchedAt }, usage);
   }
   usage.files++;
   return { kind, fetchedAt, rows, hash };
@@ -72,57 +69,39 @@ const writeRows = `INSERT INTO daily_observations
     IS NOT (excluded.snow_depth_max,excluded.snow_depth_max_quality,excluded.snow_depth_max_status,
             excluded.snowfall_24h_max,excluded.snowfall_24h_max_quality,excluded.snowfall_24h_max_status,excluded.source_kind)`;
 
-export function isDailyReleaseHour(now: number): boolean {
-  return [1, 5, 13, 19].includes(Math.floor((now - jstDayStart(now)) / HOUR));
-}
-
 export function scheduledDaily(now: number, env: IngestEnv) {
   return measureCron("daily", async usage => {
-    const today = jstDayStart(now);
-    const hour = Math.floor((now - today) / HOUR);
-    const release = isDailyReleaseHour(now);
-    if (!release && (hour < 6 || hour > 12)) throw new RangeError("Unexpected daily collection hour");
-    // 01 JST is the final update for the same report as the preceding 05/13/19 slots.
-    // The legacy 06 JST trigger and the 07–12 JST historical checks use the 05 JST release.
-    const daysAgo = release ? (hour === 1 ? 2 : 1) : hour - 5;
-    const day = today - daysAgo * DAY;
-    const checkedFor = today + (release ? hour : 5) * HOUR;
+    // The legacy 06 JST trigger checks earlier days against the morning release, like 07–12 JST.
+    const { day, checkedFor } = dailyCheck(now);
     usage.target = day;
-    try {
-      await ingestDay(env, day, checkedFor, usage, true);
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      try {
-        await measureD1(usage, env.DB.prepare(`INSERT INTO ingest_events(event_at,observed_at,outcome,file_count,detail)
-          VALUES(?,?,'daily_failed',?,?)`).bind(Date.now(), day, usage.files, detail.slice(0, 500)).run());
-      } catch {
-        usage.usageComplete = false;
-      }
-      throw error;
-    }
+    await recordingFailure(usage, () => ingestDay(env, day, { checkedFor, usage, checkCorrections: true }),
+      detail => measureD1(usage, env.DB.prepare(`INSERT INTO ingest_events(event_at,observed_at,outcome,file_count,detail)
+        VALUES(?,?,'daily_failed',?,?)`).bind(Date.now(), day, usage.files, detail).run()));
   });
 }
 
-export async function ingestDay(env: IngestEnv, day: number, checkedFor: number, usage: Usage, checkCorrections = false) {
+export interface DayOptions {
+  /** The release slot this check covers. A day already checked for this slot or a later one is skipped. */
+  checkedFor: number;
+  usage?: Usage;
+  /** Re-fetch an already published day when checkedFor is a later slot. */
+  checkCorrections?: boolean;
+}
+
+export async function ingestDay(env: IngestEnv, day: number, { checkedFor, usage = emptyUsage(), checkCorrections = false }: DayOptions) {
   const { results: [previous] } = await measureD1(usage, env.DB.prepare(
     "SELECT checked_for,manifest FROM daily_ingests WHERE day=?"
   ).bind(day).all<{ checked_for: number; manifest: string }>());
   if (previous && (!checkCorrections || previous.checked_for >= checkedFor)) return;
-  if (env.RAW_WRITES_ENABLED === "false") throw new Error("R2 operations suspended by RAW_WRITES_ENABLED");
-  const stationsResult = await measureD1(usage, env.DB.prepare("SELECT id FROM stations WHERE active=1").all<{ id: string }>());
-  const stations = new Set(stationsResult.results.map(row => row.id));
+  assertRawWrites(env);
+  const stations = await activeStations(env.DB, usage);
   usage.stations = stations.size;
-  if (!stations.size) throw new Error("snow station master is empty");
   const manifest: Manifest | null = previous ? JSON.parse(previous.manifest) : null;
   const staging = await measureD1(usage, env.DB.prepare("SELECT kind,hash,fetched_at FROM daily_staging WHERE day=? AND checked_for=?")
     .bind(day, checkedFor).all<Staged>());
   const check = { env, usage, day, checkedFor, stations };
-  const files = await Promise.allSettled((["mxsnc", "sndall"] as const).map(kind =>
+  const [depth, snow] = await settleAll((["mxsnc", "sndall"] as const).map(kind =>
     download(check, kind, manifest?.[kind], staging.results.find(row => row.kind === kind))));
-  const [depth, snow] = files.map(file => {
-    if (file.status === "rejected") throw file.reason;
-    return file.value;
-  });
   const rows = dailySnowRows(stations, depth, snow);
   const newManifest: Manifest = { mxsnc: depth.hash, sndall: snow.hash };
   await measureD1(usage, env.DB.batch([

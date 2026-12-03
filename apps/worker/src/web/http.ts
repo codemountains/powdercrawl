@@ -1,3 +1,4 @@
+import { sha256Hex } from '@powdercrawl/snow-data/digest'
 // A more specific media range overrides a wildcard, including a q=0 veto.
 export function preferredFormat(accept: string | null): 'html' | 'markdown' | null {
   if (!accept?.trim()) return 'html'
@@ -21,8 +22,7 @@ export function preferredFormat(accept: string | null): 'html' | 'markdown' | nu
 }
 
 export async function representation(body: string, headers: Headers, request: Request, status = 200) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)))
-  const etag = '"' + Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('') + '"'
+  const etag = '"' + await sha256Hex(new TextEncoder().encode(body)) + '"'
   headers.set('ETag', etag)
   return conditional(new Response(body, { status, headers }), request)
 }

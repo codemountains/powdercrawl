@@ -1,32 +1,16 @@
 import {
   joinStationMasters, masterArchiveNames, masterDigest, masterSource, maxMasterBytes,
 } from '@powdercrawl/snow-data/stations/master';
+import { fetchJma, readBounded } from './fetch';
+import { settleAll } from './failures';
 import { measureCron, measureD1, type CronUsage } from './usage';
 
 async function download(name: string, usage: CronUsage) {
   const endpoint = new URL(name + '.zip', masterSource);
   usage.fetches++;
-  const response = await fetch(endpoint, { signal: AbortSignal.timeout(25_000) });
+  const response = await fetchJma(endpoint);
   if (!response.ok || !response.body) throw new Error(`JMA ${name} returned ${response.status}`);
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxMasterBytes) {
-      await reader.cancel();
-      throw new Error(`Oversized JMA ${name} archive`);
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
+  const bytes = await readBounded(response.body, maxMasterBytes, `Oversized JMA ${name} archive`);
   usage.files++;
   return bytes;
 }
@@ -36,11 +20,7 @@ export function refreshStations(db: D1Database) {
 }
 
 async function updateMaster(db: D1Database, usage: CronUsage, started: number) {
-  const archives = await Promise.allSettled(masterArchiveNames.map(name => download(name, usage)));
-  const [ame, snow] = archives.map(result => {
-    if (result.status === 'rejected') throw result.reason;
-    return result.value;
-  });
+  const [ame, snow] = await settleAll(masterArchiveNames.map(name => download(name, usage)));
   const digest = await masterDigest([ame, snow]);
   const lookup = await measureD1(usage, db.prepare('SELECT digest FROM station_master WHERE id=1').all<{ digest: string }>());
   if (lookup.results[0]?.digest === digest) return { changed: false };

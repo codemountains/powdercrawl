@@ -1,7 +1,8 @@
 import { DAY, HOUR, JST, jma } from './source.ts';
+import { morningReleaseHour } from './release-slots.ts';
 import type { MetricState } from './csv.ts';
 
-const collectionTime = 5 * HOUR + 15 * 60_000;
+const collectionTime = morningReleaseHour * HOUR + 15 * 60_000;
 
 // The 05:15 JST collection publishes the official total through yesterday.
 export function expectedSeasonDate(now: number) {

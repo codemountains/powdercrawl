@@ -284,22 +284,49 @@ for (const width of [320, 1308]) {
     await pause.click()
     assert.equal(await demo.getAttribute('data-chat-typing'), '')
     const activeScene = demo.locator('[data-chat-scene]:not([data-chat-concealed])')
-    assert.equal(await activeScene.getAttribute('aria-label'), '中部の降雪ランキング')
+    const scenes = demo.locator('[data-chat-scene]')
+    assert.equal(await scenes.count(), 3)
+    assert.equal(await activeScene.getAttribute('aria-label'), await scenes.first().getAttribute('aria-label'))
     const paused = await layout()
     assert.ok(Math.abs(paused.chatHeight - initial.chatHeight) <= 1, JSON.stringify({ initial, paused }))
     assert.ok(Math.abs(paused.faqTop - initial.faqTop) <= 1, JSON.stringify({ initial, paused }))
     const transcript = await demo.ariaSnapshot()
-    assert.match(transcript, /白馬で雪が降っているか教えて/)
-    assert.match(transcript, /過去12時間で35cm/)
-    assert.match(transcript, /中部エリアで一番雪が降っている場所/)
-    assert.match(transcript, /白馬がおすすめ/)
+    for (const scene of await scenes.all()) {
+      const prompt = await scene.locator('[data-chat-prompt]').first().textContent()
+      assert.ok(prompt && transcript.includes(prompt), 'screen readers can read each conversation')
+    }
     await demo.getByRole('button', { name: '再開' }).click()
     await pause.waitFor()
   })
 }
 
+test('playback makes each conversation’s data link available in turn before looping', async t => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' })
+  t.after(() => page.close())
+  await page.clock.install()
+  await serveHome(page)
+  await page.goto(origin + '/#chat-title')
+  const demo = page.locator('[data-chat-demo]')
+  await demo.scrollIntoViewIfNeeded()
+  const links = demo.locator('a[href]:not([inert])')
+  const visited: string[] = []
+  for (let tick = 0; tick < 90 && visited.length < 4; tick++) {
+    await page.clock.runFor(2000)
+    const count = await links.count()
+    assert.ok(count <= 1, 'only the currently displayed link can receive keyboard focus')
+    if (count) {
+      const href = await links.getAttribute('href')
+      assert.ok(href)
+      if (visited.at(-1) !== href) visited.push(href)
+    }
+  }
+  assert.deepEqual(visited, [
+    '/stations/48141', '/regions/nagano/rankings/snowfall/24h', '/stations/20432/hourly', '/stations/48141',
+  ])
+})
+
 for (const mode of ['no JavaScript', 'reduced motion'] as const) {
-  test(`both conversations are visible in reading order with ${mode}`, async t => {
+  test(`all three conversations and their data links are visible in reading order with ${mode}`, async t => {
     const page = await browser.newPage({
       javaScriptEnabled: mode !== 'no JavaScript',
       reducedMotion: mode === 'reduced motion' ? 'reduce' : 'no-preference',
@@ -309,11 +336,14 @@ for (const mode of ['no JavaScript', 'reduced motion'] as const) {
     await serveHome(page)
     await page.goto(origin + '/en')
     assert.equal(await page.locator('[data-chat-pause]').isVisible(), false)
-    const answers = page.locator('[data-chat-answer]')
-    assert.equal(await answers.count(), 2)
-    const first = await answers.first().boundingBox()
-    const second = await answers.last().boundingBox()
-    assert.ok(first && second)
-    assert.ok(first.height > 0 && second.height > 0 && first.y + first.height <= second.y)
+    const scenes = await page.locator('[data-chat-scene]').all()
+    assert.equal(scenes.length, 3)
+    let previousBottom = 0
+    for (const scene of scenes) {
+      const box = await scene.boundingBox()
+      assert.ok(box && box.height > 0 && box.y >= previousBottom)
+      assert.equal(await scene.getByRole('link').first().isVisible(), true)
+      previousBottom = box.y + box.height
+    }
   })
 }

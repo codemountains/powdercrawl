@@ -1,47 +1,72 @@
-import { escapeHtml } from './html'
+import { anchor, escapeHtml } from './html'
 import { homeIcon } from './home-icons'
-import type { HomeContent, Locale, Section } from './model'
+import { link, localPath, snowfallRankingPath, type HomeContent, type Locale, type Section } from './model'
 
 type ChatDemo = HomeContent['chat']
 
 export function homeChatContent(lang: Locale): ChatDemo {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   return {
-    note: t('表示する数値はサンプルです。', 'Snowfall figures are illustrative.'),
+    note: t('会話例 · 2026年12月3日18時（日本時間）の気象庁観測データ',
+      'Example chats · JMA observations from December 3, 2026 at 6 pm JST'),
     scenes: [
       {
-        title: t('中部の降雪ランキング', 'Chubu snowfall ranking'),
-        question: t('中部エリアで一番雪が降っている場所を教えて。', 'Where in the Chubu region has it snowed the most?'),
-        answer: t('中部で最も雪が降ったのは白馬です。過去24時間の降雪量の上位5地点はこちらです。', 'Hakuba received the most snow in Chubu. Here are the top five stations by snowfall over the past 24 hours.'),
-        ranking: [
-          { station: t('白馬', 'Hakuba'), cm: 45 },
-          { station: t('津南', 'Tsunan'), cm: 40 },
-          { station: t('野沢温泉', 'Nozawaonsen'), cm: 36 },
-          { station: t('小谷', 'Otari'), cm: 31 },
-          { station: t('守門', 'Sumon'), cm: 27 },
+        title: t('白馬の降雪量と積雪深', 'Snowfall and snow depth in Hakuba'),
+        turns: [
+          {
+            question: t('白馬、昨日からどれくらい降った？', 'How much snow has Hakuba had since yesterday?'),
+            answer: t('白馬観測所では、18時までの24時間で0cmでした。', 'Hakuba station recorded 0 cm in the 24 hours up to 6 pm.'),
+          },
+          {
+            question: t('じゃあ、前に降った雪は残ってる？', 'Is there any snow left on the ground, though?'),
+            answer: t('白馬村北城の観測所では、18時の積雪深も0cmでした。', 'At the station in Hokujo, the snow depth was also 0 cm at 6 pm.'),
+          },
         ],
-        recommendation: t('新雪の多さで選ぶなら、白馬がおすすめです。', 'For the most fresh snow, I’d recommend Hakuba.'),
+        link: link(t('白馬の最新の積雪深・降雪量', 'Latest snow depth and snowfall in Hakuba'), localPath('/stations/48141', lang)),
       },
       {
-        title: t('白馬の降雪量', 'Snow in Hakuba'),
-        question: t('白馬で雪が降っているか教えて。', 'Has it been snowing in Hakuba?'),
-        answer: t('はい、白馬では過去12時間で35cmの雪が降りました。そのうち20cmは直近6時間に降った分です。', 'Hakuba received 20 cm of snow in the past 6 hours and 35 cm in the past 12 hours.'),
+        title: t('長野県の24時間降雪量', 'Comparing 24-hour snowfall across Nagano'),
+        turns: [
+          {
+            question: t('白馬と野沢温泉、この24時間でどっちが降った？', 'Did Hakuba or Nozawa Onsen get more snow in the past 24 hours?'),
+            answer: t('同じでした。18時までの24時間は、どちらの観測所も0cmです。', 'It was a tie. Both stations recorded 0 cm in the 24 hours up to 6 pm.'),
+          },
+          {
+            question: t('そっか。長野県のほかの場所はどう？', 'How about the rest of Nagano?'),
+            answer: t('県内13か所の観測所を見ても、この24時間はすべて0cmでした。', 'All 13 stations in Nagano recorded 0 cm over those same 24 hours.'),
+          },
+        ],
+        link: link(t('長野県の最新24時間降雪量ランキング', 'Latest 24-hour snowfall ranking for Nagano'), localPath(snowfallRankingPath(24, 'nagano'), lang)),
+      },
+      {
+        title: t('帯広の時間ごとの降雪量', 'Hourly snowfall in Obihiro'),
+        turns: [
+          {
+            question: t('帯広はけっこう降ったって聞いたけど、どれくらい？', 'I heard Obihiro got a lot of snow. How much?'),
+            answer: t('帯広観測所では、18時までの24時間で24cm降りました。', 'Obihiro station recorded 24 cm in the 24 hours up to 6 pm.'),
+          },
+          {
+            question: t('夕方にも降ってたの？', 'Was it still coming down in the evening?'),
+            answer: t('はい。17時から18時までの1時間で4cm降りました。', 'Yes. The station recorded 4 cm in the hour from 5 to 6 pm.'),
+          },
+        ],
+        link: link(t('帯広の直近の時間別観測', 'Recent hourly observations for Obihiro'), localPath('/stations/20432/hourly', lang)),
       },
     ],
   }
 }
 
 export function homeChatSections(chat: ChatDemo, lang: Locale): Section[] {
+  const user = lang === 'ja' ? 'あなた' : 'You'
   return [
     { heading: lang === 'ja' ? 'ChatGPTでの会話例' : 'Example ChatGPT conversations', paragraphs: [chat.note] },
     ...chat.scenes.map(scene => ({
-      heading: scene.title,
-      paragraphs: [
-        '@Powdercrawl ' + scene.question,
-        scene.answer,
-        ...(scene.ranking ?? []).map((row, i) => (i + 1) + '. ' + row.station + ' — ' + row.cm + ' cm'),
-        ...(scene.recommendation ? [scene.recommendation] : []),
-      ],
+      heading: scene.title, headingLevel: 3 as const,
+      paragraphs: scene.turns.flatMap((turn, i) => [
+        user + ' · ' + (i === 0 ? '@Powdercrawl ' : '') + turn.question,
+        'AI · ' + turn.answer,
+      ]),
+      links: [scene.link],
     })),
   ]
 }
@@ -50,22 +75,22 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
   const t = (ja: string, en: string) => lang === 'ja' ? ja : en
   const pause = t('一時停止', 'Pause')
   const scenes = chat.scenes.map(scene => {
-    const ranking = scene.ranking ? '<ol class="chat-ranking">' + scene.ranking.map(row =>
-      '<li><span>' + escapeHtml(row.station) + '</span><b>' + row.cm + ' cm</b></li>').join('') + '</ol>' : ''
-    return `<article data-chat-scene aria-label="${escapeHtml(scene.title)}">
-      <p class="chat-question" data-chat-question><span class="visually-hidden">${t('あなた', 'You')} · </span><strong>@Powdercrawl</strong> <span data-chat-prompt>${escapeHtml(scene.question)}</span></p>
+    const turns = scene.turns.map((turn, i) => `<div class="chat-turn" data-chat-turn>
+      <p class="chat-question" data-chat-question><span class="visually-hidden">${t('あなた', 'You')} · </span>${i === 0 ? '<strong>@Powdercrawl</strong> ' : ''}<span data-chat-prompt>${escapeHtml(turn.question)}</span></p>
       <div class="chat-reply">
         <div class="chat-pending" data-chat-pending hidden aria-hidden="true"><img src="/powdercrawl-icon.png" alt="" width="22" height="22">${t('Powdercrawl に問い合わせ中...', 'Checking with Powdercrawl...')}</div>
         <div class="chat-answer" data-chat-answer>
-          <p>${escapeHtml(scene.answer)}</p>${ranking}
-          ${scene.recommendation ? '<p class="chat-recommendation">' + escapeHtml(scene.recommendation) + '</p>' : ''}
+          <p><span class="visually-hidden">AI · </span>${escapeHtml(turn.answer)}</p>
+          ${i === scene.turns.length - 1 ? anchor(scene.link) : ''}
         </div>
       </div>
-    </article>`
+    </div>`).join('')
+    return `<article data-chat-scene aria-label="${escapeHtml(scene.title)}">${turns}</article>`
   }).join('')
   return `<section class="chat-stage" id="chat-title" aria-label="${t('Powdercrawlでの会話例', 'Powdercrawl conversation examples')}">
+    <p class="chat-note">${escapeHtml(chat.note)}</p>
     <div class="chat-window" data-chat-demo>
-      <div class="chat-transcript"><div class="chat-scenes">${scenes}</div></div>
+      <div class="chat-transcript"><div class="chat-scenes" data-nosnippet>${scenes}</div></div>
       <div class="chat-composer" data-chat-composer hidden aria-hidden="true">
         ${homeIcon('add')}
         <div class="chat-draft" data-placeholder="${t('AI に聞く', 'Ask AI')}"><span class="chat-draft-value"><strong data-chat-draft-mention></strong><span data-chat-draft-text></span></span></div>

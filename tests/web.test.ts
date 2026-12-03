@@ -291,7 +291,7 @@ test('both landing pages serve six FAQ disclosures with the same questions and a
   }
 })
 
-test('the bilingual landing pages serve both sample conversations without JavaScript', async () => {
+test('the bilingual landing pages serve three dated conversations with links to current observations in HTML and Markdown', async () => {
   for (const prefix of ['', '/en']) {
     const html = await (await get(prefix || '/')).text()
     const markdown = await (await get(prefix + '/.md')).text()
@@ -300,43 +300,29 @@ test('the bilingual landing pages serve both sample conversations without JavaSc
     const controls = chat.match(/<button\b[^>]*>/g) ?? []
     assert.equal(controls.length, 1)
     assert.match(controls[0], /\bdata-chat-pause\b/)
-    assert.doesNotMatch(chat, /<h[1-6]\b|表示する数値はサンプルです|Snowfall figures are illustrative/i)
+    for (const text of [chat.replace(/<[^>]+>/g, ''), markdown]) {
+      assert.match(text, prefix ? /December 3, 2026 at 6 pm JST/ : /2026年12月3日18時（日本時間）/)
+      assert.match(text, prefix ? /example chats/i : /会話例/)
+    }
+    assert.match(chat, /<div\b[^>]*\bdata-nosnippet\b[^>]*>\s*<article data-chat-scene/)
     assert.match(chat, /data-chat-composer\b[^>]*\bhidden\b/)
     assert.match(chat, /<strong data-chat-draft-mention><\/strong><span data-chat-draft-text><\/span>/)
     const scenes = chat.match(/<article\b[^>]*\bdata-chat-scene\b[^>]*>[\s\S]*?<\/article>/g) ?? []
-    assert.equal(scenes.length, 2)
-    const [rankingScene, stationScene] = scenes
-    for (const scene of scenes) {
-      assert.ok(scene.includes('@Powdercrawl'))
+    assert.equal(scenes.length, 3)
+    const paths = ['/stations/48141', '/regions/nagano/rankings/snowfall/24h', '/stations/20432/hourly']
+    const markdownText = escapeHtml(markdown)
+    for (const [index, scene] of scenes.entries()) {
       assert.doesNotMatch(scene.slice(0, scene.indexOf('>')), /\bhidden\b/)
-      const answer = scene.match(/<[^>]*\bdata-chat-answer\b[^>]*>/)?.[0]
-      assert.ok(answer)
-      assert.doesNotMatch(answer, /\bhidden\b/)
-      assert.doesNotMatch(scene.slice(scene.indexOf(answer)), /<(?:img|svg)\b/)
-    }
-    const station = prefix ? 'Hakuba' : '白馬'
-    const region = prefix ? 'Chubu' : '中部'
-    const sampleLabel = prefix ? /sample|fictional|illustrative/i : /サンプル|架空/
-    assert.match(markdown, sampleLabel)
-    for (const place of [station, region]) assert.match(markdown, new RegExp('@Powdercrawl[^\\n]*' + place))
-    const prompts = markdown.match(/^@Powdercrawl .+$/gm) ?? []
-    assert.equal(prompts.length, 2)
-    assert.ok(prompts[0].includes(region) && prompts[1].includes(station))
-    for (const text of [stationScene.replace(/<[^>]+>/g, ''), markdown]) {
-      assert.ok(text.includes(station))
-      assert.match(text, prefix ? /6 hours/i : /6時間/)
-      assert.match(text, prefix ? /12 hours/i : /12時間/)
-      assert.match(text, /20\s*cm/i)
-      assert.match(text, /35\s*cm/i)
-    }
-    const ranking = rankingScene.match(/<ol\b[^>]*>([\s\S]*?)<\/ol>/)?.[1]
-    assert.ok(ranking, region + ' ranking')
-    assert.equal((ranking.match(/<li\b/g) ?? []).length, 5)
-    const names = prefix ? ['Hakuba', 'Tsunan', 'Nozawaonsen', 'Otari', 'Sumon'] : ['白馬', '津南', '野沢温泉', '小谷', '守門']
-    for (const name of names) assert.ok(ranking.includes(name) && markdown.includes(name), name)
-    assert.ok(rankingScene.includes(region) && markdown.includes(region))
-    for (const text of [rankingScene, markdown]) {
-      assert.match(text, prefix ? /recommend Hakuba/i : /白馬がおすすめ/)
+      const prompts = [...scene.matchAll(/<span data-chat-prompt>([^<]+)<\/span>/g)]
+      const answers = [...scene.matchAll(/<[^>]*\bdata-chat-answer\b[^>]*>\s*<p>(.*?)<\/p>/g)]
+      assert.equal(prompts.length, 2)
+      assert.equal(answers.length, 2)
+      for (const [, message] of [...prompts, ...answers]) {
+        assert.ok(markdownText.includes(message.replace(/<[^>]+>/g, '')), message)
+      }
+      const path = prefix + paths[index]
+      assert.ok(scene.includes('href="' + path + '"'), path)
+      assert.ok(markdown.includes('](' + origin + path + ')'), path)
     }
   }
 })
@@ -540,13 +526,15 @@ test('station tables consistently date each hourly metric using its own source t
   const { SnowData } = await import('@powdercrawl/snow-data/query')
   const csvTime = '2026-12-02T14:00:00.000Z'
   const nextHour = '2026-12-02T15:00:00.000Z'
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-02T17:00:00Z') })
   const reading = (present: boolean): Metric => ({
     value: present ? 4 : null, state: present ? 'observed' : 'missing', unit: 'cm', quality: present ? 8 : null,
     sourceUrl: null,
   })
   for (const [hourlyTime, present] of [[csvTime, true], [nextHour, true], [nextHour, false]] as const) {
     const latest = t.mock.method(SnowData.prototype, 'latest', async () => ({
-      station, observation: { observedAt: csvTime, snowDepth: reading(true), snowfall24h: reading(true),
+      station, observation: { observedAt: csvTime, snowDepth: { ...reading(true), state: 'no_phenomenon', value: null, quality: 4 },
+        snowfall24h: { ...reading(true), value: 0, quality: 5 },
         snowfall1h: { ...reading(present), observedAt: hourlyTime, qualitySystem: 'amedas_aqc', quality: present ? 0 : null },
         snowfallPeriods: [{ ...reading(true), hours: 24 }] }, snowDepthChanges: [], seasonSnowfall: null,
     }))
@@ -561,6 +549,11 @@ test('station tables consistently date each hourly metric using its own source t
       const labels = [...times[1].matchAll(/<td>(.*?)<\/td>/g)].map(m => m[1].replace(/<[^>]+>/g, ''))
       assert.deepEqual(labels, [csv, hourly, csv])
       const md = await (await get(prefix + '/stations/48141.md')).text()
+      const summary = md.split('## ')[0]
+      assert.ok(summary.includes(prefix ? 'Snow depth: No snow on the ground · Quality 4 (insufficient data)' : '積雪深: 積雪なし · 品質 4 (資料不足値)'))
+      assert.ok(summary.includes(prefix ? '24-hour snowfall: 0 cm · Quality 5 (quasi-normal, caution)' : '24時間降雪量: 0 cm · 品質 5 (準正常値・注意)'))
+      assert.ok(summary.includes(csv + (prefix ? ' (over 2 hours old)' : '（2時間超前）')))
+      assert.ok(!summary.includes(next))
       const timesInTables = md.split('\n').filter(line => /^\| (?:Snow depth|積雪深|1-hour snowfall|1時間降雪量|24-hour snowfall|24時間降雪量) \|/.test(line))
       assert.deepEqual(timesInTables.slice(0, 4).map(line => line.split('|')[3].trim()), [csv, hourly, csv, csv])
       assert.doesNotMatch(html + md, /\d+(?:分前| minutes? ago)/)

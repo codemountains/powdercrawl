@@ -1,24 +1,28 @@
 function initChatDemo(demo) {
   const composer = demo.querySelector('[data-chat-composer]')
-  if (!composer) return
+  if (!composer || !demo.querySelector('[data-chat-turn]')) return
   const draftMention = composer.querySelector('[data-chat-draft-mention]')
   const draftText = composer.querySelector('[data-chat-draft-text]')
   const scenes = [...demo.querySelectorAll('[data-chat-scene]')].map(element => {
-    const question = element.querySelector('[data-chat-question]')
-    const mention = [...question.querySelector('strong').textContent]
-    const prompt = question.querySelector('[data-chat-prompt]').textContent
-    return {
-      element, question,
-      pending: element.querySelector('[data-chat-pending]'),
-      answer: element.querySelector('[data-chat-answer]'),
-      characters: [...mention, ' ', ...prompt],
-      mentionLength: mention.length,
-    }
+    const turns = [...element.querySelectorAll('[data-chat-turn]')].map(turn => {
+      const question = turn.querySelector('[data-chat-question]')
+      const mention = question.querySelector('strong')?.textContent ?? ''
+      const prompt = question.querySelector('[data-chat-prompt]').textContent
+      return {
+        element: turn, question,
+        pending: turn.querySelector('[data-chat-pending]'),
+        answer: turn.querySelector('[data-chat-answer]'),
+        characters: [...(mention ? mention + ' ' : ''), ...prompt],
+        mentionLength: mention.length,
+      }
+    })
+    return { element, turns, link: element.querySelector('a') }
   })
   const pause = demo.querySelector('[data-chat-pause]')
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   let selected = 0
+  let turnIndex = 0
   let phase = 'typing'
   let typed = 0
   let paused = false
@@ -33,7 +37,7 @@ function initChatDemo(demo) {
   }
 
   function syncPlayback() {
-    const suspended = paused || !visible || document.hidden || reducedMotion.matches
+    const suspended = paused || !visible || document.hidden || reducedMotion.matches || demo.matches(':has(a:focus)')
     demo.toggleAttribute('data-chat-suspended', suspended)
     demo.toggleAttribute('data-chat-paused', paused)
     const label = paused ? pause.dataset.resumeLabel : pause.dataset.pauseLabel
@@ -53,7 +57,7 @@ function initChatDemo(demo) {
     phase = nextPhase
     const staticView = reducedMotion.matches
     demo.toggleAttribute('data-chat-enhanced', !staticView)
-    demo.toggleAttribute('data-chat-typing', !staticView && phase === 'typing')
+    demo.toggleAttribute('data-chat-typing', !staticView && turnIndex === 0 && phase === 'typing')
     demo.removeAttribute('data-chat-has-draft')
     composer.hidden = staticView
     pause.hidden = staticView
@@ -62,20 +66,23 @@ function initChatDemo(demo) {
     draftText.textContent = ''
     scenes.forEach((scene, index) => {
       scene.element.toggleAttribute('data-chat-concealed', !staticView && index !== selected)
-      scene.question.toggleAttribute('data-chat-concealed', !staticView && phase === 'typing')
-      scene.pending.hidden = staticView || phase !== 'pending'
-      scene.answer.toggleAttribute('data-chat-concealed', !staticView && phase !== 'answer')
+      scene.turns.forEach((turn, i) => {
+        const current = !staticView && index === selected && i === turnIndex
+        turn.element.toggleAttribute('data-chat-concealed', !staticView && i > turnIndex)
+        turn.question.toggleAttribute('data-chat-concealed', current && phase === 'typing')
+        turn.pending.hidden = !current || phase !== 'pending'
+        turn.answer.toggleAttribute('data-chat-concealed', current && phase !== 'answer')
+      })
+      scene.link.inert = !staticView && (index !== selected || turnIndex < scene.turns.length - 1 || phase !== 'answer')
     })
 
-    // Give the five-place ranking more reading time than the single-sentence answer.
-    const answerDuration = scenes[selected].answer.querySelector('.chat-ranking') ? 10000 : 6000
-    const durations = { typing: 450, question: 1200, pending: 1500, answer: answerDuration }
+    const durations = { typing: 450, question: 1200, pending: 1500, answer: turnIndex === scenes[selected].turns.length - 1 ? 8000 : 3500 }
     remaining = durations[phase]
     syncPlayback()
   }
 
   function typeCharacter() {
-    const { characters, mentionLength } = scenes[selected]
+    const { characters, mentionLength } = scenes[selected].turns[turnIndex]
     if (typed === characters.length) {
       showPhase('question')
       return
@@ -98,7 +105,11 @@ function initChatDemo(demo) {
     else if (phase === 'question') showPhase('pending')
     else if (phase === 'pending') showPhase('answer')
     else {
-      selected = (selected + 1) % scenes.length
+      turnIndex += 1
+      if (turnIndex === scenes[selected].turns.length) {
+        selected = (selected + 1) % scenes.length
+        turnIndex = 0
+      }
       showPhase('typing')
     }
   }
@@ -107,6 +118,7 @@ function initChatDemo(demo) {
     clearTimeout(timer)
     timer = null
     selected = 0
+    turnIndex = 0
     showPhase('typing')
   }
 
@@ -114,6 +126,8 @@ function initChatDemo(demo) {
     paused = !paused
     syncPlayback()
   })
+  demo.addEventListener('focusin', syncPlayback)
+  demo.addEventListener('focusout', () => queueMicrotask(syncPlayback))
   reducedMotion.addEventListener('change', restart)
   document.addEventListener('visibilitychange', syncPlayback)
   if ('IntersectionObserver' in window) {

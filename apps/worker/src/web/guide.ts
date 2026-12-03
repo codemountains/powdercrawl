@@ -36,7 +36,9 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
       const gettingStarted = {
         label: 'GETTING STARTED',
         headline: ['Find fresh snow', 'with your', 'AI agent.'] as const,
-        instructions: t('次のプロンプトをコピーして、AI エージェントに貼り付けてください。', 'Copy the text below and paste it into your AI agent.'),
+        instructionSteps: lang === 'ja'
+          ? [['次のプロンプトを', 'コピーして、'], ['AI エージェントに', '貼り付けてください。']]
+          : [['Copy the text below and paste it into your AI agent.']],
         prompt: t(`${agentSkillUrl} を読み、記載の手順に従ってください。`, `Read and follow ${agentSkillUrl}`),
       }
       return {
@@ -45,7 +47,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
         description: descriptionLines.map(line => line.join('')).join(t('', ' ')),
         sections: [
           ...homeChatSections(chat, lang),
-          { heading: gettingStarted.label, paragraphs: [gettingStarted.headline.join(' '), gettingStarted.instructions, gettingStarted.prompt] },
+          { heading: gettingStarted.label, paragraphs: [gettingStarted.headline.join(' '), gettingStarted.instructionSteps.flat().join(''), gettingStarted.prompt] },
           { heading: faq.heading },
           ...faq.groups.flatMap<Section>(group => [
             { heading: group.title, headingLevel: 3 },

@@ -290,7 +290,9 @@ test('both landing pages show GETTING STARTED before the same FAQ groups and ans
     const setup = markdown.split('## GETTING STARTED\n')[1].split('## FAQ\n')[0]
     assert.equal(setup.trim().split('\n\n')[0], 'Find fresh snow with your AI agent.')
     const skillUrl = origin + '/agent-onboarding/SKILL.md'
-    assert.match(setup, prefix ? /paste.*AI agent/i : /AI エージェントに貼り付け/)
+    assert.equal(setup.trim().split('\n\n')[1], prefix
+      ? 'Copy the text below and paste it into your AI agent.'
+      : '次のプロンプトをコピーして、AI エージェントに貼り付けてください。')
     assert.ok(setup.includes(prefix ? `Read and follow ${skillUrl}` : `${skillUrl} を読み、記載の手順に従ってください。`))
 
     const faq = main.match(/<section\b[^>]*class="home-faq"[^>]*>([\s\S]*?)<\/section>/)?.[1]

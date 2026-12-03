@@ -112,7 +112,7 @@ export interface HomeContent {
   gettingStarted: {
     label: string
     headline: readonly [opening: string, continuation: string, emphasis: string]
-    instructions: string
+    instructionSteps: string[][]
     prompt: string
   }
   chat: {

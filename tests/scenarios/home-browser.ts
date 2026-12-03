@@ -50,6 +50,30 @@ test('the Japanese hero wraps after 降雪量が when the first two phrases fit'
   assert.ok(endingTop > metricsTop)
 })
 
+test('both Japanese prompt instructions wrap between steps when only one fits', async t => {
+  const page = await browser.newPage({ viewport: { width: 393, height: 852 }, javaScriptEnabled: false })
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.goto(origin)
+  await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click()
+  await page.getByRole('button', { name: setupLabels.ja, exact: true }).click()
+
+  for (const paragraph of [page.locator('.getting-started p').first(), page.locator('#agent-instructions p')]) {
+    const layout = await paragraph.evaluate(element => {
+      const [copy, paste] = element.children
+      element.style.inlineSize = 'max-content'
+      const copyBox = copy.getBoundingClientRect()
+      const pasteBox = paste.getBoundingClientRect()
+      element.style.inlineSize = Math.ceil(Math.max(copyBox.width, pasteBox.width)) + 'px'
+      return {
+        fitsOnOneLine: copyBox.top === pasteBox.top,
+        wrapsAfter: paste.getBoundingClientRect().top >= copy.getBoundingClientRect().bottom - 1 ? copy.textContent : null,
+      }
+    })
+    assert.deepEqual(layout, { fitsOnOneLine: true, wrapsAfter: '次のプロンプトをコピーして、' })
+  }
+})
+
 test('GETTING STARTED copies the displayed prompt for the AI agent', async t => {
   const siteOrigin = 'https://powdercrawl.com'
   const expected = 'https://powdercrawl.com/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。'

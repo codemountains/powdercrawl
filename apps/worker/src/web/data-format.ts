@@ -54,7 +54,7 @@ export function dataFormat(lang: Locale) {
   const status = (m: Metric) => freshnessLabel(m.freshness, lang)
   const value = (m: Metric, kind: MetricKind): Quantity | string => {
     if (m.state === 'no_phenomenon') {
-      return kind === 'snowDepth' ? t('積雪なし', 'No snow on the ground') : t('現象なし', 'No snow phenomenon')
+      return t('積雪なし', kind === 'snowDepth' ? 'No snow on the ground' : 'No snow phenomenon')
     }
     if (m.state !== 'observed') return tr(freshLabels[m.state])
     return m.value === null ? tr(freshLabels.missing) : { kind: 'quantity', value: m.value, unit: m.unit }

@@ -96,22 +96,74 @@ test('GETTING STARTED copies the displayed prompt for the AI agent', async t => 
   await page.waitForFunction(async prompt => await navigator.clipboard.readText() === prompt, expected)
 })
 
-test('the left logo is in front at each overlap on the connect button', async t => {
+test('connect button logos have equal visible widths and spacing on mobile', async t => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 } })
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.goto(origin)
+  const logos = await page.locator('#connect-logos img').evaluateAll(async images =>
+    Promise.all(images.map(async image => {
+      const logo = image as HTMLImageElement
+      await logo.decode()
+      const box = logo.getBoundingClientRect()
+      const style = getComputedStyle(logo)
+      // Ignore transparent margins and faint antialiased edges when measuring each mark.
+      const canvas = document.createElement('canvas')
+      canvas.width = logo.naturalWidth
+      canvas.height = logo.naturalHeight
+      const context = canvas.getContext('2d')!
+      context.drawImage(logo, 0, 0)
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+      let firstColumn = canvas.width
+      let endColumn = 0
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+          if (pixels[(y * canvas.width + x) * 4 + 3] < 128) continue
+          firstColumn = Math.min(firstColumn, x)
+          endColumn = Math.max(endColumn, x + 1)
+        }
+      }
+      const scale = box.width / canvas.width
+      return {
+        name: logo.alt, left: box.left, right: box.right, height: box.height,
+        markLeft: box.left + firstColumn * scale, markRight: box.left + endColumn * scale,
+        proportionalHeight: box.width * logo.naturalHeight / logo.naturalWidth,
+        radius: style.borderRadius, filter: style.filter,
+      }
+    })))
+  for (const [index, logo] of logos.entries()) {
+    assert.ok(Math.abs(logo.height - logo.proportionalHeight) < 1, logo.name)
+    assert.equal(logo.radius, '0px', logo.name)
+    assert.equal(logo.filter, 'none', logo.name)
+    if (index > 0) assert.ok(logo.left >= logos[index - 1].right, logo.name)
+  }
+  const widths = logos.map(logo => logo.markRight - logo.markLeft)
+  assert.ok(Math.min(...widths) > 0 && Math.max(...widths) - Math.min(...widths) <= 1, `visible widths: ${widths}`)
+  const gaps = logos.slice(1).map((logo, index) => logo.markLeft - logos[index].markRight)
+  assert.equal(gaps.length, 2)
+  assert.ok(Math.min(...gaps) > 0 && Math.abs(gaps[0] - gaps[1]) <= 1, `visible gaps: ${gaps}`)
+  const trigger = await page.locator('.connect-trigger').boundingBox()
+  assert.ok(trigger && trigger.x >= 0 && trigger.x + trigger.width <= 320)
+})
+
+test('the connect button keeps its desktop insets on phones', async t => {
   const page = await browser.newPage()
   t.after(() => page.close())
   await serveHome(page)
   await page.goto(origin)
-  const frontLogos = await page.locator('#connect-logos').evaluate(async group => {
-    const logos = [...group.querySelectorAll('img')]
-    await Promise.all(logos.map(logo => logo.decode()))
-    return logos.slice(1).map((rightLogo, index) => {
-      const left = logos[index].getBoundingClientRect()
-      const right = rightLogo.getBoundingClientRect()
-      const x = (left.right + right.left) / 2
-      return document.elementFromPoint(x, left.top + left.height / 2)?.getAttribute('alt')
-    })
+  const insets = () => page.locator('.connect-trigger').evaluate(button => {
+    const box = button.getBoundingClientRect()
+    const logos = button.querySelector('#connect-logos')!.getBoundingClientRect()
+    const arrow = button.querySelector('.icon')!.getBoundingClientRect()
+    return [logos.left - box.left, box.right - arrow.right]
   })
-  assert.deepEqual(frontLogos, ['ChatGPT', 'Claude', 'Grok Bot'])
+  const desktop = await insets()
+  for (const width of [393, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    const mobile = await insets()
+    assert.ok(mobile.every((value, i) => Math.abs(value - desktop[i]) < 1),
+      `at ${width}px the insets are ${mobile}, compared with ${desktop} on desktop`)
+  }
 })
 
 for (const { siteOrigin, path, viewport, connectLabel, lang } of [
@@ -352,6 +404,16 @@ for (const width of [320, 1308]) {
     assert.equal(await scenes.count(), 4)
     assert.equal(await activeScene.getAttribute('aria-label'), await scenes.first().getAttribute('aria-label'))
     const paused = await layout()
+    const frame = await demo.boundingBox()
+    const caption = await page.getByText('会話例の観測値はサンプルです。', { exact: true }).evaluate(element => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const text = range.getBoundingClientRect()
+      return { centerX: text.left + text.width / 2, top: text.top }
+    })
+    assert.ok(frame && caption.top >= frame.y + frame.height, 'the sample notice is visible below the chat window')
+    const offset = caption.centerX - (frame.x + frame.width / 2)
+    assert.ok(Math.abs(offset) <= 1, `the sample notice is offset from the chat window center by ${offset}px`)
     assert.ok(Math.abs(paused.chatHeight - initial.chatHeight) <= 1, JSON.stringify({ initial, paused }))
     assert.ok(Math.abs(paused.faqTop - initial.faqTop) <= 1, JSON.stringify({ initial, paused }))
     const transcript = await demo.ariaSnapshot()

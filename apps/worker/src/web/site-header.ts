@@ -14,7 +14,7 @@ export function renderSiteHeader(lang: Locale, alternate: string) {
   ].map(anchor).join('')
   const altLang = t('en', 'ja')
   const language = `<a class="site-language" lang="${altLang}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${homeIcon('globe')}${t('English', '日本語')}</a>`
-  const github = `<a href="https://github.com/codemountains/powdercrawl" aria-label="${t('Powdercrawl の GitHub リポジトリ', 'Powdercrawl on GitHub')}"><img src="/clients/github.svg" alt="" width="16" height="16">GitHub</a>`
+  const github = `<a href="https://github.com/codemountains/powdercrawl" aria-label="${t('Powdercrawl の GitHub リポジトリ', 'Powdercrawl on GitHub')}"><img src="/clients/github.svg" alt="" width="20" height="20">GitHub</a>`
   const actions = language + github
   const navLabel = t('メインナビゲーション', 'Main navigation')
   return `<header class="site-header">

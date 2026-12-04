@@ -116,6 +116,7 @@ export interface HomeContent {
     prompt: string
   }
   chat: {
+    caption: string
     scenes: Array<{
       title: string
       turns: Array<{

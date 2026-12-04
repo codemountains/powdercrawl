@@ -1,4 +1,4 @@
-name: Check JMA station master
+name: Propose JMA station master update
 on:
   schedule:
     - cron: '32 18 * * 0' # Monday 03:32 JST

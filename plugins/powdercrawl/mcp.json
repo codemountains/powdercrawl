@@ -3,7 +3,12 @@
   "mcpServers": {
     "powdercrawl": {
       "type": "streamable-http",
-      "url": "https://powdercrawl.com/mcp"
+      "url": "https://powdercrawl.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": { "type": "none" }
+        }
+      }
     }
   }
 }

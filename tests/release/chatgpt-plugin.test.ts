@@ -36,7 +36,11 @@ for (const [environment, origin, displayName] of [
     assert.deepEqual(Object.keys(files).sort(), ['assets/powdercrawl-icon.png', 'mcp.json', 'plugin.json', skillPath]);
     const { mcpServers } = JSON.parse(strFromU8(files['mcp.json']));
     assert.deepEqual(Object.keys(mcpServers), ['powdercrawl']);
-    assert.deepEqual(mcpServers.powdercrawl, { type: 'streamable-http', url: origin + '/mcp' });
+    assert.deepEqual(mcpServers.powdercrawl, {
+      type: 'streamable-http',
+      url: origin + '/mcp',
+      extensions: { 'com.openai': { auth: { type: 'none' } } },
+    });
     const manifest = JSON.parse(strFromU8(files['plugin.json']));
     const openai = manifest.extensions['com.openai'];
     assert.equal(manifest.apps, undefined);

@@ -44,10 +44,15 @@ JS
 Normal collection, retries, and gap filling are automatic. Step in only in these cases:
 
 - **Gaps older than the automatic window.** Use the [manual backfill](#backfill-from-github-actions).
-- **Resume station master auto-refresh** (currently paused). Add `32 18 * * SUN` (Monday 03:32 JST) to `triggers.crons` in `wrangler.jsonc` and redeploy. Keep the [Cron trigger limit](#cron-trigger-limit) in mind, and rebuild the station search index from the updated master.
 - **R2 budget.** When monthly R2 usage approaches the budget, stop any replay testing first. If normal collection alone would exceed it, set `RAW_WRITES_ENABLED` to the string `false`. R2 reads and writes stop and the affected hours are recorded as failures in D1. After re-enabling, gap filling recovers anything within the last 24 hours.
 
 When citing observations, include the target date and the Powdercrawl station page URL, because JMA only keeps its files for a limited time.
+
+### Station master updates
+
+Review the migration proposed by the [station master workflow](../.github/workflows/propose-station-master-update.yml), especially newly active or retired stations. If GitHub prompts for approval to run CI on the automated PR, select **Approve workflows to run**. After merging, use the [normal deployment procedure](#deploying) to apply the migration to D1 and publish the search index built from the same station data.
+
+To run a check on demand, open the workflow in **Actions** and select **Run workflow** on `main`. The repository must allow GitHub Actions to create pull requests under **Settings → Actions → General → Workflow permissions**.
 
 ## Backfill from GitHub Actions
 
@@ -97,7 +102,7 @@ For a custom domain, the hostname must belong to an active zone in the same acco
 
 ### Cron trigger limit
 
-Workers Free allows 5 Cron triggers per account. Each environment uses 4 (5 with station master refresh), so running both environments in one account needs a paid plan or separate accounts. See [account plan limits](https://developers.cloudflare.com/workers/platform/limits/#account-plan-limits).
+When running staging and production in one account, count the [configured triggers](../wrangler.jsonc) for both environments against the [Cloudflare account limit](https://developers.cloudflare.com/workers/platform/limits/#account-plan-limits).
 
 ### Deploying
 

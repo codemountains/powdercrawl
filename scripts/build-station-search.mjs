@@ -1,15 +1,11 @@
-import { copyFile, readFile, readdir, rm } from 'node:fs/promises';
-import { DatabaseSync } from 'node:sqlite';
+import { copyFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import * as pagefind from 'pagefind';
 import { areaByName, areaSearchNames } from '@powdercrawl/snow-data/stations/regions';
 import { localPath } from '../apps/worker/src/web/model.ts';
+import { openRepositoryDatabase } from './repository-database.mjs';
 
-// Apply the same migrations as a new deployment, including future station additions or retirements.
-const migrations = new URL('../migrations/', import.meta.url);
-const db = new DatabaseSync(':memory:');
-const files = (await readdir(migrations)).filter(file => file.endsWith('.sql')).sort();
-for (const file of files) db.exec(await readFile(new URL(file, migrations), 'utf8'));
+const { db } = openRepositoryDatabase(fileURLToPath(new URL('../migrations/', import.meta.url)));
 const stations = db.prepare('SELECT * FROM stations WHERE active = 1 ORDER BY id').all();
 db.close();
 

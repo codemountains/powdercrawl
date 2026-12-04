@@ -1,5 +1,4 @@
 import type { Env } from "./env";
-import { refreshStations } from "./ingest/station-master";
 import { scheduledIngestion } from "./ingest/jobs";
 import { isDailyReleaseHour } from "@powdercrawl/snow-data/jma/release-slots";
 import { scheduledDaily } from "./ingest/daily";
@@ -22,10 +21,6 @@ export default {
   },
   async scheduled(event, env) {
     const { cron, scheduledTime } = event;
-    if (cron === "32 18 * * SUN") {
-      await refreshStations(env.DB);
-      return;
-    }
     // Cloudflare can deliver either expression while the new triggers propagate.
     if (cron === "15,25,35,45 0-4,10,16,20,22-23 * * *" || cron === "15,25,35,45 0-3,20-23 * * *") {
       if (isDailyReleaseHour(scheduledTime)) {

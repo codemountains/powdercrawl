@@ -66,7 +66,7 @@ if (import.meta.main) {
     process.exit(1);
   }
 
-  const directory = new URL('../.tmp/', import.meta.url);
+  const directory = new URL('../plugins-zip/', import.meta.url);
   const appId = options['app-id'];
   const environment = options.staging || appId ? 'staging' : 'production';
   const name = environment === 'staging' ? 'powdercrawl-staging' : 'powdercrawl';

@@ -16,11 +16,13 @@ export function buildPluginArchive(
   }
   const source = new URL('../plugins/powdercrawl/', import.meta.url);
   const icon = 'assets/powdercrawl-icon.png';
+  const logo = 'assets/powdercrawl-logo.png';
   const skill = 'skills/powdercrawl/SKILL.md';
   const files = {
     'plugin.json': readFileSync(new URL('plugin.json', source)),
     [skill]: readFileSync(new URL(skill, source)),
     [icon]: readFileSync(new URL(icon, source)),
+    [logo]: readFileSync(new URL(logo, source)),
   };
   if (!appId) {
     files['mcp.json'] = readFileSync(new URL('mcp.json', source));

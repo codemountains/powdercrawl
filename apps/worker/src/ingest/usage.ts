@@ -19,7 +19,6 @@ export const emptyUsage = (): Usage => ({
 export interface CronUsage extends Usage {
   operation: string;
   target?: number;
-  version?: string;
 }
 
 export async function measureD1<T extends D1Result | D1Result[]>(usage: Usage, request: Promise<T>): Promise<T> {
@@ -39,12 +38,12 @@ export async function measureD1<T extends D1Result | D1Result[]>(usage: Usage, r
   }
 }
 
-export async function measureCron<T>(operation: string, work: (usage: CronUsage, started: number) => Promise<T>) {
+export async function measureCron<T>(operation: string, work: (usage: CronUsage) => Promise<T>) {
   const started = Date.now();
   const usage: CronUsage = { operation, ...emptyUsage() };
   let outcome = "failed";
   try {
-    const result = await work(usage, started);
+    const result = await work(usage);
     outcome = "ok";
     return result;
   } finally {

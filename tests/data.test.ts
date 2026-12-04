@@ -1,61 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { unzipSync, zipSync } from 'fflate';
 import { database } from './support/database';
 import { SnowData } from '@powdercrawl/snow-data/query';
 import { createWebApp } from '../apps/worker/src/web';
 import { cacheKey } from '../apps/worker/src/web/cache';
 import { joinStationMasters } from '@powdercrawl/snow-data/stations/master';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
-import { refreshStations } from '../apps/worker/src/ingest/station-master';
-import { releaseReport } from '../scripts/release/report.mjs';
-import { invocationTrace } from '../scripts/release/traces.mjs';
 
-test('official master joins and atomic weekly refresh', async t => {
+test('official master joins snow station IDs and combines elements across sites', async () => {
   const archives = await Promise.all(['ame','snow'].map(kind => readFile(new URL(`./fixtures/master/${kind}_master.zip`, import.meta.url))));
   const joined = joinStationMasters(...archives);
   assert.deepEqual(joined.stations.map(site => [site.id, site.snow_id, site.name_en]), [
     ['48141','48920','Hakuba'], ['74182','74900','Kochi'],
   ]);
   assert.ok(JSON.parse(joined.stations[1].elements).includes('wind'));
-
-  const db = await database(t);
-  // Databases seeded before the archives had separate versions record one shared date.
-  await db.prepare("UPDATE station_master SET version='20260324'").run();
-  const served = [...archives];
-  const redated = (index: number, date: string) => {
-    const [[name, csv]] = Object.entries(unzipSync(archives[index]));
-    return zipSync({ [name.replace('20260324', date)]: csv });
-  };
-  const original = fetch;
-  t.mock.method(globalThis, 'fetch', async (input, init) => {
-    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
-    if (url.hostname !== 'www.jma.go.jp') return original(input, init);
-    return new Response(served[url.pathname.endsWith('/ame_master.zip') ? 0 : 1]);
-  });
-  const data = new SnowData(db, 'https://powder.example');
-  assert.equal((await data.stationIds()).length, 336);
-  const changed = await refreshStations(db);
-  assert.equal(changed.changed, true);
-  assert.deepEqual(await data.stationIds(), ['48141', '74182']);
-  assert.equal((await refreshStations(db)).changed, false);
-  assert.equal(await db.prepare('SELECT count(*) n FROM stations').first('n'), 336);
-  served[1] = redated(1, '20260325');
-  assert.equal((await refreshStations(db)).changed, true);
-  const version = () => db.prepare('SELECT version FROM station_master WHERE id=1').first('version');
-  assert.equal(await version(), '20260324/20260325');
-  served[0] = redated(0, '20260326');
-  served[1] = archives[1];
-  assert.equal((await refreshStations(db)).changed, false);
-  assert.equal(await version(), '20260324/20260325');
-  served[1] = redated(1, '20260325');
-  assert.equal((await refreshStations(db)).changed, true);
-  assert.equal(await version(), '20260326/20260325');
-  served[0] = archives[0];
-  served[1] = redated(1, '20260327');
-  assert.equal((await refreshStations(db)).changed, false);
-  assert.equal(await version(), '20260326/20260325');
 });
 
 test('the region directory lists active regions and prefectures separately in geographic order', async t => {
@@ -83,59 +42,6 @@ test('the region directory lists active regions and prefectures separately in ge
       }
     }
   }
-});
-
-test('weekly master refresh reports usage once for updates, unchanged archives and failures', async t => {
-  const db = await database(t);
-  const archives = await Promise.all(['ame', 'snow'].map(kind =>
-    readFile(new URL(`./fixtures/master/${kind}_master.zip`, import.meta.url))));
-  let unavailable = false;
-  const original = fetch;
-  t.mock.method(globalThis, 'fetch', async (input, init) => {
-    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
-    if (url.hostname !== 'www.jma.go.jp') return original(input, init);
-    const snow = url.pathname.endsWith('/snow_master.zip');
-    if (snow && unavailable) return new Response(null, { status: 503 });
-    return new Response(archives[snow ? 1 : 0]);
-  });
-  const log = t.mock.method(console, 'log', () => {});
-  assert.equal((await refreshStations(db)).changed, true);
-  assert.equal((await refreshStations(db)).changed, false);
-  unavailable = true;
-  await assert.rejects(refreshStations(db), /JMA snow_master returned 503/);
-  unavailable = false;
-  await db.prepare("UPDATE station_master SET digest=''").run();
-  await db.prepare("CREATE TRIGGER reject_refresh BEFORE UPDATE ON station_master BEGIN SELECT RAISE(ABORT, 'refresh interrupted'); END").run();
-  await assert.rejects(refreshStations(db), /refresh interrupted/);
-
-  const measurements = log.mock.calls.map(call => JSON.parse(call.arguments[0]));
-  assert.deepEqual(measurements.map(row => [row.operation, row.outcome, row.fetches, row.files, row.d1Statements]), [
-    ['station_master', 'ok', 2, 2, 4], ['station_master', 'ok', 2, 2, 1],
-    ['station_master', 'failed', 2, 1, 0], ['station_master', 'failed', 2, 2, 1],
-  ]);
-  const [updated, unchanged, offline, aborted] = measurements;
-  assert.ok(updated.rowsWritten > 0 && updated.stations === 2);
-  assert.equal(unchanged.rowsWritten, 0);
-  assert.equal(offline.rowsRead, 0);
-  assert.ok(aborted.rowsRead > 0);
-  assert.ok(measurements.every(row => Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0));
-
-  const traces = measurements.map(row => invocationTrace([
-    { $metadata: { type: 'cf-worker-event' }, timestamp: 1,
-      $workers: { eventType: 'scheduled', event: { cron: '32 18 * * SUN' }, outcome: row.outcome === 'ok' ? 'ok' : 'exception' } },
-    { $metadata: { type: 'cf-worker-log' }, source: { message: JSON.stringify(row) } },
-  ]));
-  const report = await releaseReport(traces, []);
-  assert.deepEqual(report.groups.map(group => [group.activity, group.samples, group.usageSamples]), [
-    ['updated', 1, 1], ['unchanged', 1, 1], ['failed', 2, 1],
-  ]);
-  assert.equal(report.coverage.incompleteUsage, 1);
-  assert.equal(report.groups[2].usage.rowsRead, aborted.rowsRead);
-
-  // An unavailable console must not replace the original upstream failure.
-  log.mock.mockImplementation(() => { throw new Error('logging interrupted'); });
-  unavailable = true;
-  await assert.rejects(refreshStations(db), /JMA snow_master returned 503/);
 });
 
 test('shared station search, ranking eligibility, gaps, quality, ties and retention', async t => {

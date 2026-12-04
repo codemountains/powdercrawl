@@ -36,7 +36,11 @@ for (const [environment, origin, displayName] of [
     assert.deepEqual(Object.keys(files).sort(), ['assets/powdercrawl-icon.png', 'mcp.json', 'plugin.json', skillPath]);
     const { mcpServers } = JSON.parse(strFromU8(files['mcp.json']));
     assert.deepEqual(Object.keys(mcpServers), ['powdercrawl']);
-    assert.deepEqual(mcpServers.powdercrawl, { type: 'streamable-http', url: origin + '/mcp' });
+    assert.deepEqual(mcpServers.powdercrawl, {
+      type: 'streamable-http',
+      url: origin + '/mcp',
+      extensions: { 'com.openai': { auth: { type: 'none' } } },
+    });
     const manifest = JSON.parse(strFromU8(files['plugin.json']));
     const openai = manifest.extensions['com.openai'];
     assert.equal(manifest.apps, undefined);
@@ -84,23 +88,24 @@ test('the CLI writes each package to its own output path', t => {
   const appId = 'asdk_app_fixture';
   const env = { ...process.env };
   delete env.POWDERCRAWL_URL;
-  const missing = spawnSync(process.execPath, [script, '--staging'], { cwd: root, env, encoding: 'utf8' });
-  assert.equal(missing.status, 1);
-  assert.match(missing.stderr, /POWDERCRAWL_URL/);
+  const outputDir = join(root, 'plugins-zip');
   for (const [args, filename, expected] of [
     [[], 'powdercrawl.zip', buildPluginArchive(undefined, 'production')],
     [['--staging'], 'powdercrawl-staging.zip', buildPluginArchive(undefined, 'staging', staging)],
     [['--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId, undefined, staging)],
     [['--staging', '--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId, undefined, staging)],
   ] as const) {
-    const output = join(root, '.tmp', filename);
+    const output = join(outputDir, filename);
     const printed = execFileSync(process.execPath, [script, ...args], {
       cwd: root, env: args.length ? { ...env, POWDERCRAWL_URL: staging } : env, encoding: 'utf8',
     });
     assert.equal(printed.trim(), output);
     assert.deepEqual(readFileSync(output), Buffer.from(expected));
   }
-  assert.deepEqual(readdirSync(join(root, '.tmp')).sort(), [
+  const missing = spawnSync(process.execPath, [script, '--staging'], { cwd: root, env, encoding: 'utf8' });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /POWDERCRAWL_URL/);
+  assert.deepEqual(readdirSync(outputDir).sort(), [
     'powdercrawl-staging-personal.zip', 'powdercrawl-staging.zip', 'powdercrawl.zip',
   ]);
 });

@@ -8,6 +8,8 @@ import { strFromU8, unzipSync } from 'fflate';
 import { buildPluginArchive } from '../../scripts/package-chatgpt-plugin.mjs';
 
 const skillPath = 'skills/powdercrawl/SKILL.md';
+const composerIconPath = 'assets/powdercrawl-icon.png';
+const logoPath = 'assets/powdercrawl-logo.png';
 const pluginRoot = new URL('../../plugins/powdercrawl/', import.meta.url);
 const production = 'https://powdercrawl.com';
 const staging = 'https://staging.example';
@@ -16,7 +18,7 @@ const supportURL = production + '/en/privacy#contact';
 test('the personal ChatGPT ZIP binds the existing app and omits MCP server review cases', () => {
   const appId = 'asdk_app_fixture';
   const files = unzipSync(buildPluginArchive(appId, undefined, staging));
-  assert.deepEqual(Object.keys(files).sort(), ['.app.json', 'assets/powdercrawl-icon.png', 'plugin.json', skillPath]);
+  assert.deepEqual(Object.keys(files).sort(), ['.app.json', composerIconPath, logoPath, 'plugin.json', skillPath]);
   const openai = JSON.parse(strFromU8(files['plugin.json'])).extensions['com.openai'];
   assert.equal(openai.interface.displayName, 'Powdercrawl (Staging)');
   assert.equal(openai.onboardingSkill, './' + skillPath);
@@ -33,7 +35,7 @@ for (const [environment, origin, displayName] of [
 ] as const) {
   test(`the ${environment} portable ZIP connects to its own MCP and lists the matching website`, () => {
     const files = unzipSync(buildPluginArchive(undefined, environment, staging + '/'));
-    assert.deepEqual(Object.keys(files).sort(), ['assets/powdercrawl-icon.png', 'mcp.json', 'plugin.json', skillPath]);
+    assert.deepEqual(Object.keys(files).sort(), [composerIconPath, logoPath, 'mcp.json', 'plugin.json', skillPath]);
     const { mcpServers } = JSON.parse(strFromU8(files['mcp.json']));
     assert.deepEqual(Object.keys(mcpServers), ['powdercrawl']);
     assert.deepEqual(mcpServers.powdercrawl, {
@@ -46,6 +48,8 @@ for (const [environment, origin, displayName] of [
     assert.equal(manifest.apps, undefined);
     assert.equal(openai.apps, undefined);
     assert.equal(openai.interface.displayName, displayName);
+    assert.equal(openai.interface.logo, './' + logoPath);
+    assert.equal(openai.interface.composerIcon, './' + composerIconPath);
     assert.equal(openai.interface.developerName, 'codemountains');
     assert.deepEqual(manifest.author, { name: 'Kazuno Fukuda', url: 'https://github.com/codemountains' });
     assert.deepEqual(openai.interface.capabilities, ['Read']);

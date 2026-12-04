@@ -133,7 +133,7 @@ npm run package:chatgpt
 unzip -Z1 plugins-zip/powdercrawl.zip
 ```
 
-The ZIP contains `plugin.json` (listing and review test cases), `mcp.json` (pointing to `https://powdercrawl.com/mcp`), the icon, and the agent skill. Submission progress is tracked in [#11](https://github.com/codemountains/powdercrawl/issues/11).
+The ZIP contains `plugin.json` (listing and review test cases), `mcp.json` (pointing to `https://powdercrawl.com/mcp`), the icons, and the agent skill. Submission progress is tracked in [#11](https://github.com/codemountains/powdercrawl/issues/11).
 
 To test the production package format against staging, run `npm run package:chatgpt -- --staging` with `POWDERCRAWL_URL` set. This writes `plugins-zip/powdercrawl-staging.zip`.
 

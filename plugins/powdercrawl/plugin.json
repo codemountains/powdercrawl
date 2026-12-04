@@ -22,7 +22,7 @@
         "supportURL": "https://powdercrawl.com/en/privacy#contact",
         "privacyPolicyURL": "https://powdercrawl.com/en/privacy",
         "termsOfServiceURL": "https://powdercrawl.com/en/terms",
-        "logo": "./assets/powdercrawl-icon.png",
+        "logo": "./assets/powdercrawl-logo.png",
         "composerIcon": "./assets/powdercrawl-icon.png",
         "defaultPrompt": [
           "過去24時間で雪が最も多く降ったのはどこ？ 全国の上位3観測所と、それぞれの降雪量を教えて。",

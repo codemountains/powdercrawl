@@ -38,13 +38,23 @@ jobs:
           echo '[気象庁の地域気象観測所一覧](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html)' >> "$body"
       - name: Preserve manual commits on the update branch
         run: |
-          if git show-ref --verify --quiet "refs/remotes/origin/$UPDATE_BRANCH"; then
-            committers=$(git log --format='%ce' "origin/main..origin/$UPDATE_BRANCH" | sort -u)
+          # Check the actual remote tip at push time, including edits made during this run.
+          hooks="$RUNNER_TEMP/station-master-hooks"
+          mkdir -p "$hooks"
+          git config core.hooksPath "$hooks"
+          cat > "$hooks/pre-push" <<'HOOK'
+          #!/usr/bin/env bash
+          set -eo pipefail
+          while read -r _ _ remote_ref old; do
+            [[ "$remote_ref" == "refs/heads/$UPDATE_BRANCH" && ! "$old" =~ ^0+$ ]] || continue
+            committers=$(git log --format='%ce' "origin/main..$old" | sort -u)
             if [[ -n "$committers" && "$committers" != '41898282+github-actions[bot]@users.noreply.github.com' ]]; then
               echo "::error::The station master branch contains manual commits. Review them before updating it."
               exit 1
             fi
-          fi
+          done
+          HOOK
+          chmod +x "$hooks/pre-push"
       - name: Create or update the station master pull request
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:

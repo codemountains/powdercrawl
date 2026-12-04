@@ -12,6 +12,9 @@ for (const [env, worker, namespace] of [
     assert.deepEqual(config.d1_databases, [{ binding: 'DB', database_name: worker }]);
     assert.deepEqual(config.r2_buckets, [{ binding: 'RAW', bucket_name: `${worker}-raw` }]);
     assert.equal(config.ratelimits.find(limit => limit.name === 'REQUEST_LIMIT')?.namespace_id, namespace);
+    for (const key of ['CHATGPT_URL', 'CLAUDE_URL', 'MUSE_URL_JA', 'MUSE_URL_EN']) {
+      assert.equal(config.vars[key], '', `${key} should be empty by default`);
+    }
   });
 }
 

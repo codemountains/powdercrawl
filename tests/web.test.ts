@@ -264,6 +264,31 @@ test('both landing pages expose the headline, title, localized station search an
   }
 })
 
+test('connection menus omit invalid URLs and only use the Muse URL for the page language', async () => {
+  const chatgpt = 'https://chatgpt.example/plugins/powdercrawl'
+  const claude = 'https://claude.example/connectors/powdercrawl'
+  const museJa = 'https://muse.example/?prompt=%E9%9B%AA&from=menu'
+  const museEn = 'https://muse.example/?prompt=fresh%20snow&from=menu'
+  const cases = [
+    { vars: { CHATGPT_URL: chatgpt, CLAUDE_URL: claude, MUSE_URL_JA: museJa, MUSE_URL_EN: museEn },
+      ja: [chatgpt, claude, museJa], en: [chatgpt, claude, museEn] },
+    { vars: { CHATGPT_URL: chatgpt, CLAUDE_URL: '/connector', MUSE_URL_JA: museJa },
+      ja: [chatgpt, museJa], en: [chatgpt] },
+    { vars: { CHATGPT_URL: 'javascript:void(0)', CLAUDE_URL: claude, MUSE_URL_JA: 'http://muse.example', MUSE_URL_EN: museEn },
+      ja: [claude], en: [claude, museEn] },
+  ]
+  for (const { vars, ja, en } of cases) {
+    for (const [path, expected] of [['/', ja], ['/en', en]] as const) {
+      const response = await app.request(origin + path, {}, { DB: {}, ...vars })
+      assert.equal(response.status, 200)
+      const menu = (await response.text()).match(/<ul\b[^>]*id="connect-options"[^>]*>([\s\S]*?)<\/ul>/)?.[1]
+      assert.ok(menu)
+      const hrefs = [...menu.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(match => match[1])
+      assert.deepEqual(hrefs, expected.map(escapeHtml))
+    }
+  }
+})
+
 test('both landing pages show GETTING STARTED before the same FAQ groups and answers in HTML and Markdown', async () => {
   for (const prefix of ['', '/en']) {
     const html = await (await get(prefix || '/')).text()

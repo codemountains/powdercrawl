@@ -7,6 +7,17 @@ import { createWebApp } from '../../apps/worker/src/web'
 const origin = 'https://powder.example'
 const app = createWebApp()
 const assets = new URL('../../apps/worker/public/', import.meta.url)
+const skillUrl = 'https://powdercrawl.com/agent-onboarding/SKILL.md'
+const musePrompts = {
+  ja: `${skillUrl} を読み、記載の手順に従ってください。`,
+  en: `Read and follow ${skillUrl}`,
+}
+const agentUrls = {
+  CHATGPT_URL: 'https://chatgpt.example/apps/powdercrawl',
+  CLAUDE_URL: 'https://claude.example/connectors/powdercrawl',
+  MUSE_URL_JA: 'https://muse.ai/?prompt=' + encodeURIComponent(musePrompts.ja) + '&source=powdercrawl',
+  MUSE_URL_EN: 'https://muse.ai/?prompt=' + encodeURIComponent(musePrompts.en) + '&source=powdercrawl',
+}
 let browser: Browser
 
 before(async () => { browser = await chromium.launch({ channel: 'chrome' }) })
@@ -16,7 +27,7 @@ async function serveHome(page: Page, siteOrigin = origin) {
   await page.route(siteOrigin + '/**', async route => {
     const url = new URL(route.request().url())
     if (url.pathname === '/' || url.pathname === '/en') {
-      const response = await app.request(url.href, {}, { DB: {} })
+      const response = await app.request(url.href, {}, { DB: {}, ...agentUrls })
       assert.equal(response.status, 200)
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: await response.text() })
     }
@@ -181,11 +192,19 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     const connectButton = page.getByRole('button', { name: connectLabel, exact: true })
     await connectButton.click()
     const triggerBox = await connectButton.boundingBox()
-    const menuBox = await page.locator('#connect-options').boundingBox()
+    const menu = page.locator('#connect-options')
+    const menuBox = await menu.boundingBox()
     assert.ok(triggerBox && menuBox)
     assert.ok(Math.abs(triggerBox.x - menuBox.x) < 1 && Math.abs(triggerBox.width - menuBox.width) < 1,
       'the dropdown aligns with the connect button')
-    const lastItem = page.locator('#connect-options > li:last-child')
+    const museUrl = lang === 'ja' ? agentUrls.MUSE_URL_JA : agentUrls.MUSE_URL_EN
+    const links = menu.getByRole('link')
+    assert.deepEqual(await links.allInnerTexts(), ['ChatGPT', 'Claude', 'Muse'])
+    assert.deepEqual(await links.evaluateAll(anchors => anchors.map(anchor => anchor.getAttribute('href'))),
+      [agentUrls.CHATGPT_URL, agentUrls.CLAUDE_URL, museUrl])
+    const museHref = await menu.getByRole('link', { name: 'Muse', exact: true }).getAttribute('href')
+    assert.equal(new URL(museHref!).searchParams.get('prompt'), musePrompts[lang])
+    const lastItem = menu.locator(':scope > li:last-child')
     const setup = lastItem.getByRole('button', { name: setupLabel, exact: true })
     assert.equal(await setup.getAttribute('lang'), lang)
     const visibleFraction = await setup.evaluate(button => new Promise<number>(resolve => {
@@ -214,6 +233,19 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     assert.ok(await setup.isVisible())
   })
 }
+
+test('without JavaScript a keyboard user can open Muse in a new tab', async t => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 568 } })
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.context().route('https://muse.ai/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Muse</title>' }))
+  await page.goto(origin)
+  await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).press('Enter')
+  const muse = page.getByRole('link', { name: 'Muse', exact: true })
+  const [popup] = await Promise.all([page.waitForEvent('popup'), muse.press('Enter')])
+  await popup.waitForURL(agentUrls.MUSE_URL_JA)
+  assert.equal(page.url(), origin + '/')
+})
 
 for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
   test(`the agent connection menu shows the prompt for manual copying with ${mode}`, async t => {

@@ -2,6 +2,7 @@
 node_modules/
 .wrangler/
 .tmp/
+/plugins-zip/
 dist/
 apps/worker/public/pagefind/
 apps/worker/public/_headers

@@ -146,6 +146,26 @@ test('connect button logos have equal visible widths and spacing on mobile', asy
   assert.ok(trigger && trigger.x >= 0 && trigger.x + trigger.width <= 320)
 })
 
+test('the connect button keeps its desktop insets on phones', async t => {
+  const page = await browser.newPage()
+  t.after(() => page.close())
+  await serveHome(page)
+  await page.goto(origin)
+  const insets = () => page.locator('.connect-trigger').evaluate(button => {
+    const box = button.getBoundingClientRect()
+    const logos = button.querySelector('#connect-logos')!.getBoundingClientRect()
+    const arrow = button.querySelector('.icon')!.getBoundingClientRect()
+    return [logos.left - box.left, box.right - arrow.right]
+  })
+  const desktop = await insets()
+  for (const width of [393, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    const mobile = await insets()
+    assert.ok(mobile.every((value, i) => Math.abs(value - desktop[i]) < 1),
+      `at ${width}px the insets are ${mobile}, compared with ${desktop} on desktop`)
+  }
+})
+
 for (const { siteOrigin, path, viewport, connectLabel, lang } of [
   { siteOrigin: origin, path: '/', viewport: { width: 375, height: 800 }, connectLabel: 'Powdercrawl に接続', lang: 'ja' },
   { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', viewport: { width: 1280, height: 720 }, connectLabel: 'Connect Powdercrawl', lang: 'en' },

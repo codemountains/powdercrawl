@@ -37,8 +37,7 @@
   display: block;
   padding: 1.5rem calc(var(--faq-inset) + 2rem) 1.5rem var(--faq-inset);
   color: var(--ink);
-  font-size: clamp(1rem, .9375rem + .25vw, 1.125rem);
-  font-weight: 500;
+  font-size: .9375rem;
   line-height: 1.5;
   list-style: none;
   cursor: pointer;

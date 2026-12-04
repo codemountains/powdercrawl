@@ -7,6 +7,7 @@ type ChatDemo = HomeContent['chat']
 export function homeChatContent(lang: Locale): ChatDemo {
   const t = translator(lang)
   return {
+    caption: t('会話例の観測値はサンプルです。', 'These conversations use sample snow readings.'),
     scenes: [
       {
         title: t('中部の新雪ランキングと白馬の積雪', 'Fresh snow in Chubu and snow depth in Hakuba'),
@@ -94,7 +95,7 @@ export function homeChatSections(chat: ChatDemo, lang: Locale): Section[] {
   const t = translator(lang)
   const user = t('あなた', 'You')
   return [
-    { heading: t('ChatGPTでの会話例', 'Example ChatGPT conversations') },
+    { heading: t('ChatGPTでの会話例', 'Example ChatGPT conversations'), paragraphs: [chat.caption] },
     ...chat.scenes.map(scene => ({
       heading: scene.title, headingLevel: 3 as const,
       paragraphs: scene.turns.flatMap((turn, i) => [
@@ -125,7 +126,7 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
     </div>`).join('')
     return `<article data-chat-scene aria-label="${escapeHtml(scene.title)}">${turns}</article>`
   }).join('')
-  return `<section class="chat-stage" id="chat-title" aria-label="${t('Powdercrawlでの会話例', 'Powdercrawl conversation examples')}">
+  return `<section class="chat-stage" id="chat-title" aria-label="${t('Powdercrawlでの会話例', 'Powdercrawl conversation examples')}" aria-describedby="chat-caption">
     <div class="chat-window" data-chat-demo>
       <div class="chat-transcript"><div class="chat-scenes" data-nosnippet>${scenes}</div></div>
       <div class="chat-composer" data-chat-composer hidden aria-hidden="true">
@@ -136,5 +137,6 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
       </div>
       <button type="button" data-chat-pause hidden data-pause-label="${pause}" data-resume-label="${t('再開', 'Resume')}" aria-label="${pause}" title="${pause}">${homeIcon('pause')}${homeIcon('play')}</button>
     </div>
+    <p id="chat-caption">${escapeHtml(chat.caption)}</p>
   </section>`
 }

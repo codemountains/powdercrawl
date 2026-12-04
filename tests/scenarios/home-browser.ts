@@ -96,22 +96,31 @@ test('GETTING STARTED copies the displayed prompt for the AI agent', async t => 
   await page.waitForFunction(async prompt => await navigator.clipboard.readText() === prompt, expected)
 })
 
-test('the left logo is in front at each overlap on the connect button', async t => {
-  const page = await browser.newPage()
+test('connect button logos retain their proportions and have space between them on mobile', async t => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 } })
   t.after(() => page.close())
   await serveHome(page)
   await page.goto(origin)
-  const frontLogos = await page.locator('#connect-logos').evaluate(async group => {
-    const logos = [...group.querySelectorAll('img')]
-    await Promise.all(logos.map(logo => logo.decode()))
-    return logos.slice(1).map((rightLogo, index) => {
-      const left = logos[index].getBoundingClientRect()
-      const right = rightLogo.getBoundingClientRect()
-      const x = (left.right + right.left) / 2
-      return document.elementFromPoint(x, left.top + left.height / 2)?.getAttribute('alt')
-    })
-  })
-  assert.deepEqual(frontLogos, ['ChatGPT', 'Claude', 'Grok Bot'])
+  const logos = await page.locator('#connect-logos img').evaluateAll(async images =>
+    Promise.all(images.map(async image => {
+      const logo = image as HTMLImageElement
+      await logo.decode()
+      const box = logo.getBoundingClientRect()
+      const style = getComputedStyle(logo)
+      return {
+        name: logo.alt, left: box.left, right: box.right, height: box.height,
+        proportionalHeight: box.width * logo.naturalHeight / logo.naturalWidth,
+        radius: style.borderRadius, filter: style.filter,
+      }
+    })))
+  for (const [index, logo] of logos.entries()) {
+    assert.ok(Math.abs(logo.height - logo.proportionalHeight) < 1, logo.name)
+    assert.equal(logo.radius, '0px', logo.name)
+    assert.equal(logo.filter, 'none', logo.name)
+    if (index > 0) assert.ok(logo.left > logos[index - 1].right, logo.name)
+  }
+  const trigger = await page.locator('.connect-trigger').boundingBox()
+  assert.ok(trigger && trigger.x >= 0 && trigger.x + trigger.width <= 320)
 })
 
 for (const { siteOrigin, path, viewport, connectLabel, lang } of [
@@ -352,6 +361,9 @@ for (const width of [320, 1308]) {
     assert.equal(await scenes.count(), 4)
     assert.equal(await activeScene.getAttribute('aria-label'), await scenes.first().getAttribute('aria-label'))
     const paused = await layout()
+    const frame = await demo.boundingBox()
+    const caption = await page.getByText('会話例の観測値はサンプルです。', { exact: true }).boundingBox()
+    assert.ok(frame && caption && caption.y >= frame.y + frame.height, 'the sample notice is visible below the chat window')
     assert.ok(Math.abs(paused.chatHeight - initial.chatHeight) <= 1, JSON.stringify({ initial, paused }))
     assert.ok(Math.abs(paused.faqTop - initial.faqTop) <= 1, JSON.stringify({ initial, paused }))
     const transcript = await demo.ariaSnapshot()

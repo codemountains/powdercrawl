@@ -9,6 +9,13 @@
   border-radius: 18px;
   background: white;
 }
+#chat-caption {
+  margin: .5rem 0 0;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.5;
+  text-align: center;
+}
 [data-chat-pause] {
   position: absolute;
   right: 4px;

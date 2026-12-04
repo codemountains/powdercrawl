@@ -115,13 +115,8 @@ main { min-height: 0; padding: 0; }
 .connect { display: inline-flex; flex-direction: column; align-items: center; }
 .connect-trigger { gap: .55rem; min-height: 2.5rem; padding: .35rem .75rem; background: #eee; color: var(--ink); }
 .connect-trigger:hover, .connect:has(:popover-open) .connect-trigger { background: #e6e6e6; }
-#connect-logos { display: inline-flex; align-items: center; isolation: isolate; }
-#connect-logos img { display: block; flex: none; width: 1.5rem; height: 1.5rem; border: 1px solid #fff; border-radius: 50%; background: #fff; object-fit: contain; }
-#connect-logos .chatgpt-logo { color-scheme: dark; background: #000; }
-#connect-logos img + img { margin-inline-start: -.2rem; }
-#connect-logos img:nth-child(1) { z-index: 3; }
-#connect-logos img:nth-child(2) { z-index: 2; }
-#connect-logos img:nth-child(3) { z-index: 1; }
+#connect-logos { display: inline-flex; align-items: center; gap: .5rem; }
+#connect-logos img { display: block; flex: none; height: auto; }
 .connect-trigger > .icon { width: .9rem; height: .9rem; color: #656565; }
 .connect:has(:popover-open) .connect-trigger > .icon { transform: rotate(180deg); }
 #connect-options, #agent-instructions {

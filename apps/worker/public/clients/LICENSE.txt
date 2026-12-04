@@ -1,4 +1,4 @@
-Lobe Icons (cursor.svg and github.svg)
+Lobe Icons (cursor.svg)
 
 MIT License
 
@@ -27,6 +27,10 @@ https://github.com/lobehub/lobe-icons/tree/5034719d101444e1e5931831bdc1a858c9111
 
 Official product logos
 
+github.svg — GitHub. GitHub_Invertocat_Black_Clearspace.svg from GitHub's logo kit.
+https://brand.github.com/foundations/logo
+https://brand.github.com/GitHub_Logos.zip
+
 chatgpt.svg — OpenAI. Favicon from https://chatgpt.com/
 https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/favicon.6a33781f61.svg
 
@@ -34,9 +38,10 @@ claude.svg — Anthropic. ClaudeIcon-Rounded.svg from the official press kit.
 https://www.anthropic.com/press-kit
 https://assets.claude.com/ae59ca4ca194dac9c9dc3bc78c5829468cb0e8af.zip
 
-grok-bot.svg — xAI. The inline grok-bot-mark from the Grok Bot Marketplace,
-with explicit fills for use as a standalone SVG.
-https://x.ai/bot/marketplace
+spacex-symbol-black.svg — SpaceX symbol identifying SpaceXSI, the provider of Grok Bot.
+Original file from the SpaceXSI brand guidelines download.
+https://spacexsi.com/legal/brand-guidelines
+https://spacexsi.com/images/brand/spacex-logos-svg.zip
 
 muse.svg — Meta. Muse favicon from https://muse.ai/
 https://muse.ai/images/favicon/app-squiggle.svg

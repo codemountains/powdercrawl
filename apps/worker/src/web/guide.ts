@@ -1,4 +1,5 @@
 import { jma } from '@powdercrawl/snow-data/jma/source'
+import type { Env } from '../env'
 import { homeChatContent, homeChatSections } from './home-chat'
 import { homeFaqContent } from './home-faq'
 import { privacyPage } from './privacy'
@@ -15,7 +16,7 @@ const historyLimitDays = historyLimitHours / 24
 export const guidePaths = ['/', '/docs', '/docs/mcp', '/methodology', '/terms', '/privacy']
 export const agentSkillPath = '/agent-onboarding/SKILL.md'
 
-export function guide(path: string, lang: Locale, origin: string): Page | null {
+export function guide(path: string, lang: Locale, origin: string, env: Env): Page | null {
   const t = translator(lang)
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang))
   const rankings = l('過去24時間の降雪量ランキング', '24-hour snowfall ranking', rankingPath)
@@ -33,6 +34,11 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
         ? [['新雪は、どこに何cm降った？'], ['AI エージェントに聞けば、', '積雪深と降雪量が', 'すぐわかる。']]
         : [['Find where fresh snow has fallen across Japan.'], ['Explore hourly snow depth and snowfall from JMA stations.']]
       const agentSkillUrl = origin + agentSkillPath
+      const agentUrls = {
+        chatgpt: env.CHATGPT_URL,
+        claude: env.CLAUDE_URL,
+        muse: lang === 'ja' ? env.MUSE_URL_JA : env.MUSE_URL_EN,
+      }
       const gettingStarted = {
         label: 'GETTING STARTED',
         headline: ['Find fresh snow', 'with your', 'AI agent.'] as const,
@@ -42,7 +48,7 @@ export function guide(path: string, lang: Locale, origin: string): Page | null {
         prompt: t(`${agentSkillUrl} を読み、記載の手順に従ってください。`, `Read and follow ${agentSkillUrl}`),
       }
       return {
-        home: { titleLines, descriptionLines, chat, gettingStarted, faq },
+        home: { titleLines, descriptionLines, agentUrls, chat, gettingStarted, faq },
         title: titleLines.join(''),
         description: descriptionLines.map(line => line.join('')).join(t('', ' ')),
         sections: [

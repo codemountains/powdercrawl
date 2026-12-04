@@ -120,7 +120,8 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 
 | Asset | License |
 | --- | --- |
-| Official ChatGPT, Claude, Grok Bot, and Muse logos on the connect button | Owned by each brand. See [`apps/worker/public/clients/LICENSE.txt`](../apps/worker/public/clients/LICENSE.txt). |
-| `cursor.svg` and `github.svg` in `apps/worker/public/clients` (Lobe Icons) | MIT (`LICENSE.txt` in the same folder). Each mark belongs to its owner. |
+| OpenAI, Claude, and Muse logos on the connect button | Owned by their respective rights holders. See [asset sources](../apps/worker/public/clients/LICENSE.txt). |
+| GitHub Invertocat linking to the repository | Owned by GitHub. See [GitHub’s logo guidelines](https://brand.github.com/foundations/logo). |
+| `cursor.svg` in `apps/worker/public/clients` (Lobe Icons) | MIT (`LICENSE.txt` in the same folder). The mark belongs to its owner. |
 | Geist in `apps/worker/public/fonts` | SIL Open Font License 1.1 (`Geist-OFL.txt`) |
 | `apps/worker/public/pagefind`, generated at build time | MIT (`LICENSE.txt` is added at build time) |

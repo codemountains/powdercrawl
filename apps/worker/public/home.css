@@ -113,15 +113,12 @@ main { min-height: 0; padding: 0; }
   pointer-events: none;
 }
 .connect { display: inline-flex; flex-direction: column; align-items: center; }
-.connect-trigger { gap: .55rem; min-height: 2.5rem; padding: .35rem .75rem; background: #eee; color: var(--ink); }
+.connect-trigger { gap: .55rem; min-height: 2.75rem; padding: 0 .75rem; background: #eee; color: var(--ink); }
 .connect-trigger:hover, .connect:has(:popover-open) .connect-trigger { background: #e6e6e6; }
-#connect-logos { display: inline-flex; align-items: center; isolation: isolate; }
-#connect-logos img { display: block; flex: none; width: 1.5rem; height: 1.5rem; border: 1px solid #fff; border-radius: 50%; background: #fff; object-fit: contain; }
-#connect-logos .chatgpt-logo { color-scheme: dark; background: #000; }
-#connect-logos img + img { margin-inline-start: -.2rem; }
-#connect-logos img:nth-child(1) { z-index: 3; }
-#connect-logos img:nth-child(2) { z-index: 2; }
-#connect-logos img:nth-child(3) { z-index: 1; }
+#connect-logos { display: inline-flex; align-items: center; }
+#connect-logos img { display: block; flex: none; height: auto; }
+/* The OpenAI SVG supplies the first gap. Give the two edge-to-edge marks the same space. */
+#connect-logos .muse-logo { margin-inline-start: 10px; }
 .connect-trigger > .icon { width: .9rem; height: .9rem; color: #656565; }
 .connect:has(:popover-open) .connect-trigger > .icon { transform: rotate(180deg); }
 #connect-options, #agent-instructions {
@@ -284,6 +281,4 @@ main { min-height: 0; padding: 0; }
   .hero-description { margin-top: .75rem; padding-inline: .625rem; font-size: 1rem; line-height: 1.445; }
   .hero-description:lang(ja) { padding-inline: .5rem; }
   .hero-actions { margin-top: 2.75rem; }
-  .connect { width: min(20rem, calc(100% - 2rem)); }
-  .connect-trigger { width: 100%; gap: .375rem; padding-inline: .5rem; }
 }

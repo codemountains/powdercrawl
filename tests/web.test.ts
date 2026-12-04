@@ -245,7 +245,7 @@ test('both landing pages expose the headline, title, localized station search an
     assert.ok(trigger[0].includes(connectLabel))
     const beforeLabel = trigger[0].split(connectLabel)[0]
     assert.deepEqual([...beforeLabel.matchAll(/<img\b[^>]*\balt="([^"]+)"/g)].map(match => match[1]),
-      ['ChatGPT', 'Claude', 'Grok Bot', 'Muse'])
+      ['OpenAI', 'Claude', 'Muse'])
     assert.doesNotMatch(options, /<a\b|\bonclick=/)
     const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
     assert.equal(buttons.length, 1)
@@ -342,7 +342,7 @@ test('the bilingual landing pages show the same illustrative rankings and curren
     assert.match(controls[0], /\bdata-chat-pause\b/)
     for (const text of [chat, markdown]) {
       assert.match(text, prefix ? /conversation examples|example ChatGPT conversations/i : /会話例/)
-      assert.doesNotMatch(text, prefix ? /example chats for a powder day|rankings are illustrative/i : /パウダーを探す朝の会話例です|架空のサンプル/)
+      assert.ok(text.includes(prefix ? 'These conversations use sample snow readings.' : '会話例の観測値はサンプルです。'))
     }
     assert.match(chat, /<div\b[^>]*\bdata-nosnippet\b[^>]*>\s*<article data-chat-scene/)
     assert.match(chat, /data-chat-composer\b[^>]*\bhidden\b/)

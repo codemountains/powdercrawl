@@ -113,10 +113,12 @@ main { min-height: 0; padding: 0; }
   pointer-events: none;
 }
 .connect { display: inline-flex; flex-direction: column; align-items: center; }
-.connect-trigger { gap: .55rem; min-height: 2.5rem; padding: .35rem .75rem; background: #eee; color: var(--ink); }
+.connect-trigger { gap: .55rem; min-height: 2.75rem; padding: 0 .75rem; background: #eee; color: var(--ink); }
 .connect-trigger:hover, .connect:has(:popover-open) .connect-trigger { background: #e6e6e6; }
-#connect-logos { display: inline-flex; align-items: center; gap: .375rem; }
+#connect-logos { display: inline-flex; align-items: center; }
 #connect-logos img { display: block; flex: none; height: auto; }
+/* The OpenAI SVG supplies the first gap. Give the two edge-to-edge marks the same space. */
+#connect-logos .muse-logo { margin-inline-start: 10px; }
 .connect-trigger > .icon { width: .9rem; height: .9rem; color: #656565; }
 .connect:has(:popover-open) .connect-trigger > .icon { transform: rotate(180deg); }
 #connect-options, #agent-instructions {

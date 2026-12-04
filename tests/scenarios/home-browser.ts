@@ -96,7 +96,7 @@ test('GETTING STARTED copies the displayed prompt for the AI agent', async t => 
   await page.waitForFunction(async prompt => await navigator.clipboard.readText() === prompt, expected)
 })
 
-test('connect button logos retain their proportions and have space between them on mobile', async t => {
+test('connect button logos have equal visible widths and spacing on mobile', async t => {
   const page = await browser.newPage({ viewport: { width: 320, height: 568 } })
   t.after(() => page.close())
   await serveHome(page)
@@ -107,8 +107,26 @@ test('connect button logos retain their proportions and have space between them 
       await logo.decode()
       const box = logo.getBoundingClientRect()
       const style = getComputedStyle(logo)
+      // Ignore transparent margins and faint antialiased edges when measuring each mark.
+      const canvas = document.createElement('canvas')
+      canvas.width = logo.naturalWidth
+      canvas.height = logo.naturalHeight
+      const context = canvas.getContext('2d')!
+      context.drawImage(logo, 0, 0)
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+      let firstColumn = canvas.width
+      let endColumn = 0
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+          if (pixels[(y * canvas.width + x) * 4 + 3] < 128) continue
+          firstColumn = Math.min(firstColumn, x)
+          endColumn = Math.max(endColumn, x + 1)
+        }
+      }
+      const scale = box.width / canvas.width
       return {
         name: logo.alt, left: box.left, right: box.right, height: box.height,
+        markLeft: box.left + firstColumn * scale, markRight: box.left + endColumn * scale,
         proportionalHeight: box.width * logo.naturalHeight / logo.naturalWidth,
         radius: style.borderRadius, filter: style.filter,
       }
@@ -117,8 +135,13 @@ test('connect button logos retain their proportions and have space between them 
     assert.ok(Math.abs(logo.height - logo.proportionalHeight) < 1, logo.name)
     assert.equal(logo.radius, '0px', logo.name)
     assert.equal(logo.filter, 'none', logo.name)
-    if (index > 0) assert.ok(logo.left > logos[index - 1].right, logo.name)
+    if (index > 0) assert.ok(logo.left >= logos[index - 1].right, logo.name)
   }
+  const widths = logos.map(logo => logo.markRight - logo.markLeft)
+  assert.ok(Math.min(...widths) > 0 && Math.max(...widths) - Math.min(...widths) <= 1, `visible widths: ${widths}`)
+  const gaps = logos.slice(1).map((logo, index) => logo.markLeft - logos[index].markRight)
+  assert.equal(gaps.length, 2)
+  assert.ok(Math.min(...gaps) > 0 && Math.abs(gaps[0] - gaps[1]) <= 1, `visible gaps: ${gaps}`)
   const trigger = await page.locator('.connect-trigger').boundingBox()
   assert.ok(trigger && trigger.x >= 0 && trigger.x + trigger.width <= 320)
 })

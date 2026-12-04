@@ -28,9 +28,9 @@ export function renderHome(home: HomeContent, lang: Locale) {
         <div class="connect">
           <button class="connect-trigger" type="button" popovertarget="connect-options" aria-labelledby="connect-label" aria-describedby="connect-logos">
             <span id="connect-logos" lang="en">
-              <img src="/clients/openai.svg" alt="OpenAI" width="32" height="32">
-              <img src="/clients/claude.svg" alt="Claude" width="24" height="24">
-              <img src="/clients/muse.svg" alt="Muse" width="24" height="24">
+              <img src="/clients/openai.svg" alt="OpenAI" width="40" height="40">
+              <img src="/clients/claude.svg" alt="Claude" width="20" height="20">
+              <img class="muse-logo" src="/clients/muse.svg" alt="Muse" width="20" height="20">
             </span>
             <span id="connect-label">${connectLabel}</span>
             ${homeIcon('chevron')}

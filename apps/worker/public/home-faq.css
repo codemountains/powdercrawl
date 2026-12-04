@@ -42,6 +42,10 @@
   list-style: none;
   cursor: pointer;
 }
+.faq-items summary:lang(ja) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .faq-items summary::-webkit-details-marker { display: none; }
 .faq-items summary::before, .faq-items summary::after {
   content: '';

@@ -120,7 +120,7 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 
 | Asset | License |
 | --- | --- |
-| ChatGPT, Claude, SpaceX (the provider mark for Grok Bot), and Muse logos on the connect button | Owned by their respective rights holders. See [asset sources](../apps/worker/public/clients/LICENSE.txt). |
+| OpenAI, Claude, and Muse logos on the connect button | Owned by their respective rights holders. See [asset sources](../apps/worker/public/clients/LICENSE.txt). |
 | GitHub Invertocat linking to the repository | Owned by GitHub. See [GitHub’s logo guidelines](https://brand.github.com/foundations/logo). |
 | `cursor.svg` in `apps/worker/public/clients` (Lobe Icons) | MIT (`LICENSE.txt` in the same folder). The mark belongs to its owner. |
 | Geist in `apps/worker/public/fonts` | SIL Open Font License 1.1 (`Geist-OFL.txt`) |

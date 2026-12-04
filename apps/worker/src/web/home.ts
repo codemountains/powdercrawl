@@ -13,7 +13,6 @@ export function renderHome(home: HomeContent, lang: Locale) {
   const t = translator(lang)
   const path = (route: string) => localPath(route, lang)
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl')
-  const grokProvider = t('Grok Botの提供元 SpaceXSI', 'SpaceXSI, provider of Grok Bot')
   const description = home.descriptionLines.map(renderPhrases).join('<br>')
   const { label, headline: [opening, continuation, emphasis], instructionSteps, prompt } = home.gettingStarted
   const steps = instructionSteps.map(phrases => `<span>${renderPhrases(phrases)}</span>`).join('')
@@ -29,9 +28,8 @@ export function renderHome(home: HomeContent, lang: Locale) {
         <div class="connect">
           <button class="connect-trigger" type="button" popovertarget="connect-options" aria-labelledby="connect-label" aria-describedby="connect-logos">
             <span id="connect-logos" lang="en">
-              <img src="/clients/chatgpt.svg" alt="ChatGPT" width="24" height="24">
+              <img src="/clients/openai.svg" alt="OpenAI" width="32" height="32">
               <img src="/clients/claude.svg" alt="Claude" width="24" height="24">
-              <img src="/clients/spacex-symbol-black.svg" lang="${lang}" alt="${grokProvider}" title="${grokProvider}" width="34" height="13">
               <img src="/clients/muse.svg" alt="Muse" width="24" height="24">
             </span>
             <span id="connect-label">${connectLabel}</span>

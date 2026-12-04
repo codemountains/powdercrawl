@@ -245,7 +245,7 @@ test('both landing pages expose the headline, title, localized station search an
     assert.ok(trigger[0].includes(connectLabel))
     const beforeLabel = trigger[0].split(connectLabel)[0]
     assert.deepEqual([...beforeLabel.matchAll(/<img\b[^>]*\balt="([^"]+)"/g)].map(match => match[1]),
-      ['ChatGPT', 'Claude', prefix ? 'SpaceXSI, provider of Grok Bot' : 'Grok Botの提供元 SpaceXSI', 'Muse'])
+      ['OpenAI', 'Claude', 'Muse'])
     assert.doesNotMatch(options, /<a\b|\bonclick=/)
     const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []
     assert.equal(buttons.length, 1)

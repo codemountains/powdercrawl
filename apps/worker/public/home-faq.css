@@ -50,7 +50,7 @@
   inset-inline-end: var(--faq-inset);
   top: 50%;
   width: .875rem;
-  border-top: 1.5px solid currentColor;
+  border-top: 1.5px solid var(--muted);
   transform: translateY(-50%);
 }
 .faq-items summary::after { transform: translateY(-50%) rotate(90deg); }

@@ -9,10 +9,25 @@ function renderPhrases(phrases: string[]) {
   return phrases.map(phrase => `<span>${escapeHtml(phrase)}</span>`).join('')
 }
 
+function clientLogo(asset: string, size: number, alt = '') {
+  return `<img src="/clients/${asset}.svg" alt="${alt}" width="${size}" height="${size}">`
+}
+
 export function renderHome(home: HomeContent, lang: Locale) {
   const t = translator(lang)
   const path = (route: string) => localPath(route, lang)
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl')
+  const clients = [
+    { name: 'ChatGPT', asset: 'openai', logoLabel: 'OpenAI', size: 40, url: home.agentUrls.chatgpt },
+    { name: 'Claude', asset: 'claude', size: 20, url: home.agentUrls.claude },
+    { name: 'Muse', asset: 'muse', size: 20, url: home.agentUrls.muse },
+  ]
+  const logos = clients.map(client => clientLogo(client.asset, client.size, client.logoLabel ?? client.name)).join('')
+  const clientLinks = clients.map(({ name, asset, size, url }) => {
+    const href = url?.trim()
+    if (!href || !/^https:\/\//i.test(href) || !URL.canParse(href)) return ''
+    return `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener" lang="en">${clientLogo(asset, size)}${name}</a></li>`
+  }).join('')
   const description = home.descriptionLines.map(renderPhrases).join('<br>')
   const { label, headline: [opening, continuation, emphasis], instructionSteps, prompt } = home.gettingStarted
   const steps = instructionSteps.map(phrases => `<span>${renderPhrases(phrases)}</span>`).join('')
@@ -27,15 +42,12 @@ export function renderHome(home: HomeContent, lang: Locale) {
       <div class="hero-actions">
         <div class="connect">
           <button class="connect-trigger" type="button" popovertarget="connect-options" aria-labelledby="connect-label" aria-describedby="connect-logos">
-            <span id="connect-logos" lang="en">
-              <img src="/clients/openai.svg" alt="OpenAI" width="40" height="40">
-              <img src="/clients/claude.svg" alt="Claude" width="20" height="20">
-              <img class="muse-logo" src="/clients/muse.svg" alt="Muse" width="20" height="20">
-            </span>
+            <span id="connect-logos" lang="en">${logos}</span>
             <span id="connect-label">${connectLabel}</span>
             ${homeIcon('chevron')}
           </button>
           <ul id="connect-options" popover="auto" aria-label="${t('接続先', 'Connection options')}">
+            ${clientLinks}
             <li><button id="agent-setup" type="button" popovertarget="agent-instructions" lang="${lang}" aria-live="polite" aria-atomic="true">
               <span data-copy-ready>${homeIcon('copy')}${t('AI エージェントで接続', 'Connect with your AI agent')}</span>
               <span data-copy-done lang="en" hidden>${homeIcon('check')}Copied</span>

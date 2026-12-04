@@ -109,6 +109,7 @@ export interface Section {
 export interface HomeContent {
   titleLines: [string, string]
   descriptionLines: string[][]
+  agentUrls: { chatgpt?: string; claude?: string; muse?: string }
   gettingStarted: {
     label: string
     headline: readonly [opening: string, continuation: string, emphasis: string]

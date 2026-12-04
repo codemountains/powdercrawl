@@ -54,7 +54,7 @@ export function createWebApp() {
       }
     }
 
-    let page = guide(path, lang, url.origin)
+    let page = guide(path, lang, url.origin, c.env)
     let status = 200
     if (!page) {
       try {

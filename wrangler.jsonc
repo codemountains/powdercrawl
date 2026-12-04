@@ -13,7 +13,14 @@
   "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-staging-raw" }],
   "version_metadata": { "binding": "WORKER_VERSION" },
   "ratelimits": [{ "name": "REQUEST_LIMIT", "namespace_id": "843072", "simple": { "limit": 120, "period": 60 } }],
-  "vars": { "RAW_WRITES_ENABLED": "true", "NOINDEX": true },
+  "vars": {
+    "RAW_WRITES_ENABLED": "true",
+    "NOINDEX": true,
+    "CHATGPT_URL": "",
+    "CLAUDE_URL": "",
+    "MUSE_URL_JA": "",
+    "MUSE_URL_EN": ""
+  },
   "triggers": {
     "crons": ["0,5,10,53,55 * * * *", "7,20,27,30,40,47,50,54 * * * *", "15,25,35,45 0-4,10,16,20,22-23 * * *", "17 18 * * *"]
   },
@@ -26,7 +33,14 @@
       "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-production-raw" }],
       "version_metadata": { "binding": "WORKER_VERSION" },
       "ratelimits": [{ "name": "REQUEST_LIMIT", "namespace_id": "843071", "simple": { "limit": 120, "period": 60 } }],
-      "vars": { "RAW_WRITES_ENABLED": "true", "NOINDEX": false }
+      "vars": {
+        "RAW_WRITES_ENABLED": "true",
+        "NOINDEX": false,
+        "CHATGPT_URL": "",
+        "CLAUDE_URL": "",
+        "MUSE_URL_JA": "",
+        "MUSE_URL_EN": ""
+      }
     }
   }
 }

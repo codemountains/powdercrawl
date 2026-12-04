@@ -118,7 +118,7 @@ main { min-height: 0; padding: 0; }
 #connect-logos { display: inline-flex; align-items: center; }
 #connect-logos img { display: block; flex: none; height: auto; }
 /* The OpenAI SVG supplies the first gap. Give the two edge-to-edge marks the same space. */
-#connect-logos .muse-logo { margin-inline-start: 10px; }
+#connect-logos img:last-child { margin-inline-start: 10px; }
 .connect-trigger > .icon { width: .9rem; height: .9rem; color: #656565; }
 .connect:has(:popover-open) .connect-trigger > .icon { transform: rotate(180deg); }
 #connect-options, #agent-instructions {
@@ -142,9 +142,11 @@ main { min-height: 0; padding: 0; }
   .connect .connect-trigger, #connect-options { width: min(18rem, calc(100vw - 3.5rem)); }
   #connect-options { inset-inline: 0; margin-inline: auto; }
 }
-#agent-setup { display: flex; align-items: center; width: 100%; min-height: 2.5rem; padding: .45rem .6rem; border: 0; background: transparent; color: var(--ink); font-size: .875rem; font-weight: 500; }
+#connect-options :is(a, button) { display: flex; align-items: center; width: 100%; min-height: 2.5rem; padding: .45rem .6rem; border: 0; background: transparent; color: var(--ink); font-size: .875rem; font-weight: 500; }
+#connect-options a { display: grid; grid-template-columns: 20px 1fr; gap: .6rem; padding-block: 0; text-align: start; text-decoration: none; }
+#connect-options a img { justify-self: center; }
 #agent-setup span:not([hidden]) { display: inline-flex; align-items: center; gap: .6rem; }
-#agent-setup:is(:hover, :focus-visible) { background: #edf8fc; }
+#connect-options :is(a, button):is(:hover, :focus-visible) { background: #edf8fc; }
 #agent-instructions { width: min(23rem, calc(100vw - 2rem)); padding: .875rem; text-align: start; }
 #agent-instructions p { margin: 0 0 .5rem; font-size: .875rem; }
 #agent-prompt { display: block; width: 100%; padding: .55rem; border: 1px solid var(--line); border-radius: .4rem; background: #f8fafb; color: var(--ink); font: .8125rem/1.5 monospace; resize: vertical; }

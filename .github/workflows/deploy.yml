@@ -43,12 +43,21 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_CUSTOM_DOMAIN: ${{ secrets.CLOUDFLARE_CUSTOM_DOMAIN }}
           OPENAI_APPS_CHALLENGE: ${{ secrets.OPENAI_APPS_CHALLENGE }}
+          CHATGPT_URL: ${{ vars.CHATGPT_URL }}
+          CLAUDE_URL: ${{ vars.CLAUDE_URL }}
+          MUSE_URL_JA: ${{ vars.MUSE_URL_JA }}
+          MUSE_URL_EN: ${{ vars.MUSE_URL_EN }}
         run: |
           : "${CLOUDFLARE_ACCOUNT_ID:?Set the CLOUDFLARE_ACCOUNT_ID secret}"
           : "${CLOUDFLARE_API_TOKEN:?Set the CLOUDFLARE_API_TOKEN secret}"
           npx wrangler d1 migrations apply DB --remote --force
+          deploy_args=(
+            --var "CHATGPT_URL:$CHATGPT_URL"
+            --var "CLAUDE_URL:$CLAUDE_URL"
+            --var "MUSE_URL_JA:$MUSE_URL_JA"
+            --var "MUSE_URL_EN:$MUSE_URL_EN"
+          )
           if [[ -n "$CLOUDFLARE_CUSTOM_DOMAIN" ]]; then
-            npx wrangler deploy --domain="$CLOUDFLARE_CUSTOM_DOMAIN"
-          else
-            npx wrangler deploy
+            deploy_args+=(--domain="$CLOUDFLARE_CUSTOM_DOMAIN")
           fi
+          npx wrangler deploy "${deploy_args[@]}"

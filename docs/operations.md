@@ -100,6 +100,13 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 
 For a custom domain, the hostname must belong to an active zone in the same account, and the token needs **Zone → Workers Routes → Write** ([permissions](https://developers.cloudflare.com/workers/authorization/workers/#routes-and-custom-domains)). Without it, the Worker is published on `workers.dev`. To remove a domain, delete the secret, then remove the domain under the Worker's **Settings → Domains & Routes**.
 
+To publish an agent link, open **Settings → Environments** in GitHub, select `staging` or `production`, and add its HTTPS URL under **Environment variables**.
+
+- `CHATGPT_URL` points to the Powdercrawl plugin listing. `CLAUDE_URL` points to the Powdercrawl connector listing. Both apply to the Japanese and English pages.
+- `MUSE_URL_JA` and `MUSE_URL_EN` each take a complete Muse URL, including the encoded prompt in the corresponding language. You can configure either language independently.
+
+Redeploy that environment to apply changes. To remove a link, delete its variable and redeploy.
+
 ### Cron trigger limit
 
 When running staging and production in one account, count the [configured triggers](../wrangler.jsonc) for both environments against the [Cloudflare account limit](https://developers.cloudflare.com/workers/platform/limits/#account-plan-limits).

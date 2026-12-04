@@ -55,8 +55,10 @@
 }
 .faq-items summary::after { transform: translateY(-50%) rotate(90deg); }
 .faq-items details[open] > summary::after { display: none; }
-.faq-items summary:hover, .faq-items summary:focus-visible { background: #f4f9fb; }
-.faq-items summary:focus-visible { outline-offset: -3px; }
+@media (hover: hover) {
+  .faq-items summary:hover { background: #f4f9fb; }
+}
+.faq-items summary:focus-visible { background: #f4f9fb; outline-offset: -3px; }
 .faq-items details[open] > summary { color: var(--accent); }
 .faq-items p {
   margin: 0;

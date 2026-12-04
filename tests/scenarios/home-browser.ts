@@ -362,8 +362,15 @@ for (const width of [320, 1308]) {
     assert.equal(await activeScene.getAttribute('aria-label'), await scenes.first().getAttribute('aria-label'))
     const paused = await layout()
     const frame = await demo.boundingBox()
-    const caption = await page.getByText('会話例の観測値はサンプルです。', { exact: true }).boundingBox()
-    assert.ok(frame && caption && caption.y >= frame.y + frame.height, 'the sample notice is visible below the chat window')
+    const caption = await page.getByText('会話例の観測値はサンプルです。', { exact: true }).evaluate(element => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const text = range.getBoundingClientRect()
+      return { centerX: text.left + text.width / 2, top: text.top }
+    })
+    assert.ok(frame && caption.top >= frame.y + frame.height, 'the sample notice is visible below the chat window')
+    const offset = caption.centerX - (frame.x + frame.width / 2)
+    assert.ok(Math.abs(offset) <= 1, `the sample notice is offset from the chat window center by ${offset}px`)
     assert.ok(Math.abs(paused.chatHeight - initial.chatHeight) <= 1, JSON.stringify({ initial, paused }))
     assert.ok(Math.abs(paused.faqTop - initial.faqTop) <= 1, JSON.stringify({ initial, paused }))
     const transcript = await demo.ariaSnapshot()

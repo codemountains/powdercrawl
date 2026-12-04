@@ -11,7 +11,9 @@ const cronOperations = new Map([
   ["0,5,10,53,55 * * * *", "hourly_or_retry"], [dailyCron, "daily"],
   ["20,30,40,50 * * * *", "backfill_or_correction"],
   ["7,20,27,30,40,47,50,54 * * * *", "snowfall_or_csv_recovery"],
-  ["17 18 * * *", "expire"], ["32 18 * * SUN", "station_master"],
+  ["17 18 * * *", "expire"],
+  // Historical traces from before station master updates moved to GitHub Actions.
+  ["32 18 * * SUN", "station_master"],
 ]);
 const ingestOperations = ["hourly", "retry", "backfill", "correction", "expire", "daily", "season", "hourly_snowfall"];
 const scheduledOperations = [...ingestOperations, "station_master"];

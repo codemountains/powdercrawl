@@ -1,0 +1,67 @@
+name: Propose JMA station master update
+on:
+  schedule:
+    - cron: '32 18 * * 0' # Monday 03:32 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: station-master-update
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      UPDATE_BRANCH: automation/station-master
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Compare the published station lists with the migrated database
+        shell: bash
+        run: |
+          body="$RUNNER_TEMP/station-master-pr.md"
+          node --import tsx scripts/update-station-master.ts | tee "$body"
+          echo >> "$body"
+          echo '[気象庁の地域気象観測所一覧](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html)' >> "$body"
+      - name: Preserve manual commits on the update branch
+        run: |
+          # Check the actual remote tip at push time, including edits made during this run.
+          hooks="$RUNNER_TEMP/station-master-hooks"
+          mkdir -p "$hooks"
+          git config core.hooksPath "$hooks"
+          cat > "$hooks/pre-push" <<'HOOK'
+          #!/usr/bin/env bash
+          set -eo pipefail
+          while read -r _ _ remote_ref old; do
+            [[ "$remote_ref" == "refs/heads/$UPDATE_BRANCH" && ! "$old" =~ ^0+$ ]] || continue
+            committers=$(git log --format='%ce' "origin/main..$old" | sort -u)
+            if [[ -n "$committers" && "$committers" != '41898282+github-actions[bot]@users.noreply.github.com' ]]; then
+              echo "::error::The station master branch contains manual commits. Review them before updating it."
+              exit 1
+            fi
+          done
+          HOOK
+          chmod +x "$hooks/pre-push"
+      - name: Create or update the station master pull request
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: ${{ env.UPDATE_BRANCH }}
+          base: main
+          delete-branch: true
+          add-paths: 'migrations/*_station_master.sql'
+          commit-message: 気象庁の観測所マスターを更新
+          title: 気象庁の観測所マスターを更新
+          body-path: ${{ runner.temp }}/station-master-pr.md

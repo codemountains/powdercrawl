@@ -156,6 +156,17 @@ terraform plan
 - During rollout, compare Security Events for the rule with Worker invocations, D1 rows read, and MCP success. If legitimate traffic is blocked, raise the threshold or disable the rate limit and apply the change.
 - During an incident, narrow the affected host's emergency rule to the necessary paths, enable it, and apply. Disable it after recovery, then verify public reads and the latest observation time.
 
+### Grafana monitoring
+
+Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.github/workflows/grafana.yml) provisions the stack's data source, dashboards and email alerts. The [Terraform configuration](../infra/grafana/terraform.tf) reads the Worker and dataset names from Wrangler and assumes both environments share the monitored Cloudflare account.
+
+1. Create a Grafana service account in the stack with permissions to manage data sources, folders, dashboards, alert rules and contact points. Issue a token for Terraform. Infinity is [preinstalled on Grafana Cloud](https://grafana.com/docs/plugins/yesoreyeram-infinity-datasource/latest/installation/).
+2. Create a dedicated Cloudflare API token scoped to the monitored account with **Account Analytics Read** and **D1 Read**. Grafana uses this token to query Cloudflare. Store the Terraform state in a private R2 bucket with locking and access limited to the operator and workflow. The state and saved plans contain the data source credential.
+3. In the GitHub `production` environment, set `GRAFANA_URL` to the stack URL, `GRAFANA_STATE_BUCKET` to the state bucket, and `GRAFANA_D1_DATABASE_IDS` to a JSON object mapping `staging` and `production` to their D1 UUIDs. Obtain those IDs from the D1 dashboard in the monitored account. Set the secrets `GRAFANA_SERVICE_ACCOUNT_TOKEN`, `GRAFANA_CLOUDFLARE_READ_TOKEN` and `GRAFANA_ALERT_EMAIL`. The workflow uses the account ID and bucket credentials described in [WAF state and credentials](#waf-state-and-credentials).
+4. After merging, run **Actions → Grafana → Run workflow** on `main` with `plan`. Inspect the proposed resources, then run `apply` when ready. For an existing Grafana configuration, import the corresponding managed resources before applying. API tokens can be rotated by replacing the GitHub secret, applying, verifying a query, and revoking the old token.
+5. Open each dashboard and compare the Worker and D1 panels with the Cloudflare dashboard over the same period. Compare the latest observation hour and one station's history with its Powdercrawl page. After the Worker is deployed in that environment, call an MCP tool and check its row in Grafana. Analytics Engine creates the dataset on its first write. Initialization, tool listing and requests rejected before a tool handler runs are excluded from tool usage.
+6. Send a test message from the Grafana contact point and confirm receipt. On staging, compare the alert evaluation with the displayed observation age and check that fresh data clears a stale alert. During the first 72 hours, check D1 reads on the normal collection and recovery paths against the [release budget](#release-measurements). Use the Cloudflare dashboard or D1 query metadata to measure monitoring overhead before increasing refresh frequency.
+
 ### Staging URL
 
 Find the hostname under the staging Worker's **Settings → Domains & Routes**, then:

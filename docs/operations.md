@@ -167,6 +167,8 @@ Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.g
 5. Open each dashboard and compare the Worker and D1 panels with the Cloudflare dashboard over the same period. Compare the latest observation hour and one station's history with its Powdercrawl page. After the Worker is deployed in that environment, call an MCP tool and check its row in Grafana. Analytics Engine creates the dataset on its first write. Initialization, tool listing and requests rejected before a tool handler runs are excluded from tool usage.
 6. Send a test message from the Grafana contact point and confirm receipt. On staging, compare the alert evaluation with the displayed observation age and check that fresh data clears a stale alert. During the first 72 hours, check D1 reads on the normal collection and recovery paths against the [release budget](#release-measurements). Use the Cloudflare dashboard or D1 query metadata to measure monitoring overhead before increasing refresh frequency.
 
+When upgrading the Grafana provider, run `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64` in `infra/grafana` and commit the lock file so both local development and CI verify the installed package.
+
 ### Staging URL
 
 Find the hostname under the staging Worker's **Settings → Domains & Routes**, then:

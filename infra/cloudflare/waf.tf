@@ -1,0 +1,57 @@
+locals {
+  # The Free zone can match paths without a regex. Each wildcard stands in
+  # for a station number; the Worker validates the five-digit station ID.
+  protected_paths = trimspace(<<-RULE
+    http.request.uri.path in {"/mcp" "/observations/search" "/observations/search.md" "/en/observations/search" "/en/observations/search.md"}
+    or http.request.uri.path strict wildcard "/stations/*/hourly"
+    or http.request.uri.path strict wildcard "/stations/*/hourly.md"
+    or http.request.uri.path strict wildcard "/en/stations/*/hourly"
+    or http.request.uri.path strict wildcard "/en/stations/*/hourly.md"
+  RULE
+  )
+}
+
+resource "cloudflare_ruleset" "rate_limit" {
+  zone_id = var.cloudflare_zone_id
+  name    = "Powdercrawl rate limiting"
+  kind    = "zone"
+  phase   = "http_ratelimit"
+
+  rules = [{
+    ref         = "powdercrawl_public_burst_limit"
+    description = "Rate limit bursts on MCP, observation search, and hourly history"
+    expression  = local.protected_paths
+    action      = "block"
+    enabled     = true
+    ratelimit = {
+      characteristics     = ["cf.colo.id", "ip.src"]
+      period              = 10
+      requests_per_period = 60
+      mitigation_timeout  = 10
+    }
+  }]
+
+  # An imported entry point can have a dashboard-assigned, immutable name.
+  lifecycle {
+    ignore_changes = [name]
+  }
+}
+
+resource "cloudflare_ruleset" "emergency" {
+  zone_id = var.cloudflare_zone_id
+  name    = "Powdercrawl custom rules"
+  kind    = "zone"
+  phase   = "http_request_firewall_custom"
+
+  rules = [{
+    ref         = "powdercrawl_emergency_block"
+    description = "Pause MCP, observation search, and hourly history during an incident"
+    expression  = "http.host eq \"powdercrawl.com\" and (${local.protected_paths})"
+    action      = "block"
+    enabled     = false
+  }]
+
+  lifecycle {
+    ignore_changes = [name]
+  }
+}

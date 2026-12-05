@@ -122,6 +122,34 @@ gh workflow run deploy.yml --ref main -f environment=production
 
 The workflow runs the type check, tests, dry runs for both environments, and the local end-to-end test. It then applies pending D1 migrations and deploys the Worker and its Cron triggers. Check the `deploy` job log, and the Worker's **Settings → Domains & Routes** for the URL.
 
+### Production WAF
+
+Edit the [WAF rules](../infra/cloudflare/waf.tf) in a pull request. The [WAF workflow](../.github/workflows/waf.yml) previews the proposed rules with a mock provider. To review a diff against production before merge, run `terraform plan` from a trusted checkout with the backend settings below. A WAF change can be applied independently of a Worker deployment.
+
+#### WAF state and credentials
+
+1. Create a private R2 bucket for Terraform state. Keep it outside the raw data expiry policy. Create R2 S3 credentials with **Object Read & Write** access limited to this bucket. Create a separate Cloudflare API token with **Zone WAF Write** limited to the production zone. See [Cloudflare's R2 backend guide](https://developers.cloudflare.com/terraform/advanced-topics/remote-backend/).
+2. In the GitHub `production` environment, set variables `WAF_STATE_BUCKET` and `CLOUDFLARE_ZONE_ID`. Set secrets `R2_STATE_ACCESS_KEY_ID`, `R2_STATE_SECRET_ACCESS_KEY`, and `CLOUDFLARE_WAF_API_TOKEN`. The workflow also uses the existing `CLOUDFLARE_ACCOUNT_ID` secret.
+3. Inspect the two zone [phase entry points](https://developers.cloudflare.com/ruleset-engine/basic-operations/view-rulesets/). For each existing entry point, include its existing rules in the corresponding Terraform resource and import it before the first apply. An empty entry point may already exist even if the dashboard shows zero rules.
+
+For local planning or import, work in `infra/cloudflare`. Set `TF_VAR_cloudflare_zone_id` to the zone ID, `CLOUDFLARE_API_TOKEN` to the WAF token, and `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` to the bucket credentials. The commands below also use the account ID and state bucket name.
+
+```sh
+export AWS_ENDPOINT_URL_S3="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+terraform init -lockfile=readonly -backend-config="bucket=${WAF_STATE_BUCKET}"
+# Run the matching import only if the entry point exists and is not yet in state.
+terraform import cloudflare_ruleset.rate_limit "zones/${TF_VAR_cloudflare_zone_id}/${RATE_LIMIT_RULESET_ID}"
+terraform import cloudflare_ruleset.emergency "zones/${TF_VAR_cloudflare_zone_id}/${CUSTOM_RULESET_ID}"
+terraform plan
+```
+
+#### Rollout and recovery
+
+- Before first enabling the limit, compare normal MCP sessions and release probes with the proposed threshold. Count all matching paths together across each ten-second window. AI clients can share an outbound IP. The rate limit matches paths across the zone, so include any proxied subdomains serving the same paths when reviewing traffic.
+- After merge, run **Actions → WAF → Run workflow** on `main` with `plan`. Check the production diff for unexpected rule removals or replacements. When deployment is requested, run it with `apply`. Verify the rule states in **Security → Security rules**, a normal MCP session, Japanese and English search and hourly history, and publication of the next observation.
+- During the first day, compare Security Events for the rule with Worker invocations, D1 rows read, and MCP success. If legitimate requests are blocked, raise the threshold or disable the rate limit in the rule definition and apply the change.
+- If distributed traffic continues to drive up usage, narrow the emergency rule to the affected paths and enable it through the same workflow. Once usage returns to normal, set it back to disabled and apply. Verify public reads and the latest observation time after recovery.
+
 ### Staging URL
 
 Find the hostname under the staging Worker's **Settings → Domains & Routes**, then:

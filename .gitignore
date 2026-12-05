@@ -10,8 +10,8 @@ apps/worker/public/agent-onboarding/SKILL.md
 apps/worker/public/.well-known/openai-apps-challenge
 .dev.vars*
 .env*
-/infra/cloudflare/.terraform/
-/infra/cloudflare/*.tfstate*
-/infra/cloudflare/*.tfplan
-/infra/cloudflare/*.tfvars*
-/infra/cloudflare/crash*.log
+/infra/*/.terraform/
+/infra/*/*.tfstate*
+/infra/*/*.tfplan
+/infra/*/*.tfvars*
+/infra/*/crash*.log

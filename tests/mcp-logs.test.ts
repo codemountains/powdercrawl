@@ -6,7 +6,7 @@ import { database } from './support/database';
 
 // The privacy policy states that MCP request bodies, including tool inputs and the metadata
 // that clients such as ChatGPT attach, are not recorded in execution logs.
-test('MCP tool calls keep tool inputs and client metadata out of console logs', async t => {
+test('MCP tool calls keep tool inputs and client metadata out of logs and usage metrics', async t => {
   const db = await database(t);
   const lines: string[] = [];
   for (const level of ['log', 'info', 'warn', 'error', 'debug', 'trace'] as const) {
@@ -15,7 +15,11 @@ test('MCP tool calls keep tool inputs and client metadata out of console logs', 
         : typeof arg === 'string' ? arg : JSON.stringify(arg)).join(' '));
     });
   }
-  const env = { DB: db, REQUEST_LIMIT: { limit: async () => ({ success: true }) } } as unknown as Env;
+  const points: AnalyticsEngineDataPoint[] = [];
+  const env = {
+    DB: db, REQUEST_LIMIT: { limit: async () => ({ success: true }) },
+    MCP_USAGE: { writeDataPoint: (point: AnalyticsEngineDataPoint) => points.push(point) },
+  } as unknown as Env;
   const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
   let id = 0;
   const call = async (method: string, params: unknown) => (await worker.fetch(new Request('https://powder.example/mcp', {
@@ -30,6 +34,7 @@ test('MCP tool calls keep tool inputs and client metadata out of console logs', 
     ['find_nearby_stations', { latitude: 36.123457, longitude: 137.654321 }],
     ['search_stations', { query: 'ZZQUERY' }],
     ['get_rankings', { region: 'ZZREGION' }],
+    ['get_latest_observations', { station_id: '00000' }],
     // Rejected by input validation, so the error path is covered too.
     ['get_latest_observations', { station_id: 'ZZBADID' }],
   ];
@@ -37,4 +42,15 @@ test('MCP tool calls keep tool inputs and client metadata out of console logs', 
 
   assert.ok(lines.some(line => line.includes('"operation":"query.nearby"')), 'the tool calls reach the logged queries');
   assert.deepEqual(lines.filter(line => /36\.123457|137\.654321|ZZ[A-Z]+/.test(line)), []);
+  assert.deepEqual(points.map(({ indexes, blobs }) => [indexes, blobs]), [
+    [['find_nearby_stations'], ['ok']],
+    [['search_stations'], ['ok']],
+    [['get_rankings'], ['error']],
+    [['get_latest_observations'], ['error']],
+  ]);
+  for (const point of points) {
+    assert.deepEqual(Object.keys(point).sort(), ['blobs', 'doubles', 'indexes']);
+    assert.equal(point.doubles?.length, 1);
+    assert.ok(Number.isFinite(point.doubles[0]) && point.doubles[0] >= 0);
+  }
 });

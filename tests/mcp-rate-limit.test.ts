@@ -22,7 +22,8 @@ function fixture(capacity: number) {
   };
   const read = mock.fn(async () => ({ results: [], meta: { rows_read: 0 } }));
   const db = { prepare: () => ({ bind: () => ({ all: read }) }) };
-  const env = { DB: db, REQUEST_LIMIT: { limit } } as unknown as Env;
+  const writeDataPoint = mock.fn((_point: AnalyticsEngineDataPoint) => {});
+  const env = { DB: db, REQUEST_LIMIT: { limit }, MCP_USAGE: { writeDataPoint } } as unknown as Env;
   const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
 
   const send = (body: unknown, ip?: string) => {
@@ -35,7 +36,7 @@ function fixture(capacity: number) {
       method: 'POST', headers, body: JSON.stringify(body),
     }), env, ctx);
   };
-  return { keys, read, send };
+  return { keys, read, send, writeDataPoint };
 }
 
 async function replies(response: Response) {
@@ -46,7 +47,7 @@ async function replies(response: Response) {
 }
 
 test('a single MCP tool consumes one slot and the next HTTP request receives 429 before D1', async () => {
-  const { send, keys, read } = fixture(1);
+  const { send, keys, read, writeDataPoint } = fixture(1);
   const ip = '192.0.2.1';
   const [reply] = await replies(await send(nearby(1), ip));
   assert.equal(reply.result.structuredContent.total, 0);
@@ -58,10 +59,11 @@ test('a single MCP tool consumes one slot and the next HTTP request receives 429
   assert.equal(denied.headers.get('retry-after'), '60');
   assert.equal(denied.headers.get('cache-control'), 'no-store');
   assert.equal(read.mock.callCount(), 1);
+  assert.equal(writeDataPoint.mock.callCount(), 1);
 });
 
 test('a legacy batch returns a result for each call and only admitted tools read D1', async () => {
-  const { send, keys, read } = fixture(2);
+  const { send, keys, read, writeDataPoint } = fixture(2);
   const messages = await replies(await send([nearby(1), nearby(2), nearby(3)], '192.0.2.1'));
   assert.deepEqual(messages.map(message => message.id).sort(), [1, 2, 3]);
   const accepted = messages.filter(message => !message.result.isError);
@@ -72,6 +74,20 @@ test('a legacy batch returns a result for each call and only admitted tools read
   assert.equal(read.mock.callCount(), 2);
   assert.equal(keys.length, 3);
   assert.equal(new Set(keys).size, 1);
+  const outcomes = writeDataPoint.mock.calls.map(call => call.arguments[0].blobs?.[0]);
+  assert.deepEqual(outcomes.sort(), ['ok', 'ok', 'rate_limited']);
+});
+
+test('tool exceptions count as errors and a failed metrics write preserves the tool response', async () => {
+  const { send, read, writeDataPoint } = fixture(3);
+  read.mock.mockImplementationOnce(async () => { throw new Error('Query unavailable'); });
+  const [failed] = await replies(await send(nearby(1)));
+  assert.equal(failed.result.isError, true);
+  assert.deepEqual(writeDataPoint.mock.calls[0].arguments[0].blobs, ['error']);
+
+  writeDataPoint.mock.mockImplementationOnce(() => { throw new Error('Telemetry unavailable'); });
+  const [ok] = await replies(await send(nearby(2)));
+  assert.equal(ok.result.structuredContent.total, 0);
 });
 
 test('requests without a client IP share a budget, including MCP discovery', async () => {

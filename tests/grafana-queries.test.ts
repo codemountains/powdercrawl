@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+
+test('Grafana coverage counts eligible stations and station history preserves gaps', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const migrations = new URL('../migrations/', import.meta.url);
+  for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
+    db.exec(readFileSync(new URL(file, migrations), 'utf8'));
+  }
+  const query = (name: string) => db.prepare(readFileSync(new URL('../infra/grafana/queries/' + name + '.sql', import.meta.url), 'utf8'));
+  const coverage = query('coverage');
+  assert.deepEqual({ ...coverage.get() }, { depth: null, snowfall: null });
+
+  const ids = db.prepare('SELECT id FROM stations WHERE active=1 ORDER BY id LIMIT 4').all().map(row => String(row.id));
+  db.prepare('UPDATE stations SET active = id IN (?,?,?,?)').run(...ids);
+  const hour = 3_600_000;
+  const latest = Math.floor(Date.now() / hour) * hour - hour;
+  const add = db.prepare(`INSERT INTO observations
+    (station_id, observed_at, snow_depth, snow_depth_quality, snow_depth_status,
+     snowfall_24h, snowfall_24h_quality, snowfall_24h_status, extras, fetched_at, published_at)
+    VALUES (?,?,?,?,?,?,?,?,'{}',0,0)`);
+  add.run(ids[0], latest - 2 * hour, 12, 8, 'observed', 3, 8, 'observed');
+  add.run(ids[0], latest, 0, 5, 'observed', 3, 4, 'observed');
+  add.run(ids[1], latest, null, 8, 'no_phenomenon', null, 0, 'not_observed');
+  add.run(ids[2], latest, null, null, 'out_of_season', 0, 8, 'observed');
+  // The fourth active station has no row at the latest hour.
+  const rates = coverage.get()!;
+  assert.ok(Math.abs(Number(rates.depth) - 200 / 3) < 1e-8);
+  assert.ok(Math.abs(Number(rates.snowfall) - 100 / 3) < 1e-8);
+
+  const history = query('station-history');
+  const from = String(latest - 2 * hour);
+  const to = String(latest);
+  assert.deepEqual(history.all(ids[0], from, to).map(row => [row.time, row.depth, row.snowfall]), [
+    [latest - 2 * hour, 12, 3], [latest - hour, null, null], [latest, 0, null],
+  ]);
+  assert.deepEqual(history.all(ids[0], String(latest - hour / 2), to).map(row => row.time), [latest]);
+});

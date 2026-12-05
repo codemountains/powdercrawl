@@ -11,6 +11,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [{ "binding": "DB", "database_name": "powdercrawl-staging" }],
   "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-staging-raw" }],
+  "analytics_engine_datasets": [{ "binding": "MCP_USAGE", "dataset": "powdercrawl_mcp_staging" }],
   "version_metadata": { "binding": "WORKER_VERSION" },
   "ratelimits": [{ "name": "REQUEST_LIMIT", "namespace_id": "843072", "simple": { "limit": 120, "period": 60 } }],
   "vars": {
@@ -31,6 +32,7 @@
       "build": { "command": "npm run build:assets -- --production" },
       "d1_databases": [{ "binding": "DB", "database_name": "powdercrawl-production" }],
       "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-production-raw" }],
+      "analytics_engine_datasets": [{ "binding": "MCP_USAGE", "dataset": "powdercrawl_mcp_production" }],
       "version_metadata": { "binding": "WORKER_VERSION" },
       "ratelimits": [{ "name": "REQUEST_LIMIT", "namespace_id": "843071", "simple": { "limit": 120, "period": 60 } }],
       "vars": {

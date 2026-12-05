@@ -1,0 +1,87 @@
+name: Grafana
+on:
+  pull_request:
+    paths:
+      - infra/grafana/**
+      - wrangler.jsonc
+      - .github/workflows/grafana.yml
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Grafana configuration
+        type: choice
+        options: [plan, apply]
+        default: plan
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: 1.17.3
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+
+defaults:
+  run:
+    working-directory: infra/grafana
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive -diff
+      - run: terraform init -backend=false -lockfile=readonly
+      - run: terraform validate
+      - run: terraform test
+
+  configure:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: powdercrawl-grafana
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: Plan or apply Grafana resources
+        env:
+          OPERATION: ${{ inputs.operation }}
+          STATE_BUCKET: ${{ vars.GRAFANA_STATE_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
+          TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_cloudflare_read_token: ${{ secrets.GRAFANA_CLOUDFLARE_READ_TOKEN }}
+          TF_VAR_d1_database_ids: ${{ vars.GRAFANA_D1_DATABASE_IDS }}
+          TF_VAR_alert_email: ${{ secrets.GRAFANA_ALERT_EMAIL }}
+          GRAFANA_URL: ${{ vars.GRAFANA_URL }}
+          GRAFANA_AUTH: ${{ secrets.GRAFANA_SERVICE_ACCOUNT_TOKEN }}
+        run: |
+          : "${STATE_BUCKET:?Set GRAFANA_STATE_BUCKET}"
+          : "${TF_VAR_cloudflare_account_id:?Set CLOUDFLARE_ACCOUNT_ID}"
+          : "${TF_VAR_cloudflare_read_token:?Set GRAFANA_CLOUDFLARE_READ_TOKEN}"
+          : "${TF_VAR_alert_email:?Set GRAFANA_ALERT_EMAIL}"
+          : "${GRAFANA_AUTH:?Set GRAFANA_SERVICE_ACCOUNT_TOKEN}"
+          : "${GRAFANA_URL:?Set GRAFANA_URL}"
+          : "${AWS_ACCESS_KEY_ID:?Set R2_STATE_ACCESS_KEY_ID}"
+          : "${AWS_SECRET_ACCESS_KEY:?Set R2_STATE_SECRET_ACCESS_KEY}"
+          : "${TF_VAR_d1_database_ids:?Set GRAFANA_D1_DATABASE_IDS}"
+          export AWS_ENDPOINT_URL_S3="https://${TF_VAR_cloudflare_account_id}.r2.cloudflarestorage.com"
+          terraform init -lockfile=readonly -backend-config="bucket=$STATE_BUCKET"
+          plan="$RUNNER_TEMP/grafana.tfplan"
+          terraform plan -lock-timeout=5m -out="$plan"
+          if [[ "$OPERATION" == "apply" ]]; then
+            terraform apply -lock-timeout=5m "$plan"
+          fi

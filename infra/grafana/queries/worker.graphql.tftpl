@@ -1,0 +1,19 @@
+{
+  viewer {
+    accounts(filter: { accountTag: ${account} }) {
+      workersInvocationsAdaptive(
+        filter: {
+          scriptName: ${worker}
+          datetime_geq: "$${__timeFrom:date:iso}"
+          datetime_lt: "$${__timeTo:date:iso}"
+        }
+        limit: 1000
+        orderBy: [datetimeHour_ASC]
+      ) {
+        dimensions { datetimeHour }
+        sum { requests errors }
+        quantiles { cpuTimeP95 }
+      }
+    }
+  }
+}

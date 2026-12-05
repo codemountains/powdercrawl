@@ -143,16 +143,15 @@ terraform import cloudflare_ruleset.custom "zones/${TF_VAR_cloudflare_zone_id}/$
 terraform plan
 ```
 
-#### First staging trial
+#### First-time zone setup
 
-1. After merge, deploy the staging Worker from `main`. Wait for its custom domain to become active under **Settings → Domains & Routes**. In **Actions → WAF → Run workflow**, select `main` and run `verify-staging` for a baseline. It checks the staging homepage's indexing header and runs the regular Web and MCP probe against the custom domain. The `workers.dev` endpoint is outside this zone's WAF.
-2. Run `plan`. Check for unexpected rule removals or replacements and confirm that only the staging hostname participates in the limit. Run `prepare-staging` to install the custom rules before enabling the zone rate limit.
-3. In [Cloudflare Rules simulator](https://developers.cloudflare.com/rules/simulator/), simulate `/mcp` and a station hourly path on each hostname. Verify that the hostname filter matches those paths on production, skips only the rate limiting phase, and does not match on staging. Also verify that the homepage does not match the filter. Then run `apply` from the same revision.
-4. Run `verify-staging` again and check the next scheduled observation. For a blocking test with a few requests, temporarily lower the threshold in a reviewed staging-only change. Repeat an ordinary observation search on the staging custom domain from one IP, record the HTTP 429 and confirm the rule in **Security → Events**. Wait for mitigation to expire, confirm the search succeeds, restore the trial threshold and rerun `verify-staging`.
+1. Confirm the staging Worker's custom domain is active under **Settings → Domains & Routes**. In **Actions → WAF → Run workflow**, select `main` and run `verify-staging` for a baseline. The `workers.dev` endpoint is outside this zone's WAF.
+2. Before the zone rate limit is first enabled, run `plan` and confirm the intended hosts in the filter expression. Use `prepare-staging` to install the custom rules. In [Cloudflare Rules simulator](https://developers.cloudflare.com/rules/simulator/), verify that a protected path on each participating host does not match the skip rule. Then run `apply` from the same revision.
 
 #### Production rollout and recovery
 
-- To extend the trial to production, review the hostname list and its test in a separate pull request. Compare the threshold with normal MCP sessions and release probes, including clients sharing an outbound IP. Once both hosts participate, matching paths on both hosts can contribute to the same client's counter at a Cloudflare location.
+- For an already active zone rate limit, run `plan` after merge. A hostname-only rollout should update the existing skip expression in place. Compare the threshold with normal MCP sessions and release probes, including clients sharing an outbound IP. Run `apply` to start enforcement on the added host. To roll back production independently, remove its hostname, update the test, then plan and apply the reviewed change.
+- Run `verify-staging` on staging, then run the [release probe](../scripts/release/probe.mjs) against the production origin. Check the next scheduled observation. The two hosts share a counter for each source IP at a Cloudflare location, so a lower threshold for a staging test would also affect production.
 - During rollout, compare Security Events for the rule with Worker invocations, D1 rows read, and MCP success. If legitimate traffic is blocked, raise the threshold or disable the rate limit and apply the change.
 - During an incident, narrow the affected host's emergency rule to the necessary paths, enable it, and apply. Disable it after recovery, then verify public reads and the latest observation time.
 

@@ -44,6 +44,8 @@ export function privacyPage(lang: Locale): Page {
             'To investigate errors, monitor the service and respond to unauthorized access or use prohibited by the Terms of Use, Powdercrawl uses execution logs that include request times, URLs, IP addresses, browser or client types, referring pages, approximate locations inferred from IP addresses and outcomes. Web page URLs, including citation links returned by MCP tools when they are opened, may include search terms or the coordinates used in a nearby search. MCP request bodies, including tool inputs and information added by the client, are not recorded in execution logs.'),
           t('観測データベースに利用者別の検索履歴は保存しません。Cloudflare上の実行ログの保存期間は、制定時点の標準設定で7日間です。調査のために取り出した記録は、運営者がその目的に必要な期間に限って保管します。',
             'Powdercrawl does not store individual search histories in its observations database. When this policy was adopted, Cloudflare’s default retention period for execution logs was seven days. The operator keeps records exported for an investigation only as long as needed for that purpose.'),
+          t('MCPツールの利用状況を確認するため、Cloudflareにツール名、実行結果の区分、所要時間を記録します。運営者はGrafanaでツール別の利用件数、成功率、応答時間を確認します。',
+            'To monitor MCP tool usage, Powdercrawl records the tool name, outcome category and execution time in Cloudflare. The operator uses Grafana to view call counts, success rates and response times by tool.'),
         ],
         links: [
           link(t('Cloudflareのプライバシーポリシー', 'Cloudflare Privacy Policy'),

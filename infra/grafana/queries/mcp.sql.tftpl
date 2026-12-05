@@ -1,0 +1,10 @@
+SELECT index1 AS tool,
+       sum(_sample_interval) AS calls,
+       100.0 * sumIf(_sample_interval, blob1 = 'ok') / sum(_sample_interval) AS success_pct,
+       quantileExactWeighted(0.95)(double1, _sample_interval) AS p95_ms
+FROM ${dataset}
+WHERE timestamp >= toDateTime($${__timeFrom:date:seconds})
+  AND timestamp < toDateTime($${__timeTo:date:seconds})
+GROUP BY index1
+ORDER BY calls DESC
+FORMAT JSON

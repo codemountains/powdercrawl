@@ -1,0 +1,18 @@
+{
+  viewer {
+    accounts(filter: { accountTag: ${account} }) {
+      d1AnalyticsAdaptiveGroups(
+        filter: {
+          databaseId: ${database}
+          datetime_geq: "$${__timeFrom:date:iso}"
+          datetime_lt: "$${__timeTo:date:iso}"
+        }
+        limit: 1000
+        orderBy: [datetimeHour_ASC]
+      ) {
+        dimensions { datetimeHour }
+        sum { rowsRead rowsWritten }
+      }
+    }
+  }
+}

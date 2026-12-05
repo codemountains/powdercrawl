@@ -12,6 +12,7 @@ export async function localWorker(outboundService, assetsDirectory) {
     modules: true, compatibilityDate: config.compatibility_date,
     compatibilityFlags: config.compatibility_flags, bindings: config.vars,
     d1Databases: ["DB"], r2Buckets: ["RAW"],
+    analyticsEngineDatasets: Object.fromEntries(config.analytics_engine_datasets.map(({ binding, dataset }) => [binding, { dataset }])),
     ratelimits: Object.fromEntries(config.ratelimits.map(({ name, ...options }) => [name, options])),
     versionMetadata: "WORKER_VERSION", outboundService,
     ...(assetsDirectory && { assets: { directory: assetsDirectory, routerConfig: { has_user_worker: true } } }),

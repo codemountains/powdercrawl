@@ -1,0 +1,87 @@
+{
+  "uid": "powdercrawl-${environment}",
+  "title": "Powdercrawl · ${environment}",
+  "tags": ["powdercrawl", "${environment}"],
+  "schemaVersion": 39,
+  "timezone": "Asia/Tokyo",
+  "time": { "from": "now-24h", "to": "now" },
+  "refresh": "15m",
+  "links": [
+    { "title": "Environment", "type": "dashboards", "tags": ["powdercrawl"], "asDropdown": true, "keepTime": true }
+  ],
+  "templating": {
+    "list": [{
+      "name": "station", "label": "JMA station", "type": "query", "refresh": 1,
+      "datasource": ${jsonencode(datasource)},
+      "current": { "text": "白馬 (48141)", "value": "48141" },
+      "options": [],
+      "query": { "queryType": "infinity", "refId": "variable", "infinityQuery": ${jsonencode(targets.station_list)} }
+    }]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Age of latest observations",
+      "description": "Time since the most recent observation hour available to the service.",
+      "gridPos": { "x": 0, "y": 0, "w": 5, "h": 5 },
+      "datasource": ${jsonencode(datasource)}, "targets": [${jsonencode(targets.freshness)}],
+      "fieldConfig": { "defaults": { "unit": "h", "decimals": 1 }, "overrides": [] }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Observation coverage",
+      "description": "Latest hour, active stations. Excludes seasonal suspensions and inapplicable measurements. Includes valid reports of no snow. Quality codes 5 and 8 qualify.",
+      "gridPos": { "x": 5, "y": 0, "w": 7, "h": 5 },
+      "datasource": ${jsonencode(datasource)}, "targets": [${jsonencode(targets.coverage)}],
+      "options": { "textMode": "value_and_name", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 }, "overrides": [] }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Unrecovered hourly CSV ingests",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 5 },
+      "datasource": ${jsonencode(datasource)}, "targets": [${jsonencode(targets.failures)}],
+      "options": { "textMode": "value_and_name", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 }, "overrides": [] }
+    },
+    {
+      "id": 4, "type": "table", "title": "D1 account daily quota",
+      "description": "Usage across the Cloudflare account on the UTC date at the end of the selected range.",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 5 },
+      "datasource": ${jsonencode(datasource)}, "targets": [${jsonencode(targets.budget)}],
+      "fieldConfig": { "defaults": {}, "overrides": [
+        { "matcher": { "id": "byType", "options": "number" }, "properties": [{ "id": "unit", "value": "percent" }] }
+      ] }
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Worker requests, execution errors and CPU",
+      "gridPos": { "x": 0, "y": 5, "w": 12, "h": 8 },
+      "datasource": ${jsonencode(datasource)}, "targets": [${jsonencode(targets.worker)}],
+      "fieldConfig": { "defaults": { "min": 0 }, "overrides": [
+        { "matcher": { "id": "byName", "options": "CPU p95" }, "properties": [
+          { "id": "unit", "value": "ms" }, { "id": "custom.axisPlacement", "value": "right" }
+        ] }
+      ] }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "D1 rows per hour",
+      "gridPos": { "x": 12, "y": 5, "w": 12, "h": 8 },
+      "datasource": ${jsonencode(datasource)}, "targets": [${jsonencode(targets.database)}],
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "JMA observations · $station",
+      "description": "Station measurements processed by Powdercrawl. Gaps indicate that no usable numeric reading was available.",
+      "gridPos": { "x": 0, "y": 13, "w": 12, "h": 8 },
+      "datasource": ${jsonencode(datasource)}, "targets": [${jsonencode(targets.history)}],
+      "fieldConfig": { "defaults": { "unit": "lengthcm", "min": 0, "custom": { "spanNulls": false } }, "overrides": [] }
+    },
+    {
+      "id": 8, "type": "table", "title": "MCP tool usage",
+      "description": "Sample-weighted calls, success rate and latency for the selected range. Includes tool errors and rate-limited calls that reached a registered handler.",
+      "gridPos": { "x": 12, "y": 13, "w": 12, "h": 8 },
+      "datasource": ${jsonencode(datasource)}, "targets": [${jsonencode(targets.mcp)}],
+      "fieldConfig": { "defaults": {}, "overrides": [
+        { "matcher": { "id": "byName", "options": "Success rate" }, "properties": [{ "id": "unit", "value": "percent" }] },
+        { "matcher": { "id": "byName", "options": "Latency p95" }, "properties": [{ "id": "unit", "value": "ms" }] }
+      ] }
+    }
+  ]
+}

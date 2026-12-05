@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { database } from './support/database.ts';
 
 test('Grafana coverage counts eligible stations and station history preserves gaps', t => {
   const db = new DatabaseSync(':memory:');
@@ -22,6 +23,9 @@ test('Grafana coverage counts eligible stations and station history preserves ga
     (station_id, observed_at, snow_depth, snow_depth_quality, snow_depth_status,
      snowfall_24h, snowfall_24h_quality, snowfall_24h_status, extras, fetched_at, published_at)
     VALUES (?,?,?,?,?,?,?,?,'{}',0,0)`);
+  add.run(ids[0], latest - 14 * 24 * hour, 1, 8, 'observed', 1, 8, 'observed');
+  add.run(ids[0], latest + 2 * hour, 1, 8, 'observed', 1, 8, 'observed');
+  assert.deepEqual({ ...coverage.get() }, { depth: null, snowfall: null });
   add.run(ids[0], latest - 2 * hour, 12, 8, 'observed', 3, 8, 'observed');
   add.run(ids[0], latest, 0, 5, 'observed', 3, 4, 'observed');
   add.run(ids[1], latest, null, 8, 'no_phenomenon', null, 0, 'not_observed');
@@ -38,4 +42,21 @@ test('Grafana coverage counts eligible stations and station history preserves ga
     [latest - 2 * hour, 12, 3], [latest - hour, null, null], [latest, 0, null],
   ]);
   assert.deepEqual(history.all(ids[0], String(latest - hour / 2), to).map(row => row.time), [latest]);
+});
+
+test('Grafana coverage reads stay bounded as older observation hours accumulate', async t => {
+  const db = await database(t);
+  const coverage = db.prepare(readFileSync(new URL('../infra/grafana/queries/coverage.sql', import.meta.url), 'utf8'));
+  const seedHour = db.prepare(`INSERT INTO observations
+    (station_id, observed_at, snow_depth_status, snowfall_24h_status, extras, fetched_at, published_at)
+    SELECT id, ?, 'missing', 'missing', '{}', 0, 0 FROM stations WHERE active = 1`);
+  const hour = 3_600_000;
+  const latest = Math.floor(Date.now() / hour) * hour - hour;
+  await seedHour.bind(latest).run();
+  const baseline = await coverage.all();
+  await db.batch([1, 2, 3, 4].map(offset => seedHour.bind(latest - offset * hour)));
+  const withHistory = await coverage.all();
+  assert.deepEqual(withHistory.results, baseline.results);
+  assert.ok(withHistory.meta.rows_read < 2 * baseline.meta.rows_read,
+    `Adding older hours increased reads from ${baseline.meta.rows_read} to ${withHistory.meta.rows_read}`);
 });

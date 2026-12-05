@@ -1,6 +1,8 @@
 WITH latest AS (
-  SELECT max(observed_at) AS hour FROM observations
+  SELECT observed_at AS hour FROM observations
   WHERE observed_at <= unixepoch() * 1000 AND observed_at > unixepoch('now', '-14 days') * 1000
+  ORDER BY observed_at DESC
+  LIMIT 1
 )
 SELECT
   100.0 * count(CASE WHEN snow_depth_quality IN (5, 8)
@@ -12,4 +14,4 @@ SELECT
     nullif(count(CASE WHEN coalesce(snowfall_24h_status, 'missing') NOT IN ('out_of_season', 'not_observed') THEN 1 END), 0) AS snowfall
 FROM latest CROSS JOIN stations s
 LEFT JOIN observations o ON o.station_id = s.id AND o.observed_at = latest.hour
-WHERE latest.hour IS NOT NULL AND s.active = 1
+WHERE s.active = 1

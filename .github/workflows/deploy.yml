@@ -57,6 +57,15 @@ jobs:
             --var "MUSE_URL_JA:$MUSE_URL_JA"
             --var "MUSE_URL_EN:$MUSE_URL_EN"
           )
+          if [[ -z "$CLOUDFLARE_ENV" ]]; then
+            # Keep the existing workers.dev URL when registering staging custom domains.
+            jq '.workers_dev = true' wrangler.jsonc > wrangler.staging-deploy.json
+            deploy_args+=(--config=wrangler.staging-deploy.json)
+            staging_domain=staging.powdercrawl.com
+            if [[ "$CLOUDFLARE_CUSTOM_DOMAIN" != "$staging_domain" ]]; then
+              deploy_args+=(--domain="$staging_domain")
+            fi
+          fi
           if [[ -n "$CLOUDFLARE_CUSTOM_DOMAIN" ]]; then
             deploy_args+=(--domain="$CLOUDFLARE_CUSTOM_DOMAIN")
           fi

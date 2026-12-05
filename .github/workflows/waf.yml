@@ -1,0 +1,139 @@
+name: WAF
+on:
+  pull_request:
+    paths:
+      - infra/cloudflare/**
+      - .github/workflows/waf.yml
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Zone WAF operation
+        required: true
+        type: choice
+        default: plan
+        options:
+          - plan
+          - prepare-staging
+          - apply
+          - verify-staging
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: 1.17.3
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+
+defaults:
+  run:
+    working-directory: infra/cloudflare
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive -diff
+      - run: terraform init -backend=false -lockfile=readonly
+      - run: terraform validate
+      - name: Preview rules with a mock provider
+        run: terraform test -verbose -no-color
+
+  zone:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.operation == 'plan' || inputs.operation == 'prepare-staging' || inputs.operation == 'apply')
+    needs: check
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: powdercrawl-production-waf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: Run zone WAF ${{ inputs.operation }}
+        env:
+          WAF_OPERATION: ${{ inputs.operation }}
+          WAF_STATE_BUCKET: ${{ vars.WAF_STATE_BUCKET }}
+          TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WAF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
+        run: |
+          : "${WAF_STATE_BUCKET:?Set WAF_STATE_BUCKET in production}"
+          : "${TF_VAR_cloudflare_zone_id:?Set CLOUDFLARE_ZONE_ID in production}"
+          : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_WAF_API_TOKEN in production}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID in production}"
+          : "${AWS_ACCESS_KEY_ID:?Set R2_STATE_ACCESS_KEY_ID in production}"
+          : "${AWS_SECRET_ACCESS_KEY:?Set R2_STATE_SECRET_ACCESS_KEY in production}"
+
+          export AWS_ENDPOINT_URL_S3="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          terraform init -lockfile=readonly -backend-config="bucket=${WAF_STATE_BUCKET}"
+          plan="$RUNNER_TEMP/waf.tfplan"
+          plan_args=()
+          if [[ "$WAF_OPERATION" == "prepare-staging" ]]; then
+            # Install the hostname guard on its own before the first live rate limit.
+            plan_args+=(-target=cloudflare_ruleset.custom)
+          fi
+          terraform plan -no-color -lock-timeout=5m -out="$plan" "${plan_args[@]}"
+          if [[ "$WAF_OPERATION" == "apply" ]]; then
+            # Before enabling the rate limit, require the planned host filter to be live.
+            terraform show -json "$plan" | jq -e '
+              def change($address):
+                first(.resource_changes[] | select(.address == $address) | .change) // null;
+              def burst_limit_enabled:
+                any(.rules[]?; .ref == "powdercrawl_public_burst_limit" and .enabled == true);
+              def host_filter_expression:
+                first(.rules[]? | select(.ref == "powdercrawl_rate_limit_host_filter"
+                  and .enabled == true and .action == "skip"
+                  and .action_parameters.phases == ["http_ratelimit"])
+                  | .expression | select(type == "string" and length > 0)) // null;
+              change("cloudflare_ruleset.rate_limit") as $rate
+              | if ($rate.after | burst_limit_enabled) and ($rate.before | burst_limit_enabled | not) then
+                  change("cloudflare_ruleset.custom")
+                  | (.after | host_filter_expression) as $desired
+                  | $desired != null and (.before | host_filter_expression) == $desired
+                    and (.actions | index("delete")) == null
+                else true end
+            ' >/dev/null || { echo "Run prepare-staging and verify the hostname guard first."; exit 1; }
+          fi
+          if [[ "$WAF_OPERATION" != "plan" ]]; then
+            terraform apply -no-color -lock-timeout=5m "$plan"
+          fi
+
+  verify-staging:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'verify-staging'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify the staging hostname and run the Web and MCP probe
+        env:
+          STAGING_URL: https://staging.powdercrawl.com
+        run: |
+          node --input-type=module <<'JS'
+          const response = await fetch(process.env.STAGING_URL, { redirect: "error", headers: { Accept: "text/html" } });
+          if (!response.ok || !response.headers.get("x-robots-tag")?.includes("noindex")) {
+            throw new Error("The staging homepage must respond successfully with noindex.");
+          }
+          JS
+          node scripts/release/probe.mjs "$STAGING_URL"

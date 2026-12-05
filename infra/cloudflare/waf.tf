@@ -1,4 +1,8 @@
 locals {
+  # Add the production hostname here after staging verification.
+  rate_limited_hosts = ["staging.powdercrawl.com"]
+  host_set           = join(" ", [for host in local.rate_limited_hosts : jsonencode(host)])
+
   # The Free zone can match paths without a regex. Each wildcard stands in
   # for a station number; the Worker validates the five-digit station ID.
   protected_paths = trimspace(<<-RULE
@@ -12,6 +16,9 @@ locals {
 }
 
 resource "cloudflare_ruleset" "rate_limit" {
+  # The Free rate limit cannot filter on Host. Install its host filter first.
+  depends_on = [cloudflare_ruleset.custom]
+
   zone_id = var.cloudflare_zone_id
   name    = "Powdercrawl rate limiting"
   kind    = "zone"
@@ -37,19 +44,39 @@ resource "cloudflare_ruleset" "rate_limit" {
   }
 }
 
-resource "cloudflare_ruleset" "emergency" {
+resource "cloudflare_ruleset" "custom" {
   zone_id = var.cloudflare_zone_id
   name    = "Powdercrawl custom rules"
   kind    = "zone"
   phase   = "http_request_firewall_custom"
 
-  rules = [{
-    ref         = "powdercrawl_emergency_block"
-    description = "Pause MCP, observation search, and hourly history during an incident"
-    expression  = "http.host eq \"powdercrawl.com\" and (${local.protected_paths})"
-    action      = "block"
-    enabled     = false
-  }]
+  rules = [
+    {
+      ref         = "powdercrawl_rate_limit_host_filter"
+      description = "Skip rate limiting on matching paths outside the rollout hosts"
+      expression  = "not (http.host in {${local.host_set}}) and (${local.protected_paths})"
+      action      = "skip"
+      action_parameters = {
+        phases = ["http_ratelimit"]
+      }
+      logging = { enabled = false }
+      enabled = true
+    },
+    {
+      ref         = "powdercrawl_emergency_block"
+      description = "Pause production MCP, observation search, and hourly history during an incident"
+      expression  = "http.host eq \"powdercrawl.com\" and (${local.protected_paths})"
+      action      = "block"
+      enabled     = false
+    },
+    {
+      ref         = "powdercrawl_staging_emergency_block"
+      description = "Pause staging MCP, observation search, and hourly history"
+      expression  = "http.host eq \"staging.powdercrawl.com\" and (${local.protected_paths})"
+      action      = "block"
+      enabled     = false
+    },
+  ]
 
   lifecycle {
     ignore_changes = [name]

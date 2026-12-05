@@ -1,6 +1,5 @@
 locals {
-  # Add the production hostname here after staging verification.
-  rate_limited_hosts = ["staging.powdercrawl.com"]
+  rate_limited_hosts = ["powdercrawl.com", "staging.powdercrawl.com"]
   host_set           = join(" ", [for host in local.rate_limited_hosts : jsonencode(host)])
 
   # The Free zone can match paths without a regex. Each wildcard stands in

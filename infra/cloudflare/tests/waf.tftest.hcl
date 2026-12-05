@@ -20,22 +20,22 @@ run "preview_public_rules" {
   }
 
   assert {
-    # Review this expectation when promoting the rate limit to another host.
     condition = (
       cloudflare_ruleset.custom.rules[0].enabled &&
       cloudflare_ruleset.custom.rules[0].action == "skip" &&
       toset(cloudflare_ruleset.custom.rules[0].action_parameters.phases) == toset(["http_ratelimit"]) &&
-      cloudflare_ruleset.custom.rules[0].expression == "not (http.host in {\"staging.powdercrawl.com\"}) and (${cloudflare_ruleset.rate_limit.rules[0].expression})"
+      cloudflare_ruleset.custom.rules[0].expression == "not (http.host in {\"powdercrawl.com\" \"staging.powdercrawl.com\"}) and (${cloudflare_ruleset.rate_limit.rules[0].expression})"
     )
-    error_message = "During the staging trial only staging may reach the rate limiting phase for the selected paths."
+    error_message = "Only production and staging should reach the rate limiting phase for the selected paths."
   }
 
   assert {
     condition = (
+      cloudflare_ruleset.custom.rules[1].action == "block" &&
       startswith(cloudflare_ruleset.custom.rules[1].expression, "http.host eq \"powdercrawl.com\" and (") &&
-      startswith(cloudflare_ruleset.custom.rules[2].expression, "http.host eq \"staging.powdercrawl.com\" and (") &&
-      (contains(local.rate_limited_hosts, "powdercrawl.com") || !cloudflare_ruleset.custom.rules[1].enabled)
+      cloudflare_ruleset.custom.rules[2].action == "block" &&
+      startswith(cloudflare_ruleset.custom.rules[2].expression, "http.host eq \"staging.powdercrawl.com\" and (")
     )
-    error_message = "The staging emergency switch must be independent of the disabled production switch during the trial."
+    error_message = "Each emergency rule must block only its own host's selected paths."
   }
 }

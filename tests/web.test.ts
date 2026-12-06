@@ -137,6 +137,7 @@ test('the footer opens the December 1 founding policies in both languages and fo
       ([, href, label]) => [label, href]))
     const contact = links.get(prefix ? 'Contact' : 'お問い合わせ')
     assert.equal(contact, prefix + '/privacy#contact')
+    assert.equal(links.get(prefix ? 'Status' : 'ステータス'), 'https://status.powdercrawl.com/')
     const date = prefix ? 'Adopted December 1, 2026' : '2026年12月1日制定'
     for (const [path, title, source] of [
       ['/terms', prefix ? 'Terms of Use' : '利用規約', 'jma.go.jp'],

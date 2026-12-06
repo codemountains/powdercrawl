@@ -61,13 +61,7 @@ Run **Actions → Backfill JMA CSV → Run workflow** on `main`. Choose `environ
 
 The daily backfill recovers snow maxima. Scheduled precipitation jobs collect daily totals and check corrections independently. The hourly backfill repairs precipitation and weather extremes from the published raw CSVs and fetches missing AMeDAS weather maps for hours after the corresponding series began. If JMA has already removed the map, the run reports the failed hour.
 
-Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly` and `YYYY-MM-DD` for `daily` and `season`. For a single point, use the same value for both.
-
-| Dataset | Accepted range |
-| --- | --- |
-| `hourly` | The last 336 hours, up to the current hour |
-| `daily` | The last 30 days, up to yesterday |
-| `season` | The last 7 days, up to yesterday. Only a newer accumulation end date replaces the stored total. |
+Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly` and `YYYY-MM-DD` for `daily` and `season`. For a single point, use the same value for both. A range outside the [backfill window](../scripts/backfill/range.ts) fails and reports the supported range. A season backfill replaces a stored total only with a newer accumulation end date.
 
 ```sh
 day=2026-11-30

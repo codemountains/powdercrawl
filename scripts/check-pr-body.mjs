@@ -1,0 +1,97 @@
+// Checks a pull request description against .github/pull_request_template.md.
+//   node scripts/check-pr-body.mjs .tmp/pr-body.md        a draft; local images must exist
+//   PR_BODY="$body" CHANGED_FILES="$files" node scripts/check-pr-body.mjs   the posted body (CI)
+// Errors exit with 1. Warnings point out web changes that may need screenshots.
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// Each `## Heading` in the template with its guidance comment. Guidance that says
+// "Omit this section" marks the section optional.
+export function templateSections(template) {
+  return [...template.matchAll(/^## (.+)\n+<!--([\s\S]*?)-->/gm)].map(([, heading, guidance]) => ({
+    heading: heading.trim(),
+    optional: /Omit this section/.test(guidance),
+  }));
+}
+
+function sections(body) {
+  const headings = [...body.matchAll(/^## (.+)$/gm)];
+  return {
+    preamble: body.slice(0, headings[0]?.index ?? body.length).trim(),
+    parts: headings.map((match, index) => ({
+      heading: match[1].trim(),
+      content: body.slice(match.index + match[0].length, headings[index + 1]?.index ?? body.length).trim(),
+    })),
+  };
+}
+
+const image = /!\[([^\]]*)\]\(([^)\s]+)[^)]*\)|<img\b[^>]*>/g;
+const webPaths = /^apps\/worker\/(src\/web|public)\//;
+
+// `localImage(path)` tells whether a draft's local image exists; `gh pr create --attach` uploads it.
+export function checkPullRequestBody(text, template, { changedFiles = [], localImage = () => false } = {}) {
+  const body = text.replace(/\r\n/g, '\n');
+  const expected = templateSections(template);
+  const known = expected.map(({ heading }) => heading);
+  const { preamble, parts } = sections(body);
+  const errors = [];
+  const warnings = [];
+
+  if (body.includes('<!--')) errors.push('Remove the template’s instructional comments.');
+  if (preamble) errors.push(`Start with the “${known[0]}” section.`);
+  for (const { heading } of parts) {
+    if (!known.includes(heading)) errors.push(`Replace “${heading}” with a template section: ${known.join(', ')}.`);
+  }
+  for (const { heading, optional } of expected) {
+    if (!optional && !parts.some((part) => part.heading === heading)) errors.push(`Add the “${heading}” section.`);
+  }
+  const order = parts.map(({ heading }) => known.indexOf(heading)).filter((index) => index >= 0);
+  if (order.some((index, position) => position > 0 && index <= order[position - 1])) {
+    errors.push('Keep the sections in the template’s order, each once.');
+  }
+  for (const { heading, content } of parts) {
+    if (!content) errors.push(`Fill in or remove the empty “${heading}” section.`);
+  }
+
+  const screenshots = parts.find(({ heading }) => heading === 'Screenshots');
+  const details = screenshots?.content.match(/<details>\s*<summary>[^<]*<\/summary>\n\n([\s\S]*?)<\/details>/);
+  if (screenshots && !details) {
+    errors.push('Put screenshots inside the template’s <details> block, with a blank line after </summary>.');
+  }
+  if (details && !details[1].match(image)) errors.push('Embed at least one screenshot inside <details>.');
+  for (const [tag, alt, src] of body.matchAll(image)) {
+    const source = src ?? tag.match(/\bsrc="([^"]*)"/)?.[1] ?? '';
+    const text = alt ?? tag.match(/\balt="([^"]*)"/)?.[1] ?? '';
+    if (!/^https:\/\//.test(source) && !localImage(source)) {
+      errors.push(`Upload ${source || 'the image'} and reference it by its GitHub URL.`);
+    }
+    if (!text.trim()) errors.push(`Describe ${source || 'the image'} in its alt text.`);
+  }
+  if (body.replace(/<details>[\s\S]*?<\/details>/g, '').match(image)) {
+    errors.push('Move images into the Screenshots <details> block.');
+  }
+
+  const web = changedFiles.filter((path) => webPaths.test(path));
+  if (web.length && !screenshots) {
+    const listed = web.slice(0, 3).join(', ') + (web.length > 3 ? ` and ${web.length - 3} more` : '');
+    warnings.push(`Web files changed (${listed}). Add screenshots if users can see the change.`);
+  }
+  return { errors, warnings };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const template = readFileSync(new URL('../.github/pull_request_template.md', import.meta.url), 'utf8');
+  const draft = process.argv[2];
+  const body = draft ? readFileSync(draft, 'utf8') : (process.env.PR_BODY ?? '');
+  const { errors, warnings } = checkPullRequestBody(body, template, {
+    changedFiles: (process.env.CHANGED_FILES ?? '').split('\n').filter(Boolean),
+    // Like `gh --attach`, resolve from the draft's directory, then the working directory.
+    localImage: (path) => Boolean(draft) && [dirname(draft), '.'].some((base) => existsSync(resolve(base, path))),
+  });
+  const annotate = (level, message) =>
+    console.log(process.env.GITHUB_ACTIONS ? `::${level} title=PR description::${message}` : `${level}: ${message}`);
+  for (const message of warnings) annotate('warning', message);
+  for (const message of errors) annotate('error', message);
+  if (errors.length) process.exitCode = 1;
+}

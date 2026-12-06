@@ -26,9 +26,10 @@ export function validateBounds(name: string, min?: number, max?: number, floor?:
 
 const radians = Math.PI / 180;
 export function distanceKm(lat: number, lon: number, stationLat: number, stationLon: number) {
-  const halfLat = (lat - stationLat) * radians / 2;
-  const halfLon = (lon - stationLon) * radians / 2;
-  const chord = Math.sin(halfLat) ** 2 + Math.cos(lat * radians) * Math.cos(stationLat * radians) * Math.sin(halfLon) ** 2;
+  const halfLat = ((lat - stationLat) * radians) / 2;
+  const halfLon = ((lon - stationLon) * radians) / 2;
+  const chord =
+    Math.sin(halfLat) ** 2 + Math.cos(lat * radians) * Math.cos(stationLat * radians) * Math.sin(halfLon) ** 2;
   return 2 * 6371.0088 * Math.asin(Math.sqrt(Math.min(1, chord)));
 }
 

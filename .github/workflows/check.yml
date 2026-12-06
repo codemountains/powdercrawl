@@ -16,6 +16,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npx biome ci .
       - run: npm run types -- --check
       - run: npm run check
       - run: npm test

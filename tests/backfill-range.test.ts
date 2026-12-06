@@ -8,8 +8,10 @@ const now = at('2027-01-01T00:30');
 
 test('hourly plan includes 14 days of JST hours across the year boundary', () => {
   const first = at('2026-12-18T01:00');
-  assert.deepEqual(planRange('hourly', '2026-12-18T01:00', '2027-01-01T00:00', now),
-    Array.from({ length: 336 }, (_, i) => first + i * HOUR));
+  assert.deepEqual(
+    planRange('hourly', '2026-12-18T01:00', '2027-01-01T00:00', now),
+    Array.from({ length: 336 }, (_, i) => first + i * HOUR),
+  );
   assert.deepEqual(planRange('hourly', '2027-01-01T00:00', '2027-01-01T00:00', now), [at('2027-01-01T00:00')]);
   const window = /Supported hourly range is 2026-12-18T01:00 through 2027-01-01T00:00 JST/;
   assert.throws(() => planRange('hourly', '2026-12-18T00:00', '2027-01-01T00:00', now), window);
@@ -25,8 +27,10 @@ test('daily and season plan up to 30 and seven completed JST dates respectively 
     { dataset: 'season', first: '2028-02-23', previous: '2028-02-22', days: 7 },
   ];
   for (const { dataset, first, previous, days } of ranges) {
-    assert.deepEqual(planRange(dataset, first, '2028-02-29', midnight),
-      Array.from({ length: days }, (_, i) => midnight - (days - i) * DAY));
+    assert.deepEqual(
+      planRange(dataset, first, '2028-02-29', midnight),
+      Array.from({ length: days }, (_, i) => midnight - (days - i) * DAY),
+    );
     const window = new RegExp(`Supported ${dataset} range is ${first} through 2028-02-29 JST`);
     assert.throws(() => planRange(dataset, previous, first, midnight), window);
     assert.throws(() => planRange(dataset, '2028-02-29', '2028-03-01', midnight), window);

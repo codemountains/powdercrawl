@@ -1,22 +1,23 @@
-import { areaByName, type Language } from '../stations/regions.ts';
-import type { StationRecord } from '../stations/master.ts';
 import type { SnowfallHours } from '../jma/snowfall-periods.ts';
-import type { ObservationFilters } from './discovery.ts';
+import type { StationRecord } from '../stations/master.ts';
+import { areaByName, type Language } from '../stations/regions.ts';
 import type { QueryContext } from './context.ts';
-import type { Station } from './readings.ts';
-import { listStations, nearby, regions, searchStations, stationIds, type StationFilters } from './stations.ts';
-import { latest } from './latest.ts';
+import type { ObservationFilters } from './discovery.ts';
 import { dailyHistory, history, statistics } from './history.ts';
+import { latest } from './latest.ts';
+import type { Station } from './readings.ts';
 import { compare, rankings, regionObservations, searchObservations } from './snapshots.ts';
-export type { WeatherBlock, DayExtremes, ExtremeReading, WeatherReading } from './weather.ts';
-export { precipitationHours, type PrecipitationMetric } from './precipitation.ts';
+import { listStations, nearby, regions, type StationFilters, searchStations, stationIds } from './stations.ts';
+
 export type { MetricState } from '../jma/csv.ts';
+export { type SnowfallHours, snowfallHours } from '../jma/snowfall-periods.ts';
 export { dailyHistoryDefaultDays, dailyHistoryLimitDays } from './daily.ts';
-export { snowfallHours, type SnowfallHours } from '../jma/snowfall-periods.ts';
-export type { ObservationFilters } from './discovery.ts';
 export * from './defaults.ts';
-export { hasReading, type Metric, type Observation, type Station } from './readings.ts';
+export type { ObservationFilters } from './discovery.ts';
 export { snowDepthChangeHours } from './latest.ts';
+export { type PrecipitationMetric, precipitationHours } from './precipitation.ts';
+export { hasReading, type Metric, type Observation, type Station } from './readings.ts';
+export type { DayExtremes, ExtremeReading, WeatherBlock, WeatherReading } from './weather.ts';
 
 /**
  * Read-only queries for one request: each method's SQL lives in the module it delegates to.
@@ -43,33 +44,71 @@ export class SnowData implements QueryContext {
   }
 
   async read<T>(operation: string, sql: string, params: unknown[] = []) {
-    const response = await this.db.prepare(sql).bind(...params).all<T>();
+    const response = await this.db
+      .prepare(sql)
+      .bind(...params)
+      .all<T>();
     this.record(operation, [response]);
     return response.results;
   }
 
   station(row: StationRecord): Station {
     return {
-      id: row.id, elements: JSON.parse(row.elements), name: row.name, nameEn: row.name_en, kana: row.kana, address: row.address,
+      id: row.id,
+      elements: JSON.parse(row.elements),
+      name: row.name,
+      nameEn: row.name_en,
+      kana: row.kana,
+      address: row.address,
       ...(row.sensor_sites ? { sensorSites: JSON.parse(row.sensor_sites) } : {}),
-      latitude: row.latitude, longitude: row.longitude, elevation: row.elevation,
-      prefectureId: row.prefecture_id, prefecture: areaByName(row.prefecture_id)![this.lang],
-      regionId: row.region_id, region: areaByName(row.region_id)![this.lang],
+      latitude: row.latitude,
+      longitude: row.longitude,
+      elevation: row.elevation,
+      prefectureId: row.prefecture_id,
+      prefecture: areaByName(row.prefecture_id)![this.lang],
+      regionId: row.region_id,
+      region: areaByName(row.region_id)![this.lang],
       url: this.base + '/stations/' + row.id,
     };
   }
 
-  listStations(filters?: StationFilters) { return listStations(this, filters); }
-  search(filters?: StationFilters & { limit?: number; offset?: number }) { return searchStations(this, filters); }
-  stationIds() { return stationIds(this); }
-  regions() { return regions(this); }
-  nearby(location: Parameters<typeof nearby>[1]) { return nearby(this, location); }
-  latest(id: string) { return latest(this, id); }
-  region(id: string) { return regionObservations(this, id); }
-  history(id: string, hours?: number) { return history(this, id, hours); }
-  dailyHistory(id: string, days?: number) { return dailyHistory(this, id, days); }
-  statistics(id: string, hours?: number) { return statistics(this, id, hours); }
-  compare(stationIds: string[], hours?: SnowfallHours) { return compare(this, stationIds, hours); }
-  searchObservations(filters?: ObservationFilters) { return searchObservations(this, filters); }
-  rankings(options?: Parameters<typeof rankings>[1]) { return rankings(this, options); }
+  listStations(filters?: StationFilters) {
+    return listStations(this, filters);
+  }
+  search(filters?: StationFilters & { limit?: number; offset?: number }) {
+    return searchStations(this, filters);
+  }
+  stationIds() {
+    return stationIds(this);
+  }
+  regions() {
+    return regions(this);
+  }
+  nearby(location: Parameters<typeof nearby>[1]) {
+    return nearby(this, location);
+  }
+  latest(id: string) {
+    return latest(this, id);
+  }
+  region(id: string) {
+    return regionObservations(this, id);
+  }
+  history(id: string, hours?: number) {
+    return history(this, id, hours);
+  }
+  dailyHistory(id: string, days?: number) {
+    return dailyHistory(this, id, days);
+  }
+  statistics(id: string, hours?: number) {
+    return statistics(this, id, hours);
+  }
+  compare(stationIds: string[], hours?: SnowfallHours) {
+    return compare(this, stationIds, hours);
+  }
+  searchObservations(filters?: ObservationFilters) {
+    return searchObservations(this, filters);
+  }
+  rankings(options?: Parameters<typeof rankings>[1]) {
+    return rankings(this, options);
+  }
 }

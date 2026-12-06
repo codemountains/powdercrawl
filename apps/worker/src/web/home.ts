@@ -1,37 +1,46 @@
-import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters'
-import { escapeHtml } from './html'
-import { homeIcon } from './home-icons'
-import { renderHomeChat } from './home-chat'
-import { renderHomeFaq } from './home-faq'
-import { localPath, translator, type HomeContent, type Locale } from './model'
+import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
+import { renderHomeChat } from './home-chat';
+import { renderHomeFaq } from './home-faq';
+import { homeIcon } from './home-icons';
+import { escapeHtml } from './html';
+import { type HomeContent, type Locale, localPath, translator } from './model';
 
 function renderPhrases(phrases: string[]) {
-  return phrases.map(phrase => `<span>${escapeHtml(phrase)}</span>`).join('')
+  return phrases.map((phrase) => `<span>${escapeHtml(phrase)}</span>`).join('');
 }
 
 function clientLogo(asset: string, size: number, alt = '') {
-  return `<img src="/clients/${asset}.svg" alt="${alt}" width="${size}" height="${size}">`
+  return `<img src="/clients/${asset}.svg" alt="${alt}" width="${size}" height="${size}">`;
 }
 
 export function renderHome(home: HomeContent, lang: Locale) {
-  const t = translator(lang)
-  const path = (route: string) => localPath(route, lang)
-  const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl')
+  const t = translator(lang);
+  const path = (route: string) => localPath(route, lang);
+  const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl');
   const clients = [
     { name: 'ChatGPT', asset: 'openai', logoLabel: 'OpenAI', size: 40, url: home.agentUrls.chatgpt },
     { name: 'Claude', asset: 'claude', size: 20, url: home.agentUrls.claude },
     { name: 'Muse', asset: 'muse', size: 20, url: home.agentUrls.muse },
-  ]
-  const logos = clients.map(client => clientLogo(client.asset, client.size, client.logoLabel ?? client.name)).join('')
-  const clientLinks = clients.map(({ name, asset, size, url }) => {
-    const href = url?.trim()
-    if (!href || !/^https:\/\//i.test(href) || !URL.canParse(href)) return ''
-    return `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener" lang="en">${clientLogo(asset, size)}${name}</a></li>`
-  }).join('')
-  const description = home.descriptionLines.map(renderPhrases).join('<br>')
-  const { label, headline: [opening, continuation, emphasis], instructionSteps, prompt } = home.gettingStarted
-  const steps = instructionSteps.map(phrases => `<span>${renderPhrases(phrases)}</span>`).join('')
-  const instructions = `<p class="wrap-phrases">${steps}</p>`
+  ];
+  const logos = clients
+    .map((client) => clientLogo(client.asset, client.size, client.logoLabel ?? client.name))
+    .join('');
+  const clientLinks = clients
+    .map(({ name, asset, size, url }) => {
+      const href = url?.trim();
+      if (!href || !/^https:\/\//i.test(href) || !URL.canParse(href)) return '';
+      return `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener" lang="en">${clientLogo(asset, size)}${name}</a></li>`;
+    })
+    .join('');
+  const description = home.descriptionLines.map(renderPhrases).join('<br>');
+  const {
+    label,
+    headline: [opening, continuation, emphasis],
+    instructionSteps,
+    prompt,
+  } = home.gettingStarted;
+  const steps = instructionSteps.map((phrases) => `<span>${renderPhrases(phrases)}</span>`).join('');
+  const instructions = `<p class="wrap-phrases">${steps}</p>`;
   return `<div class="home-frame">
     <div class="landing-hero">
       <div class="hero-copy">
@@ -85,5 +94,5 @@ export function renderHome(home: HomeContent, lang: Locale) {
       <p id="copy-help" role="status" hidden>${t('指示文を選択しました。手動でコピーしてください。', 'The text is selected. Copy it manually.')}</p>
     </section>
     ${renderHomeFaq(home.faq)}
-  </div>`
+  </div>`;
 }

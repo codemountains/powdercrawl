@@ -1,11 +1,11 @@
-import { anchor, escapeHtml } from './html'
-import { homeIcon } from './home-icons'
-import { link, localPath, snowfallRankingPath, translator, type HomeContent, type Locale, type Section } from './model'
+import { homeIcon } from './home-icons';
+import { anchor, escapeHtml } from './html';
+import { type HomeContent, type Locale, link, localPath, type Section, snowfallRankingPath, translator } from './model';
 
-type ChatDemo = HomeContent['chat']
+type ChatDemo = HomeContent['chat'];
 
 export function homeChatContent(lang: Locale): ChatDemo {
-  const t = translator(lang)
+  const t = translator(lang);
   return {
     caption: t('会話例の観測値はサンプルです。', 'These conversations use sample snow readings.'),
     scenes: [
@@ -13,8 +13,14 @@ export function homeChatContent(lang: Locale): ChatDemo {
         title: t('中部の新雪ランキングと白馬の積雪', 'Fresh snow in Chubu and snow depth in Hakuba'),
         turns: [
           {
-            question: t('今朝はパウダーを狙いたい。中部エリアで新雪がいちばん多かったのはどこ？', 'Looking for powder this morning. Where in Chubu got the most fresh snow?'),
-            answer: t('白馬です。朝7時までの24時間で65cm降りました。中部の上位5地点はこちらです。', 'Hakuba leads with 65 cm in the 24 hours to 7 am JST. Here are the top five stations in Chubu.'),
+            question: t(
+              '今朝はパウダーを狙いたい。中部エリアで新雪がいちばん多かったのはどこ？',
+              'Looking for powder this morning. Where in Chubu got the most fresh snow?',
+            ),
+            answer: t(
+              '白馬です。朝7時までの24時間で65cm降りました。中部の上位5地点はこちらです。',
+              'Hakuba leads with 65 cm in the 24 hours to 7 am JST. Here are the top five stations in Chubu.',
+            ),
             ranking: [
               { label: t('白馬', 'Hakuba'), cm: 65 },
               { label: t('津南', 'Tsunan'), cm: 58 },
@@ -25,21 +31,36 @@ export function homeChatContent(lang: Locale): ChatDemo {
           },
           {
             question: t('それ以前に降った雪は残ってる？', 'Is there any snow left on the ground, though?'),
-            answer: t('はい。白馬観測所では昨日の朝7時にすでに120cmの積雪があり、今朝7時の積雪深は172cmです。', 'Yes. Hakuba station already had 120 cm on the ground at 7 am yesterday. By 7 am this morning the snow depth was 172 cm.'),
+            answer: t(
+              'はい。白馬観測所では昨日の朝7時にすでに120cmの積雪があり、今朝7時の積雪深は172cmです。',
+              'Yes. Hakuba station already had 120 cm on the ground at 7 am yesterday. By 7 am this morning the snow depth was 172 cm.',
+            ),
           },
         ],
-        link: link(t('白馬の最新の積雪深・降雪量', 'Latest snow depth and snowfall in Hakuba'), localPath('/stations/48141', lang)),
+        link: link(
+          t('白馬の最新の積雪深・降雪量', 'Latest snow depth and snowfall in Hakuba'),
+          localPath('/stations/48141', lang),
+        ),
       },
       {
         title: t('長野県の6時間降雪量ランキング', 'Six-hour snowfall ranking for Nagano'),
         turns: [
           {
-            question: t('白馬と野沢温泉、夜中から今朝にかけて多く降ったのはどっち？', 'Which got more snow overnight, Hakuba or Nozawa Onsen?'),
-            answer: t('野沢温泉です。午前1時から7時までに34cm降りました。同じ6時間で白馬は27cmです。', 'Nozawa Onsen got 34 cm between 1 and 7 am JST. Hakuba got 27 cm in those same six hours.'),
+            question: t(
+              '白馬と野沢温泉、夜中から今朝にかけて多く降ったのはどっち？',
+              'Which got more snow overnight, Hakuba or Nozawa Onsen?',
+            ),
+            answer: t(
+              '野沢温泉です。午前1時から7時までに34cm降りました。同じ6時間で白馬は27cmです。',
+              'Nozawa Onsen got 34 cm between 1 and 7 am JST. Hakuba got 27 cm in those same six hours.',
+            ),
           },
           {
             question: t('長野県のほかの場所はどう？', 'How about the rest of Nagano?'),
-            answer: t('小谷でも21cm降りました。朝7時までの6時間降雪量で並べると、県内の上位3地点はこの順です。', 'Otari picked up 21 cm, too. Here are the top three stations in Nagano for the six hours to 7 am.'),
+            answer: t(
+              '小谷でも21cm降りました。朝7時までの6時間降雪量で並べると、県内の上位3地点はこの順です。',
+              'Otari picked up 21 cm, too. Here are the top three stations in Nagano for the six hours to 7 am.',
+            ),
             ranking: [
               { label: t('野沢温泉', 'Nozawa Onsen'), cm: 34 },
               { label: t('白馬', 'Hakuba'), cm: 27 },
@@ -47,18 +68,27 @@ export function homeChatContent(lang: Locale): ChatDemo {
             ],
           },
         ],
-        link: link(t('長野県の最新6時間降雪量ランキング', 'Latest 6-hour snowfall ranking for Nagano'), localPath(snowfallRankingPath(6, 'nagano'), lang)),
+        link: link(
+          t('長野県の最新6時間降雪量ランキング', 'Latest 6-hour snowfall ranking for Nagano'),
+          localPath(snowfallRankingPath(6, 'nagano'), lang),
+        ),
       },
       {
         title: t('倶知安の時間ごとの降雪量', 'Hourly snowfall in Kutchan'),
         turns: [
           {
             question: t('倶知安は一晩でどれくらい降った？', 'How much fresh snow did Kutchan get overnight?'),
-            answer: t('昨夜7時から今朝7時までの12時間で、倶知安観測所には42cm降りました。', 'Kutchan station got 42 cm in the 12 hours from 7 pm to 7 am JST.'),
+            answer: t(
+              '昨夜7時から今朝7時までの12時間で、倶知安観測所には42cm降りました。',
+              'Kutchan station got 42 cm in the 12 hours from 7 pm to 7 am JST.',
+            ),
           },
           {
             question: t('その中で、いちばん降ったのは何時ごろ？', 'Which hour had the heaviest snowfall?'),
-            answer: t('明け方の4時から5時です。その1時間だけで10cm降りました。降雪量が多かった3つの時間帯を並べます。', 'Between 4 and 5 am, when 10 cm fell in just one hour. These were the three snowiest hours overnight.'),
+            answer: t(
+              '明け方の4時から5時です。その1時間だけで10cm降りました。降雪量が多かった3つの時間帯を並べます。',
+              'Between 4 and 5 am, when 10 cm fell in just one hour. These were the three snowiest hours overnight.',
+            ),
             ranking: [
               { label: t('午前4時〜5時', '4–5 am'), cm: 10 },
               { label: t('午前5時〜6時', '5–6 am'), cm: 8 },
@@ -66,14 +96,26 @@ export function homeChatContent(lang: Locale): ChatDemo {
             ],
           },
         ],
-        link: link(t('倶知安の直近の時間別観測', 'Recent hourly observations for Kutchan'), localPath('/stations/16217/hourly', lang)),
+        link: link(
+          t('倶知安の直近の時間別観測', 'Recent hourly observations for Kutchan'),
+          localPath('/stations/16217/hourly', lang),
+        ),
       },
       {
-        title: t('東北の新雪ランキングと八甲田山麓の積雪', 'Fresh snow in Tohoku and snow depth near the Hakkoda Mountains'),
+        title: t(
+          '東北の新雪ランキングと八甲田山麓の積雪',
+          'Fresh snow in Tohoku and snow depth near the Hakkoda Mountains',
+        ),
         turns: [
           {
-            question: t('東北では、昨日の朝からいちばん雪が降ったのはどこ？', 'Where in Tohoku got the most snow since yesterday morning?'),
-            answer: t('青森県の酸ケ湯です。朝7時までの24時間で72cm降りました。東北の上位3地点はこちらです。', 'Sukayu in Aomori led with 72 cm in the 24 hours to 7 am JST. Here are the top three stations in Tohoku.'),
+            question: t(
+              '東北では、昨日の朝からいちばん雪が降ったのはどこ？',
+              'Where in Tohoku got the most snow since yesterday morning?',
+            ),
+            answer: t(
+              '青森県の酸ケ湯です。朝7時までの24時間で72cm降りました。東北の上位3地点はこちらです。',
+              'Sukayu in Aomori led with 72 cm in the 24 hours to 7 am JST. Here are the top three stations in Tohoku.',
+            ),
             ranking: [
               { label: t('酸ケ湯', 'Sukayu'), cm: 72 },
               { label: t('肘折', 'Hijiori'), cm: 64 },
@@ -82,50 +124,70 @@ export function homeChatContent(lang: Locale): ChatDemo {
           },
           {
             question: t('八甲田の近くで、積雪の深さも分かる？', 'How deep is the snow near the Hakkoda Mountains?'),
-            answer: t('酸ケ湯は八甲田山麓にある標高890mの観測所です。朝7時には、新雪を含めて318cmの積雪がありました。', 'Sukayu station sits at 890 m in the Hakkoda foothills. At 7 am the snow on the ground there was 318 cm deep, including the fresh snow.'),
+            answer: t(
+              '酸ケ湯は八甲田山麓にある標高890mの観測所です。朝7時には、新雪を含めて318cmの積雪がありました。',
+              'Sukayu station sits at 890 m in the Hakkoda foothills. At 7 am the snow on the ground there was 318 cm deep, including the fresh snow.',
+            ),
           },
         ],
-        link: link(t('酸ケ湯の最新の積雪深・降雪量', 'Latest snow depth and snowfall at Sukayu'), localPath('/stations/31482', lang)),
+        link: link(
+          t('酸ケ湯の最新の積雪深・降雪量', 'Latest snow depth and snowfall at Sukayu'),
+          localPath('/stations/31482', lang),
+        ),
       },
     ],
-  }
+  };
 }
 
 export function homeChatSections(chat: ChatDemo, lang: Locale): Section[] {
-  const t = translator(lang)
-  const user = t('あなた', 'You')
+  const t = translator(lang);
+  const user = t('あなた', 'You');
   return [
     { heading: t('ChatGPTでの会話例', 'Example ChatGPT conversations'), paragraphs: [chat.caption] },
-    ...chat.scenes.map(scene => ({
-      heading: scene.title, headingLevel: 3 as const,
+    ...chat.scenes.map((scene) => ({
+      heading: scene.title,
+      headingLevel: 3 as const,
       paragraphs: scene.turns.flatMap((turn, i) => [
         user + ' · ' + (i === 0 ? '@Powdercrawl ' : '') + turn.question,
         'AI · ' + turn.answer,
-        ...(turn.ranking ?? []).map((row, rank) => (rank + 1) + '. ' + row.label + ' — ' + row.cm + ' cm'),
+        ...(turn.ranking ?? []).map((row, rank) => rank + 1 + '. ' + row.label + ' — ' + row.cm + ' cm'),
       ]),
       links: [scene.link],
     })),
-  ]
+  ];
 }
 
 export function renderHomeChat(chat: ChatDemo, lang: Locale) {
-  const t = translator(lang)
-  const pause = t('一時停止', 'Pause')
-  const scenes = chat.scenes.map(scene => {
-    const turns = scene.turns.map((turn, i) => `<div class="chat-turn" data-chat-turn>
+  const t = translator(lang);
+  const pause = t('一時停止', 'Pause');
+  const scenes = chat.scenes
+    .map((scene) => {
+      const turns = scene.turns
+        .map(
+          (turn, i) => `<div class="chat-turn" data-chat-turn>
       <p class="chat-question" data-chat-question><span class="visually-hidden">${t('あなた', 'You')} · </span>${i === 0 ? '<strong>@Powdercrawl</strong> ' : ''}<span data-chat-prompt>${escapeHtml(turn.question)}</span></p>
       <div class="chat-reply">
         <div class="chat-pending" data-chat-pending hidden aria-hidden="true"><img src="/powdercrawl-icon.png" alt="" width="22" height="22">${t('Powdercrawl に問い合わせ中...', 'Checking with Powdercrawl...')}</div>
         <div class="chat-answer" data-chat-answer>
           <p><span class="visually-hidden">AI · </span>${escapeHtml(turn.answer)}</p>
-          ${turn.ranking ? '<ol class="chat-ranking">' + turn.ranking.map(row =>
-            '<li><span>' + escapeHtml(row.label) + '</span><b>' + row.cm + ' cm</b></li>').join('') + '</ol>' : ''}
+          ${
+            turn.ranking
+              ? '<ol class="chat-ranking">' +
+                turn.ranking
+                  .map((row) => '<li><span>' + escapeHtml(row.label) + '</span><b>' + row.cm + ' cm</b></li>')
+                  .join('') +
+                '</ol>'
+              : ''
+          }
           ${i === scene.turns.length - 1 ? anchor(scene.link) : ''}
         </div>
       </div>
-    </div>`).join('')
-    return `<article data-chat-scene aria-label="${escapeHtml(scene.title)}">${turns}</article>`
-  }).join('')
+    </div>`,
+        )
+        .join('');
+      return `<article data-chat-scene aria-label="${escapeHtml(scene.title)}">${turns}</article>`;
+    })
+    .join('');
   return `<section class="chat-stage" id="chat-title" aria-label="${t('Powdercrawlでの会話例', 'Powdercrawl conversation examples')}" aria-describedby="chat-caption">
     <div class="chat-window" data-chat-demo>
       <div class="chat-transcript"><div class="chat-scenes" data-nosnippet>${scenes}</div></div>
@@ -138,5 +200,5 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
       <button type="button" data-chat-pause hidden data-pause-label="${pause}" data-resume-label="${t('再開', 'Resume')}" aria-label="${pause}" title="${pause}">${homeIcon('pause')}${homeIcon('play')}</button>
     </div>
     <p id="chat-caption">${escapeHtml(chat.caption)}</p>
-  </section>`
+  </section>`;
 }

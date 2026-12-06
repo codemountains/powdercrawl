@@ -1,44 +1,69 @@
-import { jma } from '@powdercrawl/snow-data/jma/source'
-import { renderHome } from './home'
-import { anchor as a, escapeHtml, renderCell } from './html'
-import { renderMarkdown } from './markdown'
-import { linkList, renderSection } from './sections'
-import { renderSiteHeader } from './site-header'
-import { css } from './style'
-import { link, localPath, statusPageUrl, translator, type Link, type Locale, type Page } from './model'
-import { canonicalPageUrl } from './routes'
+import { jma } from '@powdercrawl/snow-data/jma/source';
+import { renderHome } from './home';
+import { anchor as a, escapeHtml, renderCell } from './html';
+import { renderMarkdown } from './markdown';
+import { type Link, type Locale, link, localPath, type Page, statusPageUrl, translator } from './model';
+import { canonicalPageUrl } from './routes';
+import { linkList, renderSection } from './sections';
+import { renderSiteHeader } from './site-header';
+import { css } from './style';
 
 function renderMain(page: Page, lang: Locale, formats: Link[]) {
-  if (page.home) return renderHome(page.home, lang)
-  const sections = page.sections.map(section => renderSection(section, page.title, lang)).join('')
-  const { facts, navigation } = page.dataView ?? {}
-  const references = linkList(formats, 'data-references')
-  const context = facts?.length ? '<dl class="data-facts">' + facts.map(({ label, value }) =>
-    '<div><dt>' + escapeHtml(label) + '</dt><dd>' + renderCell(value, lang) + '</dd></div>').join('') + '</dl>' : ''
-  const views = navigation?.length ? '<nav class="data-views" aria-label="' + translator(lang)('関連するデータ', 'Related data') + '">' +
-    linkList(navigation, 'data-controls') + '</nav>' : ''
-  const pageClass = page.dataView ? 'wrap data-page' : 'wrap data-page guide-page'
-  return '<div class="' + pageClass + '"><div class="data-heading"><h1>' + escapeHtml(page.title) + '</h1>' +
-    references + '</div><p class="data-description">' + escapeHtml(page.description) + '</p>' +
-    context + views + '<div class="data-sections">' + sections + '</div></div>'
+  if (page.home) return renderHome(page.home, lang);
+  const sections = page.sections.map((section) => renderSection(section, page.title, lang)).join('');
+  const { facts, navigation } = page.dataView ?? {};
+  const references = linkList(formats, 'data-references');
+  const context = facts?.length
+    ? '<dl class="data-facts">' +
+      facts
+        .map(
+          ({ label, value }) => '<div><dt>' + escapeHtml(label) + '</dt><dd>' + renderCell(value, lang) + '</dd></div>',
+        )
+        .join('') +
+      '</dl>'
+    : '';
+  const views = navigation?.length
+    ? '<nav class="data-views" aria-label="' +
+      translator(lang)('関連するデータ', 'Related data') +
+      '">' +
+      linkList(navigation, 'data-controls') +
+      '</nav>'
+    : '';
+  const pageClass = page.dataView ? 'wrap data-page' : 'wrap data-page guide-page';
+  return (
+    '<div class="' +
+    pageClass +
+    '"><div class="data-heading"><h1>' +
+    escapeHtml(page.title) +
+    '</h1>' +
+    references +
+    '</div><p class="data-description">' +
+    escapeHtml(page.description) +
+    '</p>' +
+    context +
+    views +
+    '<div class="data-sections">' +
+    sections +
+    '</div></div>'
+  );
 }
 
 export function renderPage(page: Page, path: string, url: URL, lang: Locale, markdown: boolean) {
-  const t = translator(lang)
-  const here = localPath(path, lang)
+  const t = translator(lang);
+  const here = localPath(path, lang);
   // Even an unrecognized pathname beginning with // belongs to the current site.
-  const viewHref = (pathname: string) => (pathname.startsWith('//') ? url.origin + pathname : pathname) + url.search
-  const mdPath = viewHref(path === '/' ? (lang === 'ja' ? '/.md' : '/en/.md') : here + '.md')
-  const canonical = canonicalPageUrl(path, url, lang)
-  const otherLang = lang === 'ja' ? 'en' : 'ja'
-  const alternate = viewHref(localPath(path, otherLang))
-  const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang))
-  const method = l('指標と品質', 'Metrics and quality', '/methodology')
+  const viewHref = (pathname: string) => (pathname.startsWith('//') ? url.origin + pathname : pathname) + url.search;
+  const mdPath = viewHref(path === '/' ? (lang === 'ja' ? '/.md' : '/en/.md') : here + '.md');
+  const canonical = canonicalPageUrl(path, url, lang);
+  const otherLang = lang === 'ja' ? 'en' : 'ja';
+  const alternate = viewHref(localPath(path, otherLang));
+  const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang));
+  const method = l('指標と品質', 'Metrics and quality', '/methodology');
   const formatLink = markdown
     ? link(page.dataView ? t('この条件のHTML', 'HTML for this view') : 'HTML', viewHref(here))
-    : link(page.home ? 'Markdown' : t('Markdownで読む', 'Read as Markdown'), mdPath)
-  const formats = page.dataView ? [formatLink, method] : [formatLink]
-  if (markdown) return renderMarkdown(page, url, lang, formats)
+    : link(page.home ? 'Markdown' : t('Markdownで読む', 'Read as Markdown'), mdPath);
+  const formats = page.dataView ? [formatLink, method] : [formatLink];
+  if (markdown) return renderMarkdown(page, url, lang, formats);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -47,13 +72,19 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     description: page.description,
     url: page.dataView ? url.origin + here + url.search : canonical,
     inLanguage: lang,
-    ...(page.dataset ? { isBasedOn: jma, creator: { '@type': 'Organization', name: 'Powdercrawl' }, ...page.dataset } : {}),
-  }
-  const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c')
-  const title = escapeHtml(page.home ? 'Powdercrawl | ' + page.title.replace(/\.$/, '') : page.title + ' | Powdercrawl')
-  const description = escapeHtml(page.description + t(' 日本の新雪を探すための積雪観測データ。', ' Japanese snow observations for powder hunting.'))
-  const imageUrl = escapeHtml(url.origin + '/powdercrawl-og.png')
-  const imageAlt = t('雪の結晶のアイコンと「Powdercrawl」の文字', 'Snowflake icon beside the word Powdercrawl')
+    ...(page.dataset
+      ? { isBasedOn: jma, creator: { '@type': 'Organization', name: 'Powdercrawl' }, ...page.dataset }
+      : {}),
+  };
+  const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
+  const title = escapeHtml(
+    page.home ? 'Powdercrawl | ' + page.title.replace(/\.$/, '') : page.title + ' | Powdercrawl',
+  );
+  const description = escapeHtml(
+    page.description + t(' 日本の新雪を探すための積雪観測データ。', ' Japanese snow observations for powder hunting.'),
+  );
+  const imageUrl = escapeHtml(url.origin + '/powdercrawl-og.png');
+  const imageAlt = t('雪の結晶のアイコンと「Powdercrawl」の文字', 'Snowflake icon beside the word Powdercrawl');
   const socialMeta = `<meta property="og:type" content="website">
     <meta property="og:title" content="${title}">
     <meta property="og:description" content="${description}">
@@ -64,22 +95,59 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     <meta property="og:image:alt" content="${imageAlt}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="${imageUrl}">
-    <meta name="twitter:image:alt" content="${imageAlt}">`
-  const hreflangs = (['ja', 'en'] as const).map(language => '<link rel="alternate" hreflang="' + language + '" href="' + escapeHtml(canonicalPageUrl(path, url, language)) + '">').join('')
+    <meta name="twitter:image:alt" content="${imageAlt}">`;
+  const hreflangs = (['ja', 'en'] as const)
+    .map(
+      (language) =>
+        '<link rel="alternate" hreflang="' +
+        language +
+        '" href="' +
+        escapeHtml(canonicalPageUrl(path, url, language)) +
+        '">',
+    )
+    .join('');
   const footer = `<ul class="pills">
     <li>${a(l('利用規約', 'Terms of Use', '/terms'))}</li>
     <li>${a(l('プライバシーポリシー', 'Privacy Policy', '/privacy'))}</li>
     <li>${a(l('お問い合わせ', 'Contact', '/privacy#contact'))}</li>
     <li>${a(link(t('ステータス', 'Status'), statusPageUrl))}</li>
-  </ul>`
-  return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
-    title + '</title><meta name="description" content="' + description + '"><link rel="canonical" href="' + escapeHtml(canonical) + '">' + hreflangs + socialMeta +
+  </ul>`;
+  return (
+    '<!doctype html><html lang="' +
+    lang +
+    '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+    title +
+    '</title><meta name="description" content="' +
+    description +
+    '"><link rel="canonical" href="' +
+    escapeHtml(canonical) +
+    '">' +
+    hreflangs +
+    socialMeta +
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
-    '<link rel="alternate" type="text/markdown" href="' + escapeHtml(mdPath) + '"><style>' + css + '</style><link rel="stylesheet" href="/site-header.css">' +
-    (page.home ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css">' : '<link rel="stylesheet" href="/data-pages.css">') +
+    '<link rel="alternate" type="text/markdown" href="' +
+    escapeHtml(mdPath) +
+    '"><style>' +
+    css +
+    '</style><link rel="stylesheet" href="/site-header.css">' +
+    (page.home
+      ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css">'
+      : '<link rel="stylesheet" href="/data-pages.css">') +
     '<script defer src="/site-header.js"></script>' +
-    (page.home ? '<script defer src="/home-setup.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script>' : '') + '<script type="application/ld+json">' +
-    json + '</script></head><body><a class="skip" href="#main">' + t('本文へ', 'Skip to content') + '</a>' + renderSiteHeader(lang, alternate) + '<main id="main">' + renderMain(page, lang, formats) + '</main><footer><div class="foot"><b>Powdercrawl</b>' +
-    footer + '</div></footer></body></html>'
+    (page.home
+      ? '<script defer src="/home-setup.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script>'
+      : '') +
+    '<script type="application/ld+json">' +
+    json +
+    '</script></head><body><a class="skip" href="#main">' +
+    t('本文へ', 'Skip to content') +
+    '</a>' +
+    renderSiteHeader(lang, alternate) +
+    '<main id="main">' +
+    renderMain(page, lang, formats) +
+    '</main><footer><div class="foot"><b>Powdercrawl</b>' +
+    footer +
+    '</div></footer></body></html>'
+  );
 }

@@ -18,8 +18,10 @@ test('a browser client on another origin can call MCP', async () => {
   const response = await send({
     method: 'POST',
     headers: {
-      origin: browserOrigin, 'content-type': 'application/json',
-      accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18',
+      origin: browserOrigin,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2025-06-18',
     },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
   });
@@ -43,13 +45,24 @@ test('modern discovery uses the current protocol on the same endpoint', async ()
   const version = '2026-07-28';
   const response = await send({
     method: 'POST',
-    headers: { accept: 'application/json, text/event-stream', 'content-type': 'application/json',
-      'mcp-protocol-version': version, 'mcp-method': 'server/discover' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'server/discover', params: { _meta: {
-      'io.modelcontextprotocol/protocolVersion': version,
-      'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
-      'io.modelcontextprotocol/clientCapabilities': {},
-    } } }),
+    headers: {
+      accept: 'application/json, text/event-stream',
+      'content-type': 'application/json',
+      'mcp-protocol-version': version,
+      'mcp-method': 'server/discover',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'server/discover',
+      params: {
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': version,
+          'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
+          'io.modelcontextprotocol/clientCapabilities': {},
+        },
+      },
+    }),
   });
   assert.equal(response.status, 200);
   assert.ok((await response.json()).result.supportedVersions.includes(version));
@@ -58,15 +71,24 @@ test('modern discovery uses the current protocol on the same endpoint', async ()
 test('legacy initialization returns JSON and accepts the initialized notification with an empty 202', async () => {
   const version = '2025-11-25';
   const headers = { accept: 'application/json, text/event-stream', 'content-type': 'application/json' };
-  const init = await send({ method: 'POST', headers, body: JSON.stringify({
-    jsonrpc: '2.0', id: 1, method: 'initialize',
-    params: { protocolVersion: version, capabilities: {}, clientInfo: { name: 'test', version: '1' } },
-  }) });
+  const init = await send({
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: version, capabilities: {}, clientInfo: { name: 'test', version: '1' } },
+    }),
+  });
   assert.equal(init.status, 200);
   assert.match(init.headers.get('content-type') ?? '', /application\/json/);
   assert.equal((await init.json()).result.protocolVersion, version);
-  const notification = await send({ method: 'POST', headers: { ...headers, 'mcp-protocol-version': version },
-    body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) });
+  const notification = await send({
+    method: 'POST',
+    headers: { ...headers, 'mcp-protocol-version': version },
+    body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+  });
   assert.equal(notification.status, 202);
   assert.equal(await notification.text(), '');
 });

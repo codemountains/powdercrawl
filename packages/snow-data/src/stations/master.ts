@@ -1,7 +1,7 @@
 import { unzipSync } from 'fflate';
+import { sha256Hex } from '../digest.ts';
 import { prefectures } from './regions.ts';
 import { romanize } from './romaji.ts';
-import { sha256Hex } from '../digest.ts';
 
 export const masterSource = 'https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html';
 export const masterArchiveNames = ['ame_master', 'snow_master'] as const;
@@ -33,27 +33,44 @@ export interface StationRecord {
 
 function readMaster(bytes: Uint8Array, basename: string) {
   const pattern = new RegExp('^' + basename + '_(\\d{8})\\.csv$');
-  const files = unzipSync(bytes, { filter(file) {
-    return pattern.test(file.name) && file.originalSize <= maxMasterBytes;
-  } });
+  const files = unzipSync(bytes, {
+    filter(file) {
+      return pattern.test(file.name) && file.originalSize <= maxMasterBytes;
+    },
+  });
   const names = Object.keys(files);
   if (names.length !== 1) throw new Error(`Unexpected ${basename} archive`);
   const content = new TextDecoder('shift_jis', { fatal: true, ignoreBOM: false }).decode(files[names[0]]);
   // These two JMA files are one record per line, with comma-delimited fields.
-  const records = content.trimEnd().split(/\r?\n/).map(line => {
-    const fields: string[] = [];
-    for (const match of (line + ',').matchAll(/(?:"((?:[^"]|"")*)"|([^,"]*)),/gy)) {
-      fields.push(match[1] !== undefined ? match[1].replace(/""/g, '"') : match[2]);
-    }
-    return fields;
-  });
+  const records = content
+    .trimEnd()
+    .split(/\r?\n/)
+    .map((line) => {
+      const fields: string[] = [];
+      for (const match of (line + ',').matchAll(/(?:"((?:[^"]|"")*)"|([^,"]*)),/gy)) {
+        fields.push(match[1] !== undefined ? match[1].replace(/""/g, '"') : match[2]);
+      }
+      return fields;
+    });
   const [header, ...rows] = records;
-  const essential = ['観測所番号', '観測所名', 'ｶﾀｶﾅ名', '所在地', '都府県振興局', '緯度(度)', '緯度(分)', '経度(度)', '経度(分)', '海面上の高さ(ｍ)'];
+  const essential = [
+    '観測所番号',
+    '観測所名',
+    'ｶﾀｶﾅ名',
+    '所在地',
+    '都府県振興局',
+    '緯度(度)',
+    '緯度(分)',
+    '経度(度)',
+    '経度(分)',
+    '海面上の高さ(ｍ)',
+  ];
   if (basename === 'ame_master') essential.push('備考1', '備考2', '種類');
-  if (!rows.length || essential.some(column => !header.includes(column))) throw new Error(`Unexpected ${basename} columns`);
+  if (!rows.length || essential.some((column) => !header.includes(column)))
+    throw new Error(`Unexpected ${basename} columns`);
   return {
     version: pattern.exec(names[0])![1],
-    rows: rows.map(row => {
+    rows: rows.map((row) => {
       if (row.length !== header.length) throw new Error(`Invalid ${basename} record`);
       return Object.fromEntries(header.map((key, index) => [key, row[index].trim()]));
     }),
@@ -62,7 +79,8 @@ function readMaster(bytes: Uint8Array, basename: string) {
 
 function numeric(text: string, min: number, max: number) {
   const value = Number(text);
-  if (!text || !Number.isFinite(value) || value < min || value > max) throw new Error('Invalid station coordinates or elevation');
+  if (!text || !Number.isFinite(value) || value < min || value > max)
+    throw new Error('Invalid station coordinates or elevation');
   return value;
 }
 
@@ -77,8 +95,8 @@ function location(row: Record<string, string>): SensorSite {
 
 function elementsAt(type: string, note: string) {
   // Blank or dash denotes the ordinary instrument set; the notes can list inclusions or exclusions.
-  const observes = (element: string) => !note || note === '－' ||
-    (note.endsWith('を除く') ? !note.includes(element) : note.includes(element));
+  const observes = (element: string) =>
+    !note || note === '－' || (note.endsWith('を除く') ? !note.includes(element) : note.includes(element));
   const elements = [];
   if (observes('雨')) elements.push('precipitation');
   if (type !== '雨' && observes('気温')) elements.push('temperature');
@@ -89,7 +107,7 @@ function elementsAt(type: string, note: string) {
 export function joinStationMasters(ameZip: Uint8Array, snowZip: Uint8Array) {
   const ame = readMaster(ameZip, masterArchiveNames[0]);
   const snow = readMaster(snowZip, masterArchiveNames[1]);
-  const snowById = new Map(snow.rows.map(row => [row['観測所番号'], row]));
+  const snowById = new Map(snow.rows.map((row) => [row['観測所番号'], row]));
   if (snowById.size !== snow.rows.length) throw new Error('Duplicate snow station number');
   const groups = new Map<string, typeof ame.rows>();
   for (const row of ame.rows) {
@@ -102,13 +120,14 @@ export function joinStationMasters(ameZip: Uint8Array, snowZip: Uint8Array) {
   const matched = new Set<string>();
   for (const [id, rows] of groups) {
     if (!/^\d{5}$/.test(id)) throw new Error(`Invalid station number ${id}`);
-    const snowRows = rows.filter(row => /^\d{5}$/.test(row['備考1']));
+    const snowRows = rows.filter((row) => /^\d{5}$/.test(row['備考1']));
     const snowId: string | null = snowRows[0]?.['備考1'] ?? null;
-    const rainRow = rows.find(row => elementsAt(row['種類'], row['備考2']).includes('precipitation'));
-    let site = rainRow ?? rows.find(row => elementsAt(row['種類'], row['備考2']).length > 0);
+    const rainRow = rows.find((row) => elementsAt(row['種類'], row['備考2']).includes('precipitation'));
+    let site = rainRow ?? rows.find((row) => elementsAt(row['種類'], row['備考2']).length > 0);
     const elements = new Set<string>();
     if (snowId) {
-      if (matched.has(snowId) || snowRows.some(row => row['備考1'] !== snowId)) throw new Error(`Ambiguous station number ${id}`);
+      if (matched.has(snowId) || snowRows.some((row) => row['備考1'] !== snowId))
+        throw new Error(`Ambiguous station number ${id}`);
       matched.add(snowId);
       site = snowById.get(snowId);
       if (!site) throw new Error(`Unmatched snow station ${snowId}`);
@@ -123,8 +142,13 @@ export function joinStationMasters(ameZip: Uint8Array, snowZip: Uint8Array) {
         elements.add(element);
         if (element === 'temperature' || element === 'wind') {
           const sensor = location(row);
-          if (sensor.address !== primary.address || sensor.latitude !== primary.latitude ||
-              sensor.longitude !== primary.longitude || sensor.elevation !== primary.elevation) sensorSites[element] = sensor;
+          if (
+            sensor.address !== primary.address ||
+            sensor.latitude !== primary.latitude ||
+            sensor.longitude !== primary.longitude ||
+            sensor.elevation !== primary.elevation
+          )
+            sensorSites[element] = sensor;
         }
       }
     }
@@ -133,9 +157,18 @@ export function joinStationMasters(ameZip: Uint8Array, snowZip: Uint8Array) {
     if (!pref) throw new Error(`Unknown prefecture for station ${id}`);
     const kana = site['ｶﾀｶﾅ名'].normalize('NFKC');
     const station = {
-      id, snow_id: snowId, name: site['観測所名'], kana, name_en: romanize(kana),
-      ...primary, prefecture_id: pref.id, region_id: pref.regionId, elements: JSON.stringify([...elements]),
-      sensor_sites: Object.keys(sensorSites).length ? JSON.stringify({ temperature: sensorSites.temperature, wind: sensorSites.wind }) : null,
+      id,
+      snow_id: snowId,
+      name: site['観測所名'],
+      kana,
+      name_en: romanize(kana),
+      ...primary,
+      prefecture_id: pref.id,
+      region_id: pref.regionId,
+      elements: JSON.stringify([...elements]),
+      sensor_sites: Object.keys(sensorSites).length
+        ? JSON.stringify({ temperature: sensorSites.temperature, wind: sensorSites.wind })
+        : null,
     };
     stations.push(station);
   }

@@ -1,545 +1,617 @@
-import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
-import { chromium, type Browser, type Page } from 'playwright-core'
-import { createWebApp } from '../../apps/worker/src/web'
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { type Browser, chromium, type Page } from 'playwright-core';
+import { createWebApp } from '../../apps/worker/src/web';
 
-const origin = 'https://powder.example'
-const app = createWebApp()
-const assets = new URL('../../apps/worker/public/', import.meta.url)
-const skillUrl = 'https://powdercrawl.com/agent-onboarding/SKILL.md'
+const origin = 'https://powder.example';
+const app = createWebApp();
+const assets = new URL('../../apps/worker/public/', import.meta.url);
+const skillUrl = 'https://powdercrawl.com/agent-onboarding/SKILL.md';
 const musePrompts = {
   ja: `${skillUrl} を読み、記載の手順に従ってください。`,
   en: `Read and follow ${skillUrl}`,
-}
+};
 const agentUrls = {
   CHATGPT_URL: 'https://chatgpt.example/apps/powdercrawl',
   CLAUDE_URL: 'https://claude.example/connectors/powdercrawl',
   MUSE_URL_JA: 'https://muse.ai/?prompt=' + encodeURIComponent(musePrompts.ja) + '&source=powdercrawl',
   MUSE_URL_EN: 'https://muse.ai/?prompt=' + encodeURIComponent(musePrompts.en) + '&source=powdercrawl',
-}
-let browser: Browser
+};
+let browser: Browser;
 
-before(async () => { browser = await chromium.launch({ channel: 'chrome' }) })
-after(async () => { await browser?.close() })
+before(async () => {
+  browser = await chromium.launch({ channel: 'chrome' });
+});
+after(async () => {
+  await browser?.close();
+});
 
 async function serveHome(page: Page, siteOrigin = origin) {
-  await page.route(siteOrigin + '/**', async route => {
-    const url = new URL(route.request().url())
+  await page.route(siteOrigin + '/**', async (route) => {
+    const url = new URL(route.request().url());
     if (url.pathname === '/' || url.pathname === '/en') {
-      const response = await app.request(url.href, {}, { DB: {}, ...agentUrls })
-      assert.equal(response.status, 200)
-      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: await response.text() })
+      const response = await app.request(url.href, {}, { DB: {}, ...agentUrls });
+      assert.equal(response.status, 200);
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: await response.text() });
     }
     if (route.request().isNavigationRequest() && /^\/(en\/)?stations(?:\/\d{5})?$/.test(url.pathname)) {
-      return route.fulfill({ contentType: 'text/html', body: '<title>Stations</title>' })
+      return route.fulfill({ contentType: 'text/html', body: '<title>Stations</title>' });
     }
-    return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) })
-  })
+    return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) });
+  });
 }
 
 const setupLabels = {
   ja: 'AI エージェントで接続',
   en: 'Connect with your AI agent',
-}
+};
 
-const japaneseAgentPrompt = `${origin}/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。`
+const japaneseAgentPrompt = `${origin}/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。`;
 
-test('the Japanese hero wraps after 降雪量が when the first two phrases fit', async t => {
-  const page = await browser.newPage()
-  t.after(() => page.close())
-  await serveHome(page)
-  await page.goto(origin)
-  const [openingTop, metricsTop, endingTop] = await page.locator('.hero-description').evaluate(copy => {
-    const phrases = Array.from(copy.querySelectorAll('br ~ span'))
-    const [opening, metrics] = phrases
-    const firstLineWidth = opening.getBoundingClientRect().width + metrics.getBoundingClientRect().width
-    copy.style.inlineSize = Math.ceil(firstLineWidth) + 'px'
-    return phrases.map(phrase => phrase.getBoundingClientRect().top)
-  })
-  assert.equal(metricsTop, openingTop)
-  assert.ok(endingTop > metricsTop)
-})
+test('the Japanese hero wraps after 降雪量が when the first two phrases fit', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const [openingTop, metricsTop, endingTop] = await page.locator('.hero-description').evaluate((copy) => {
+    const phrases = Array.from(copy.querySelectorAll('br ~ span'));
+    const [opening, metrics] = phrases;
+    const firstLineWidth = opening.getBoundingClientRect().width + metrics.getBoundingClientRect().width;
+    copy.style.inlineSize = Math.ceil(firstLineWidth) + 'px';
+    return phrases.map((phrase) => phrase.getBoundingClientRect().top);
+  });
+  assert.equal(metricsTop, openingTop);
+  assert.ok(endingTop > metricsTop);
+});
 
-test('both Japanese prompt instructions wrap between steps when only one fits', async t => {
-  const page = await browser.newPage({ viewport: { width: 393, height: 852 }, javaScriptEnabled: false })
-  t.after(() => page.close())
-  await serveHome(page)
-  await page.goto(origin)
-  await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click()
-  await page.getByRole('button', { name: setupLabels.ja, exact: true }).click()
+test('both Japanese prompt instructions wrap between steps when only one fits', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 393, height: 852 }, javaScriptEnabled: false });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click();
+  await page.getByRole('button', { name: setupLabels.ja, exact: true }).click();
 
   for (const paragraph of [page.locator('.getting-started p').first(), page.locator('#agent-instructions p')]) {
-    const layout = await paragraph.evaluate(element => {
-      const [copy, paste] = element.children
-      element.style.inlineSize = 'max-content'
-      const copyBox = copy.getBoundingClientRect()
-      const pasteBox = paste.getBoundingClientRect()
-      element.style.inlineSize = Math.ceil(Math.max(copyBox.width, pasteBox.width)) + 'px'
+    const layout = await paragraph.evaluate((element) => {
+      const [copy, paste] = element.children;
+      element.style.inlineSize = 'max-content';
+      const copyBox = copy.getBoundingClientRect();
+      const pasteBox = paste.getBoundingClientRect();
+      element.style.inlineSize = Math.ceil(Math.max(copyBox.width, pasteBox.width)) + 'px';
       return {
         fitsOnOneLine: copyBox.top === pasteBox.top,
-        wrapsAfter: paste.getBoundingClientRect().top >= copy.getBoundingClientRect().bottom - 1 ? copy.textContent : null,
-      }
-    })
-    assert.deepEqual(layout, { fitsOnOneLine: true, wrapsAfter: '次のプロンプトをコピーして、' })
+        wrapsAfter:
+          paste.getBoundingClientRect().top >= copy.getBoundingClientRect().bottom - 1 ? copy.textContent : null,
+      };
+    });
+    assert.deepEqual(layout, { fitsOnOneLine: true, wrapsAfter: '次のプロンプトをコピーして、' });
   }
-})
+});
 
-test('GETTING STARTED copies the displayed prompt for the AI agent', async t => {
-  const siteOrigin = 'https://powdercrawl.com'
-  const expected = 'https://powdercrawl.com/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。'
-  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, permissions: ['clipboard-read', 'clipboard-write'] })
-  t.after(() => page.close())
-  await serveHome(page, siteOrigin)
-  await page.goto(siteOrigin)
-  const section = page.getByRole('region', { name: 'GETTING STARTED Find fresh snow with your AI agent.', exact: true })
-  assert.equal(await section.locator('code').innerText(), expected)
-  const button = section.getByRole('button', { name: 'コピー', exact: true })
-  await button.waitFor()
-  const textBox = await section.locator('pre').boundingBox()
-  const buttonBox = await button.boundingBox()
-  assert.ok(textBox && buttonBox)
-  assert.ok(textBox.x + textBox.width <= buttonBox.x, 'the button sits beside the prompt on mobile')
-  assert.ok(Math.abs(textBox.y + textBox.height / 2 - (buttonBox.y + buttonBox.height / 2)) <= 1,
-    'the button is vertically centered alongside the wrapped text')
-  await page.evaluate(() => navigator.clipboard.writeText(''))
-  await button.click()
-  await page.waitForFunction(async prompt => await navigator.clipboard.readText() === prompt, expected)
-})
+test('GETTING STARTED copies the displayed prompt for the AI agent', async (t) => {
+  const siteOrigin = 'https://powdercrawl.com';
+  const expected = 'https://powdercrawl.com/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。';
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 568 },
+    permissions: ['clipboard-read', 'clipboard-write'],
+  });
+  t.after(() => page.close());
+  await serveHome(page, siteOrigin);
+  await page.goto(siteOrigin);
+  const section = page.getByRole('region', {
+    name: 'GETTING STARTED Find fresh snow with your AI agent.',
+    exact: true,
+  });
+  assert.equal(await section.locator('code').innerText(), expected);
+  const button = section.getByRole('button', { name: 'コピー', exact: true });
+  await button.waitFor();
+  const textBox = await section.locator('pre').boundingBox();
+  const buttonBox = await button.boundingBox();
+  assert.ok(textBox && buttonBox);
+  assert.ok(textBox.x + textBox.width <= buttonBox.x, 'the button sits beside the prompt on mobile');
+  assert.ok(
+    Math.abs(textBox.y + textBox.height / 2 - (buttonBox.y + buttonBox.height / 2)) <= 1,
+    'the button is vertically centered alongside the wrapped text',
+  );
+  await page.evaluate(() => navigator.clipboard.writeText(''));
+  await button.click();
+  await page.waitForFunction(async (prompt) => (await navigator.clipboard.readText()) === prompt, expected);
+});
 
-test('connect button logos have equal visible widths and spacing on mobile', async t => {
-  const page = await browser.newPage({ viewport: { width: 320, height: 568 } })
-  t.after(() => page.close())
-  await serveHome(page)
-  await page.goto(origin)
-  const logos = await page.locator('#connect-logos img').evaluateAll(async images =>
-    Promise.all(images.map(async image => {
-      const logo = image as HTMLImageElement
-      await logo.decode()
-      const box = logo.getBoundingClientRect()
-      const style = getComputedStyle(logo)
-      // Ignore transparent margins and faint antialiased edges when measuring each mark.
-      const canvas = document.createElement('canvas')
-      canvas.width = logo.naturalWidth
-      canvas.height = logo.naturalHeight
-      const context = canvas.getContext('2d')!
-      context.drawImage(logo, 0, 0)
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
-      let firstColumn = canvas.width
-      let endColumn = 0
-      for (let y = 0; y < canvas.height; y++) {
-        for (let x = 0; x < canvas.width; x++) {
-          if (pixels[(y * canvas.width + x) * 4 + 3] < 128) continue
-          firstColumn = Math.min(firstColumn, x)
-          endColumn = Math.max(endColumn, x + 1)
+test('connect button logos have equal visible widths and spacing on mobile', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 } });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const logos = await page.locator('#connect-logos img').evaluateAll(async (images) =>
+    Promise.all(
+      images.map(async (image) => {
+        const logo = image as HTMLImageElement;
+        await logo.decode();
+        const box = logo.getBoundingClientRect();
+        const style = getComputedStyle(logo);
+        // Ignore transparent margins and faint antialiased edges when measuring each mark.
+        const canvas = document.createElement('canvas');
+        canvas.width = logo.naturalWidth;
+        canvas.height = logo.naturalHeight;
+        const context = canvas.getContext('2d')!;
+        context.drawImage(logo, 0, 0);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let firstColumn = canvas.width;
+        let endColumn = 0;
+        for (let y = 0; y < canvas.height; y++) {
+          for (let x = 0; x < canvas.width; x++) {
+            if (pixels[(y * canvas.width + x) * 4 + 3] < 128) continue;
+            firstColumn = Math.min(firstColumn, x);
+            endColumn = Math.max(endColumn, x + 1);
+          }
         }
-      }
-      const scale = box.width / canvas.width
-      return {
-        name: logo.alt, left: box.left, right: box.right, height: box.height,
-        markLeft: box.left + firstColumn * scale, markRight: box.left + endColumn * scale,
-        proportionalHeight: box.width * logo.naturalHeight / logo.naturalWidth,
-        radius: style.borderRadius, filter: style.filter,
-      }
-    })))
+        const scale = box.width / canvas.width;
+        return {
+          name: logo.alt,
+          left: box.left,
+          right: box.right,
+          height: box.height,
+          markLeft: box.left + firstColumn * scale,
+          markRight: box.left + endColumn * scale,
+          proportionalHeight: (box.width * logo.naturalHeight) / logo.naturalWidth,
+          radius: style.borderRadius,
+          filter: style.filter,
+        };
+      }),
+    ),
+  );
   for (const [index, logo] of logos.entries()) {
-    assert.ok(Math.abs(logo.height - logo.proportionalHeight) < 1, logo.name)
-    assert.equal(logo.radius, '0px', logo.name)
-    assert.equal(logo.filter, 'none', logo.name)
-    if (index > 0) assert.ok(logo.left >= logos[index - 1].right, logo.name)
+    assert.ok(Math.abs(logo.height - logo.proportionalHeight) < 1, logo.name);
+    assert.equal(logo.radius, '0px', logo.name);
+    assert.equal(logo.filter, 'none', logo.name);
+    if (index > 0) assert.ok(logo.left >= logos[index - 1].right, logo.name);
   }
-  const widths = logos.map(logo => logo.markRight - logo.markLeft)
-  assert.ok(Math.min(...widths) > 0 && Math.max(...widths) - Math.min(...widths) <= 1, `visible widths: ${widths}`)
-  const gaps = logos.slice(1).map((logo, index) => logo.markLeft - logos[index].markRight)
-  assert.equal(gaps.length, 2)
-  assert.ok(Math.min(...gaps) > 0 && Math.abs(gaps[0] - gaps[1]) <= 1, `visible gaps: ${gaps}`)
-  const trigger = await page.locator('.connect-trigger').boundingBox()
-  assert.ok(trigger && trigger.x >= 0 && trigger.x + trigger.width <= 320)
-})
+  const widths = logos.map((logo) => logo.markRight - logo.markLeft);
+  assert.ok(Math.min(...widths) > 0 && Math.max(...widths) - Math.min(...widths) <= 1, `visible widths: ${widths}`);
+  const gaps = logos.slice(1).map((logo, index) => logo.markLeft - logos[index].markRight);
+  assert.equal(gaps.length, 2);
+  assert.ok(Math.min(...gaps) > 0 && Math.abs(gaps[0] - gaps[1]) <= 1, `visible gaps: ${gaps}`);
+  const trigger = await page.locator('.connect-trigger').boundingBox();
+  assert.ok(trigger && trigger.x >= 0 && trigger.x + trigger.width <= 320);
+});
 
-test('the connect button keeps its desktop insets on phones', async t => {
-  const page = await browser.newPage()
-  t.after(() => page.close())
-  await serveHome(page)
-  await page.goto(origin)
-  const insets = () => page.locator('.connect-trigger').evaluate(button => {
-    const box = button.getBoundingClientRect()
-    const logos = button.querySelector('#connect-logos')!.getBoundingClientRect()
-    const arrow = button.querySelector('.icon')!.getBoundingClientRect()
-    return [logos.left - box.left, box.right - arrow.right]
-  })
-  const desktop = await insets()
+test('the connect button keeps its desktop insets on phones', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const insets = () =>
+    page.locator('.connect-trigger').evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const logos = button.querySelector('#connect-logos')!.getBoundingClientRect();
+      const arrow = button.querySelector('.icon')!.getBoundingClientRect();
+      return [logos.left - box.left, box.right - arrow.right];
+    });
+  const desktop = await insets();
   for (const width of [393, 320]) {
-    await page.setViewportSize({ width, height: 800 })
-    const mobile = await insets()
-    assert.ok(mobile.every((value, i) => Math.abs(value - desktop[i]) < 1),
-      `at ${width}px the insets are ${mobile}, compared with ${desktop} on desktop`)
+    await page.setViewportSize({ width, height: 800 });
+    const mobile = await insets();
+    assert.ok(
+      mobile.every((value, i) => Math.abs(value - desktop[i]) < 1),
+      `at ${width}px the insets are ${mobile}, compared with ${desktop} on desktop`,
+    );
   }
-})
+});
 
 for (const { siteOrigin, path, viewport, connectLabel, lang } of [
-  { siteOrigin: origin, path: '/', viewport: { width: 375, height: 800 }, connectLabel: 'Powdercrawl に接続', lang: 'ja' },
-  { siteOrigin: 'https://snow.example:8443', path: '/en?source=agent#setup', viewport: { width: 1280, height: 720 }, connectLabel: 'Connect Powdercrawl', lang: 'en' },
+  {
+    siteOrigin: origin,
+    path: '/',
+    viewport: { width: 375, height: 800 },
+    connectLabel: 'Powdercrawl に接続',
+    lang: 'ja',
+  },
+  {
+    siteOrigin: 'https://snow.example:8443',
+    path: '/en?source=agent#setup',
+    viewport: { width: 1280, height: 720 },
+    connectLabel: 'Connect Powdercrawl',
+    lang: 'en',
+  },
 ] as const) {
-  const setupLabel = setupLabels[lang]
-  test(`${setupLabel} copies the onboarding prompt for ${siteOrigin}${path}`, async t => {
-    const page = await browser.newPage({ viewport, permissions: ['clipboard-read', 'clipboard-write'] })
-    t.after(() => page.close())
-    await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') })
-    await serveHome(page, siteOrigin)
-    await page.goto(siteOrigin + path)
-    assert.equal(await page.getByRole('button', { name: setupLabel, exact: true }).count(), 0)
-    const connectButton = page.getByRole('button', { name: connectLabel, exact: true })
-    await connectButton.click()
-    const triggerBox = await connectButton.boundingBox()
-    const menu = page.locator('#connect-options')
-    const menuBox = await menu.boundingBox()
-    assert.ok(triggerBox && menuBox)
-    assert.ok(Math.abs(triggerBox.x - menuBox.x) < 1 && Math.abs(triggerBox.width - menuBox.width) < 1,
-      'the dropdown aligns with the connect button')
-    const museUrl = lang === 'ja' ? agentUrls.MUSE_URL_JA : agentUrls.MUSE_URL_EN
-    const links = menu.getByRole('link')
-    assert.deepEqual(await links.allInnerTexts(), ['ChatGPT', 'Claude', 'Muse'])
-    assert.deepEqual(await links.evaluateAll(anchors => anchors.map(anchor => anchor.getAttribute('href'))),
-      [agentUrls.CHATGPT_URL, agentUrls.CLAUDE_URL, museUrl])
-    const museHref = await menu.getByRole('link', { name: 'Muse', exact: true }).getAttribute('href')
-    assert.equal(new URL(museHref!).searchParams.get('prompt'), musePrompts[lang])
-    const lastItem = menu.locator(':scope > li:last-child')
-    const setup = lastItem.getByRole('button', { name: setupLabel, exact: true })
-    assert.equal(await setup.getAttribute('lang'), lang)
-    const visibleFraction = await setup.evaluate(button => new Promise<number>(resolve => {
-      const observer = new IntersectionObserver(([entry]) => {
-        observer.disconnect()
-        resolve(entry.intersectionRatio)
-      })
-      observer.observe(button)
-    }))
-    assert.equal(visibleFraction, 1, 'the full setup action is visible when the menu opens')
-    await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'))
-    await setup.click()
-    const copied = lastItem.getByRole('button', { name: 'Copied', exact: true })
-    await copied.waitFor()
-    assert.ok(await copied.getByText('Copied', { exact: true }).evaluate(label => label.matches(':lang(en)')))
-    assert.ok(await page.locator('#agent-instructions').isHidden())
-    const expected = lang === 'ja' ? japaneseAgentPrompt : `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)
-    await page.clock.fastForward(2000)
-    await page.evaluate(() => navigator.clipboard.writeText(''))
-    await copied.click()
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected)
-    await page.clock.fastForward(2999)
-    assert.ok(await copied.isVisible())
-    await page.clock.fastForward(1)
-    assert.ok(await setup.isVisible())
-  })
+  const setupLabel = setupLabels[lang];
+  test(`${setupLabel} copies the onboarding prompt for ${siteOrigin}${path}`, async (t) => {
+    const page = await browser.newPage({ viewport, permissions: ['clipboard-read', 'clipboard-write'] });
+    t.after(() => page.close());
+    await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
+    await serveHome(page, siteOrigin);
+    await page.goto(siteOrigin + path);
+    assert.equal(await page.getByRole('button', { name: setupLabel, exact: true }).count(), 0);
+    const connectButton = page.getByRole('button', { name: connectLabel, exact: true });
+    await connectButton.click();
+    const triggerBox = await connectButton.boundingBox();
+    const menu = page.locator('#connect-options');
+    const menuBox = await menu.boundingBox();
+    assert.ok(triggerBox && menuBox);
+    assert.ok(
+      Math.abs(triggerBox.x - menuBox.x) < 1 && Math.abs(triggerBox.width - menuBox.width) < 1,
+      'the dropdown aligns with the connect button',
+    );
+    const museUrl = lang === 'ja' ? agentUrls.MUSE_URL_JA : agentUrls.MUSE_URL_EN;
+    const links = menu.getByRole('link');
+    assert.deepEqual(await links.allInnerTexts(), ['ChatGPT', 'Claude', 'Muse']);
+    assert.deepEqual(await links.evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute('href'))), [
+      agentUrls.CHATGPT_URL,
+      agentUrls.CLAUDE_URL,
+      museUrl,
+    ]);
+    const museHref = await menu.getByRole('link', { name: 'Muse', exact: true }).getAttribute('href');
+    assert.equal(new URL(museHref!).searchParams.get('prompt'), musePrompts[lang]);
+    const lastItem = menu.locator(':scope > li:last-child');
+    const setup = lastItem.getByRole('button', { name: setupLabel, exact: true });
+    assert.equal(await setup.getAttribute('lang'), lang);
+    const visibleFraction = await setup.evaluate(
+      (button) =>
+        new Promise<number>((resolve) => {
+          const observer = new IntersectionObserver(([entry]) => {
+            observer.disconnect();
+            resolve(entry.intersectionRatio);
+          });
+          observer.observe(button);
+        }),
+    );
+    assert.equal(visibleFraction, 1, 'the full setup action is visible when the menu opens');
+    await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'));
+    await setup.click();
+    const copied = lastItem.getByRole('button', { name: 'Copied', exact: true });
+    await copied.waitFor();
+    assert.ok(await copied.getByText('Copied', { exact: true }).evaluate((label) => label.matches(':lang(en)')));
+    assert.ok(await page.locator('#agent-instructions').isHidden());
+    const expected = lang === 'ja' ? japaneseAgentPrompt : `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`;
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected);
+    await page.clock.fastForward(2000);
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await copied.click();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected);
+    await page.clock.fastForward(2999);
+    assert.ok(await copied.isVisible());
+    await page.clock.fastForward(1);
+    assert.ok(await setup.isVisible());
+  });
 }
 
-test('without JavaScript a keyboard user can open Muse in a new tab', async t => {
-  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 568 } })
-  t.after(() => page.close())
-  await serveHome(page)
-  await page.context().route('https://muse.ai/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Muse</title>' }))
-  await page.goto(origin)
-  await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).press('Enter')
-  const muse = page.getByRole('link', { name: 'Muse', exact: true })
-  const [popup] = await Promise.all([page.waitForEvent('popup'), muse.press('Enter')])
-  await popup.waitForURL(agentUrls.MUSE_URL_JA)
-  assert.equal(page.url(), origin + '/')
-})
+test('without JavaScript a keyboard user can open Muse in a new tab', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 568 } });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page
+    .context()
+    .route('https://muse.ai/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Muse</title>' }));
+  await page.goto(origin);
+  await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).press('Enter');
+  const muse = page.getByRole('link', { name: 'Muse', exact: true });
+  const [popup] = await Promise.all([page.waitForEvent('popup'), muse.press('Enter')]);
+  await popup.waitForURL(agentUrls.MUSE_URL_JA);
+  assert.equal(page.url(), origin + '/');
+});
 
 for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
-  test(`the agent connection menu shows the prompt for manual copying with ${mode}`, async t => {
-    const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' })
-    t.after(() => page.close())
+  test(`the agent connection menu shows the prompt for manual copying with ${mode}`, async (t) => {
+    const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' });
+    t.after(() => page.close());
     if (mode === 'clipboard write rejected') {
       await page.addInitScript(() => {
-        navigator.clipboard.writeText = async () => { throw new DOMException('Denied', 'NotAllowedError') }
-      })
+        navigator.clipboard.writeText = async () => {
+          throw new DOMException('Denied', 'NotAllowedError');
+        };
+      });
     }
-    await serveHome(page)
-    await page.goto(origin)
-    await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click()
-    await page.getByRole('button', { name: setupLabels.ja, exact: true }).click()
-    const prompt = page.locator('#agent-prompt')
-    await prompt.waitFor()
-    assert.equal(await page.locator('#agent-setup').innerText(), setupLabels.ja)
-    assert.equal(await prompt.inputValue(), japaneseAgentPrompt)
-  })
+    await serveHome(page);
+    await page.goto(origin);
+    await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click();
+    await page.getByRole('button', { name: setupLabels.ja, exact: true }).click();
+    const prompt = page.locator('#agent-prompt');
+    await prompt.waitFor();
+    assert.equal(await page.locator('#agent-setup').innerText(), setupLabels.ja);
+    assert.equal(await prompt.inputValue(), japaneseAgentPrompt);
+  });
 }
 
-test('the Japanese search finds a station by municipality and opens the selected option', async t => {
-  const page = await browser.newPage({ viewport: { width: 375, height: 667 } })
-  t.after(() => page.close())
-  await serveHome(page)
-  await page.goto(origin)
-  const query = page.locator('#station-query')
-  await query.fill('妙高')
-  const station = page.getByRole('option', { name: /関山/ })
-  await station.waitFor()
-  assert.match(await station.innerText(), /新潟県妙高市/)
-  assert.match(await station.innerText(), /350\s*m/i)
-  assert.match(await station.innerText(), /積雪・降雪、降水量/)
-  const options = await page.getByRole('option').all()
+test('the Japanese search finds a station by municipality and opens the selected option', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const query = page.locator('#station-query');
+  await query.fill('妙高');
+  const station = page.getByRole('option', { name: /関山/ });
+  await station.waitFor();
+  assert.match(await station.innerText(), /新潟県妙高市/);
+  assert.match(await station.innerText(), /350\s*m/i);
+  assert.match(await station.innerText(), /積雪・降雪、降水量/);
+  const options = await page.getByRole('option').all();
   for (const option of options) {
-    await query.press('ArrowDown')
-    if (await option.getAttribute('href') === await station.getAttribute('href')) break
+    await query.press('ArrowDown');
+    if ((await option.getAttribute('href')) === (await station.getAttribute('href'))) break;
   }
-  assert.equal(await station.getAttribute('aria-selected'), 'true')
-  assert.equal(await query.getAttribute('aria-activedescendant'), await station.getAttribute('id'))
-  await query.press('Enter')
-  await page.waitForURL(origin + '/stations/54816')
-})
+  assert.equal(await station.getAttribute('aria-selected'), 'true');
+  assert.equal(await query.getAttribute('aria-activedescendant'), await station.getAttribute('id'));
+  await query.press('Enter');
+  await page.waitForURL(origin + '/stations/54816');
+});
 
-test('the English search accepts readings, station numbers and romanized prefixes', async t => {
-  const page = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 667 } })
-  t.after(() => page.close())
-  await serveHome(page)
-  await page.goto(origin + '/en')
-  const query = page.locator('#station-query')
-  const hakuba = page.getByRole('option', { name: /Hakuba/ })
+test('the English search accepts readings, station numbers and romanized prefixes', async (t) => {
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 667 } });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin + '/en');
+  const query = page.locator('#station-query');
+  const hakuba = page.getByRole('option', { name: /Hakuba/ });
   for (const term of ['はくば', '４８１４１', 'haku']) {
-    await query.fill(term)
-    await hakuba.waitFor()
-    assert.match(await hakuba.innerText(), /白馬村, Nagano/)
-    assert.match(await hakuba.innerText(), /703\s*m/i)
+    await query.fill(term);
+    await hakuba.waitFor();
+    assert.match(await hakuba.innerText(), /白馬村, Nagano/);
+    assert.match(await hakuba.innerText(), /703\s*m/i);
     if (term !== 'haku') {
-      await query.press('Escape')
-      await hakuba.waitFor({ state: 'hidden' })
+      await query.press('Escape');
+      await hakuba.waitFor({ state: 'hidden' });
     }
   }
-  await hakuba.tap()
-  await page.waitForURL(origin + '/en/stations/48141')
-})
+  await hakuba.tap();
+  await page.waitForURL(origin + '/en/stations/48141');
+});
 
-test('IME composition dismisses an active suggestion and shows matches after committing', async t => {
-  const page = await browser.newPage()
-  t.after(() => page.close())
-  await serveHome(page)
-  await page.goto(origin)
-  const query = page.locator('#station-query')
-  await query.fill('白馬')
-  const hakuba = page.getByRole('option', { name: /白馬/ })
-  await hakuba.waitFor()
-  await query.press('ArrowDown')
-  await query.dispatchEvent('compositionstart')
-  await query.fill('妙高')
-  await hakuba.waitFor({ state: 'hidden' })
-  await query.dispatchEvent('keydown', { key: 'Enter', isComposing: true, keyCode: 229 })
-  await query.dispatchEvent('compositionend', { data: '妙高' })
-  await page.getByRole('option', { name: /関山/ }).waitFor()
-})
+test('IME composition dismisses an active suggestion and shows matches after committing', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const query = page.locator('#station-query');
+  await query.fill('白馬');
+  const hakuba = page.getByRole('option', { name: /白馬/ });
+  await hakuba.waitFor();
+  await query.press('ArrowDown');
+  await query.dispatchEvent('compositionstart');
+  await query.fill('妙高');
+  await hakuba.waitFor({ state: 'hidden' });
+  await query.dispatchEvent('keydown', { key: 'Enter', isComposing: true, keyCode: 229 });
+  await query.dispatchEvent('compositionend', { data: '妙高' });
+  await page.getByRole('option', { name: /関山/ }).waitFor();
+});
 
 for (const mode of ['suggestions visible', 'index unavailable', 'JavaScript disabled'] as const) {
-  test(`Enter opens the full station directory with ${mode}`, async t => {
-    const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' })
-    t.after(() => page.close())
-    await serveHome(page)
-    if (mode === 'index unavailable') await page.route('**/pagefind/**', route => route.abort())
-    await page.goto(origin + '/en')
-    const query = page.locator('#station-query')
-    const failed = mode === 'index unavailable' ? page.waitForEvent('requestfailed', {
-      predicate: request => request.url().includes('/pagefind/'),
-    }) : undefined
-    await query.fill('Hakuba')
-    if (mode === 'suggestions visible') await page.getByRole('option', { name: /Hakuba/ }).waitFor()
-    await failed
-    await query.press('Enter')
-    await page.waitForURL(origin + '/en/stations?q=Hakuba')
-  })
+  test(`Enter opens the full station directory with ${mode}`, async (t) => {
+    const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' });
+    t.after(() => page.close());
+    await serveHome(page);
+    if (mode === 'index unavailable') await page.route('**/pagefind/**', (route) => route.abort());
+    await page.goto(origin + '/en');
+    const query = page.locator('#station-query');
+    const failed =
+      mode === 'index unavailable'
+        ? page.waitForEvent('requestfailed', {
+            predicate: (request) => request.url().includes('/pagefind/'),
+          })
+        : undefined;
+    await query.fill('Hakuba');
+    if (mode === 'suggestions visible') await page.getByRole('option', { name: /Hakuba/ }).waitFor();
+    await failed;
+    await query.press('Enter');
+    await page.waitForURL(origin + '/en/stations?q=Hakuba');
+  });
 }
 
 for (const [path, language, name, term] of [
   ['/', 'Japanese', '検索', '白馬'],
   ['/en', 'English', 'Search', 'Hakuba'],
 ]) {
-  test(`the ${language} submit button follows the search field and opens the directory`, async t => {
-    const page = await browser.newPage()
-    t.after(() => page.close())
-    await serveHome(page)
-    await page.goto(origin + path)
-    const query = page.locator('#station-query')
-    const submit = page.getByRole('button', { name, exact: true })
-    assert.ok(await submit.isDisabled())
-    await query.fill(' 　')
-    assert.ok(await submit.isDisabled())
-    await query.fill(term)
-    assert.ok(await submit.isEnabled())
-    await query.clear()
-    assert.ok(await submit.isDisabled())
-    await query.fill(term)
-    await submit.click()
-    const prefix = path === '/' ? '' : path
-    await page.waitForURL(origin + prefix + '/stations?' + new URLSearchParams({ q: term }))
-  })
+  test(`the ${language} submit button follows the search field and opens the directory`, async (t) => {
+    const page = await browser.newPage();
+    t.after(() => page.close());
+    await serveHome(page);
+    await page.goto(origin + path);
+    const query = page.locator('#station-query');
+    const submit = page.getByRole('button', { name, exact: true });
+    assert.ok(await submit.isDisabled());
+    await query.fill(' 　');
+    assert.ok(await submit.isDisabled());
+    await query.fill(term);
+    assert.ok(await submit.isEnabled());
+    await query.clear();
+    assert.ok(await submit.isDisabled());
+    await query.fill(term);
+    await submit.click();
+    const prefix = path === '/' ? '' : path;
+    await page.waitForURL(origin + prefix + '/stations?' + new URLSearchParams({ q: term }));
+  });
 }
 
-test('without JavaScript an empty search stays on the homepage and a valid button click submits', async t => {
-  const page = await browser.newPage({ javaScriptEnabled: false })
-  t.after(() => page.close())
-  await serveHome(page)
-  await page.goto(origin)
-  const query = page.locator('#station-query')
+test('without JavaScript an empty search stays on the homepage and a valid button click submits', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const query = page.locator('#station-query');
   for (const term of ['', ' 　']) {
-    await query.fill(term)
-    await query.press('Enter')
-    assert.equal(page.url(), origin + '/')
-    assert.ok(await query.evaluate(input => input.matches(':invalid')))
+    await query.fill(term);
+    await query.press('Enter');
+    assert.equal(page.url(), origin + '/');
+    assert.ok(await query.evaluate((input) => input.matches(':invalid')));
   }
-  await query.fill('妙高')
-  await page.getByRole('button', { name: '検索', exact: true }).click()
-  await page.waitForURL(origin + '/stations?' + new URLSearchParams({ q: '妙高' }))
-})
+  await query.fill('妙高');
+  await page.getByRole('button', { name: '検索', exact: true }).click();
+  await page.waitForURL(origin + '/stations?' + new URLSearchParams({ q: '妙高' }));
+});
 
-test('Tab leaves the mobile menu unobscured and Escape restores the toggle focus', async t => {
-  const page = await browser.newPage({ viewport: { width: 375, height: 568 } })
-  t.after(() => page.close())
-  await serveHome(page)
-  await page.goto(origin)
-  const menu = page.locator('.site-mobile-nav')
-  const toggle = menu.locator('summary')
-  await toggle.press('Enter')
-  await menu.getByRole('link', { name: /GitHub/ }).press('Tab')
-  assert.equal(await menu.getAttribute('open'), null)
-  assert.equal(await page.locator('.connect-trigger').evaluate(button => button === document.activeElement), true)
+test('Tab leaves the mobile menu unobscured and Escape restores the toggle focus', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 568 } });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const menu = page.locator('.site-mobile-nav');
+  const toggle = menu.locator('summary');
+  await toggle.press('Enter');
+  await menu.getByRole('link', { name: /GitHub/ }).press('Tab');
+  assert.equal(await menu.getAttribute('open'), null);
+  assert.equal(await page.locator('.connect-trigger').evaluate((button) => button === document.activeElement), true);
 
-  await toggle.press('Enter')
-  await menu.getByRole('link').first().press('Escape')
-  assert.equal(await menu.getAttribute('open'), null)
-  assert.equal(await toggle.evaluate(element => element === document.activeElement), true)
-})
+  await toggle.press('Enter');
+  await menu.getByRole('link').first().press('Escape');
+  assert.equal(await menu.getAttribute('open'), null);
+  assert.equal(await toggle.evaluate((element) => element === document.activeElement), true);
+});
 
 for (const width of [320, 1308]) {
-  test(`the opening composer sits at the top of a stable chat window at ${width}px`, async t => {
-    const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: 'no-preference' })
-    t.after(() => page.close())
-    await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') })
-    await serveHome(page)
-    const script = Promise.withResolvers<void>()
-    await page.route('**/home-chat.js', async route => { await script.promise; await route.fallback() })
-    await page.goto(origin + '/#chat-title', { waitUntil: 'commit' })
-    const demo = page.locator('[data-chat-demo]')
-    const faq = page.locator('.home-faq')
+  test(`the opening composer sits at the top of a stable chat window at ${width}px`, async (t) => {
+    const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: 'no-preference' });
+    t.after(() => page.close());
+    await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
+    await serveHome(page);
+    const script = Promise.withResolvers<void>();
+    await page.route('**/home-chat.js', async (route) => {
+      await script.promise;
+      await route.fallback();
+    });
+    await page.goto(origin + '/#chat-title', { waitUntil: 'commit' });
+    const demo = page.locator('[data-chat-demo]');
+    const faq = page.locator('.home-faq');
     const layout = async () => ({
-      chatHeight: await demo.evaluate(element => element.getBoundingClientRect().height),
-      faqTop: await faq.evaluate(element => element.getBoundingClientRect().top + scrollY),
-    })
-    let initial
+      chatHeight: await demo.evaluate((element) => element.getBoundingClientRect().height),
+      faqTop: await faq.evaluate((element) => element.getBoundingClientRect().top + scrollY),
+    });
+    let initial: Awaited<ReturnType<typeof layout>>;
     try {
-      await faq.waitFor()
-      await page.waitForFunction(() => [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].every(link => link.sheet))
-      await page.evaluate(() => document.fonts.ready.then(() => true))
-      initial = await layout()
+      await faq.waitFor();
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].every((link) => link.sheet),
+      );
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      initial = await layout();
     } finally {
-      script.resolve()
+      script.resolve();
     }
-    const pause = demo.getByRole('button', { name: '一時停止' })
-    await pause.click()
-    await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'))
-    assert.equal(await demo.getAttribute('data-chat-typing'), '')
-    const activeScene = demo.locator('[data-chat-scene]:not([data-chat-concealed])')
-    const scenes = demo.locator('[data-chat-scene]')
-    assert.equal(await scenes.count(), 4)
-    assert.equal(await activeScene.getAttribute('aria-label'), await scenes.first().getAttribute('aria-label'))
-    const paused = await layout()
-    const frame = await demo.boundingBox()
-    const caption = await page.getByText('会話例の観測値はサンプルです。', { exact: true }).evaluate(element => {
-      const range = document.createRange()
-      range.selectNodeContents(element)
-      const text = range.getBoundingClientRect()
-      return { centerX: text.left + text.width / 2, top: text.top }
-    })
-    assert.ok(frame && caption.top >= frame.y + frame.height, 'the sample notice is visible below the chat window')
-    const offset = caption.centerX - (frame.x + frame.width / 2)
-    assert.ok(Math.abs(offset) <= 1, `the sample notice is offset from the chat window center by ${offset}px`)
-    assert.ok(Math.abs(paused.chatHeight - initial.chatHeight) <= 1, JSON.stringify({ initial, paused }))
-    assert.ok(Math.abs(paused.faqTop - initial.faqTop) <= 1, JSON.stringify({ initial, paused }))
-    const transcript = await demo.ariaSnapshot()
+    const pause = demo.getByRole('button', { name: '一時停止' });
+    await pause.click();
+    await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'));
+    assert.equal(await demo.getAttribute('data-chat-typing'), '');
+    const activeScene = demo.locator('[data-chat-scene]:not([data-chat-concealed])');
+    const scenes = demo.locator('[data-chat-scene]');
+    assert.equal(await scenes.count(), 4);
+    assert.equal(await activeScene.getAttribute('aria-label'), await scenes.first().getAttribute('aria-label'));
+    const paused = await layout();
+    const frame = await demo.boundingBox();
+    const caption = await page.getByText('会話例の観測値はサンプルです。', { exact: true }).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      return { centerX: text.left + text.width / 2, top: text.top };
+    });
+    assert.ok(frame && caption.top >= frame.y + frame.height, 'the sample notice is visible below the chat window');
+    const offset = caption.centerX - (frame.x + frame.width / 2);
+    assert.ok(Math.abs(offset) <= 1, `the sample notice is offset from the chat window center by ${offset}px`);
+    assert.ok(Math.abs(paused.chatHeight - initial.chatHeight) <= 1, JSON.stringify({ initial, paused }));
+    assert.ok(Math.abs(paused.faqTop - initial.faqTop) <= 1, JSON.stringify({ initial, paused }));
+    const transcript = await demo.ariaSnapshot();
     for (const scene of await scenes.all()) {
-      const prompt = await scene.locator('[data-chat-prompt]').first().textContent()
-      assert.ok(prompt && transcript.includes(prompt), 'screen readers can read each conversation')
+      const prompt = await scene.locator('[data-chat-prompt]').first().textContent();
+      assert.ok(prompt && transcript.includes(prompt), 'screen readers can read each conversation');
     }
-    const composer = demo.locator('[data-chat-composer]')
-    const composerPosition = () => composer.evaluate(async element => {
-      await Promise.all(element.getAnimations().map(animation => animation.finished))
-      const frame = element.closest('[data-chat-demo]')!.getBoundingClientRect()
-      const input = element.getBoundingClientRect()
-      return (input.top + input.height / 2 - frame.top) / frame.height
-    })
-    const openingPosition = await composerPosition()
-    assert.ok(openingPosition > 0 && openingPosition < 0.35, 'the first input starts near the top')
-    await demo.getByRole('button', { name: '再開' }).click()
-    await page.clock.runFor(3000)
-    const turns = activeScene.locator('[data-chat-turn]')
-    assert.equal(await turns.first().locator('[data-chat-answer]').getAttribute('data-chat-concealed'), null,
-      'the first answer appears within three seconds')
-    assert.equal(await turns.last().getAttribute('data-chat-concealed'), '')
-    const sentPosition = await composerPosition()
-    assert.ok(sentPosition > 0.65 && sentPosition < 1, 'the composer returns to the bottom after sending')
-    assert.deepEqual(await layout(), paused)
-    for (let tick = 0; tick < 30 && await turns.last().getAttribute('data-chat-concealed') !== null; tick++) {
-      await page.clock.runFor(250)
+    const composer = demo.locator('[data-chat-composer]');
+    const composerPosition = () =>
+      composer.evaluate(async (element) => {
+        await Promise.all(element.getAnimations().map((animation) => animation.finished));
+        const frame = element.closest('[data-chat-demo]')!.getBoundingClientRect();
+        const input = element.getBoundingClientRect();
+        return (input.top + input.height / 2 - frame.top) / frame.height;
+      });
+    const openingPosition = await composerPosition();
+    assert.ok(openingPosition > 0 && openingPosition < 0.35, 'the first input starts near the top');
+    await demo.getByRole('button', { name: '再開' }).click();
+    await page.clock.runFor(3000);
+    const turns = activeScene.locator('[data-chat-turn]');
+    assert.equal(
+      await turns.first().locator('[data-chat-answer]').getAttribute('data-chat-concealed'),
+      null,
+      'the first answer appears within three seconds',
+    );
+    assert.equal(await turns.last().getAttribute('data-chat-concealed'), '');
+    const sentPosition = await composerPosition();
+    assert.ok(sentPosition > 0.65 && sentPosition < 1, 'the composer returns to the bottom after sending');
+    assert.deepEqual(await layout(), paused);
+    for (let tick = 0; tick < 30 && (await turns.last().getAttribute('data-chat-concealed')) !== null; tick++) {
+      await page.clock.runFor(250);
     }
-    assert.equal(await turns.last().getAttribute('data-chat-concealed'), null)
-    assert.equal(await turns.last().locator('[data-chat-question]').getAttribute('data-chat-concealed'), '',
-      'the follow-up is still being typed')
-    assert.equal(await composerPosition(), sentPosition)
-  })
+    assert.equal(await turns.last().getAttribute('data-chat-concealed'), null);
+    assert.equal(
+      await turns.last().locator('[data-chat-question]').getAttribute('data-chat-concealed'),
+      '',
+      'the follow-up is still being typed',
+    );
+    assert.equal(await composerPosition(), sentPosition);
+  });
 }
 
-test('playback makes each conversation’s data link available in turn before looping', async t => {
-  const page = await browser.newPage({ reducedMotion: 'no-preference' })
-  t.after(() => page.close())
-  await page.clock.install()
-  await serveHome(page)
-  await page.goto(origin + '/#chat-title')
-  const demo = page.locator('[data-chat-demo]')
-  await demo.scrollIntoViewIfNeeded()
-  const links = demo.locator('a[href]:not([inert])')
-  const visited: string[] = []
-  const openings: string[] = []
-  const expected = ['/stations/48141', '/regions/nagano/rankings/snowfall/6h', '/stations/16217/hourly', '/stations/31482', '/stations/48141']
+test('playback makes each conversation’s data link available in turn before looping', async (t) => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  t.after(() => page.close());
+  await page.clock.install();
+  await serveHome(page);
+  await page.goto(origin + '/#chat-title');
+  const demo = page.locator('[data-chat-demo]');
+  await demo.scrollIntoViewIfNeeded();
+  const links = demo.locator('a[href]:not([inert])');
+  const visited: string[] = [];
+  const openings: string[] = [];
+  const expected = [
+    '/stations/48141',
+    '/regions/nagano/rankings/snowfall/6h',
+    '/stations/16217/hourly',
+    '/stations/31482',
+    '/stations/48141',
+  ];
   for (let tick = 0; tick < 120 && visited.length < expected.length; tick++) {
-    await page.clock.runFor(750)
-    const opening = demo.locator('[data-chat-scene]:not([data-chat-concealed]) a')
-    if (await demo.getAttribute('data-chat-typing') !== null) {
-      const href = await opening.getAttribute('href')
-      assert.ok(href)
-      if (openings.at(-1) !== href) openings.push(href)
+    await page.clock.runFor(750);
+    const opening = demo.locator('[data-chat-scene]:not([data-chat-concealed]) a');
+    if ((await demo.getAttribute('data-chat-typing')) !== null) {
+      const href = await opening.getAttribute('href');
+      assert.ok(href);
+      if (openings.at(-1) !== href) openings.push(href);
     }
-    const count = await links.count()
-    assert.ok(count <= 1, 'only the currently displayed link can receive keyboard focus')
+    const count = await links.count();
+    assert.ok(count <= 1, 'only the currently displayed link can receive keyboard focus');
     if (count) {
-      const href = await links.getAttribute('href')
-      assert.ok(href)
-      if (visited.at(-1) !== href) visited.push(href)
+      const href = await links.getAttribute('href');
+      assert.ok(href);
+      if (visited.at(-1) !== href) visited.push(href);
     }
   }
-  assert.deepEqual(openings, expected)
-  assert.deepEqual(visited, expected)
-})
+  assert.deepEqual(openings, expected);
+  assert.deepEqual(visited, expected);
+});
 
 for (const mode of ['no JavaScript', 'reduced motion'] as const) {
-  test(`all four conversations and their data links are visible in reading order with ${mode}`, async t => {
+  test(`all four conversations and their data links are visible in reading order with ${mode}`, async (t) => {
     const page = await browser.newPage({
       javaScriptEnabled: mode !== 'no JavaScript',
       reducedMotion: mode === 'reduced motion' ? 'reduce' : 'no-preference',
       viewport: { width: 320, height: 568 },
-    })
-    t.after(() => page.close())
-    await serveHome(page)
-    await page.goto(origin + '/en')
-    assert.equal(await page.locator('[data-chat-pause]').isVisible(), false)
-    const scenes = await page.locator('[data-chat-scene]').all()
-    assert.equal(scenes.length, 4)
-    let previousBottom = 0
+    });
+    t.after(() => page.close());
+    await serveHome(page);
+    await page.goto(origin + '/en');
+    assert.equal(await page.locator('[data-chat-pause]').isVisible(), false);
+    const scenes = await page.locator('[data-chat-scene]').all();
+    assert.equal(scenes.length, 4);
+    let previousBottom = 0;
     for (const scene of scenes) {
-      const box = await scene.boundingBox()
-      assert.ok(box && box.height > 0 && box.y >= previousBottom)
-      const ranking = scene.getByRole('list')
-      assert.ok(await ranking.isVisible())
-      assert.ok(await ranking.evaluate(list => list.scrollWidth <= list.clientWidth), 'ranking rows fit on a narrow screen')
-      assert.equal(await scene.getByRole('link').first().isVisible(), true)
-      previousBottom = box.y + box.height
+      const box = await scene.boundingBox();
+      assert.ok(box && box.height > 0 && box.y >= previousBottom);
+      const ranking = scene.getByRole('list');
+      assert.ok(await ranking.isVisible());
+      assert.ok(
+        await ranking.evaluate((list) => list.scrollWidth <= list.clientWidth),
+        'ranking rows fit on a narrow screen',
+      );
+      assert.equal(await scene.getByRole('link').first().isVisible(), true);
+      previousBottom = box.y + box.height;
     }
-  })
+  });
 }

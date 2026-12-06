@@ -4,7 +4,16 @@
   "main": "apps/worker/src/index.ts",
   "build": {
     "command": "npm run build:assets",
-    "watch_dir": ["migrations", "scripts/build-worker-assets.mjs", "scripts/build-station-search.mjs", "scripts/openai-apps-challenge.mjs", "packages/snow-data/src/stations/regions.ts", "apps/worker/src/web/model.ts", "plugins/powdercrawl/skills/powdercrawl/SKILL.md", "plugins/powdercrawl/assets/powdercrawl-logo.png"]
+    "watch_dir": [
+      "migrations",
+      "scripts/build-worker-assets.mjs",
+      "scripts/build-station-search.mjs",
+      "scripts/openai-apps-challenge.mjs",
+      "packages/snow-data/src/stations/regions.ts",
+      "apps/worker/src/web/model.ts",
+      "plugins/powdercrawl/skills/powdercrawl/SKILL.md",
+      "plugins/powdercrawl/assets/powdercrawl-logo.png"
+    ]
   },
   "assets": { "directory": "./apps/worker/public" },
   "compatibility_date": "2026-11-27",
@@ -23,7 +32,12 @@
     "MUSE_URL_EN": ""
   },
   "triggers": {
-    "crons": ["0,5,10,53,55 * * * *", "7,20,27,30,40,47,50,54 * * * *", "15,25,35,45 0-4,10,16,20,22-23 * * *", "17 18 * * *"]
+    "crons": [
+      "0,5,10,53,55 * * * *",
+      "7,20,27,30,40,47,50,54 * * * *",
+      "15,25,35,45 0-4,10,16,20,22-23 * * *",
+      "17 18 * * *"
+    ]
   },
   "observability": { "enabled": true },
   "env": {

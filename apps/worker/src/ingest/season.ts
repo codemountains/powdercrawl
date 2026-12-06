@@ -1,10 +1,15 @@
-import { expectedSeasonDate, parseSeason, seasonSourceUrl, type SeasonReading } from '@powdercrawl/snow-data/jma/season';
-import { canBeSuspended, HOUR } from '@powdercrawl/snow-data/jma/source';
-import { jstHour, morningReleaseHour } from '@powdercrawl/snow-data/jma/release-slots';
 import { sha256Hex } from '@powdercrawl/snow-data/digest';
-import { fetchJma, isUnpublished, readJmaBody } from './fetch';
+import { jstHour, morningReleaseHour } from '@powdercrawl/snow-data/jma/release-slots';
+import {
+  expectedSeasonDate,
+  parseSeason,
+  type SeasonReading,
+  seasonSourceUrl,
+} from '@powdercrawl/snow-data/jma/season';
+import { canBeSuspended, HOUR } from '@powdercrawl/snow-data/jma/source';
 import { recordingFailure } from './failures';
-import { activeStations, assertRawWrites, putRaw, readRaw, type IngestEnv } from './raw';
+import { fetchJma, isUnpublished, readJmaBody } from './fetch';
+import { activeStations, assertRawWrites, type IngestEnv, putRaw, readRaw } from './raw';
 import { emptyUsage, measureCron, measureD1, type Usage } from './usage';
 
 interface SeasonFile {
@@ -14,10 +19,21 @@ interface SeasonFile {
   key: string | null;
 }
 
-interface Publication { end_date: string; digest: string; raw_key: string | null; checked_for: number }
+interface Publication {
+  end_date: string;
+  digest: string;
+  raw_key: string | null;
+  checked_for: number;
+}
 
-async function loadSeason(env: IngestEnv, endDate: string, previous: Publication | undefined,
-  stations: Set<string>, usage: Usage, checkedFor: number | null): Promise<SeasonFile> {
+async function loadSeason(
+  env: IngestEnv,
+  endDate: string,
+  previous: Publication | undefined,
+  stations: Set<string>,
+  usage: Usage,
+  checkedFor: number | null,
+): Promise<SeasonFile> {
   const url = seasonSourceUrl(endDate);
   const prefix = 'raw/season/' + endDate + '/smsnd';
   // A retry can resume a changed file even if the Worker died before its D1 commit.
@@ -77,18 +93,31 @@ export interface SeasonOptions {
 export async function ingestSeason(env: IngestEnv, endDate: string, options: SeasonOptions = {}): Promise<Usage> {
   const { refresh = false, usage = emptyUsage() } = options;
   const checkedFor = options.checkedFor ?? null;
-  const { results: [previous] } = await measureD1(usage, env.DB.prepare(
-    'SELECT end_date,digest,raw_key,checked_for FROM season_publication WHERE id=1').all<Publication>());
-  if (previous && (previous.end_date > endDate || (previous.end_date === endDate &&
-    (!refresh || (checkedFor !== null && previous.checked_for >= checkedFor))))) return usage;
+  const {
+    results: [previous],
+  } = await measureD1(
+    usage,
+    env.DB.prepare('SELECT end_date,digest,raw_key,checked_for FROM season_publication WHERE id=1').all<Publication>(),
+  );
+  if (
+    previous &&
+    (previous.end_date > endDate ||
+      (previous.end_date === endDate && (!refresh || (checkedFor !== null && previous.checked_for >= checkedFor))))
+  )
+    return usage;
   assertRawWrites(env);
   const stations = await activeStations(env.DB, usage);
   const sameDay = previous?.end_date === endDate ? previous : undefined;
   const file = await loadSeason(env, endDate, sameDay, stations, usage, checkedFor);
   if (file.digest === sameDay?.digest) {
     if (checkedFor === null) return usage;
-    const result = await measureD1(usage, env.DB.prepare(`UPDATE season_publication SET checked_for=?1
-      WHERE id=1 AND end_date=?2 AND digest=?3 AND checked_for<?1`).bind(checkedFor, endDate, file.digest).run());
+    const result = await measureD1(
+      usage,
+      env.DB.prepare(`UPDATE season_publication SET checked_for=?1
+      WHERE id=1 AND end_date=?2 AND digest=?3 AND checked_for<?1`)
+        .bind(checkedFor, endDate, file.digest)
+        .run(),
+    );
     if (result.meta.changes) return usage;
     // A concurrent slot committed after we loaded the digest. Apply this complete snapshot
     // if the competing slot was older; the transaction guard handles a newer one.
@@ -96,38 +125,68 @@ export async function ingestSeason(env: IngestEnv, endDate: string, options: Sea
   const readings = file.readings();
   usage.files = file.key ? 1 : 0;
   usage.stations = readings.length;
-  const rows = JSON.stringify(readings.map(r => [r.stationId, r.startDate, r.value, r.quality, r.state]));
+  const rows = JSON.stringify(readings.map((r) => [r.stationId, r.startDate, r.value, r.quality, r.state]));
   const generation = checkedFor === null ? (sameDay?.digest ?? '') : null;
   const slot = checkedFor ?? sameDay?.checked_for ?? 0;
   const publishedAt = Date.now();
-  await measureD1(usage, env.DB.batch([
-    env.DB.prepare(`DELETE FROM season_readings WHERE ${canPublish}
+  await measureD1(
+    usage,
+    env.DB.batch([
+      env.DB.prepare(`DELETE FROM season_readings WHERE ${canPublish}
       AND station_id NOT IN (SELECT value->>0 FROM json_each(?4))`).bind(endDate, generation, slot, rows),
-    env.DB.prepare(`INSERT INTO season_readings (station_id,start_date,snowfall,quality,state)
+      env.DB.prepare(`INSERT INTO season_readings (station_id,start_date,snowfall,quality,state)
       SELECT value->>0,value->>1,value->>2,value->>3,value->>4 FROM json_each(?4) WHERE ${canPublish}
       ON CONFLICT(station_id) DO UPDATE SET start_date=excluded.start_date,snowfall=excluded.snowfall,
         quality=excluded.quality,state=excluded.state
-      WHERE (start_date,snowfall,quality,state) IS NOT (excluded.start_date,excluded.snowfall,excluded.quality,excluded.state)`)
-      .bind(endDate, generation, slot, rows),
-    env.DB.prepare(`INSERT INTO ingest_events (event_at,observed_at,outcome,file_count)
-      SELECT ?4,?5,?6,?7 WHERE ${canPublish}`).bind(endDate, generation, slot, publishedAt,
-        Date.parse(endDate + 'T00:00:00+09:00'), file.key ? 'season_published' : 'season_suspended', usage.files),
-    env.DB.prepare(`INSERT INTO season_publication (id,end_date,digest,raw_key,fetched_at,published_at,checked_for)
+      WHERE (start_date,snowfall,quality,state) IS NOT (excluded.start_date,excluded.snowfall,excluded.quality,excluded.state)`).bind(
+        endDate,
+        generation,
+        slot,
+        rows,
+      ),
+      env.DB.prepare(`INSERT INTO ingest_events (event_at,observed_at,outcome,file_count)
+      SELECT ?4,?5,?6,?7 WHERE ${canPublish}`).bind(
+        endDate,
+        generation,
+        slot,
+        publishedAt,
+        Date.parse(endDate + 'T00:00:00+09:00'),
+        file.key ? 'season_published' : 'season_suspended',
+        usage.files,
+      ),
+      env.DB.prepare(`INSERT INTO season_publication (id,end_date,digest,raw_key,fetched_at,published_at,checked_for)
       SELECT 1,?1,?4,?5,?6,?7,?3 WHERE ${canPublish}
       ON CONFLICT(id) DO UPDATE SET end_date=excluded.end_date,digest=excluded.digest,raw_key=excluded.raw_key,
         fetched_at=excluded.fetched_at,published_at=excluded.published_at,
-        checked_for=excluded.checked_for`)
-      .bind(endDate, generation, slot, file.digest, file.key, file.fetchedAt, publishedAt),
-  ]));
+        checked_for=excluded.checked_for`).bind(
+        endDate,
+        generation,
+        slot,
+        file.digest,
+        file.key,
+        file.fetchedAt,
+        publishedAt,
+      ),
+    ]),
+  );
   return usage;
 }
 
 export async function scheduledSeason(now: number, env: IngestEnv): Promise<void> {
   const endDate = expectedSeasonDate(now);
-  await measureCron('season', async usage => {
+  await measureCron('season', async (usage) => {
     usage.target = Date.parse(endDate + 'T00:00:00+09:00');
-    await recordingFailure(usage, () => ingestSeason(env, endDate, { refresh: true, usage, checkedFor: Math.floor(now / HOUR) * HOUR }),
-      detail => measureD1(usage, env.DB.prepare(`INSERT INTO ingest_events (event_at,observed_at,outcome,file_count,detail)
-        VALUES (?,?,'season_failed',?,?)`).bind(Date.now(), usage.target, usage.files, detail).run()));
+    await recordingFailure(
+      usage,
+      () => ingestSeason(env, endDate, { refresh: true, usage, checkedFor: Math.floor(now / HOUR) * HOUR }),
+      (detail) =>
+        measureD1(
+          usage,
+          env.DB.prepare(`INSERT INTO ingest_events (event_at,observed_at,outcome,file_count,detail)
+        VALUES (?,?,'season_failed',?,?)`)
+            .bind(Date.now(), usage.target, usage.files, detail)
+            .run(),
+        ),
+    );
   });
 }

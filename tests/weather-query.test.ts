@@ -1,27 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SnowData } from '@powdercrawl/snow-data/query';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
+import { SnowData } from '@powdercrawl/snow-data/query';
 import { database } from './support/database.ts';
 
-test('weather history preserves separate sources, partial quality, midnight and station capabilities', async t => {
+test('weather history preserves separate sources, partial quality, midnight and station capabilities', async (t) => {
   const db = await database(t);
   const midnight = Date.parse('2026-12-06T00:00:00+09:00');
   const next = midnight + HOUR;
   const data = new SnowData(db, 'https://powder.example', 'ja', next + 59 * 60_000);
   const id = '48141';
-  const extrema = { mntemsadext: [-2, 5, 6, 48, 8], mxwsp: [2.4, 8, '北北東', 8, 12, 59, 8],
-    gust: [5.2, 8, '', 1, 24, 0, 8] };
+  const extrema = {
+    mntemsadext: [-2, 5, 6, 48, 8],
+    mxwsp: [2.4, 8, '北北東', 8, 12, 59, 8],
+    gust: [5.2, 8, '', 1, 24, 0, 8],
+  };
   await db.batch([
     db.prepare('UPDATE weather_start SET first_hour=? WHERE id=1').bind(midnight),
-    db.prepare(`INSERT INTO observations
+    db
+      .prepare(`INSERT INTO observations
       (station_id,observed_at,snow_depth_status,snowfall_24h_status,extras,fetched_at,published_at)
-      VALUES (?,?,'missing','missing',?,?,?)`).bind(id, midnight, JSON.stringify(extrema), midnight, midnight),
-    db.prepare('INSERT INTO hourly_weather VALUES (?,?,?,?,?)').bind('48', next,
-      JSON.stringify({ [id]: [-1.2, 0, 0, 6, 0, 0] }), next, next),
-    db.prepare('INSERT INTO hourly_weather VALUES (?,?,?,?,?)').bind('50', next, '{"50066":[0,1,null,null,null,null]}', next, next),
-    db.prepare('INSERT INTO hourly_weather VALUES (?,?,?,?,?)').bind('48', midnight,
-      JSON.stringify({ [id]: [0, 0, 0, 0, 0.1, 0] }), midnight, midnight),
+      VALUES (?,?,'missing','missing',?,?,?)`)
+      .bind(id, midnight, JSON.stringify(extrema), midnight, midnight),
+    db
+      .prepare('INSERT INTO hourly_weather VALUES (?,?,?,?,?)')
+      .bind('48', next, JSON.stringify({ [id]: [-1.2, 0, 0, 6, 0, 0] }), next, next),
+    db
+      .prepare('INSERT INTO hourly_weather VALUES (?,?,?,?,?)')
+      .bind('50', next, '{"50066":[0,1,null,null,null,null]}', next, next),
+    db
+      .prepare('INSERT INTO hourly_weather VALUES (?,?,?,?,?)')
+      .bind('48', midnight, JSON.stringify({ [id]: [0, 0, 0, 0, 0.1, 0] }), midnight, midnight),
   ]);
   const latest = (await data.latest(id))!.observation;
   assert.equal(latest.weather?.observedAt, new Date(next).toISOString());

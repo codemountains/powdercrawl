@@ -71,7 +71,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   t.after(() => mf.dispose());
   const db = await mf.getD1Database("DB");
   const raw = await mf.getR2Bucket("RAW");
-  const env = { DB: db, RAW: raw };
+  const env = { DB: db, RAW: raw, INGEST_HEARTBEAT_URL: "https://heartbeat.invalid/token" };
   await db.prepare("CREATE TABLE stations (id TEXT PRIMARY KEY, is_active INTEGER DEFAULT 1, snow_id TEXT DEFAULT '1')").run();
   await db.prepare("CREATE TABLE station_master(id INTEGER PRIMARY KEY)").run();
   for (const file of ["0001_initial.sql", "0004_web_revision.sql", "0005_daily.sql", "0007_hourly_snowfall.sql", "0009_hourly_checks.sql", "0012_precipitation.sql", "0014_weather.sql"]) {
@@ -86,9 +86,14 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   let unavailable = true;
   let correction = false;
   const requested: string[] = [];
+  let heartbeats = 0;
   const original = fetch;
   t.mock.method(globalThis, "fetch", async (input: string | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "heartbeat.invalid") {
+      heartbeats++;
+      return new Response("OK");
+    }
     if (url.hostname !== "www.data.jma.go.jp") return original(input, init);
     const [, kind, stamp] = url.pathname.match(/\/(\w+)00_(\d{12})\.csv$/)!;
     requested.push(kind);
@@ -170,8 +175,14 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   assert.equal(await db.prepare("SELECT count(*) n FROM ingest_hours").first("n"), 0);
   await db.prepare("DROP TRIGGER fail_publication").run();
   requested.length = 0;
+  // Neither an upstream failure nor a rolled-back publication reports success.
+  assert.equal(heartbeats, 0);
   await scheduledIngestion("0,5,10,55 * * * *", midnight + HOUR + 5 * 60_000, env);
   assert.deepEqual(requested, []);
+  assert.equal(heartbeats, 1);
+  // An hour that is already published has nothing new to report.
+  await scheduledIngestion("0,5,10,55 * * * *", midnight + HOUR + 10 * 60_000, env);
+  assert.equal(heartbeats, 1);
   assert.deepEqual((await db.prepare("SELECT outcome FROM ingest_events ORDER BY event_at").all()).results,
     [{outcome: "failed"}, {outcome: "failed"}, {outcome: "published"}]);
   assert.equal(await db.prepare("SELECT count(*) FROM observations").first("count(*)"), 3);

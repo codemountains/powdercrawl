@@ -232,5 +232,6 @@ export async function ingestHour(
   statements.push(clearFailure);
   if (finalCheck) statements.push(finalCheck);
   await measureD1(usage, env.DB.batch(statements));
+  usage.published = true;
   return usage;
 }

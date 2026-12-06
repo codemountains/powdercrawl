@@ -10,6 +10,8 @@ export interface Usage {
   dbSize: number;
   files: number;
   stations: number;
+  /** The job committed a newly fetched and validated revision of its target to D1. */
+  published?: true;
 }
 
 export const emptyUsage = (): Usage => ({

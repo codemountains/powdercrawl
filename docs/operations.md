@@ -99,6 +99,7 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 | `CLOUDFLARE_API_TOKEN` | Token for that account that can deploy Workers, edit D1, and read R2 buckets. The first deploy also needs permission to create Workers. See [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/). |
 | `CLOUDFLARE_CUSTOM_DOMAIN` (production only, optional) | Hostname only, with no scheme, path, or wildcard |
 | `OPENAI_APPS_CHALLENGE` (optional) | ChatGPT domain verification token ([steps](#chatgpt-domain-verification)) |
+| `INGEST_HEARTBEAT_URL` (optional) | Secret URL of the environment's ingestion heartbeat monitor ([steps](#ingestion-heartbeat)) |
 
 Set up the [WAF verification hostname](#waf-verification-access) before deploying staging. It must belong to the same active zone as production. Give the staging deploy token **Zone → Workers Routes → Write** on that zone. Inspect **Settings → Domains & Routes** after changing a hostname and remove any retired mapping. See [Cloudflare's deployment permissions](https://developers.cloudflare.com/workers/authorization/workers/#routes-and-custom-domains).
 
@@ -184,14 +185,8 @@ An external heartbeat monitor confirms that hourly ingestion keeps succeeding. T
 The heartbeat is optional and set per environment. Without the secret, the Worker sends nothing.
 
 1. In Better Stack, create a [heartbeat monitor](https://betterstack.com/docs/uptime/cron-and-heartbeat-monitor/) for each environment you want to watch. Expect a heartbeat every hour, and allow a grace period of about one hour so the incident aligns with the Grafana alert.
-2. Store the monitor's secret URL as a Worker secret. It persists across deploys:
-
-   ```sh
-   npx wrangler secret put INGEST_HEARTBEAT_URL                   # staging
-   npx wrangler secret put INGEST_HEARTBEAT_URL --env production  # production
-   ```
-
-3. After the next hourly publication, confirm that the monitor leaves **Pending**. To stop sending, run `npx wrangler secret delete INGEST_HEARTBEAT_URL` with the same `--env`. To rotate a leaked URL, reset it in Better Stack and store the new one.
+2. Store the monitor's secret URL as the `INGEST_HEARTBEAT_URL` environment secret in GitHub, then redeploy that environment. The deploy workflow uploads it as a Worker secret, so GitHub stays the source of truth. A value set directly with `wrangler secret put` is overwritten by the next deploy.
+3. After the next hourly publication, confirm that the monitor leaves **Pending**. To stop sending, delete the GitHub secret and redeploy. To rotate a leaked URL, reset it in Better Stack, update the secret and redeploy.
 
 ### Staging URL
 

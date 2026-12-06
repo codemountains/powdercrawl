@@ -72,14 +72,16 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   const db = await mf.getD1Database("DB");
   const raw = await mf.getR2Bucket("RAW");
   const env = { DB: db, RAW: raw };
-  await db.prepare("CREATE TABLE stations (id TEXT PRIMARY KEY, active INTEGER DEFAULT 1)").run();
+  await db.prepare("CREATE TABLE stations (id TEXT PRIMARY KEY, is_active INTEGER DEFAULT 1, snow_id TEXT DEFAULT '1')").run();
   await db.prepare("CREATE TABLE station_master(id INTEGER PRIMARY KEY)").run();
-  for (const file of ["0001_initial.sql", "0004_web_revision.sql", "0005_daily.sql", "0007_hourly_snowfall.sql", "0009_hourly_checks.sql"]) {
+  for (const file of ["0001_initial.sql", "0004_web_revision.sql", "0005_daily.sql", "0007_hourly_snowfall.sql", "0009_hourly_checks.sql", "0012_precipitation.sql"]) {
     const migration = await readFile(new URL("migrations/" + file, root), "utf8");
     await db.batch(splitSql(migration).map(sql => db.prepare(sql)));
   }
   await db.batch([...stations].map(id => db.prepare("INSERT INTO stations(id) VALUES (?)").bind(id)));
 
+  await db.prepare("INSERT INTO stations(id,snow_id) VALUES('11001',NULL)").run();
+  await db.prepare("UPDATE precipitation_start SET first_hour=? WHERE id=1").bind(midnight).run();
   let unavailable = true;
   let correction = false;
   const requested: string[] = [];
@@ -94,6 +96,13 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
     let data = fixtures.get(kind)!.toString("latin1");
     const time = [stamp.slice(0, 4), stamp.slice(4, 6), stamp.slice(6, 8), stamp.slice(8, 10), stamp.slice(10)].join(",");
     data = data.replaceAll("2026,11,29,24,00", time);
+    if (kind === "preall") {
+      const lines = data.trimEnd().split("\r\n");
+      const rainOnly = lines.find(line => line.startsWith("11016,"))!.split(",");
+      rainOnly[0] = "11001";
+      rainOnly[25] = correction ? "0.0" : "1.5";
+      data = [...lines, rainOnly.join(",")].join("\r\n");
+    }
     if (correction && kind === "snc") {
       data = data.split("\r\n").map(row => {
         if (!row.startsWith("48141,") && !row.startsWith("20356,")) return row;
@@ -161,7 +170,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   assert.equal((await ingestHour(env, midnight, { refresh: true })).rowsWritten, 0);
   correction = true;
   const revised = await ingestHour(env, midnight, { refresh: true });
-  assert.equal(revised.r2Puts, 1);
+  assert.equal(revised.r2Puts, 2);
   await t.test("D1 preserves both snow measurements and per-product extras", async () => {
     const select = db.prepare(`SELECT snow_depth, snow_depth_quality, snow_depth_status,
       snowfall_24h, snowfall_24h_quality, snowfall_24h_status FROM observations WHERE station_id=? AND observed_at=?`);
@@ -177,7 +186,25 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
       .bind("48141", midnight).first<string>("extras");
     const products = JSON.parse(extras!);
     assert.deepEqual(Object.keys(products).sort(), kinds.filter(kind => kind !== "snc").sort());
+    const rain = await db.prepare("SELECT readings FROM hourly_precipitation WHERE station_group='11' AND observed_at=?")
+      .bind(midnight).first<string>("readings");
+    const readings = JSON.parse(rain!);
+    assert.deepEqual(Object.keys(readings), ["11001"]);
+    assert.deepEqual(readings["11001"].slice(0, 2), [0, 8]);
+    assert.equal(await db.prepare("SELECT 1 FROM observations WHERE station_id='11001'").first(), null);
     assert.deepEqual(products.gust, [12.4, 8, "北", 8, 12, 55, 8]);
+  });
+
+  await t.test("a missing precipitation revision is recovered from the snow Worker's published raw file", async () => {
+    const stale = await db.prepare("SELECT manifest FROM ingest_hours WHERE observed_at=?").bind(midnight).first("manifest");
+    await db.prepare("DELETE FROM hourly_precipitation_ingests WHERE observed_at=?").bind(midnight).run();
+    await db.prepare("DELETE FROM hourly_precipitation WHERE observed_at=?").bind(midnight).run();
+    const recovered = await ingestHour(env, midnight);
+    assert.deepEqual([recovered.fetches, recovered.r2Gets], [0, 1]);
+    assert.equal(await db.prepare("SELECT manifest FROM ingest_hours WHERE observed_at=?").bind(midnight).first("manifest"), stale);
+    assert.equal(await db.prepare(`SELECT json_extract(readings,'$."11001"[0]') AS value
+      FROM hourly_precipitation WHERE observed_at=? AND station_group='11'`).bind(midnight).first("value"), 0);
+    assert.equal((await ingestHour(env, midnight)).rowsWritten, 0);
   });
 
   // Simulate a day with three missing hours across midnight. Recovery should select oldest first.
@@ -319,9 +346,12 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
     assert.deepEqual(await select.bind("48141", midnight + HOUR).first(), { value: 4, quality: 0, state: "observed" });
   });
 
+  assert.ok(await db.prepare("SELECT 1 FROM ingest_hours WHERE observed_at<? LIMIT 1").bind(midnight).first());
+  assert.equal(await db.prepare("SELECT 1 FROM hourly_precipitation WHERE observed_at<? LIMIT 1").bind(midnight).first(), null);
   await scheduledIngestion("17 18 * * *", midnight + 14 * 24 * HOUR, env);
   assert.equal(await db.prepare("SELECT 1 FROM observations WHERE station_id='48141' AND observed_at=?").bind(midnight).first(), null);
   assert.equal(await db.prepare("SELECT count(*) n FROM observations").first("n"), 6);
+  assert.equal(await db.prepare("SELECT min(observed_at) h FROM hourly_precipitation").first("h"), midnight + HOUR);
   assert.equal(await db.prepare("SELECT min(observed_at) h FROM hourly_snowfall").first("h"), midnight + HOUR);
   assert.equal(await db.prepare("SELECT min(observed_at) h FROM hourly_snowfall_ingests").first("h"), midnight + HOUR);
   assert.ok(Number(await db.prepare("SELECT count(*) n FROM ingest_failures WHERE expired=1").first("n")) > 0);

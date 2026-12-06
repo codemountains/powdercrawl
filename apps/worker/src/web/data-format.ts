@@ -1,4 +1,4 @@
-import type { Metric, Station } from '@powdercrawl/snow-data/query'
+import type { Metric, PrecipitationMetric, Station } from '@powdercrawl/snow-data/query'
 import { areaByName } from '@powdercrawl/snow-data/stations/regions'
 import { link, localPath, translator, type Cell, type Locale, type Quantity, type Reading, type StationCell, type TimeCell } from './model'
 
@@ -34,9 +34,10 @@ export function calendarDate(day: string, lang: Locale, includeYear = true) {
     : months[month - 1] + ' ' + date + (includeYear ? ', ' + year : '')
 }
 
-export function schema(variables: string[], place: Station | string, coverage?: string | null) {
+export function schema(variables: string[], place: Station | string, coverage?: string | null, precipitation: string[] = []) {
   return {
-    variableMeasured: variables.map(name => ({ '@type': 'PropertyValue', name, unitText: 'cm' })),
+    variableMeasured: [...variables.map(name => ({ '@type': 'PropertyValue', name, unitText: 'cm' })),
+      ...precipitation.map(name => ({ '@type': 'PropertyValue', name, unitText: 'mm' }))],
     spatialCoverage: typeof place === 'string' ? { '@type': 'Place', name: place } : {
       '@type': 'Place', name: place.name, alternateName: place.nameEn || undefined, identifier: place.id, address: place.address,
       geo: { '@type': 'GeoCoordinates', latitude: place.latitude, longitude: place.longitude, elevation: place.elevation },
@@ -50,7 +51,8 @@ export function coverage(from: string | null, to: string | null) {
   return from === to ? from : from + '/' + to
 }
 
-export type MetricKind = 'snowDepth' | 'snowfall'
+export type DisplayMetric = Metric | PrecipitationMetric
+export type MetricKind = 'snowDepth' | 'snowfall' | 'precipitation'
 
 /** Column and fact labels shared by data pages and their tables. */
 export function dataLabels(lang: Locale) {
@@ -87,36 +89,41 @@ export function dataFormat(lang: Locale) {
   const reportingDate = (day: string, through = false): TimeCell => ({
     kind: 'time', iso: day, label: calendarDate(day, lang) + t(through ? 'まで' : '分', ''),
   })
-  const value = (m: Metric, kind: MetricKind): Quantity | string => {
+  const value = (m: DisplayMetric, kind: MetricKind): Quantity | string => {
     if (m.state === 'no_phenomenon') {
       return t('積雪なし', kind === 'snowDepth' ? 'No snow on the ground' : 'No snow phenomenon')
     }
     if (m.state !== 'observed') return tr(unavailableLabels[m.state])
     return m.value === null ? tr(unavailableLabels.missing) : { kind: 'quantity', value: m.value, unit: m.unit }
   }
-  const isAmedas = (m: Metric) => 'qualitySystem' in m && m.qualitySystem === 'amedas_aqc'
+  const isAmedas = (m: DisplayMetric) => 'qualitySystem' in m && m.qualitySystem === 'amedas_aqc'
   // CSV readings use 8 for normal and AMeDAS readings use 0.
-  const isNormalQuality = (m: Metric) => m.quality === (isAmedas(m) ? 0 : 8)
-  const qualityMeaning = (m: Metric) => m.quality === null ? undefined : (isAmedas(m) ? amedasQualityLabels : qualityLabels)[m.quality]
-  const quality = (m: Metric) => {
+  const isNormalQuality = (m: DisplayMetric) => m.quality === (isAmedas(m) ? 0 : 8)
+  const qualityMeaning = (m: DisplayMetric) => m.quality === null ? undefined : (isAmedas(m) ? amedasQualityLabels : qualityLabels)[m.quality]
+  const quality = (m: DisplayMetric) => {
     if (m.quality === null) return '—'
     const label = qualityMeaning(m)
     return (isAmedas(m) ? 'AQC ' : '') + m.quality + (label ? ' (' + tr(label) + ')' : '')
   }
-  const metricSource = (m: Metric) => isAmedas(m)
+  const metricSource = (m: DisplayMetric) => isAmedas(m)
     ? t('気象庁アメダス', 'JMA AMeDAS') : t('気象庁CSV', 'JMA CSV')
-  const metric = (m: Metric, kind: MetricKind, notes: 'compact' | 'visible' = 'compact'): Reading => ({
+  const metric = (m: DisplayMetric, kind: MetricKind, notes: 'compact' | 'visible' = 'compact'): Reading => ({
     kind: 'reading', value: value(m, kind),
     quality: m.quality === null ? undefined : quality(m),
     source: m.sourceUrl ? link(metricSource(m), m.sourceUrl) : undefined,
     collapseNotes: notes === 'compact' && m.state === 'observed' && m.value !== null && isNormalQuality(m),
   })
-  const annotatedMetric = (m: Metric, kind: MetricKind): Reading => {
+  const annotatedMetric = (m: DisplayMetric, kind: MetricKind): Reading => {
     const reading = metric(m, kind, 'visible')
     if (m.value === null || m.quality === null || isNormalQuality(m)) return reading
     const meaning = qualityMeaning(m)
     return { ...reading, notice: meaning ? tr(meaning) : quality(m) }
   }
+  const observationElements = (s: Station) => [
+    ...(s.elements.includes('snow_depth') ? [t('積雪・降雪', 'Snow depth and snowfall')] : []),
+    ...(s.elements.includes('precipitation') ? [t('降水量', 'Precipitation')] : []),
+  ].join(t('、', ', '))
+  const periodPrecipitation = (hours: number) => t(hours + '時間降水量', hours + '-hour precipitation')
   const labels = dataLabels(lang)
-  return { t, tr, labels, href, name, stationCell, prefectureLink, observedTime, reportingDate, value, quality, isNormalQuality, metricSource, metric, annotatedMetric }
+  return { t, tr, labels, href, name, observationElements, periodPrecipitation, stationCell, prefectureLink, observedTime, reportingDate, value, quality, isNormalQuality, metricSource, metric, annotatedMetric }
 }

@@ -13,7 +13,7 @@ import type { Metric, SnowData } from '@powdercrawl/snow-data/query'
 const origin = 'https://powder.example'
 const app = createWebApp()
 const get = (path: string, headers: Record<string, string> = {}) => app.request(origin + path, { headers }, { DB: {} })
-const station = { id: '48141', name: '白馬', nameEn: 'Hakuba', kana: 'ハクバ', address: '白馬村',
+const station = { elements: ['snow_depth'], id: '48141', name: '白馬', nameEn: 'Hakuba', kana: 'ハクバ', address: '白馬村',
   prefecture: '長野県', prefectureId: 'nagano', region: '中部地方', regionId: 'chubu',
   latitude: 36.7, longitude: 137.86, elevation: 703, url: origin + '/stations/48141' }
 
@@ -441,13 +441,15 @@ test('edge cache admits only supported data paths and query variants', () => {
 })
 
 test('sitemap includes fixed localized station, history and regional ranking URLs', async () => {
-  const data = { stationIds: async () => ['48141'], regions: async () => [{ id: 'nagano' }] } as unknown as SnowData
+  const data = { listStations: async () => [station, { id: '11001', elements: ['precipitation'] }], regions: async () => [{ id: 'nagano', snowCount: 1 }] } as unknown as SnowData
   const xml = await (await discovery('/sitemap.xml', origin, data))!.text()
   for (const prefix of ['', '/en']) {
     for (const path of ['/stations/48141', '/stations/48141/hourly', '/stations/48141/daily', '/stations/48141/statistics', '/regions/nagano', '/rankings', '/rankings/snowfall/72h', '/regions/nagano/rankings/snowfall/3h']) {
       assert.ok(xml.includes('<loc>' + origin + prefix + path + '</loc>'))
     }
   }
+  assert.ok(xml.includes('/stations/11001/daily</loc>'))
+  assert.ok(!xml.includes('/stations/11001/statistics</loc>'))
   for (const path of ['/llms.txt', '/robots.txt']) {
     assert.ok((await (await discovery(path, origin, data))!.text()).includes(origin + '/sitemap.xml'))
   }
@@ -457,7 +459,7 @@ test('indexes describe collections and reproduce station search conditions in bo
   const { SnowData } = await import('@powdercrawl/snow-data/query')
   t.mock.method(SnowData.prototype, 'listStations', async () => [])
   t.mock.method(SnowData.prototype, 'regions', async () => [
-    { id: 'chubu', name: '中部地方', count: 1 }, { id: 'nagano', name: '長野県', count: 1 },
+    { id: 'chubu', name: '中部地方', count: 1, snowCount: 1 }, { id: 'nagano', name: '長野県', count: 1, snowCount: 1 },
   ])
   t.mock.method(SnowData.prototype, 'rankings', async () => ({ observedAt: null, total: 1, eligible: 0, excluded: 1, rows: [] }))
   const term = '小谷村'
@@ -636,6 +638,36 @@ test('station tables consistently date each hourly metric using its own source t
       assert.doesNotMatch(html + md, /\d+(?:分前| minutes? ago)/)
     }
     latest.mock.restore()
+  }
+})
+
+test('midnight precipitation shows the preceding reporting date on latest and hourly pages', async t => {
+  const { SnowData, precipitationHours } = await import('@powdercrawl/snow-data/query')
+  const observedAt = '2026-11-29T15:00:00.000Z' // Nov 30 at 00:00 JST
+  const reading = { value: 9.5, unit: 'mm', quality: 8, state: 'observed', sourceUrl: origin + '/precipitation-source' }
+  const observation = {
+    observedAt, fetchedAt: observedAt, publishedAt: observedAt, snowfall1h: {},
+    precipitationToday: reading, precipitationDate: '2026-11-29',
+    precipitationPeriods: precipitationHours.map(hours => ({ ...reading, hours })),
+  }
+  const rainStation = { ...station, elements: ['precipitation'] }
+  t.mock.method(SnowData.prototype, 'latest', async () => ({ station: rainStation, observation, snowDepthChanges: [] }))
+  t.mock.method(SnowData.prototype, 'history', async () => ({
+    station: rainStation, observations: [observation], availableFrom: observedAt, availableTo: observedAt,
+  }))
+  for (const prefix of ['', '/en']) {
+    const metricName = prefix ? 'Precipitation on the reporting day' : '対象日の累計降水量'
+    for (const view of ['', '/hourly']) {
+      for (const suffix of ['', '.md']) {
+        const response = await get(prefix + '/stations/48141' + view + suffix)
+        assert.equal(response.status, 200)
+        const plain = (await response.text()).replace(/<[^>]+>/g, '')
+        const report = plain.slice(plain.indexOf(metricName))
+        assert.ok(report.includes('2026-11-29 JST'))
+        assert.ok(report.includes('9.5 mm'))
+        assert.ok(plain.includes(prefix ? 'Nov 30, 2026 00:00 JST' : '2026年11月30日 00:00 JST'))
+      }
+    }
   }
 })
 

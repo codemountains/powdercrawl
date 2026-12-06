@@ -2,7 +2,8 @@ import { observationRows, parseCsv, type ParsedFile } from "@powdercrawl/snow-da
 import { canBeSuspended, DAY, kinds, sourceUrl, type Kind } from "@powdercrawl/snow-data/jma/source";
 import { emptyUsage, measureD1, type Usage } from "./usage";
 import { fetchJma, isUnpublished, readJmaBody } from "./fetch";
-import { activeStations, assertRawWrites, putRaw, readRaw, type IngestEnv } from "./raw";
+import { precipitationGroups } from "./precipitation";
+import { assertRawWrites, putRaw, readRaw, type IngestEnv } from "./raw";
 import { sha256Hex } from "@powdercrawl/snow-data/digest";
 
 interface RawVersion {
@@ -63,6 +64,17 @@ async function loadFile(
 }
 
 const matchesGeneration = "coalesce((SELECT manifest FROM ingest_hours WHERE observed_at = ?1), '') = ?2";
+const writePrecipitation = `INSERT INTO hourly_precipitation
+  (station_group, observed_at, readings, fetched_at, published_at)
+  SELECT key, ?1, value, ?3, ?4 FROM json_each(?5) WHERE ${matchesGeneration}
+  ON CONFLICT(station_group, observed_at) DO UPDATE SET readings=excluded.readings,
+    fetched_at=excluded.fetched_at, published_at=excluded.published_at
+  WHERE readings IS NOT excluded.readings`;
+
+const recordPrecipitation = `INSERT INTO hourly_precipitation_ingests (observed_at, hash)
+  SELECT ?1, ?3 WHERE ${matchesGeneration}
+  ON CONFLICT(observed_at) DO UPDATE SET hash=excluded.hash WHERE hash IS NOT excluded.hash`;
+
 const writeRows = `
   INSERT INTO observations
     (station_id, observed_at, snow_depth, snow_depth_quality, snowfall_24h, snowfall_24h_quality,
@@ -93,17 +105,45 @@ export async function ingestHour(
   env: IngestEnv, hour: number, { refresh = false, usage = emptyUsage(), deferSuspension = false, finalCheckAt }: HourOptions = {},
 ): Promise<Usage> {
   assertRawWrites(env);
-  const { results: [old] } = await measureD1(usage, env.DB.prepare("SELECT manifest FROM ingest_hours WHERE observed_at = ?")
-    .bind(hour).all<{ manifest: string }>());
-  if (old && !refresh) return usage;
-  const stations = await activeStations(env.DB, usage);
-  const previous: Manifest | null = old ? JSON.parse(old.manifest) : null;
-  usage.stations = stations.size;
+  const { results: [slot] } = await measureD1(usage, env.DB.prepare(`SELECT h.manifest, s.first_hour, p.hash
+    FROM precipitation_start s LEFT JOIN ingest_hours h ON h.observed_at=?1
+    LEFT JOIN hourly_precipitation_ingests p ON p.observed_at=?1 WHERE s.id=1`)
+    .bind(hour).all<{ manifest: string | null; first_hour: number; hash: string | null }>());
+  const previous: Manifest | null = slot.manifest ? JSON.parse(slot.manifest) : null;
+  const previousRain = previous?.preall;
+  const needsRain = hour >= slot.first_hour && previousRain && slot.hash !== previousRain.sha256;
+  if (slot.manifest && !refresh && !needsRain) return usage;
+  // Corrections and manual backfills for pre-rollout hours preserve the original snow-station coverage.
+  const coverage = hour < slot.first_hour ? "AND snow_id IS NOT NULL" : "";
+  const { results: active } = await measureD1(usage, env.DB.prepare(
+    `SELECT id, snow_id FROM stations WHERE is_active=1 ${coverage} ORDER BY id`).all<{ id: string; snow_id: string | null }>());
+  const stations = new Set(active.filter(station => station.snow_id !== null).map(station => station.id));
+  if (!stations.size) throw new Error("snow station master is empty");
+  const allStations = new Set(active.map(station => station.id));
+  usage.stations = allStations.size;
+  if (needsRain && slot.manifest) {
+    // An older Worker can publish or correct the snow rows first. Restore the exact raw revision
+    // it committed, using the same generation guard as the normal hourly transaction.
+    const raw = await readRaw(env, previousRain.key, usage);
+    if (!raw || raw.sha256 !== previousRain.sha256) throw new Error("preall: published raw revision unavailable");
+    const readings = parseCsv("preall", raw.bytes, hour, allStations);
+    await measureD1(usage, env.DB.batch([
+      env.DB.prepare(writePrecipitation).bind(hour, slot.manifest, previousRain.fetchedAt, Date.now(),
+        precipitationGroups(allStations, readings, stations)),
+      env.DB.prepare("UPDATE web_revision SET version=version+1 WHERE id=1 AND changes()>0"),
+      env.DB.prepare(recordPrecipitation).bind(hour, slot.manifest, previousRain.sha256),
+      env.DB.prepare(`DELETE FROM ingest_failures WHERE observed_at=?1 AND ${matchesGeneration}`).bind(hour, slot.manifest),
+    ]));
+    if (!refresh) {
+      usage.files = 1;
+      return usage;
+    }
+  }
   const files: Loaded[] = [];
   // Leave connections available for D1 and R2. Wait for all outstanding writes even on failure.
   for (let start = 0; start < kinds.length; start += 4) {
     const results = await Promise.allSettled(kinds.slice(start, start + 4).map(kind =>
-      loadFile(env, hour, kind, stations, previous, usage)));
+      loadFile(env, hour, kind, kind === "preall" ? allStations : stations, previous, usage)));
     for (const result of results) {
       if (result.status === "fulfilled") {
         files.push(result.value);
@@ -123,29 +163,38 @@ export async function ingestHour(
   const clearFailure = env.DB.prepare(`DELETE FROM ingest_failures WHERE observed_at = ?1
     AND EXISTS (SELECT 1 FROM ingest_hours WHERE observed_at = ?1 AND manifest = ?2)`)
     .bind(hour, manifest);
-  if (old?.manifest === manifest) {
+  if (slot.manifest === manifest) {
     if (finalCheck) await measureD1(usage, env.DB.batch([finalCheck, clearFailure]));
     return usage;
   }
   const fetchedAt = Math.max(...files.map(f => f.fetchedAt));
   const publishedAt = Date.now();
-  const observations = observationRows(stations, files.map(file => ({ ...file, rows: file.rows() })));
+  const parsed = files.map(file => ({ ...file, rows: file.rows() }));
+  const observations = observationRows(stations, parsed);
   const statements: D1PreparedStatement[] = [];
   for (let offset = 0; offset < observations.length; offset += 40) {
     const rows = observations.slice(offset, offset + 40).map(({ stationId, snowDepth, snowfall24h, extras }) => [
       stationId, snowDepth.value, snowDepth.quality, snowfall24h.value, snowfall24h.quality,
       snowDepth.state, snowfall24h.state, JSON.stringify(extras),
     ]);
-    statements.push(env.DB.prepare(writeRows).bind(hour, old?.manifest ?? "", fetchedAt, publishedAt,
+    statements.push(env.DB.prepare(writeRows).bind(hour, slot.manifest ?? "", fetchedAt, publishedAt,
       JSON.stringify(rows)));
+  }
+  const precipitation = parsed.find(file => file.kind === "preall")!;
+  if (hour >= slot.first_hour && precipitation.rows) {
+    statements.push(env.DB.prepare(writePrecipitation).bind(hour, slot.manifest ?? "", precipitation.fetchedAt,
+      publishedAt, precipitationGroups(allStations, precipitation.rows, stations)));
   }
   statements.push(env.DB.prepare(`INSERT INTO ingest_events (event_at, observed_at, outcome, file_count)
     SELECT ?3, ?1, 'published', ?4 WHERE ${matchesGeneration}`)
-    .bind(hour, old?.manifest ?? "", publishedAt, usage.files));
+    .bind(hour, slot.manifest ?? "", publishedAt, usage.files));
   statements.push(env.DB.prepare(`INSERT INTO ingest_hours (observed_at, manifest, published_at)
     SELECT ?1, ?3, ?4 WHERE ${matchesGeneration}
     ON CONFLICT(observed_at) DO UPDATE SET manifest = excluded.manifest, published_at = excluded.published_at`)
-    .bind(hour, old?.manifest ?? "", manifest, publishedAt));
+    .bind(hour, slot.manifest ?? "", manifest, publishedAt));
+  if (hour >= slot.first_hour && precipitation.version) {
+    statements.push(env.DB.prepare(recordPrecipitation).bind(hour, manifest, precipitation.version.sha256));
+  }
   statements.push(clearFailure);
   if (finalCheck) statements.push(finalCheck);
   await measureD1(usage, env.DB.batch(statements));

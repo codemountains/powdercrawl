@@ -8,6 +8,7 @@ import { listStations, nearby, regions, searchStations, stationIds, type Station
 import { latest } from './latest.ts';
 import { dailyHistory, history, statistics } from './history.ts';
 import { compare, rankings, regionObservations, searchObservations } from './snapshots.ts';
+export { precipitationHours, type PrecipitationMetric } from './precipitation.ts';
 export type { MetricState } from '../jma/csv.ts';
 export { dailyHistoryDefaultDays, dailyHistoryLimitDays } from './daily.ts';
 export { snowfallHours, type SnowfallHours } from '../jma/snowfall-periods.ts';
@@ -48,7 +49,7 @@ export class SnowData implements QueryContext {
 
   station(row: StationRecord): Station {
     return {
-      id: row.id, name: row.name, nameEn: row.name_en, kana: row.kana, address: row.address,
+      id: row.id, elements: JSON.parse(row.elements), name: row.name, nameEn: row.name_en, kana: row.kana, address: row.address,
       latitude: row.latitude, longitude: row.longitude, elevation: row.elevation,
       prefectureId: row.prefecture_id, prefecture: areaByName(row.prefecture_id)![this.lang],
       regionId: row.region_id, region: areaByName(row.region_id)![this.lang],

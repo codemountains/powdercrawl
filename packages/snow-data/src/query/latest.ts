@@ -1,10 +1,11 @@
 import { HOUR, jma as source } from '../jma/source.ts';
 import { retainedAfter } from './hourly-time.ts';
+import { hourlyPrecipitation } from './precipitation.ts';
 import { seasonSnowfall, seasonSnowfallSql, type SeasonSnowfallRow } from './season.ts';
 import { snowfallHours, snowfallOffset } from '../jma/snowfall-periods.ts';
 import { latestSnowfallHour, reference, type QueryContext } from './context.ts';
 import {
-  hourlySnowfall, observation, observedColumns, officialSnowfall, snowfallColumns, usableValue,
+  hourlySnowfall, observation, observedColumns, officialSnowfall, snowfallColumns, usableValue, stamp,
   type Joined, type LatestRow, type Metric, type SnowfallRow,
 } from './readings.ts';
 
@@ -47,13 +48,19 @@ async function latestRows(q: QueryContext, id: string) {
   const cutoff = retainedAfter(q.now);
   const params = [cutoff, q.now, id, ...snowDepthChangeHours.map(hours => hours * HOUR)];
   const latestColumns = `${observedColumns},ref.hour,
-    CASE WHEN o.observed_at=ref.hour THEN json_extract(o.extras,'$.sndall') END AS snowfall_cells`;
+    CASE WHEN o.observed_at=ref.hour THEN json_extract(o.extras,'$.sndall') END AS snowfall_cells,
+    coalesce(CASE WHEN o.observed_at=ref.hour THEN json_extract(o.extras,'$.preall') END,
+      json_extract(p.readings,'$."' || s.id || '"')) AS rain_cells,
+    p.fetched_at AS rain_fetched_at,p.published_at AS rain_published_at`;
+  const rainJoin = `LEFT JOIN hourly_precipitation p ON p.station_group=substr(s.id,1,2)
+    AND p.observed_at=ref.hour AND (o.observed_at IS NULL OR o.observed_at=ref.hour)`;
   const rows = await q.read<LatestRow>('latest', `${reference}, offsets(ms) AS (VALUES (0),(?4),(?5))
     SELECT s.*, ${latestColumns} FROM stations s CROSS JOIN ref CROSS JOIN offsets
     LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour-offsets.ms AND o.observed_at>?1
-    WHERE s.active=1 AND s.id=?3`, params);
+    ${rainJoin}
+    WHERE s.is_active=1 AND s.id=?3`, params);
   const endHour = rows[0]?.hour;
-  if (endHour == null) return rows;
+  if (endHour == null || rows[0].snow_id === null) return rows;
   const missingAt = (hour: number) => {
     const sample = rows.find(row => row.observed_at === hour);
     return !sample || (sample.snow_depth_status === 'missing' && sample.snow_depth === null);
@@ -71,7 +78,8 @@ async function latestRows(q: QueryContext, id: string) {
     SELECT s.*, ${latestColumns} FROM stations s CROSS JOIN ref
     LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at BETWEEN ref.hour-?4 AND ref.hour
       AND o.observed_at>?1
-    WHERE s.active=1 AND s.id=?3 ORDER BY o.observed_at`,
+    ${rainJoin}
+    WHERE s.is_active=1 AND s.id=?3 ORDER BY o.observed_at`,
   [cutoff, q.now, id, Math.max(...snowDepthChangeHours) * HOUR]);
 }
 
@@ -82,7 +90,16 @@ export async function latest(q: QueryContext, id: string) {
   const station = q.station(row);
   const sampleAt = (hour: number | null) => observation(rows.find(sample => sample.observed_at === hour), hour);
   const current = sampleAt(row.hour);
-  const currentRow = rows.find(sample => sample.observed_at === row.hour);
+  const currentRow = rows.find(sample => sample.observed_at === row.hour) ?? rows.find(sample => sample.rain_cells !== null);
+  const precipitation = hourlyPrecipitation(currentRow?.rain_cells, row.hour);
+  if (currentRow?.rain_cells && current.fetchedAt === null) {
+    current.fetchedAt = stamp(currentRow.rain_fetched_at);
+    current.publishedAt = stamp(currentRow.rain_published_at);
+  }
+  if (row.snow_id === null) {
+    return { station, observation: { ...current, snowfallPeriods: [], snowfall1h: hourlySnowfall(undefined, null), ...precipitation },
+      snowDepthChanges: [], seasonSnowfall: null, source, url: station.url };
+  }
   const cells: (number | null)[] = JSON.parse(currentRow?.snowfall_cells ?? '[]') ?? [];
   const snowfallPeriods = snowfallHours.map(hours => {
     const offset = snowfallOffset(hours);
@@ -107,6 +124,6 @@ export async function latest(q: QueryContext, id: string) {
      SELECT target.hour, ${snowfallColumns} FROM target LEFT JOIN hourly_snowfall f
      ON f.station_id=?4 AND f.observed_at=target.hour`, [cutoff, q.now, row.hour, id]);
   const [season] = await q.read<SeasonSnowfallRow>('latest', seasonSnowfallSql, [id]);
-  return { station, observation: { ...current, snowfallPeriods, snowfall1h: hourlySnowfall(snow, snow.hour) },
+  return { station, observation: { ...current, snowfallPeriods, snowfall1h: hourlySnowfall(snow, snow.hour), ...precipitation },
     snowDepthChanges, seasonSnowfall: seasonSnowfall(season, q.now), source, url: station.url };
 }

@@ -2,7 +2,7 @@ import { jma } from '@powdercrawl/snow-data/jma/source'
 import { dailyHistoryLimitDays, snowfallHours, type SnowData } from '@powdercrawl/snow-data/query'
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
 import { agentSkillPath, guidePaths } from './guide'
-import { localPath, rankingOverviewLimit, rankingPath, snowfallRankingPath, stationPath, stationViews } from './model'
+import { localPath, rankingOverviewLimit, rankingPath, snowfallRankingPath, stationPath, viewsForStation } from './model'
 import { escapeHtml } from './html'
 
 export async function discovery(path: string, origin: string, data: SnowData) {
@@ -14,9 +14,9 @@ export async function discovery(path: string, origin: string, data: SnowData) {
   if (path === '/llms.txt') {
     const body = [
       '# Powdercrawl', '',
-      '> Find your next powder day. Hourly snow depth and snowfall over 1 to 72 hours at JMA stations across Japan.',
+      '> Find your next powder day. Snow depth, snowfall and precipitation at JMA stations across Japan.',
       '', '## Data', '',
-      '- [Stations](' + origin + '/en/stations.md) — find a station by number, name or region. Station pages show snowfall totals for each period, the season total and links to hourly history, daily history and snow depth statistics.',
+      '- [Stations](' + origin + '/en/stations.md) — find a station by number, name or region. Station pages show observations for the instruments at each site, including rolling precipitation totals in mm and snowfall in cm.',
       '- [Regions](' + origin + '/en/regions.md) — browse local observations and follow the link to the regional ranking.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
       '- [Regional ranking directory](' + origin + '/en/rankings.md) — the top ' + rankingOverviewLimit + ' stations nationwide and links to rankings for each area.',
@@ -34,11 +34,11 @@ export async function discovery(path: string, origin: string, data: SnowData) {
     return new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } })
   }
   if (path === '/sitemap.xml') {
-    const [ids, regions] = await Promise.all([data.stationIds(), data.regions()])
+    const [stations, regions] = await Promise.all([data.listStations(), data.regions()])
     const paths = [
       ...guidePaths, '/stations', '/regions', '/rankings', ...snowfallHours.map(hours => snowfallRankingPath(hours)),
-      ...ids.flatMap(id => stationViews.map(view => stationPath(id, view))),
-      ...regions.flatMap(r => ['/regions/' + r.id, ...snowfallHours.map(hours => snowfallRankingPath(hours, r.id))]),
+      ...stations.flatMap(s => viewsForStation(s.elements).map(view => stationPath(s.id, view))),
+      ...regions.flatMap(r => ['/regions/' + r.id, ...(r.snowCount ? snowfallHours.map(hours => snowfallRankingPath(hours, r.id)) : [])]),
     ]
     const entries = paths.flatMap(target => (['ja', 'en'] as const).map(lang =>
       '<url><loc>' + escapeHtml(origin + localPath(target, lang)) + '</loc></url>',

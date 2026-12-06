@@ -32,8 +32,13 @@ before(async () => {
     INSERT INTO observations
     (station_id, observed_at, snow_depth, snow_depth_quality, snow_depth_status, snowfall_24h,
      snowfall_24h_quality, snowfall_24h_status, extras, fetched_at, published_at)
-    SELECT id, ?, 47, 8, 'observed', snowfall, quality, 'observed', CASE WHEN id='48141' THEN json_object('preall', json_array(0.5,8,1,8,2,8,3,8,4.5,8,5,8,6,8,7,8)) ELSE '{}' END, ?, ? FROM sample`)
+    SELECT id, ?, 47, 8, 'observed', snowfall, quality, 'observed', CASE WHEN id='48141' THEN json_object('preall', json_array(0.5,8,1,8,2,8,3,8,4.5,8,5,8,6,8,7,8),
+       'mxtemsadext', json_array(6.4,8,1,29,8), 'mntemsadext', json_array(-4.1,8,0,22,8),
+       'mxwsp', json_array(2.4,8,'北北東',8,1,30,8), 'gust', json_array(5.2,8,'北北西',5,1,26,8)) ELSE '{}' END, ?, ? FROM sample`)
     .bind(hour, hour + 60_000, hour + 120_000).run()
+  await db.prepare(`INSERT INTO hourly_weather(station_group, observed_at, readings, fetched_at, published_at)
+    VALUES ('48', ?1, '{"48141":[0,0,0,0,0,0]}', ?2, ?3), ('50', ?1, '{"50066":[-2.1,0,null,null,null,null]}', ?2, ?3)`)
+    .bind(hour, hour + 180_000, hour + 240_000).run()
   await db.prepare(`INSERT INTO hourly_snowfall
     (station_id, observed_at, value, quality, state, fetched_at, published_at)
     VALUES ('48141', ?, 3, 0, 'observed', ?, ?)`).bind(hour, hour + 180_000, hour + 240_000).run()
@@ -299,7 +304,7 @@ for (const { prefix, query, name, width } of [
     const history = await checkDataTable(page, '47')
     assert.equal(new URL(page.url()).searchParams.get('hours'), '24')
     await checkHistory(page, history, {
-      count: 24, time: new Date(hour).toISOString(), values: [47, 3, 0, 0.5, 4.5],
+      count: 24, time: new Date(hour).toISOString(), values: [47, 3, 0, 0.5, 4.5, 0, 0],
       source: sourceUrl('snc', hour), updated: [hour + 60_000, hour + 120_000, hour + 180_000, hour + 240_000],
     })
     const translated = (prefix ? '' : '/en') + '/stations/48141/hourly'
@@ -419,5 +424,38 @@ test('precipitation stations show their own readings and applicable history tabs
       assert.ok((await page.locator('body').innerText()).includes(expected))
     }
     assert.equal((await page.goto(origin + path + '/statistics'))?.status(), 404)
+  }
+})
+
+test('station weather shows hourly measurements and reporting-day extremes in both languages and formats', async t => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } })
+  t.after(() => page.close())
+  await serveData(page)
+  for (const prefix of ['', '/en']) {
+    const weatherPath = origin + prefix + '/stations/48141'
+    const heading = (ja: string, en: string) => prefix ? en : ja
+    await page.goto(weatherPath)
+    const wind = page.getByRole('region', { name: heading('風', 'Wind'), exact: true })
+    assert.ok(await wind.isVisible())
+    assert.ok((await wind.innerText()).includes(heading('静穏', 'calm')))
+    const gust = wind.getByRole('row').filter({ has: page.getByRole('rowheader', { name: heading('最大瞬間風速', 'Maximum gust') }) })
+    for (const text of ['5.2 m/s', '01:26 JST', heading('北北西', 'NNW'), '5 (']) assert.ok((await gust.innerText()).includes(text), text)
+    assert.ok(await gust.locator('a[href="' + sourceUrl('gust', hour) + '"]').isVisible())
+    const latest = await (await app.request(weatherPath + '.md', {}, { DB: db })).text()
+    assert.ok(latest.includes('0 °C') && latest.includes('-4.1 °C') && latest.includes('5.2 m/s'))
+    await page.goto(weatherPath + '/hourly?hours=1')
+    await page.locator('button[popovertarget^="history-"]').first().click()
+    const details = page.getByRole('dialog')
+    for (const text of ['0 °C', '0 m/s', '5.2 m/s', heading('静穏', 'calm'), heading('北北西', 'NNW')]) {
+      assert.ok((await details.innerText()).includes(text), text)
+    }
+    const history = await (await app.request(weatherPath + '/hourly.md?hours=1', {}, { DB: db })).text()
+    assert.ok(history.includes(sourceUrl('gust', hour)) && history.includes('0 °C'))
+    const fuji = origin + prefix + '/stations/50066'
+    await page.goto(fuji)
+    const temp = page.getByRole('region', { name: heading('気温', 'Temperature'), exact: true })
+    assert.ok((await temp.innerText()).includes('-2.1 °C'))
+    assert.equal(await page.getByRole('main').locator('a[href$="/50066/daily"]').count(), 0)
+    assert.equal((await page.goto(fuji + '/daily'))?.status(), 404)
   }
 })

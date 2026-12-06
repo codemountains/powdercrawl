@@ -1,7 +1,7 @@
 import { sourceUrl } from '../jma/source.ts';
 import { hourlySnowfallSourceUrl, type HourlySnowfallReading } from '../jma/hourly-snowfall.ts';
 import type { SnowfallHours } from '../jma/snowfall-periods.ts';
-import type { StationRecord } from '../stations/master.ts';
+import type { StationRecord, SensorSites } from '../stations/master.ts';
 import type { MetricState } from '../jma/csv.ts';
 
 export const observedColumns = `o.observed_at,o.fetched_at,o.published_at,o.snow_depth,o.snow_depth_quality,
@@ -11,6 +11,7 @@ export const snowfallColumns = `f.value, f.quality, f.state, f.fetched_at AS sno
 export interface Station {
   id: string; elements: string[]; name: string; kana: string; nameEn: string; address: string;
   latitude: number; longitude: number; elevation: number;
+  sensorSites?: SensorSites;
   regionId: string; region: string; prefectureId: string; prefecture: string; url: string;
 }
 export interface Metric {

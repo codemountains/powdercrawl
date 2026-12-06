@@ -44,6 +44,10 @@ async function jma(request) {
     const data = JSON.parse(await readFile(new URL("../fixtures/jma/202611300000-amedas.json", import.meta.url), "utf8"));
     const snowfall = new Map([[recent - 2 * HOUR, 0], [recent - HOUR, 1], [recent, correctHourlySnow ? 5 : 6]]);
     data["48141"].snow1h = [snowfall.get(time), time === recent - HOUR ? 1 : 0];
+    data["48141"].temp = [-1.2, 0];
+    data["48141"].wind = [2.8, 1];
+    data["48141"].windDirection = [16, 0];
+    data["50066"] = { temp: [-7.4, 0] };
     return Response.json(data);
   }
   const daily = path.match(/\/(mxsnc|sndall|smsnd_sm|predaily)(\d{4})\.csv$/);
@@ -125,6 +129,7 @@ try {
   const { results: activeStations } = await db.prepare("SELECT id, region_id,snow_id FROM stations WHERE is_active=1 ORDER BY id").all();
   const count = activeStations.filter(station => station.snow_id !== null).length;
   await db.prepare("UPDATE precipitation_start SET day=?,first_hour=?").bind(today-3*DAY,sevenDaysAgo).run();
+  await db.prepare("UPDATE weather_start SET first_hour=?").bind(sevenDaysAgo).run();
   assert.ok(count > 300);
   for (const hour of snowDepths.keys()) {
     await scheduled(hourlyCron, hour + 53 * 60_000);
@@ -263,6 +268,23 @@ try {
   assert.equal(latest.observation.snowDepth.value, observed.get("snc" + recent));
   assert.equal(latest.observation.snowDepth.quality, 8);
   assert.equal(latest.observation.snowfall24h.value, 23);
+  const { weather, dayExtremes } = latest.observation;
+  assert.equal(weather.temperature.value, -1.2);
+  assert.equal(weather.windSpeed.value, 2.8);
+  assert.equal(weather.windDirection.value, "N");
+  assert.equal(dayExtremes.temperatureMax.value, 2.4);
+  assert.equal(dayExtremes.temperatureMin.value, -5.5);
+  assert.equal(dayExtremes.windMax.value, 4.7);
+  assert.equal(dayExtremes.gustMax.value, 12.4);
+  const historyWithWeather = await call("get_observation_history", { ...args, hours: 3 });
+  assert.deepEqual(historyWithWeather.observations.at(-1).weather, weather);
+  assert.deepEqual(historyWithWeather.observations.at(-1).dayExtremes, dayExtremes);
+  const fuji = await call("get_latest_observations", { station_id: "50066" });
+  assert.equal(fuji.observation.weather.temperature.value, -7.4);
+  assert.equal(fuji.observation.weather.windSpeed, undefined);
+  assert.equal(fuji.observation.precipitationPeriods, undefined);
+  const fujiHistory = await call("get_observation_history", { station_id: "50066", hours: 1 });
+  assert.deepEqual(fujiHistory.observations[0].weather, fuji.observation.weather);
   const snowfall = latest.observation.snowfall1h;
   assert.equal(snowfall.value, 6);
   assert.equal(snowfall.qualitySystem, "amedas_aqc");

@@ -43,6 +43,7 @@ test("published midnight migration, daily sources, retries, corrections and rete
   await migration("0006_season.sql");
   await migration("0007_hourly_snowfall.sql");
   await migration("0012_precipitation.sql");
+  await migration("0014_weather.sql");
   assert.deepEqual((await db.prepare(`SELECT day,source_kind,snow_depth_max,snowfall_24h_max,
     snowfall_24h_max_quality FROM daily_observations`).all()).results, [{
     day: midnight - DAY, source_kind: "hourly", snow_depth_max: 6, snowfall_24h_max: 11, snowfall_24h_max_quality: 5,

@@ -3,7 +3,8 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     // Third-party logos and JMA fixtures are kept byte-for-byte as published.
-    "includes": ["**", "!**/package-lock.json", "!tests/fixtures", "!**/*.svg"]
+    // `npm run types` regenerates worker-configuration.d.ts; `!` (not `!!`) keeps its types indexed.
+    "includes": ["**", "!tests/fixtures", "!**/*.svg", "!worker-configuration.d.ts"]
   },
   "formatter": {
     "enabled": true,
@@ -31,7 +32,9 @@
       // `groups[key] ??= {}` is the idiom for building grouped payloads.
       "suspicious": { "noAssignInExpressions": "off" },
       "nursery": {
-        // An unawaited D1, R2 or fetch call in a Worker can be cut off when the invocation ends.
+        // Work left unawaited can be cut off when a Worker invocation ends. Biome's type inference
+        // catches local async functions and fetch, but not methods on Workers binding types
+        // (D1Database, R2Bucket) or workspace package classes.
         "noFloatingPromises": "error",
         "noMisusedPromises": "error"
       }

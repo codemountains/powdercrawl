@@ -1,5 +1,5 @@
-import { DAY, JST, dailySourceUrl, sourceUrl } from '../jma/source.ts';
 import type { MetricState } from '../jma/csv.ts';
+import { DAY, dailySourceUrl, JST, sourceUrl } from '../jma/source.ts';
 import type { Metric } from './readings.ts';
 
 export const dailyHistoryDefaultDays = 7;
@@ -32,10 +32,21 @@ export function dailyObservation(row: DailyRow | undefined, day: number) {
     return { value, unit: 'cm', quality, state, sourceUrl: url };
   }
   return {
-    date: jstDate(day), observedAt: new Date(end).toISOString(),
+    date: jstDate(day),
+    observedAt: new Date(end).toISOString(),
     fetchedAt: row ? new Date(row.fetched_at).toISOString() : null,
     publishedAt: row ? new Date(row.published_at).toISOString() : null,
-    snowDepthMax: metric('mxsnc', row?.snow_depth_max ?? null, row?.snow_depth_max_quality ?? null, row?.snow_depth_max_status ?? 'missing'),
-    snowfall24hMax: metric('sndall', row?.snowfall_24h_max ?? null, row?.snowfall_24h_max_quality ?? null, row?.snowfall_24h_max_status ?? 'missing'),
+    snowDepthMax: metric(
+      'mxsnc',
+      row?.snow_depth_max ?? null,
+      row?.snow_depth_max_quality ?? null,
+      row?.snow_depth_max_status ?? 'missing',
+    ),
+    snowfall24hMax: metric(
+      'sndall',
+      row?.snowfall_24h_max ?? null,
+      row?.snowfall_24h_max_quality ?? null,
+      row?.snowfall_24h_max_status ?? 'missing',
+    ),
   };
 }

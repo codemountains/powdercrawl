@@ -10,9 +10,9 @@
   background: white;
 }
 #chat-caption {
-  margin: .5rem auto 0;
+  margin: 0.5rem auto 0;
   color: var(--muted);
-  font-size: .75rem;
+  font-size: 0.75rem;
   line-height: 1.5;
   text-align: center;
 }
@@ -30,14 +30,35 @@
   color: var(--muted);
   background: transparent;
 }
-[data-chat-pause]:hover { color: var(--ink); background: #f2f3f3; }
-[data-chat-pause] svg { width: 16px; height: 16px; }
-[data-chat-pause] svg:last-child, [data-chat-paused] [data-chat-pause] svg:first-child { display: none; }
-[data-chat-paused] [data-chat-pause] svg:last-child { display: block; }
-.chat-window [hidden] { display: none; }
-.chat-transcript { max-width: 46rem; margin: auto; padding: clamp(20px, 3vw, 36px) clamp(14px, 2.4vw, 28px); }
-.chat-scenes { display: grid; }
-.chat-window[data-chat-enhanced] { padding: 14px 0 72px; }
+[data-chat-pause]:hover {
+  color: var(--ink);
+  background: #f2f3f3;
+}
+[data-chat-pause] svg {
+  width: 16px;
+  height: 16px;
+}
+[data-chat-pause] svg:last-child,
+[data-chat-paused] [data-chat-pause] svg:first-child {
+  display: none;
+}
+[data-chat-paused] [data-chat-pause] svg:last-child {
+  display: block;
+}
+.chat-window [hidden] {
+  display: none;
+}
+.chat-transcript {
+  max-width: 46rem;
+  margin: auto;
+  padding: clamp(20px, 3vw, 36px) clamp(14px, 2.4vw, 28px);
+}
+.chat-scenes {
+  display: grid;
+}
+.chat-window[data-chat-enhanced] {
+  padding: 14px 0 72px;
+}
 .chat-composer {
   position: absolute;
   left: 50%;
@@ -54,20 +75,69 @@
   color: var(--ink);
   background: #f4f9fb;
 }
-[data-chat-typing] .chat-composer { top: 3.5rem; transform: translateX(-50%); }
-.chat-draft { flex: 1; min-width: 0; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
-[data-chat-demo]:not([data-chat-has-draft]) .chat-draft::before { content: attr(data-placeholder); color: var(--muted); }
-.chat-draft-value { white-space: pre-wrap; }
-[data-chat-has-draft] .chat-draft-value::after { content: ''; border-left: 1px solid var(--accent); }
-.chat-composer > svg, .chat-mic, .chat-submit { flex: none; }
-.chat-composer > svg, .chat-mic { color: #566d77; }
-.chat-mic, .chat-submit { display: grid; place-items: center; }
-.chat-submit { width: 36px; height: 36px; border-radius: 50%; color: #315e70; background: #dfedf2; }
-.chat-submit svg:last-child, [data-chat-has-draft] .chat-submit svg:first-child { display: none; }
-[data-chat-has-draft] .chat-submit { color: white; background: var(--accent); }
-[data-chat-has-draft] .chat-submit svg:last-child { display: block; }
-[data-chat-scene] { display: grid; align-content: start; gap: 20px; }
-.chat-turn { display: grid; gap: 10px; }
+[data-chat-typing] .chat-composer {
+  top: 3.5rem;
+  transform: translateX(-50%);
+}
+.chat-draft {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+[data-chat-demo]:not([data-chat-has-draft]) .chat-draft::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+}
+.chat-draft-value {
+  white-space: pre-wrap;
+}
+[data-chat-has-draft] .chat-draft-value::after {
+  content: "";
+  border-left: 1px solid var(--accent);
+}
+.chat-composer > svg,
+.chat-mic,
+.chat-submit {
+  flex: none;
+}
+.chat-composer > svg,
+.chat-mic {
+  color: #566d77;
+}
+.chat-mic,
+.chat-submit {
+  display: grid;
+  place-items: center;
+}
+.chat-submit {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #315e70;
+  background: #dfedf2;
+}
+.chat-submit svg:last-child,
+[data-chat-has-draft] .chat-submit svg:first-child {
+  display: none;
+}
+[data-chat-has-draft] .chat-submit {
+  color: white;
+  background: var(--accent);
+}
+[data-chat-has-draft] .chat-submit svg:last-child {
+  display: block;
+}
+[data-chat-scene] {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+}
+.chat-turn {
+  display: grid;
+  gap: 10px;
+}
 .chat-question {
   justify-self: end;
   max-width: 88%;
@@ -76,25 +146,68 @@
   border-radius: 18px 18px 5px 18px;
   background: #f2f3f3;
   color: var(--ink);
-  font-size: .9375rem;
+  font-size: 0.9375rem;
   line-height: 1.55;
 }
-.chat-draft-value strong, .chat-question strong { color: #126b88; font-weight: 600; }
-.chat-pending, .chat-answer { font-size: .9375rem; line-height: 1.6; }
-.chat-pending { display: flex; align-self: start; align-items: center; gap: 10px; color: var(--muted); }
-.chat-answer p { margin: 0; }
-.chat-ranking { width: min(100%, 18rem); margin: .45rem 0; padding-left: 1.65rem; font-variant-numeric: tabular-nums; }
-.chat-ranking li { padding: .15rem .2rem; border-bottom: 1px solid var(--line); }
-.chat-ranking li::marker { font-weight: 600; }
-.chat-ranking li:first-child { color: #086785; font-weight: 600; }
-.chat-ranking b { float: right; margin-left: .75rem; white-space: nowrap; }
-.chat-answer a { display: inline-block; margin-top: .35rem; font-size: .875rem; }
-.chat-window:not([data-chat-enhanced]) [data-chat-scene] + [data-chat-scene] { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 24px; }
+.chat-draft-value strong,
+.chat-question strong {
+  color: #126b88;
+  font-weight: 600;
+}
+.chat-pending,
+.chat-answer {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.chat-pending {
+  display: flex;
+  align-self: start;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.chat-answer p {
+  margin: 0;
+}
+.chat-ranking {
+  width: min(100%, 18rem);
+  margin: 0.45rem 0;
+  padding-left: 1.65rem;
+  font-variant-numeric: tabular-nums;
+}
+.chat-ranking li {
+  padding: 0.15rem 0.2rem;
+  border-bottom: 1px solid var(--line);
+}
+.chat-ranking li::marker {
+  font-weight: 600;
+}
+.chat-ranking li:first-child {
+  color: #086785;
+  font-weight: 600;
+}
+.chat-ranking b {
+  float: right;
+  margin-left: 0.75rem;
+  white-space: nowrap;
+}
+.chat-answer a {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.875rem;
+}
+.chat-window:not([data-chat-enhanced]) [data-chat-scene] + [data-chat-scene] {
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+  padding-top: 24px;
+}
 
 /* Reserve the tallest scene's height even while the playback script is loading.
    If it never loads, the static scenes can still be scrolled horizontally. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .chat-window:not([data-chat-enhanced]) { padding: 14px 0 72px; }
+  .chat-window:not([data-chat-enhanced]) {
+    padding: 14px 0 72px;
+  }
   .chat-window:not([data-chat-enhanced]) .chat-scenes {
     grid-auto-flow: column;
     grid-auto-columns: 100%;
@@ -102,30 +215,85 @@
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
-  .chat-window:not([data-chat-enhanced]) [data-chat-scene] { scroll-snap-align: start; }
-  .chat-window:not([data-chat-enhanced]) [data-chat-scene] + [data-chat-scene] { border: 0; margin: 0; padding: 0; }
+  .chat-window:not([data-chat-enhanced]) [data-chat-scene] {
+    scroll-snap-align: start;
+  }
+  .chat-window:not([data-chat-enhanced]) [data-chat-scene] + [data-chat-scene] {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
 }
-[data-chat-enhanced] .chat-reply { display: grid; }
-[data-chat-enhanced] [data-chat-scene], [data-chat-enhanced] .chat-reply > * { grid-area: 1 / 1; }
-[data-chat-enhanced] [data-chat-scene] { align-content: center; }
+[data-chat-enhanced] .chat-reply {
+  display: grid;
+}
+[data-chat-enhanced] [data-chat-scene],
+[data-chat-enhanced] .chat-reply > * {
+  grid-area: 1 / 1;
+}
+[data-chat-enhanced] [data-chat-scene] {
+  align-content: center;
+}
 /* Keep the complete transcripts in reading order throughout playback. */
-[data-chat-concealed] { clip-path: inset(50%); pointer-events: none; user-select: none; }
+[data-chat-concealed] {
+  clip-path: inset(50%);
+  pointer-events: none;
+  user-select: none;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .chat-composer { transition: top .24s ease, transform .24s ease; }
+  .chat-composer {
+    transition:
+      top 0.24s ease,
+      transform 0.24s ease;
+  }
   [data-chat-enhanced] [data-chat-scene]:not([data-chat-concealed]) .chat-question:not([data-chat-concealed]),
-  [data-chat-enhanced] [data-chat-answer]:not([data-chat-concealed]) { animation: chat-arrive .26s ease-out both; }
-  [data-chat-enhanced] .chat-pending img { animation: chat-query .9s ease-in-out infinite alternate; }
-  [data-chat-demo][data-chat-suspended] :is(.chat-question, .chat-answer, .chat-pending img) { animation-play-state: paused; }
-  @keyframes chat-arrive { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-  @keyframes chat-query { from { opacity: .45; } to { opacity: 1; } }
+  [data-chat-enhanced] [data-chat-answer]:not([data-chat-concealed]) {
+    animation: chat-arrive 0.26s ease-out both;
+  }
+  [data-chat-enhanced] .chat-pending img {
+    animation: chat-query 0.9s ease-in-out infinite alternate;
+  }
+  [data-chat-demo][data-chat-suspended] :is(.chat-question, .chat-answer, .chat-pending img) {
+    animation-play-state: paused;
+  }
+  @keyframes chat-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes chat-query {
+    from {
+      opacity: 0.45;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 }
 @media (max-width: 38rem) {
-  [data-chat-enhanced] .chat-transcript { padding-top: 36px; }
-  .chat-composer { width: calc(100% - 16px); gap: 8px; padding-left: 12px; }
-  .chat-mic { display: none; }
-  .chat-question { max-width: 96%; }
+  [data-chat-enhanced] .chat-transcript {
+    padding-top: 36px;
+  }
+  .chat-composer {
+    width: calc(100% - 16px);
+    gap: 8px;
+    padding-left: 12px;
+  }
+  .chat-mic {
+    display: none;
+  }
+  .chat-question {
+    max-width: 96%;
+  }
 }
 @media (max-width: 38rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .chat-transcript { padding-top: 36px; }
+  .chat-transcript {
+    padding-top: 36px;
+  }
 }

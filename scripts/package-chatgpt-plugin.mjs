@@ -6,7 +6,9 @@ import { zipSync } from 'fflate';
 const productionOrigin = 'https://powdercrawl.com';
 
 export function buildPluginArchive(
-  appId, environment = appId ? 'staging' : 'production', stagingUrl = process.env.POWDERCRAWL_URL,
+  appId,
+  environment = appId ? 'staging' : 'production',
+  stagingUrl = process.env.POWDERCRAWL_URL,
 ) {
   if (environment !== 'staging' && environment !== 'production') {
     throw new Error('Unknown plugin environment: ' + environment);
@@ -32,7 +34,7 @@ export function buildPluginArchive(
     if (url?.protocol !== 'https:' || url.href !== url.origin + '/') {
       throw new Error('Set POWDERCRAWL_URL to the HTTPS origin of the staging deployment.');
     }
-    const stagingUrls = text => text.replaceAll(productionOrigin, () => url.origin);
+    const stagingUrls = (text) => text.replaceAll(productionOrigin, () => url.origin);
     const manifest = JSON.parse(files['plugin.json']);
     const openai = manifest.extensions['com.openai'];
     const listing = openai.interface;
@@ -58,8 +60,10 @@ if (import.meta.main) {
   let options;
   try {
     options = parseArgs({ options: { staging: { type: 'boolean' }, 'app-id': { type: 'string' } } }).values;
-    if (options['app-id'] !== undefined &&
-        !/^(?:asdk_app_|connector_|templated_apps_)[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(options['app-id'])) {
+    if (
+      options['app-id'] !== undefined &&
+      !/^(?:asdk_app_|connector_|templated_apps_)[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(options['app-id'])
+    ) {
       throw new Error('Invalid app ID.');
     }
   } catch (error) {

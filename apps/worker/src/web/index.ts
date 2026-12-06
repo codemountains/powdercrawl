@@ -1,102 +1,114 @@
-import { Hono } from 'hono'
-import type { Env } from '../env'
-import { SnowData } from '@powdercrawl/snow-data/query'
-import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
-import { cacheKey, cacheable } from './cache'
-import { discovery } from './discovery'
-import { guide } from './guide'
-import { conditional, preferredFormat, representation } from './http'
-import { link, localPath, matchSnowfallRanking, snowfallRankingPath, translator, type Locale, type Page } from './model'
-import { canonicalPageUrl, dataPage } from './routes'
-import { renderPage } from './render'
+import { SnowData } from '@powdercrawl/snow-data/query';
+import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
+import { Hono } from 'hono';
+import type { Env } from '../env';
+import { cacheable, cacheKey } from './cache';
+import { discovery } from './discovery';
+import { guide } from './guide';
+import { conditional, preferredFormat, representation } from './http';
+import {
+  type Locale,
+  link,
+  localPath,
+  matchSnowfallRanking,
+  type Page,
+  snowfallRankingPath,
+  translator,
+} from './model';
+import { renderPage } from './render';
+import { canonicalPageUrl, dataPage } from './routes';
 
 export function createWebApp() {
-  const app = new Hono<{ Bindings: Env }>()
+  const app = new Hono<{ Bindings: Env }>();
   app.use('*', async (c, next) => {
-    await next()
-    if (c.env.NOINDEX) c.header('X-Robots-Tag', 'noindex, follow')
-  })
+    await next();
+    if (c.env.NOINDEX) c.header('X-Robots-Tag', 'noindex, follow');
+  });
   // Configured tokens are served by Workers Static Assets before this fallback.
-  app.get('/.well-known/openai-apps-challenge', c => c.body(null, 404, { 'Cache-Control': 'no-store' }))
-  app.get('*', async c => {
-    const url = new URL(c.req.url)
-    const en = url.pathname === '/en' || url.pathname.startsWith('/en/')
-    const lang: Locale = en ? 'en' : 'ja'
-    const now = Date.now()
-    const data = new SnowData(c.env.DB, url.origin, lang, now)
+  app.get('/.well-known/openai-apps-challenge', (c) => c.body(null, 404, { 'Cache-Control': 'no-store' }));
+  app.get('*', async (c) => {
+    const url = new URL(c.req.url);
+    const en = url.pathname === '/en' || url.pathname.startsWith('/en/');
+    const lang: Locale = en ? 'en' : 'ja';
+    const now = Date.now();
+    const data = new SnowData(c.env.DB, url.origin, lang, now);
     if (['/llms.txt', '/robots.txt', '/sitemap.xml'].includes(url.pathname)) {
-      return (await discovery(url.pathname, url.origin, data))!
+      return (await discovery(url.pathname, url.origin, data))!;
     }
-    const localizedPath = (en ? url.pathname.slice(3) : url.pathname) || '/'
-    const explicitMd = localizedPath.endsWith('.md')
-    const path = explicitMd ? localizedPath.slice(0, -3) || '/' : localizedPath
-    const format = explicitMd ? 'markdown' : preferredFormat(c.req.header('Accept') ?? null)
-    if (!format) return new Response(null, { status: 406, headers: { Vary: 'Accept', 'Cache-Control': 'no-store' } })
+    const localizedPath = (en ? url.pathname.slice(3) : url.pathname) || '/';
+    const explicitMd = localizedPath.endsWith('.md');
+    const path = explicitMd ? localizedPath.slice(0, -3) || '/' : localizedPath;
+    const format = explicitMd ? 'markdown' : preferredFormat(c.req.header('Accept') ?? null);
+    if (!format) return new Response(null, { status: 406, headers: { Vary: 'Accept', 'Cache-Control': 'no-store' } });
 
     // Redirect the optional query spelling to the same citation URL used by MCP.
-    const region = url.searchParams.get('region')
-    const ranking = matchSnowfallRanking(path)
-    const area = region !== null && ranking && !ranking.region ? resolveRegionFilter(region) : undefined
+    const region = url.searchParams.get('region');
+    const ranking = matchSnowfallRanking(path);
+    const area = region !== null && ranking && !ranking.region ? resolveRegionFilter(region) : undefined;
     if (area && ranking) {
-      url.pathname = localPath(snowfallRankingPath(ranking.hours, area.id), lang) + (explicitMd ? '.md' : '')
-      url.searchParams.delete('region')
-      return c.redirect(url.href, 308)
+      url.pathname = localPath(snowfallRankingPath(ranking.hours, area.id), lang) + (explicitMd ? '.md' : '');
+      url.searchParams.delete('region');
+      return c.redirect(url.href, 308);
     }
-    const edge = typeof caches !== 'undefined' && cacheable(path, url) ? caches.default : undefined
-    const key = edge ? await cacheKey(c.env, url, format, now) : null
+    const edge = typeof caches !== 'undefined' && cacheable(path, url) ? caches.default : undefined;
+    const key = edge ? await cacheKey(c.env, url, format, now) : null;
     if (edge && key) {
-      const cached = await edge.match(key)
+      const cached = await edge.match(key);
       if (cached) {
-        const response = new Response(cached.body, cached)
-        response.headers.set('Cache-Control', 'public, no-cache, must-revalidate')
-        response.headers.set('X-Powdercrawl-Cache', 'hit')
-        return conditional(response, c.req.raw)
+        const response = new Response(cached.body, cached);
+        response.headers.set('Cache-Control', 'public, no-cache, must-revalidate');
+        response.headers.set('X-Powdercrawl-Cache', 'hit');
+        return conditional(response, c.req.raw);
       }
     }
 
-    let page = guide(path, lang, url.origin, c.env)
-    let status = 200
+    let page = guide(path, lang, url.origin, c.env);
+    let status = 200;
     if (!page) {
       try {
-        page = await dataPage(data, path, url, lang)
-        if (!page) status = 404
+        page = await dataPage(data, path, url, lang);
+        if (!page) status = 404;
       } catch (error) {
-        if (!(error instanceof RangeError)) throw error
-        status = 400
+        if (!(error instanceof RangeError)) throw error;
+        status = 400;
       }
     }
     if (page === null) {
-      const bad = status === 400
-      const t = translator(lang)
+      const bad = status === 400;
+      const t = translator(lang);
       const errorPage: Page = {
         title: bad ? t('検索条件を確認してください', 'Invalid query') : t('ページが見つかりません', 'Page not found'),
         description: bad
-          ? t('地域名、観測所番号、対象期間、検索条件の範囲をご確認ください。', 'Check the area, station numbers, time window and filter bounds.')
+          ? t(
+              '地域名、観測所番号、対象期間、検索条件の範囲をご確認ください。',
+              'Check the area, station numbers, time window and filter bounds.',
+            )
           : t('観測所一覧から地点を選べます。', 'Choose a station from the station directory.'),
         sections: [{ links: [link(t('観測所一覧', 'Station directory'), localPath('/stations', lang))] }],
-      }
-      page = errorPage
+      };
+      page = errorPage;
     }
     const headers = new Headers({
       'Content-Type': (format === 'markdown' ? 'text/markdown' : 'text/html') + '; charset=utf-8',
       'Content-Language': lang,
       'X-Content-Type-Options': 'nosniff',
-      'Vary': 'Accept',
-      'Cache-Control': status !== 200 ? 'no-store' : page.dataset ? 'public, no-cache, must-revalidate' : 'public, max-age=300',
-      'Link': '<' + canonicalPageUrl(path, url, lang) + '>; rel="canonical"',
-    })
-    if (url.search || status !== 200 || format === 'markdown') headers.set('X-Robots-Tag', 'noindex, follow')
-    const body = renderPage(page, path, url, lang, format === 'markdown')
-    const response = await representation(body, headers, c.req.raw, status)
+      Vary: 'Accept',
+      'Cache-Control':
+        status !== 200 ? 'no-store' : page.dataset ? 'public, no-cache, must-revalidate' : 'public, max-age=300',
+      Link: '<' + canonicalPageUrl(path, url, lang) + '>; rel="canonical"',
+    });
+    if (url.search || status !== 200 || format === 'markdown') headers.set('X-Robots-Tag', 'noindex, follow');
+    const body = renderPage(page, path, url, lang, format === 'markdown');
+    const response = await representation(body, headers, c.req.raw, status);
     if (edge && key && response.status === 200) {
       // Keep browser copies revalidating. The edge copy has a short, bounded life
       // and is addressable only through a versioned, representation-specific key.
-      const stored = response.clone()
-      stored.headers.set('Cache-Control', 'public, max-age=1800')
-      c.executionCtx.waitUntil(edge.put(key, stored))
-      response.headers.set('X-Powdercrawl-Cache', 'miss')
+      const stored = response.clone();
+      stored.headers.set('Cache-Control', 'public, max-age=1800');
+      c.executionCtx.waitUntil(edge.put(key, stored));
+      response.headers.set('X-Powdercrawl-Cache', 'miss');
     }
-    return response
-  })
-  return app
+    return response;
+  });
+  return app;
 }

@@ -2,8 +2,8 @@ import { appendFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JST, jstDayStart, kinds } from '@powdercrawl/snow-data/jma/source';
 import { ingestDay } from '../../apps/worker/src/ingest/daily.ts';
-import { ingestSeason } from '../../apps/worker/src/ingest/season.ts';
 import { ingestStationMap } from '../../apps/worker/src/ingest/hourly-snowfall.ts';
+import { ingestSeason } from '../../apps/worker/src/ingest/season.ts';
 import { ingestHour } from '../../apps/worker/src/ingest/store.ts';
 import { emptyUsage } from '../../apps/worker/src/ingest/usage.ts';
 import { planRange } from './range.ts';
@@ -22,10 +22,10 @@ export async function runBackfill(env, dataset, targets, onResult) {
       // The oldest slot can expire while the remote session is starting.
       const now = Date.now();
       planRange(dataset, stamp, stamp, now);
-      if (dataset === "hourly") {
+      if (dataset === 'hourly') {
         await ingestHour(env, target, { usage });
         await ingestStationMap(env.DB, target, now, mapUsage, true);
-      } else if (dataset === "daily") await ingestDay(env, target, { checkedFor: jstDayStart(now), usage });
+      } else if (dataset === 'daily') await ingestDay(env, target, { checkedFor: jstDayStart(now), usage });
       else await ingestSeason(env, stamp, { usage });
 
       if (usage.fetches === 0 && usage.r2Gets === 0) {
@@ -55,13 +55,18 @@ export async function runBackfill(env, dataset, targets, onResult) {
 }
 
 async function main() {
-  const { BACKFILL_ENVIRONMENT: environment, BACKFILL_DATASET: dataset, BACKFILL_START: start, BACKFILL_END: end } = process.env;
+  const {
+    BACKFILL_ENVIRONMENT: environment,
+    BACKFILL_DATASET: dataset,
+    BACKFILL_START: start,
+    BACKFILL_END: end,
+  } = process.env;
   const targets = planRange(dataset, start, end);
   const { openRemotePlatform } = await import('./platform.mjs');
   const platform = await openRemotePlatform(environment);
   try {
     const summary = process.env.GITHUB_STEP_SUMMARY;
-    const report = async message => {
+    const report = async (message) => {
       // Indent each output line as plain text in the GitHub step summary.
       const line = message.replace(/[\r\n]+/g, ' ');
       console.log(line);
@@ -69,7 +74,8 @@ async function main() {
     };
     await report(`${environment} / ${dataset} / ${start} ～ ${end} JST`);
     const totals = await runBackfill(platform.env, dataset, targets, ({ stamp, status, detail }) =>
-      report(`${stamp} JST  ${status}  ${detail}`));
+      report(`${stamp} JST  ${status}  ${detail}`),
+    );
     await report(`完了 ${totals.completed}、保存済み ${totals.skipped}、失敗 ${totals.failed}`);
     if (totals.failed) process.exitCode = 1;
   } finally {

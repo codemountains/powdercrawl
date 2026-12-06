@@ -16,11 +16,11 @@ on:
         default: hourly
         options: [hourly, daily, season]
       start:
-        description: '開始（JST） 毎時 YYYY-MM-DDTHH:00、日別・累積 YYYY-MM-DD'
+        description: "開始（JST） 毎時 YYYY-MM-DDTHH:00、日別・累積 YYYY-MM-DD"
         type: string
         required: true
       end:
-        description: '終了（JST、対象に含む） 開始と同じ形式'
+        description: "終了（JST、対象に含む） 開始と同じ形式"
         type: string
         required: true
 

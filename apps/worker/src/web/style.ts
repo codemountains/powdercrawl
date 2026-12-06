@@ -39,4 +39,4 @@ footer{border-top:1px solid var(--line);background:var(--paper);color:var(--mute
 .foot a[href]:hover{text-decoration:underline}
 @media(max-width:47.99rem){:root{--frame:calc(100% - 1.25rem)}.foot{align-items:flex-start;padding:1.5rem 1rem}}
 @media(max-width:40rem){.wrap{width:calc(100% - 2rem)}nav{gap:.4rem .8rem}.scroll{margin-right:-.25rem}th,td{padding:.55rem .65rem}td{min-width:4rem}}
-`
+`;

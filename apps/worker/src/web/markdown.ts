@@ -1,51 +1,58 @@
-import { stationLink, translator, type Cell, type Link, type Locale, type Page } from './model'
+import { type Cell, type Link, type Locale, type Page, stationLink, translator } from './model';
 
 function mdText(text: string) {
-  return text.replace(/\\/g, '\\\\').replace(/[[\]*_|<>]/g, '\\$&').replace(/[\r\n]+/g, ' ')
+  return text
+    .replace(/\\/g, '\\\\')
+    .replace(/[[\]*_|<>]/g, '\\$&')
+    .replace(/[\r\n]+/g, ' ');
 }
 
 export function renderMarkdown(page: Page, url: URL, lang: Locale, references: Link[]) {
   const mdLink = ({ label, href }: Link) => {
-    const target = new URL(href, url).href.replace(/[()<>|]/g, c => '%' + c.charCodeAt(0).toString(16))
-    return '[' + mdText(label) + '](' + target + ')'
-  }
+    const target = new URL(href, url).href.replace(/[()<>|]/g, (c) => '%' + c.charCodeAt(0).toString(16));
+    return '[' + mdText(label) + '](' + target + ')';
+  };
   const mdCell = (cell: Cell): string => {
-    if (typeof cell === 'string') return mdText(cell)
-    if ('href' in cell) return mdLink(cell)
+    if (typeof cell === 'string') return mdText(cell);
+    if ('href' in cell) return mdLink(cell);
     switch (cell.kind) {
-      case 'station': return mdLink(stationLink(cell))
-      case 'quantity': return cell.value + ' ' + cell.unit
-      case 'time': return mdText(cell.label)
-      case 'parts': return cell.parts.map(mdCell).join('')
+      case 'station':
+        return mdLink(stationLink(cell));
+      case 'quantity':
+        return cell.value + ' ' + cell.unit;
+      case 'time':
+        return mdText(cell.label);
+      case 'parts':
+        return cell.parts.map(mdCell).join('');
       case 'reading': {
-        const parts = [mdCell(cell.value)]
-        if (cell.quality) parts.push(translator(lang)('品質 ', 'Quality ') + mdText(cell.quality))
-        if (cell.source) parts.push(mdLink(cell.source))
-        return parts.join(' · ')
+        const parts = [mdCell(cell.value)];
+        if (cell.quality) parts.push(translator(lang)('品質 ', 'Quality ') + mdText(cell.quality));
+        if (cell.source) parts.push(mdLink(cell.source));
+        return parts.join(' · ');
       }
     }
-  }
-  const inlineLinks = (items: Link[]) => items.map(mdLink).join(' · ')
-  const lines = ['# ' + mdText(page.title), '', mdText(page.description), '']
+  };
+  const inlineLinks = (items: Link[]) => items.map(mdLink).join(' · ');
+  const lines = ['# ' + mdText(page.title), '', mdText(page.description), ''];
   if (page.dataView) {
-    lines.push(inlineLinks(references), '')
-    for (const fact of page.dataView.facts ?? []) lines.push('- ' + mdText(fact.label) + ': ' + mdCell(fact.value))
-    if (page.dataView.facts?.length) lines.push('')
-    if (page.dataView.navigation) lines.push(inlineLinks(page.dataView.navigation), '')
+    lines.push(inlineLinks(references), '');
+    for (const fact of page.dataView.facts ?? []) lines.push('- ' + mdText(fact.label) + ': ' + mdCell(fact.value));
+    if (page.dataView.facts?.length) lines.push('');
+    if (page.dataView.navigation) lines.push(inlineLinks(page.dataView.navigation), '');
   }
   for (const section of page.sections) {
-    if (section.heading) lines.push('#'.repeat(section.headingLevel ?? 2) + ' ' + mdText(section.heading), '')
-    for (const p of section.paragraphs ?? []) lines.push(mdText(p), '')
-    if (section.controls) lines.push(inlineLinks(section.controls), '')
+    if (section.heading) lines.push('#'.repeat(section.headingLevel ?? 2) + ' ' + mdText(section.heading), '');
+    for (const p of section.paragraphs ?? []) lines.push(mdText(p), '');
+    if (section.controls) lines.push(inlineLinks(section.controls), '');
     if (section.table) {
-      const { headers, rows } = section.table
-      const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |'
-      lines.push(row(headers.map(mdText)), row(headers.map(() => '---')))
-      for (const cells of rows) lines.push(row(cells.map(mdCell)))
-      lines.push('')
+      const { headers, rows } = section.table;
+      const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |';
+      lines.push(row(headers.map(mdText)), row(headers.map(() => '---')));
+      for (const cells of rows) lines.push(row(cells.map(mdCell)));
+      lines.push('');
     }
-    lines.push(...(section.links ?? []).map(item => '- ' + mdLink(item)), '')
+    lines.push(...(section.links ?? []).map((item) => '- ' + mdLink(item)), '');
   }
-  if (!page.dataView) lines.push(inlineLinks(references), '')
-  return lines.join('\n')
+  if (!page.dataView) lines.push(inlineLinks(references), '');
+  return lines.join('\n');
 }

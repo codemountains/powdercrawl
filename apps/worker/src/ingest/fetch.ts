@@ -36,6 +36,6 @@ export async function readBounded(body: ReadableStream<Uint8Array>, maxBytes: nu
 }
 
 export async function readJmaBody(response: Response): Promise<ArrayBuffer> {
-  if (!response.body) throw new Error("missing JMA response body");
-  return (await readBounded(response.body, maxFileSize, "JMA response exceeds size limit")).buffer;
+  if (!response.body) throw new Error('missing JMA response body');
+  return (await readBounded(response.body, maxFileSize, 'JMA response exceeds size limit')).buffer;
 }

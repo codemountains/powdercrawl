@@ -1,7 +1,7 @@
 name: Propose JMA station master update
 on:
   schedule:
-    - cron: '32 18 * * 0' # Monday 03:32 JST
+    - cron: "32 18 * * 0" # Monday 03:32 JST
   workflow_dispatch:
 
 permissions:
@@ -61,7 +61,7 @@ jobs:
           branch: ${{ env.UPDATE_BRANCH }}
           base: main
           delete-branch: true
-          add-paths: 'migrations/*_station_master.sql'
+          add-paths: "migrations/*_station_master.sql"
           commit-message: 気象庁の観測所マスターを更新
           title: 気象庁の観測所マスターを更新
           body-path: ${{ runner.temp }}/station-master-pr.md

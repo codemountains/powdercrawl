@@ -1,6 +1,6 @@
-import { resolveRegionFilter } from './filters.ts';
-import type { Language } from '../stations/regions.ts';
 import type { StationRecord } from '../stations/master.ts';
+import type { Language } from '../stations/regions.ts';
+import { resolveRegionFilter } from './filters.ts';
 import type { Station } from './readings.ts';
 
 /** The connection, language and clock one SnowData instance queries with. */
@@ -16,7 +16,8 @@ export interface QueryContext {
 
 export const reference = `WITH ref AS (SELECT MAX(observed_at) AS hour FROM observations
   WHERE observed_at > ?1 AND observed_at <= ?2)`;
-export const latestSnowfallHour = '(SELECT max(observed_at) FROM hourly_snowfall_ingests WHERE observed_at > ?1 AND observed_at <= ?2 AND digest IS NOT NULL)';
+export const latestSnowfallHour =
+  '(SELECT max(observed_at) FROM hourly_snowfall_ingests WHERE observed_at > ?1 AND observed_at <= ?2 AND digest IS NOT NULL)';
 export const historySpan = `span AS (SELECT max(?3, coalesce(${latestSnowfallHour}, ?3),
   coalesce((SELECT max(observed_at) FROM observations WHERE observed_at<=?2), ?3)) AS end_hour)`;
 

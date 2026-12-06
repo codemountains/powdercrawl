@@ -41,28 +41,38 @@ function verification(rateResponse: (samples: number, recovered: boolean) => Res
   };
 
   return {
-    run: () => verifyWaf(env, fetch, async (ms: number) => {
-      sleepTimes.push(ms);
-      if (ms > 1_000) recovered = true;
-    }, log),
+    run: () =>
+      verifyWaf(
+        env,
+        fetch,
+        async (ms: number) => {
+          sleepTimes.push(ms);
+          if (ms > 1_000) recovered = true;
+        },
+        log,
+      ),
     samples: () => samples,
     sleepTimes,
   };
 }
 
 test('WAF probe checks Access, requires the Cloudflare block and confirms recovery', async () => {
-  const probe = verification((samples, recovered) => samples > 60 && !recovered
-    ? Response.json({ error_code: 1015, cloudflare_error: true }, { status: 429, headers: { 'Retry-After': '14' } })
-    : new Response(null, { status: 406 }));
+  const probe = verification((samples, recovered) =>
+    samples > 60 && !recovered
+      ? Response.json({ error_code: 1015, cloudflare_error: true }, { status: 429, headers: { 'Retry-After': '14' } })
+      : new Response(null, { status: 406 }),
+  );
   await probe.run();
   assert.ok(probe.samples() > 61 && probe.samples() < 98);
   assert.deepEqual(probe.sleepTimes, [15_000]);
 });
 
 test('WAF probe rejects a Worker rate limit without passing it off as a WAF block', async () => {
-  const probe = verification(samples => samples > 60
-    ? new Response('Too many requests', { status: 429, headers: { 'Retry-After': '60' } })
-    : new Response(null, { status: 406 }));
+  const probe = verification((samples) =>
+    samples > 60
+      ? new Response('Too many requests', { status: 429, headers: { 'Retry-After': '60' } })
+      : new Response(null, { status: 406 }),
+  );
   await assert.rejects(probe.run(), /429 without Cloudflare/);
   assert.deepEqual(probe.sleepTimes, []);
 });
@@ -75,16 +85,27 @@ test('WAF probe bounds the number of requests when the block does not activate',
 });
 
 test('WAF probe refuses public application responses before sending any token', async () => {
-  await assert.rejects(verifyWaf(env, async (_url: URL, init: RequestInit) => {
-    assert.equal(new Headers(init.headers).has('CF-Access-Client-Secret'), false);
-    return new Response('Powdercrawl');
-  }), /Unauthenticated/);
+  await assert.rejects(
+    verifyWaf(env, async (_url: URL, init: RequestInit) => {
+      assert.equal(new Headers(init.headers).has('CF-Access-Client-Secret'), false);
+      return new Response('Powdercrawl');
+    }),
+    /Unauthenticated/,
+  );
 });
 
 test('WAF probe refuses the production hostname and URL syntax in the hostname setting', async () => {
-  for (const hostname of ['powdercrawl.com', 'https://example-waf-probe.powdercrawl.com', 'example.org', 'a.b.powdercrawl.com']) {
-    await assert.rejects(verifyWaf({ ...env, WAF_VERIFY_HOSTNAME: hostname }, async () => {
-      assert.fail('The probe must reject the hostname before sending a request');
-    }), /WAF_VERIFY_HOSTNAME/);
+  for (const hostname of [
+    'powdercrawl.com',
+    'https://example-waf-probe.powdercrawl.com',
+    'example.org',
+    'a.b.powdercrawl.com',
+  ]) {
+    await assert.rejects(
+      verifyWaf({ ...env, WAF_VERIFY_HOSTNAME: hostname }, async () => {
+        assert.fail('The probe must reject the hostname before sending a request');
+      }),
+      /WAF_VERIFY_HOSTNAME/,
+    );
   }
 });

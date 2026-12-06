@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import {
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { strFromU8, unzipSync } from 'fflate';
 import { buildPluginArchive } from '../../scripts/package-chatgpt-plugin.mjs';
 
@@ -72,13 +81,20 @@ for (const [environment, origin, displayName] of [
 }
 
 test('staging ZIPs require an HTTPS origin', () => {
-  for (const value of ['', 'invalid', 'http://staging.example', staging + '/mcp', staging + '/?q=1',
-    staging + '/#fragment', 'https://user:pass@staging.example']) {
+  for (const value of [
+    '',
+    'invalid',
+    'http://staging.example',
+    staging + '/mcp',
+    staging + '/?q=1',
+    staging + '/#fragment',
+    'https://user:pass@staging.example',
+  ]) {
     assert.throws(() => buildPluginArchive(undefined, 'staging', value), /POWDERCRAWL_URL/, value);
   }
 });
 
-test('the CLI writes each package to its own output path', t => {
+test('the CLI writes each package to its own output path', (t) => {
   // Run in a fresh project so the developer's personal staging ZIP is never overwritten.
   const tmp = fileURLToPath(new URL('../../.tmp/', import.meta.url));
   mkdirSync(tmp, { recursive: true });
@@ -97,11 +113,17 @@ test('the CLI writes each package to its own output path', t => {
     [[], 'powdercrawl.zip', buildPluginArchive(undefined, 'production')],
     [['--staging'], 'powdercrawl-staging.zip', buildPluginArchive(undefined, 'staging', staging)],
     [['--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId, undefined, staging)],
-    [['--staging', '--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId, undefined, staging)],
+    [
+      ['--staging', '--app-id', appId],
+      'powdercrawl-staging-personal.zip',
+      buildPluginArchive(appId, undefined, staging),
+    ],
   ] as const) {
     const output = join(outputDir, filename);
     const printed = execFileSync(process.execPath, [script, ...args], {
-      cwd: root, env: args.length ? { ...env, POWDERCRAWL_URL: staging } : env, encoding: 'utf8',
+      cwd: root,
+      env: args.length ? { ...env, POWDERCRAWL_URL: staging } : env,
+      encoding: 'utf8',
     });
     assert.equal(printed.trim(), output);
     assert.deepEqual(readFileSync(output), Buffer.from(expected));
@@ -110,6 +132,8 @@ test('the CLI writes each package to its own output path', t => {
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /POWDERCRAWL_URL/);
   assert.deepEqual(readdirSync(outputDir).sort(), [
-    'powdercrawl-staging-personal.zip', 'powdercrawl-staging.zip', 'powdercrawl.zip',
+    'powdercrawl-staging-personal.zip',
+    'powdercrawl-staging.zip',
+    'powdercrawl.zip',
   ]);
 });

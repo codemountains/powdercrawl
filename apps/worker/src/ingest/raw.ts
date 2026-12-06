@@ -1,7 +1,11 @@
 import { sha256Hex } from "@powdercrawl/snow-data/digest";
 import { measureD1, type Usage } from "./usage";
 
-export type IngestEnv = Pick<Env, "DB" | "RAW"> & { RAW_WRITES_ENABLED?: string };
+export type IngestEnv = Pick<Env, "DB" | "RAW"> & {
+  RAW_WRITES_ENABLED?: string;
+  /** Optional Worker secret. When set, hourly ingestion pings it after each publication. */
+  INGEST_HEARTBEAT_URL?: string;
+};
 
 export function assertRawWrites(env: IngestEnv) {
   if (env.RAW_WRITES_ENABLED === "false") throw new Error("R2 operations suspended by RAW_WRITES_ENABLED");

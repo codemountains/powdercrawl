@@ -96,7 +96,9 @@ async function verifyWeather(time, stations, snowRows, hasMap) {
   for (const station of stations) {
     const { id } = station;
     if (station.snow_id !== null) {
-      extremeKinds.forEach((kind, i) => assert.deepEqual(extras.get(id)[kind], files[i].get(id) ?? null, id + " " + kind));
+      extremeKinds.forEach((kind, i) => {
+        assert.deepEqual(extras.get(id)[kind], files[i].get(id) ?? null, id + " " + kind);
+      });
     } else {
       const cells = Object.fromEntries(extremeKinds.flatMap((kind, i) => files[i].has(id) ? [[kind, files[i].get(id)]] : []));
       if (Object.keys(cells).length) expectedGroup.set(id, cells);
@@ -318,7 +320,7 @@ try {
     }
   }
   verifyPublishedWeather(weatherLatest.observation, weatherStation);
-  weatherHistory.observations.forEach(row => verifyPublishedWeather(row, weatherStation));
+  for (const row of weatherHistory.observations) verifyPublishedWeather(row, weatherStation);
   const snowLatest = await profile("latest", () => query.latest("48141"));
   verifyPublishedRain(snowLatest.observation, "48141");
   verifyPublishedWeather(snowLatest.observation, "48141");
@@ -334,7 +336,7 @@ try {
   });
   const rainHistory = await profile("rainOnlyHistory", () => query.history(rainOnlyId, 336));
   assert.equal(rainHistory.observations.length, 336);
-  rainHistory.observations.forEach(observation => verifyPublishedRain(observation, rainOnlyId));
+  for (const observation of rainHistory.observations) verifyPublishedRain(observation, rainOnlyId);
   const mcpHistoryBytes = {};
   for (const stationId of ["48141", weatherStation]) {
     const res = await runtime.dispatchFetch("http://localhost/mcp", {
@@ -350,7 +352,7 @@ try {
     assert.deepEqual(reply.result.structuredContent, JSON.parse(reply.result.content[0].text));
     const rows = reply.result.structuredContent.observations;
     assert.equal(rows.length, 336);
-    rows.forEach(row => verifyPublishedWeather(row, stationId));
+    for (const row of rows) verifyPublishedWeather(row, stationId);
     mcpHistoryBytes[stationId] = bytes.byteLength;
   }
   const projectedQueryReadsPerDay = 2000 * reads.ranking + 1000 * (reads.search +

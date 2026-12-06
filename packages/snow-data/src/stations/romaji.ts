@@ -8,7 +8,9 @@ for (const [kana, roman] of [
   ['ヤユヨ', 'ya yu yo'], ['ラリルレロ', 'ra ri ru re ro'], ['ワヲン', 'wa o n'],
 ]) {
   const sounds = roman.split(' ');
-  [...kana].forEach((letter, i) => syllables.set(letter, sounds[i]));
+  [...kana].forEach((letter, i) => {
+    syllables.set(letter, sounds[i]);
+  });
 }
 
 export function romanize(kana: string): string {

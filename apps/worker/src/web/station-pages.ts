@@ -322,7 +322,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
 export async function stationStatisticsPage({ data, path, url, lang }: PageContext, id: string): Promise<Page | null> {
   const { t, labels, href, name, stationCell, observedTime } = dataFormat(lang)
   const result = await data.statistics(id, numericParam(url.searchParams, 'hours'))
-  if (!result || !result.station.elements.includes('snow_depth')) return null
+  if (!result?.station.elements.includes('snow_depth')) return null
   const { station, hours, start, end, snowDepth } = result
   const viewLabels = stationViewLabels(lang)
   const amount = (value: number | null): Cell => value === null ? t('算出不可', 'Unavailable') : { kind: 'quantity', unit: 'cm', value }

@@ -423,7 +423,7 @@ for (const width of [320, 1308]) {
       chatHeight: await demo.evaluate(element => element.getBoundingClientRect().height),
       faqTop: await faq.evaluate(element => element.getBoundingClientRect().top + scrollY),
     })
-    let initial
+    let initial: Awaited<ReturnType<typeof layout>>
     try {
       await faq.waitFor()
       await page.waitForFunction(() => [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].every(link => link.sheet))

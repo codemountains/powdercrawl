@@ -33,6 +33,7 @@ JS
 | Command | What it checks |
 | --- | --- |
 | `npm run check` | Type check |
+| `npm run lint` | Formatting and lint rules from `biome.jsonc`. `npm run format` applies formatting and safe fixes. |
 | `npm test` | Ingestion, queries, and delivery |
 | `npm run build` | Wrangler dry run with the staging configuration (required before `test:e2e`) |
 | `npm run test:e2e` | Runs the build output on an isolated local Worker. Fixtures are shifted to the current time and pushed through Cron, D1, R2, the web pages in both languages, and an MCP client, checking that all report the same numbers. Never writes to the development database. |

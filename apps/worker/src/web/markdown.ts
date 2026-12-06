@@ -1,7 +1,7 @@
 import { stationLink, translator, type Cell, type Link, type Locale, type Page } from './model'
 
 function mdText(text: string) {
-  return text.replace(/\\/g, '\\\\').replace(/[\[\]*_|<>]/g, '\\$&').replace(/[\r\n]+/g, ' ')
+  return text.replace(/\\/g, '\\\\').replace(/[[\]*_|<>]/g, '\\$&').replace(/[\r\n]+/g, ' ')
 }
 
 export function renderMarkdown(page: Page, url: URL, lang: Locale, references: Link[]) {
@@ -41,7 +41,7 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, references: L
       const { headers, rows } = section.table
       const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |'
       lines.push(row(headers.map(mdText)), row(headers.map(() => '---')))
-      rows.forEach(cells => lines.push(row(cells.map(mdCell))))
+      for (const cells of rows) lines.push(row(cells.map(mdCell)))
       lines.push('')
     }
     lines.push(...(section.links ?? []).map(item => '- ' + mdLink(item)), '')

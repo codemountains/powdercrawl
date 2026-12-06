@@ -119,6 +119,7 @@ Open `http://localhost:8787` for Japanese, `/en` for English, and connect an MCP
 
 ```sh
 npm run check         # type check
+npm run lint          # format and lint check (npm run format to fix)
 npm test              # unit and integration tests
 npm run build         # Wrangler dry run (required before test:e2e)
 npm run test:e2e      # end-to-end: cron, D1, R2, web, and MCP on a local Worker
@@ -144,7 +145,7 @@ The public [Metrics and quality](https://powdercrawl.com/en/methodology) page ex
 
 Bug reports, data accuracy reports, and pull requests are welcome. Please [open an issue](https://github.com/codemountains/powdercrawl/issues) first for larger changes. Powdercrawl intentionally stays small, so check the [out-of-scope list](docs/product.md#out-of-scope) before proposing a new feature.
 
-When a change affects a goal, an upstream fact, or a manual procedure, update the matching document in `docs/` in the same pull request, and make sure `npm run check` and `npm test` pass.
+When a change affects a goal, an upstream fact, or a manual procedure, update the matching document in `docs/` in the same pull request, and make sure `npm run lint`, `npm run check`, and `npm test` pass.
 
 ## License
 

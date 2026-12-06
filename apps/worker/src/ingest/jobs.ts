@@ -4,7 +4,7 @@ import { retainedAfter } from "@powdercrawl/snow-data/query/hourly-time";
 import { scheduledHourlySnowfall } from "./hourly-snowfall";
 import { recordingFailure } from "./failures";
 import { sendHeartbeat } from "./heartbeat";
-import { type IngestEnv } from "./raw";
+import type { IngestEnv } from "./raw";
 import { ingestHour } from "./store";
 import { measureCron, measureD1, type CronUsage, type Usage } from "./usage";
 
@@ -142,7 +142,7 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
         break;
       }
       case "20,30,40,50 * * * *":
-      case "7,20,27,30,40,47,50,54 * * * *":
+      case "7,20,27,30,40,47,50,54 * * * *": {
         usage.operation = "backfill";
         const target = await recoveryTarget(env, now, minute, usage);
         if (!target) return;
@@ -151,6 +151,7 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
         refresh = target.operation !== "backfill";
         if (target.operation === "final") finalCheckAt = now;
         break;
+      }
       default:
         throw new Error(`unknown ingest cron: ${cron}`);
     }

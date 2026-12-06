@@ -1,6 +1,6 @@
 import type { Metric, PrecipitationMetric, Station } from '@powdercrawl/snow-data/query'
 import { areaByName } from '@powdercrawl/snow-data/stations/regions'
-import { link, localPath, translator, type Cell, type Locale, type Quantity, type Reading, type StationCell, type TimeCell } from './model'
+import { link, localPath, translator, type Locale, type Quantity, type Reading, type StationCell, type TimeCell } from './model'
 
 const unavailableLabels = {
   missing: ['欠測', 'missing'], out_of_season: ['季節休止', 'out of season'], not_observed: ['観測対象外', 'not observed'],

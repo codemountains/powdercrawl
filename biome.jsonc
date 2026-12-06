@@ -1,0 +1,56 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    // Third-party logos and JMA fixtures are kept byte-for-byte as published.
+    "includes": ["**", "!**/package-lock.json", "!tests/fixtures", "!**/*.svg"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": { "quoteStyle": "single", "semicolons": "always" }
+  },
+  // Prose stays as written; padded tables would make every documentation edit noisy.
+  "markdown": { "formatter": { "enabled": false } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // String concatenation builds HTML and SQL throughout the code.
+        "useTemplate": "off",
+        // Non-null assertions mark invariants that the surrounding code has already checked.
+        "noNonNullAssertion": "off",
+        // Stylesheets are ordered by component; reordering selectors would change the cascade.
+        "noDescendingSpecificity": "off"
+      },
+      // `groups[key] ??= {}` is the idiom for building grouped payloads.
+      "suspicious": { "noAssignInExpressions": "off" },
+      "nursery": {
+        // An unawaited D1, R2 or fetch call in a Worker can be cut off when the invocation ends.
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // Bracket access mirrors the Japanese column headers of JMA's station master CSV.
+      "includes": ["packages/snow-data/src/stations/master.ts"],
+      "linter": { "rules": { "complexity": { "useLiteralKeys": "off" } } }
+    },
+    {
+      // Playwright's locator.innerText() returns rendered text; it is not the DOM property.
+      "includes": ["tests/scenarios/**"],
+      "linter": { "rules": { "performance": { "useDomNodeTextContent": "off" } } }
+    }
+  ],
+  "assist": {
+    "enabled": true,
+    "actions": { "source": { "organizeImports": "on" } }
+  }
+}

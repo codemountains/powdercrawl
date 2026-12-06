@@ -76,10 +76,10 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
   assert.deepEqual(
     points.map(({ indexes, blobs }) => [indexes, blobs]),
     [
-      [['find_nearby_stations'], ['ok']],
-      [['search_stations'], ['ok']],
-      [['get_rankings'], ['error']],
-      [['get_latest_observations'], ['error']],
+      [['find_nearby_stations'], ['ok', 'bypass']],
+      [['search_stations'], ['ok', 'bypass']],
+      [['get_rankings'], ['error', 'bypass']],
+      [['get_latest_observations'], ['error', 'bypass']],
     ],
   );
   for (const point of points) {

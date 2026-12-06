@@ -27,6 +27,7 @@ import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import { createMcpHandler } from 'agents/mcp/server';
 import { z } from 'zod';
 import type { Env } from '../env';
+import { cacheKey, edgeCacheControl } from '../web/cache';
 
 const language = z.enum(['ja', 'en']).optional().describe('Language for citation URLs (default ja)');
 const stationId = z
@@ -244,7 +245,7 @@ function result<T extends object>(data: T | null) {
   return { structuredContent: { ...data }, content: [{ type: 'text' as const, text: JSON.stringify(data) }] };
 }
 
-function serverFor(env: Env, origin: string, allowQuery: () => Promise<boolean>) {
+function serverFor(env: Env, ctx: ExecutionContext, origin: string, allowQuery: () => Promise<boolean>) {
   const server = new McpServer({ name: 'Powdercrawl', version: '0.1.0' });
   function registerTool<Input extends { lang?: 'ja' | 'en' }>(
     name: string,
@@ -254,17 +255,43 @@ function serverFor(env: Env, origin: string, allowQuery: () => Promise<boolean>)
     server.registerTool(name, { ...config, annotations: readOnly }, async (args) => {
       const started = performance.now();
       let outcome = 'error';
+      let cacheStatus = 'bypass';
       try {
         if (!(await allowQuery())) {
           outcome = 'rate_limited';
           return { isError: true, content: [{ type: 'text', text: 'Too many requests. Retry in 60 seconds.' }] };
         }
-        const response = result(await read(new SnowData(env.DB, origin, args.lang), args));
-        if (!response.isError) outcome = 'ok';
+        const now = Date.now();
+        const edge = typeof caches !== 'undefined' ? caches.default : undefined;
+        // Validated arguments, with defaults applied, identify the result. The key follows the
+        // same publication generation and time windows as the Web pages that cite the data.
+        const keyUrl = new URL('/mcp/tools/' + name, origin);
+        keyUrl.searchParams.set('args', JSON.stringify(args));
+        const key = edge ? await cacheKey(env, keyUrl, now, { format: 'mcp', season: true }) : null;
+        const cached = edge && key ? await edge.match(key) : undefined;
+        if (cached) {
+          // Release reports tell an edge answer from a missing query log by this line.
+          console.log(JSON.stringify({ operation: 'mcp.cache_hit', rowsRead: 0, rowsWritten: 0 }));
+          cacheStatus = 'hit';
+          outcome = 'ok';
+          return (await cached.json()) as ReturnType<typeof result>;
+        }
+        const response = result(await read(new SnowData(env.DB, origin, args.lang, now), args));
+        if (!response.isError) {
+          outcome = 'ok';
+          if (edge && key) {
+            cacheStatus = 'miss';
+            ctx.waitUntil(edge.put(key, Response.json(response, { headers: { 'Cache-Control': edgeCacheControl } })));
+          }
+        }
         return response;
       } finally {
         try {
-          env.MCP_USAGE.writeDataPoint({ indexes: [name], blobs: [outcome], doubles: [performance.now() - started] });
+          env.MCP_USAGE.writeDataPoint({
+            indexes: [name],
+            blobs: [outcome, cacheStatus],
+            doubles: [performance.now() - started],
+          });
         } catch {
           // Telemetry must preserve the result of the tool call, including its original error.
         }
@@ -611,7 +638,7 @@ export async function serveMcp(request: Request, env: Env, ctx: ExecutionContext
     }
     return (await env.REQUEST_LIMIT.limit({ key: rateLimitKey })).success;
   }
-  const createServer = () => serverFor(env, origin, allowQuery);
+  const createServer = () => serverFor(env, ctx, origin, allowQuery);
   if (request.method === 'POST' && (await isLegacyRequest(request))) {
     // The Agents handler's responseMode only applies to modern requests.
     const hostname = new URL(origin).hostname;

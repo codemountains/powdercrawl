@@ -83,8 +83,6 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
           { heading: t('接続先', 'Connection'), paragraphs: [t('クライアントでリモートMCPサーバーを追加し、次のURLとStreamable HTTPを指定してください。認証方式は「なし」を選びます。', 'Add a remote MCP server in your client, enter the URL below, select the Streamable HTTP transport and choose no authentication.'), origin + '/mcp'],
             links: [
               link(t('AIエージェント向けの利用手順（英語のSKILL.md）', 'Instructions for AI agents (SKILL.md)'), agentSkillPath),
-              l('利用規約', 'Terms of Use', '/terms'),
-              l('プライバシーポリシー', 'Privacy Policy', '/privacy'),
             ] },
           { heading: t('読み取り専用ツール', 'Read-only tools'), table: {
             headers: ['Tool', t('用途', 'Use')],

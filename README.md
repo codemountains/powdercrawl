@@ -18,7 +18,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
 </p>
 
-Powdercrawl is an AI-native snow data service for Japan. It collects observations from the Japan Meteorological Agency (JMA), normalizes them, and serves snow depth, snowfall and precipitation totals, station history, and regional snowfall rankings as HTML, Markdown, and a read-only [MCP](https://modelcontextprotocol.io/) server.
+Powdercrawl is an AI-native snow data service for Japan. It collects observations from the Japan Meteorological Agency (JMA), normalizes them, and serves snow depth, snowfall, precipitation, temperature, wind, station history, and regional snowfall rankings as HTML, Markdown, and a read-only [MCP](https://modelcontextprotocol.io/) server.
 
 Ask your AI assistant where the fresh snow is. Powdercrawl gives it numbers it can check and cite.
 
@@ -52,7 +52,7 @@ All tools are read-only.
 | --- | --- |
 | `search_stations` | Stations that match a place name, reading, romanized name, or station number |
 | `find_nearby_stations` | Stations within a radius of a coordinate, sorted by distance |
-| `get_latest_observations` | Snow depth, snowfall totals and depth changes at snow stations, plus rolling and reporting-day precipitation at rain gauges |
+| `get_latest_observations` | Snow depth, snowfall, precipitation, hourly temperature and wind, and the reporting day’s temperature and wind extremes where observed |
 | `get_observation_history` | Hourly (up to 14 days) or daily (up to 30 days) history for one station |
 | `get_statistics` | Minimum, maximum, and mean hourly snow depth with data coverage |
 | `search_observations` | Stations filtered by region, elevation, snow depth, and snowfall |

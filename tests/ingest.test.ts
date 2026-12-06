@@ -74,7 +74,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   const env = { DB: db, RAW: raw };
   await db.prepare("CREATE TABLE stations (id TEXT PRIMARY KEY, is_active INTEGER DEFAULT 1, snow_id TEXT DEFAULT '1')").run();
   await db.prepare("CREATE TABLE station_master(id INTEGER PRIMARY KEY)").run();
-  for (const file of ["0001_initial.sql", "0004_web_revision.sql", "0005_daily.sql", "0007_hourly_snowfall.sql", "0009_hourly_checks.sql", "0012_precipitation.sql"]) {
+  for (const file of ["0001_initial.sql", "0004_web_revision.sql", "0005_daily.sql", "0007_hourly_snowfall.sql", "0009_hourly_checks.sql", "0012_precipitation.sql", "0014_weather.sql"]) {
     const migration = await readFile(new URL("migrations/" + file, root), "utf8");
     await db.batch(splitSql(migration).map(sql => db.prepare(sql)));
   }
@@ -82,6 +82,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
 
   await db.prepare("INSERT INTO stations(id,snow_id) VALUES('11001',NULL)").run();
   await db.prepare("UPDATE precipitation_start SET first_hour=? WHERE id=1").bind(midnight).run();
+  await db.prepare("UPDATE weather_start SET first_hour=?").bind(midnight).run();
   let unavailable = true;
   let correction = false;
   const requested: string[] = [];
@@ -102,6 +103,13 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
       rainOnly[0] = "11001";
       rainOnly[25] = correction ? "0.0" : "1.5";
       data = [...lines, rainOnly.join(",")].join("\r\n");
+    }
+    if (kind === "mxtemsadext" || kind === "gust") {
+      const lines = data.trimEnd().split("\r\n");
+      const weather = lines.find(line => line.startsWith("48141,"))!.split(",");
+      weather[0] = "11001";
+      if (kind === "gust") weather[9] = correction ? "8.2" : "7.5";
+      data = [...lines, weather.join(",")].join("\r\n");
     }
     if (correction && kind === "snc") {
       data = data.split("\r\n").map(row => {
@@ -170,7 +178,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   assert.equal((await ingestHour(env, midnight, { refresh: true })).rowsWritten, 0);
   correction = true;
   const revised = await ingestHour(env, midnight, { refresh: true });
-  assert.equal(revised.r2Puts, 2);
+  assert.equal(revised.r2Puts, 3);
   await t.test("D1 preserves both snow measurements and per-product extras", async () => {
     const select = db.prepare(`SELECT snow_depth, snow_depth_quality, snow_depth_status,
       snowfall_24h, snowfall_24h_quality, snowfall_24h_status FROM observations WHERE station_id=? AND observed_at=?`);
@@ -205,6 +213,19 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
     assert.equal(await db.prepare(`SELECT json_extract(readings,'$."11001"[0]') AS value
       FROM hourly_precipitation WHERE observed_at=? AND station_group='11'`).bind(midnight).first("value"), 0);
     assert.equal((await ingestHour(env, midnight)).rowsWritten, 0);
+  });
+
+  await t.test("a non-snow station reads corrected weather extrema and restores its exact published revision", async () => {
+    const values = () => db.prepare(`SELECT json_extract(readings,'$."11001"') AS cells
+      FROM hourly_weather_extremes WHERE station_group='11' AND observed_at=?`).bind(midnight).first<string>("cells");
+    const latest = JSON.parse((await values())!);
+    assert.deepEqual(Object.keys(latest).sort(), ["gust", "mxtemsadext"]);
+    assert.deepEqual(latest.gust, [8.2, 8, "北", 8, 12, 55, 8]);
+    await db.prepare("DELETE FROM hourly_weather_extreme_ingests WHERE observed_at=?").bind(midnight).run();
+    await db.prepare("DELETE FROM hourly_weather_extremes WHERE observed_at=?").bind(midnight).run();
+    const recovered = await ingestHour(env, midnight);
+    assert.deepEqual([recovered.fetches, recovered.r2Gets], [0, 4]);
+    assert.deepEqual(JSON.parse((await values())!), latest);
   });
 
   // Simulate a day with three missing hours across midnight. Recovery should select oldest first.
@@ -308,12 +329,14 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
     const select = db.prepare("SELECT value,quality,state FROM hourly_snowfall WHERE station_id=? AND observed_at=?");
     let enabled = false;
     let amount = 0;
+    let temp = -2;
     const fallback = fetch;
     t.mock.method(globalThis, "fetch", async (input: string | Request, init?: RequestInit) => {
       const url = new URL(typeof input === "string" ? input : input.url);
       if (url.hostname !== "www.jma.go.jp") return fallback(input, init);
       if (!enabled) return new Response(null, { status: 404 });
-      return Response.json({ "48141": { snow1h: [amount, 0] }, "20356": { snow1h: [0, 6] } });
+      return Response.json({ "48141": { snow1h: [amount, 0], temp: [temp, 0], wind: [0, 0], windDirection: [0, 0] },
+        "11001": { temp: [0, 0], wind: [3.2, 1], windDirection: [0, 6] }, "20356": { snow1h: [0, 6] } });
     });
     const before = Number(await published());
     await assert.rejects(scheduledIngestion(cron, midnight + 54 * 60_000, env), /404/);
@@ -322,7 +345,7 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
     enabled = true;
     const retry = midnight + HOUR + 7 * 60_000;
     await scheduledIngestion(cron, retry, env);
-    assert.equal(await published(), before + 1);
+    assert.equal(await published(), before + 2);
     assert.deepEqual(await select.bind("48141", midnight).first(), { value: 0, quality: 0, state: "observed" });
     assert.deepEqual(await select.bind("20356", midnight).first(), { value: null, quality: 6, state: "missing" });
     assert.deepEqual(await select.bind("11016", midnight).first(), { value: null, quality: null, state: "missing" });
@@ -330,11 +353,23 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
       .bind(midnight).first("source_url");
     assert.equal(source, "https://www.jma.go.jp/bosai/amedas/data/map/20261130000000.json");
     await scheduledIngestion(cron, retry, env);
-    assert.equal(await published(), before + 1);
+    assert.equal(await published(), before + 2);
     amount = 4;
     await Promise.all([scheduledIngestion(cron, retry, env), scheduledIngestion(cron, retry, env)]);
-    assert.equal(await published(), before + 2);
+    assert.equal(await published(), before + 3);
     assert.deepEqual(await select.bind("48141", midnight).first(), { value: 4, quality: 0, state: "observed" });
+
+    const weather = (id: string) => db.prepare(`SELECT json_extract(readings,'$."' || ?1 || '"') AS cells
+      FROM hourly_weather WHERE station_group=substr(?1,1,2) AND observed_at=?2`).bind(id, midnight).first<string>("cells");
+    assert.deepEqual(JSON.parse((await weather("11001"))!), [0, 0, 0, 6, 3.2, 1]);
+    assert.deepEqual(JSON.parse((await weather("48141"))!), [-2, 0, 0, 0, 0, 0]);
+    assert.equal(await weather("20356"), null);
+    temp = -3.5;
+    await scheduledIngestion(cron, retry, env);
+    assert.deepEqual(JSON.parse((await weather("48141"))!), [-3.5, 0, 0, 0, 0, 0]);
+    assert.equal(await published(), before + 4);
+    await scheduledIngestion(cron, retry, env);
+    assert.equal(await published(), before + 4);
 
     // A new failed backfill stays eligible next hour without blocking the next missed slot.
     enabled = false;
@@ -353,6 +388,9 @@ test("recover raw downloads, correct atomically, backfill three hours and expire
   assert.equal(await db.prepare("SELECT count(*) n FROM observations").first("n"), 6);
   assert.equal(await db.prepare("SELECT min(observed_at) h FROM hourly_precipitation").first("h"), midnight + HOUR);
   assert.equal(await db.prepare("SELECT min(observed_at) h FROM hourly_snowfall").first("h"), midnight + HOUR);
+  for (const table of ["hourly_weather", "hourly_weather_ingests", "hourly_weather_extremes", "hourly_weather_extreme_ingests"]) {
+    assert.equal(await db.prepare("SELECT min(observed_at) h FROM " + table).first("h"), midnight + HOUR);
+  }
   assert.equal(await db.prepare("SELECT min(observed_at) h FROM hourly_snowfall_ingests").first("h"), midnight + HOUR);
   assert.ok(Number(await db.prepare("SELECT count(*) n FROM ingest_failures WHERE expired=1").first("n")) > 0);
   assert.equal(await db.prepare("SELECT count(*) n FROM hourly_final_checks").first("n"), 0);

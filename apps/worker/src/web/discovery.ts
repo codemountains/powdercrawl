@@ -14,9 +14,9 @@ export async function discovery(path: string, origin: string, data: SnowData) {
   if (path === '/llms.txt') {
     const body = [
       '# Powdercrawl', '',
-      '> Find your next powder day. Snow depth, snowfall and precipitation at JMA stations across Japan.',
+      '> Find your next powder day. Snow depth, snowfall, precipitation, temperature and wind at JMA stations across Japan.',
       '', '## Data', '',
-      '- [Stations](' + origin + '/en/stations.md) — find a station by number, name or region. Station pages show observations for the instruments at each site, including rolling precipitation totals in mm and snowfall in cm.',
+      '- [Stations](' + origin + '/en/stations.md) — find a station by number, name or region. Station pages show observations for the instruments at each site, including hourly air temperature, wind speed and direction, reporting-day temperature and wind extremes, rolling precipitation in mm and snowfall in cm.',
       '- [Regions](' + origin + '/en/regions.md) — browse local observations and follow the link to the regional ranking.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
       '- [Regional ranking directory](' + origin + '/en/rankings.md) — the top ' + rankingOverviewLimit + ' stations nationwide and links to rankings for each area.',

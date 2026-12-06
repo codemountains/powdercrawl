@@ -12,14 +12,16 @@ import type { Env } from "../env";
 
 const language = z.enum(["ja", "en"]).optional().describe("Language for citation URLs (default ja)");
 const stationId = z.string().regex(/^\d{5}$/).describe("JMA station number from search_stations");
-const element = z.enum(["snow_depth", "precipitation"]).optional().describe("Only stations equipped for this element. Omit for all stations.");
+const element = z.enum(["snow_depth", "precipitation", "temperature", "wind"]).optional().describe("Only stations equipped for this element. Omit for all stations.");
 const region = z.string().min(1).max(maxRegionLength).optional().describe("Region or prefecture name or slug. Omit for all Japan.");
 const queryLength = `Up to ${maxStationQueryLength} UTF-16 code units after NFKC normalization and trimming.`;
 const stationQuery = z.string().refine(input => normalizeStationQuery(input) !== null, queryLength).describe(queryLength);
 const limit = z.int().min(1).max(maxResultLimit).default(defaultResultLimit);
 const snowfallPeriod = z.literal(snowfallHours).describe("Number of hours in the JMA rolling snowfall total.");
 const citation = { url: z.url(), source: z.url() };
+const sensorSite = z.object({ address: z.string(), latitude: z.number(), longitude: z.number(), elevation: z.number() });
 const station = z.object({
+  sensorSites: z.object({ temperature: sensorSite.optional(), wind: sensorSite.optional() }).optional(),
   id: stationId, elements: z.array(z.string()), name: z.string(), nameEn: z.string(), kana: z.string(),
   prefecture: z.string(), prefectureId: z.string(), region: z.string(), regionId: z.string(),
   address: z.string(), latitude: z.number(), longitude: z.number(), elevation: z.number(), url: z.url(),
@@ -30,12 +32,32 @@ const metric = z.object({
   sourceUrl: z.url().nullable(),
 });
 const time = z.string().nullable().describe("ISO 8601 timestamp with timezone, when available");
+const weatherReading = z.object({
+  value: z.number().nullable(), unit: z.enum(["°C", "m/s"]), quality: z.int().nullable(),
+  state: z.enum(["observed", "missing", "not_observed"]),
+});
+const directionReading = weatherReading.extend({ value: z.string().nullable(), unit: z.literal("compass") });
+const extremeReading = weatherReading.extend({
+  occurredAt: time, timeQuality: z.int().nullable(), sourceUrl: z.url().nullable(),
+  direction: z.string().nullable().optional(), directionQuality: z.int().nullable().optional(),
+});
+const weatherFields = {
+  weather: z.object({
+    observedAt: time, fetchedAt: time, publishedAt: time, sourceUrl: z.url().nullable(), qualitySystem: z.literal("amedas_aqc"),
+    temperature: weatherReading.optional(), windDirection: directionReading.optional(), windSpeed: weatherReading.optional(),
+  }).optional(),
+  dayExtremes: z.object({
+    reportingDate: z.iso.date().nullable(), asOf: time, qualitySystem: z.literal("jma_csv"),
+    temperatureMax: extremeReading.optional(), temperatureMin: extremeReading.optional(),
+    windMax: extremeReading.optional(), gustMax: extremeReading.optional(),
+  }).optional(),
+};
+const weatherObservation = z.object({ observedAt: time, fetchedAt: time, publishedAt: time, ...weatherFields });
 const observation = z.object({
   observedAt: time, fetchedAt: time, publishedAt: time, snowDepth: metric, snowfall24h: metric,
 });
 const precipitationMetric = metric.extend({ unit: z.literal("mm") });
-const precipitationObservation = z.object({
-  observedAt: time, fetchedAt: time, publishedAt: time,
+const precipitationObservation = weatherObservation.extend({
   precipitationPeriods: z.array(precipitationMetric.extend({ hours: z.literal(precipitationHours) })),
   precipitationDate: z.iso.date().nullable().describe("JST date of precipitationToday. A midnight observation closes the previous day."),
   precipitationToday: precipitationMetric.describe("Precipitation since the start of this JST reporting day, in mm."),
@@ -70,11 +92,13 @@ const depthChange = z.object({
   observedSpan: z.object({ value: z.number(), start: depthEndpoint, end: depthEndpoint }).nullable()
     .describe("Net change in cm between the first and last valid readings available within a period with a missing endpoint. Cite their actual times."),
 });
-// Precipitation-only stations expose the observation elements measured at that site.
-function rainObservation<T extends z.infer<typeof precipitationObservation>>(row: T) {
-  const { observedAt, fetchedAt, publishedAt, precipitationPeriods, precipitationDate, precipitationToday } = row;
-  return { observedAt, fetchedAt, publishedAt, precipitationPeriods, precipitationDate, precipitationToday };
+function nonSnowObservation(row: z.infer<typeof precipitationObservation>, rain: boolean) {
+  const { observedAt, fetchedAt, publishedAt, weather, dayExtremes, precipitationPeriods, precipitationDate, precipitationToday } = row;
+  return { observedAt, fetchedAt, publishedAt, ...(rain && { precipitationPeriods, precipitationDate, precipitationToday }),
+    ...(weather && { weather }), ...(dayExtremes && { dayExtremes }) };
 }
+
+const weatherDescription = " When available, weather reports temperature (°C) on the hour. Wind speed (m/s) and wind direction (where the wind comes from) are averages over the 10 minutes ending at weather.observedAt. dayExtremes contains JMA’s highest/lowest temperature, maximum 10-minute mean wind speed and maximum gust so far on reportingDate (JST), through asOf. Cite occurredAt and the direction at each wind extreme. Keep AMeDAS AQC separate from CSV quality. Midnight CSVs close the previous day.";
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -115,7 +139,7 @@ function serverFor(env: Env, origin: string, allowQuery: () => Promise<boolean>)
 
   registerTool("search_stations", {
     title: "Search observation stations",
-    description: "Find Japanese snow and precipitation observation stations by number, name, region or Japanese address for powder skiing and snowboarding. Use the station number for subsequent observations.",
+    description: "Find Japanese snow, precipitation, temperature and wind observation stations by number, name, region or Japanese address for powder skiing and snowboarding. Use the station number for subsequent observations.",
     inputSchema: z.object({ query: stationQuery.optional(), region, element, limit, offset: z.int().min(0).default(0), lang: language }),
     outputSchema: z.object({ stations: z.array(station), total: z.number(), ...citation }),
   }, (data, filters) => data.search(filters));
@@ -135,24 +159,24 @@ function serverFor(env: Env, origin: string, allowQuery: () => Promise<boolean>)
     data.nearby({ latitude, longitude, radiusKm: radius_km, element, limit }));
 
   registerTool("get_latest_observations", {
-    title: "Get latest snow and precipitation",
-    description: "Report snowfall first (cm), followed by precipitation (mm). precipitationPeriods contains official rolling totals, and precipitationToday the JST reporting-day total. Precipitation-only stations return these precipitation fields. At snow stations, read the latest station snow depth, snowfall over 1, 3, 6, 12, 24, 48 and 72 hours, season snowfall total with its accumulation dates, and 3-day and 7-day snow depth changes. Report observation times in JST. Use observation.observedAt for snow depth and rolling totals. Cite 1-hour snowfall with observation.snowfall1h.observedAt and its AMeDAS quality. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page and quality for hourly readings. Give the reporting end date for season totals. Flag quasi-normal values.",
+    title: "Get latest station observations",
+    description: "Report snowfall first (cm), followed by precipitation (mm). precipitationPeriods contains official rolling totals, and precipitationToday the JST reporting-day total. Precipitation-only stations return these precipitation fields. At snow stations, read the latest station snow depth, snowfall over 1, 3, 6, 12, 24, 48 and 72 hours, season snowfall total with its accumulation dates, and 3-day and 7-day snow depth changes. Report observation times in JST. Use observation.observedAt for snow depth and rolling totals. Cite 1-hour snowfall with observation.snowfall1h.observedAt and its AMeDAS quality. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page and quality for hourly readings. Give the reporting end date for season totals. Flag quasi-normal values." + weatherDescription,
     inputSchema: z.object({ station_id: stationId, lang: language }),
     outputSchema: z.object({
       station, observation: z.union([stationObservation.extend({
         snowfallPeriods: z.array(metric.extend({ hours: snowfallPeriod })), ...precipitationObservation.shape,
-      }), precipitationObservation]),
+      }), precipitationObservation, weatherObservation]),
       snowDepthChanges: z.array(depthChange).optional(), seasonSnowfall: seasonSnowfall.optional(), ...citation,
     }),
   }, async (data, { station_id }) => {
     const result = await data.latest(station_id);
     if (!result || result.station.elements.includes("snow_depth")) return result;
-    return { station: result.station, observation: rainObservation(result.observation), source: result.source, url: result.url };
+    return { station: result.station, observation: nonSnowObservation(result.observation, result.station.elements.includes("precipitation")), source: result.source, url: result.url };
   });
 
   registerTool("get_observation_history", {
-    title: "Get snow and precipitation history",
-    description: `Report snowfall first (cm), followed by precipitation (mm). Each hourly row has the rolling precipitation totals and reporting-day total. Each daily row has precipitationTotal for the completed JST date. Snow stations also report hourly snow depth and 1-hour and 24-hour snowfall for the last 1–${historyLimitHours} hours (default ${defaultHistoryHours}). Use get_latest_observations for rolling snowfall totals reported by JMA. For hourly readings, report observedAt in JST. Use snowfall1h’s own observation time for 1-hour snowfall. Sum only consecutive hours with numeric AMeDAS readings of quality 0 or 1. Flag quality 1 and report gaps. For daily history, set interval to daily and request 1–${dailyHistoryLimitDays} completed JST days (default ${dailyHistoryDefaultDays}). Daily rows give maximum snow depth and the maximum rolling 24-hour snowfall during each day.`,
+    title: "Get station observation history",
+    description: `Report snowfall first (cm), followed by precipitation (mm). Each hourly row has the rolling precipitation totals and reporting-day total. Each daily row has precipitationTotal for the completed JST date. Snow stations also report hourly snow depth and 1-hour and 24-hour snowfall for the last 1–${historyLimitHours} hours (default ${defaultHistoryHours}). Use get_latest_observations for rolling snowfall totals reported by JMA. For hourly readings, report observedAt in JST. Use snowfall1h’s own observation time for 1-hour snowfall. Sum only consecutive hours with numeric AMeDAS readings of quality 0 or 1. Flag quality 1 and report gaps. For daily history, set interval to daily and request 1–${dailyHistoryLimitDays} completed JST days (default ${dailyHistoryDefaultDays}). Daily rows give maximum snow depth and the maximum rolling 24-hour snowfall during each day.` + weatherDescription,
     inputSchema: z.object({
       station_id: stationId, interval: z.enum(["hourly", "daily"]).default("hourly"),
       hours: z.int().min(1).max(historyLimitHours).optional().describe(`For hourly history only. Defaults to ${defaultHistoryHours}.`),
@@ -161,7 +185,7 @@ function serverFor(env: Env, origin: string, allowQuery: () => Promise<boolean>)
     }).refine(input => input.interval === "daily" ? input.hours === undefined : input.days === undefined,
       "Use days with daily history and hours with hourly history."),
     outputSchema: z.object({
-      station, observations: z.array(z.union([stationObservation.extend(precipitationObservation.shape), precipitationObservation, dailyObservation, dailyRain])),
+      station, observations: z.array(z.union([stationObservation.extend(precipitationObservation.shape), precipitationObservation, dailyObservation, dailyRain, weatherObservation])),
       availableFrom: z.string().nullable(), availableTo: z.string().nullable(),
       interval: z.literal("daily").optional(), hours: z.int().optional(), days: z.int().optional(), ...citation,
     }),
@@ -169,12 +193,15 @@ function serverFor(env: Env, origin: string, allowQuery: () => Promise<boolean>)
     if (interval === "daily") {
       const result = await data.dailyHistory(station_id, days);
       if (!result || result.station.elements.includes("snow_depth")) return result;
+      if (!result.station.elements.includes("precipitation")) {
+        return { ...result, observations: [], availableFrom: null, availableTo: null, url: result.station.url };
+      }
       return { ...result, observations: result.observations.map(({ date, observedAt, fetchedAt, publishedAt, precipitationTotal }) =>
         ({ date, observedAt, fetchedAt, publishedAt, precipitationTotal })) };
     }
     const result = await data.history(station_id, hours);
     if (!result || result.station.elements.includes("snow_depth")) return result;
-    return { ...result, observations: result.observations.map(rainObservation) };
+    return { ...result, observations: result.observations.map(row => nonSnowObservation(row, result.station.elements.includes("precipitation"))) };
   });
 
   registerTool("get_rankings", {

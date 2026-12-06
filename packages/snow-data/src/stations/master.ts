@@ -7,6 +7,14 @@ export const masterSource = 'https://www.jma.go.jp/jma/kishou/know/amedas/kaiset
 export const masterArchiveNames = ['ame_master', 'snow_master'] as const;
 export const maxMasterBytes = 2 * 1024 * 1024;
 
+export interface SensorSite {
+  address: string;
+  latitude: number;
+  longitude: number;
+  elevation: number;
+}
+export type SensorSites = Partial<Record<'temperature' | 'wind', SensorSite>>;
+
 export interface StationRecord {
   id: string;
   snow_id: string | null;
@@ -20,6 +28,7 @@ export interface StationRecord {
   prefecture_id: string;
   region_id: string;
   elements: string;
+  sensor_sites: string | null;
 }
 
 function readMaster(bytes: Uint8Array, basename: string) {
@@ -57,6 +66,15 @@ function numeric(text: string, min: number, max: number) {
   return value;
 }
 
+function location(row: Record<string, string>): SensorSite {
+  return {
+    address: row['所在地'],
+    latitude: numeric(row['緯度(度)'], 0, 90) + numeric(row['緯度(分)'], 0, 59.99) / 60,
+    longitude: numeric(row['経度(度)'], 0, 180) + numeric(row['経度(分)'], 0, 59.99) / 60,
+    elevation: numeric(row['海面上の高さ(ｍ)'], -500, 4000),
+  };
+}
+
 function elementsAt(type: string, note: string) {
   // Blank or dash denotes the ordinary instrument set; the notes can list inclusions or exclusions.
   const observes = (element: string) => !note || note === '－' ||
@@ -87,7 +105,7 @@ export function joinStationMasters(ameZip: Uint8Array, snowZip: Uint8Array) {
     const snowRows = rows.filter(row => /^\d{5}$/.test(row['備考1']));
     const snowId: string | null = snowRows[0]?.['備考1'] ?? null;
     const rainRow = rows.find(row => elementsAt(row['種類'], row['備考2']).includes('precipitation'));
-    let site = rainRow;
+    let site = rainRow ?? rows.find(row => elementsAt(row['種類'], row['備考2']).length > 0);
     const elements = new Set<string>();
     if (snowId) {
       if (matched.has(snowId) || snowRows.some(row => row['備考1'] !== snowId)) throw new Error(`Ambiguous station number ${id}`);
@@ -97,22 +115,27 @@ export function joinStationMasters(ameZip: Uint8Array, snowZip: Uint8Array) {
       elements.add('snow_depth');
     }
     if (!site) continue;
-    // Keep the snow site's coordinates and co-located instruments for existing stations.
-    // For new stations, use the rain gauge's address when instruments have separate sites.
-    for (const row of snowId ? snowRows : [site]) {
-      for (const element of elementsAt(row['種類'], row['備考2'])) elements.add(element);
+    // Search and permalinks use a single station number, even when an instrument is at a separate address.
+    const primary = location(site);
+    const sensorSites: SensorSites = {};
+    for (const row of rows) {
+      for (const element of elementsAt(row['種類'], row['備考2'])) {
+        elements.add(element);
+        if (element === 'temperature' || element === 'wind') {
+          const sensor = location(row);
+          if (sensor.address !== primary.address || sensor.latitude !== primary.latitude ||
+              sensor.longitude !== primary.longitude || sensor.elevation !== primary.elevation) sensorSites[element] = sensor;
+        }
+      }
     }
-    if (rainRow) elements.add('precipitation');
     // JMA prefixes 11 through 24 represent Hokkaido's subprefectures.
     const pref = prefectures.get(Number(id.slice(0, 2)) <= 24 ? '北海道' : site['都府県振興局']);
     if (!pref) throw new Error(`Unknown prefecture for station ${id}`);
     const kana = site['ｶﾀｶﾅ名'].normalize('NFKC');
     const station = {
       id, snow_id: snowId, name: site['観測所名'], kana, name_en: romanize(kana),
-      address: site['所在地'], latitude: numeric(site['緯度(度)'], 0, 90) + numeric(site['緯度(分)'], 0, 59.99) / 60,
-      longitude: numeric(site['経度(度)'], 0, 180) + numeric(site['経度(分)'], 0, 59.99) / 60,
-      elevation: numeric(site['海面上の高さ(ｍ)'], -500, 4000),
-      prefecture_id: pref.id, region_id: pref.regionId, elements: JSON.stringify([...elements]),
+      ...primary, prefecture_id: pref.id, region_id: pref.regionId, elements: JSON.stringify([...elements]),
+      sensor_sites: Object.keys(sensorSites).length ? JSON.stringify({ temperature: sensorSites.temperature, wind: sensorSites.wind }) : null,
     };
     stations.push(station);
   }

@@ -31,7 +31,7 @@ const { runtime, db, scheduled } = await localWorker(async request => {
   const [, kind, timestamp] = path.match(/\/(\w+)00_(\d+)\.csv$/) ?? [];
   assert.ok(kind, path);
   return new Response(await readFile(join(directory, timestamp + "-" + kind + ".csv")));
-});
+}, undefined, latest);
 
 async function verifySnowfall(time, stationCount) {
   const upstream = JSON.parse(await readFile(join(directory, stamp(time) + "-amedas.json"), "utf8"));
@@ -56,8 +56,64 @@ async function sourceValues(time, kind, ...columns) {
   }));
 }
 
+async function groupedReadings(table, time) {
+  const { results } = await db.prepare(`SELECT station_group,readings FROM ${table} WHERE observed_at=?`).bind(time).all();
+  const readings = new Map();
+  for (const row of results) {
+    for (const [id, cells] of Object.entries(JSON.parse(row.readings))) {
+      assert.equal(row.station_group, id.slice(0, 2));
+      assert.ok(!readings.has(id));
+      readings.set(id, cells);
+    }
+  }
+  return readings;
+}
+
+const extremeKinds = ["mxtemsadext", "mntemsadext", "mxwsp", "gust"];
+
+async function sourceExtremes(time, kind) {
+  const file = await readFile(join(directory, stamp(time) + "-" + kind + ".csv"));
+  const wind = kind === "mxwsp" || kind === "gust";
+  const rows = new TextDecoder("shift_jis").decode(file).trimEnd().split(/\r?\n/).slice(1);
+  return new Map(rows.map(line => {
+    const cells = line.split(",");
+    const metrics = cells.slice(9, wind ? 16 : 14).map((cell, index) => {
+      if (cell === "") return null;
+      return wind && index === 2 ? cell : Number(cell);
+    });
+    return [cells[0], metrics];
+  }));
+}
+
+async function verifyWeather(time, stations, snowRows, hasMap) {
+  const files = await Promise.all(extremeKinds.map(kind => sourceExtremes(time, kind)));
+  const grouped = await groupedReadings("hourly_weather_extremes", time);
+  const extras = new Map(snowRows.map(row => [row.station_id, JSON.parse(row.extras)]));
+  const mapRaw = hasMap ? JSON.parse(await readFile(join(directory, stamp(time) + "-amedas.json"), "utf8")) : {};
+  const stored = await groupedReadings("hourly_weather", time);
+  const expectedWeather = new Map();
+  const expectedGroup = new Map();
+  for (const station of stations) {
+    const { id } = station;
+    if (station.snow_id !== null) {
+      extremeKinds.forEach((kind, i) => assert.deepEqual(extras.get(id)[kind], files[i].get(id) ?? null, id + " " + kind));
+    } else {
+      const cells = Object.fromEntries(extremeKinds.flatMap((kind, i) => files[i].has(id) ? [[kind, files[i].get(id)]] : []));
+      if (Object.keys(cells).length) expectedGroup.set(id, cells);
+    }
+    const row = mapRaw[id];
+    if (row && (row.temp || row.windDirection || row.wind)) {
+      expectedWeather.set(id, [row.temp, row.windDirection, row.wind].flatMap(tuple => tuple ?? [null, null]));
+    }
+  }
+  assert.deepEqual(grouped, expectedGroup, "CSV extremes at " + stamp(time));
+  assert.deepEqual(stored, expectedWeather, "AMeDAS weather at " + stamp(time));
+  return { weather: stored.size, groupedExtremes: grouped.size };
+}
+
 try {
   await db.prepare("UPDATE precipitation_start SET first_hour=? WHERE id=1").bind(slots[0]).run();
+  await db.prepare("UPDATE weather_start SET first_hour=? WHERE id=1").bind(slots[0]).run();
   const skipped = new Set([slots[0], slots[18], slots[21]]);
   for (const time of slots.filter(t => !skipped.has(t))) {
     await scheduled(hourlyCron, time + 53 * 60_000);
@@ -82,6 +138,8 @@ try {
   assert.ok(rainOnly.some(station => station.id === rainOnlyId));
   const referenceRain = new Map();
   let verifiedPrecipitationReadings = 0;
+  let verifiedWeatherStationsHours = 0;
+  let verifiedNonSnowExtremeStationHours = 0;
   for (const time of slots) {
     const depth = await sourceValues(time, "snc", 9);
     const snow = await sourceValues(time, "sndall", 33);
@@ -109,6 +167,9 @@ try {
     assert.deepEqual(storedRain, expectedRain, "Nationwide precipitation at " + stamp(time));
     verifiedPrecipitationReadings += storedRain.size;
     if (amedasHours) await verifySnowfall(time, snowStations.length);
+    const weather = await verifyWeather(time, stations, rows.results, amedasHours > 0);
+    verifiedWeatherStationsHours += weather.weather;
+    verifiedNonSnowExtremeStationHours += weather.groupedExtremes;
   }
   const raw = await runtime.getR2Bucket("RAW");
   const objects = (await raw.list()).objects;
@@ -127,6 +188,13 @@ try {
   // Reuse the complete measured day, including ancillary readings, to fill the
   // preceding 14 days of the isolated D1. No synthetic data leaves this runtime.
   const payload = "snow_depth,snow_depth_quality,snowfall_24h,snowfall_24h_quality,snow_depth_status,snowfall_24h_status,extras,fetched_at,published_at";
+  const groupedWeather = amedasHours ? ["hourly_weather_extremes", "hourly_weather"] : ["hourly_weather_extremes"];
+  const groupsPerHour = new Map();
+  for (const table of groupedWeather) {
+    const result = await db.prepare(`SELECT count(*) AS n FROM ${table} WHERE observed_at=?`).bind(end).first();
+    groupsPerHour.set(table, result.n);
+  }
+  await db.prepare("UPDATE weather_start SET first_hour=? WHERE id=1").bind(slots[0] - 14 * day).run();
   for (let i = 1; i <= 14; i++) {
     await db.batch([
       db.prepare(`INSERT INTO observations(station_id,observed_at,${payload})
@@ -137,7 +205,16 @@ try {
       db.prepare(`INSERT INTO hourly_precipitation(station_group,observed_at,readings,fetched_at,published_at)
         SELECT station_group,observed_at-?1,readings,fetched_at-?1,published_at-?1 FROM hourly_precipitation
         WHERE observed_at BETWEEN ?2 AND ?3`).bind(i * day, slots[0], end),
+      ...groupedWeather.map(table => db.prepare(`INSERT INTO ${table}(station_group,observed_at,readings,fetched_at,published_at)
+        SELECT station_group,observed_at-?1,readings,fetched_at-?1,published_at-?1 FROM ${table}
+        WHERE observed_at BETWEEN ?2 AND ?3`).bind(i * day, slots[0], end)),
+      db.prepare(`INSERT INTO hourly_weather_extreme_ingests(observed_at,manifest)
+        SELECT observed_at-?1,manifest FROM hourly_weather_extreme_ingests WHERE observed_at BETWEEN ?2 AND ?3`)
+        .bind(i * day, slots[0], end),
       ...(amedasHours ? [
+        db.prepare(`INSERT INTO hourly_weather_ingests(observed_at,digest)
+          SELECT observed_at-?1,digest FROM hourly_weather_ingests WHERE observed_at BETWEEN ?2 AND ?3`)
+          .bind(i * day, slots[0], end),
         db.prepare(`INSERT INTO hourly_snowfall(station_id,observed_at,value,quality,state,fetched_at,published_at)
           SELECT station_id,observed_at-?1,value,quality,state,fetched_at-?1,published_at-?1
           FROM hourly_snowfall WHERE observed_at BETWEEN ?2 AND ?3`).bind(i * day, slots[0], end),
@@ -153,6 +230,10 @@ try {
   assert.equal(size.results[0].oldest, end - 335 * hour);
   const retainedRain = await db.prepare("SELECT count(*) AS n,min(observed_at) AS oldest FROM hourly_precipitation").first();
   assert.deepEqual(retainedRain, { n: rainGroups.size * 336, oldest: end - 335 * hour });
+  for (const table of groupedWeather) {
+    const retained = await db.prepare(`SELECT count(*) AS n, min(observed_at) AS oldest FROM ${table}`).first();
+    assert.deepEqual(retained, { n: groupsPerHour.get(table) * 336, oldest: end - 335 * hour });
+  }
   let snowfallRows = 0;
   if (amedasHours) {
     const retained = await db.prepare("SELECT count(*) AS n, min(observed_at) AS oldest FROM hourly_snowfall").first();
@@ -183,27 +264,106 @@ try {
     assert.ok(metrics.every(metric => metric.unit === "mm"));
     assert.deepEqual(metrics.flatMap(metric => [metric.value, metric.quality]), expected, stamp(time) + " " + id);
   }
+  const weatherStation = "36846"; // Onahama measures wind separately from the rain gauge and has no snow sensor.
+  const weatherLatest = await profile("weatherStationLatest", () => query.latest(weatherStation));
+  const weatherHistory = await profile("weatherStationHistory", () => query.history(weatherStation, 336));
+  const temperatureOnly = await profile("temperatureOnlyLatest", () => query.latest("50066"));
+  assert.ok(temperatureOnly.observation.weather.temperature);
+  assert.equal(temperatureOnly.observation.weather.windSpeed, undefined);
+
+  const maps = new Map();
+  if (amedasHours) {
+    for (const time of slots) {
+      const map = JSON.parse(await readFile(join(directory, stamp(time) + "-amedas.json"), "utf8"));
+      maps.set(time % day, map);
+    }
+  }
+  const referenceExtremes = new Map();
+  for (const time of slots) {
+    const extremes = await Promise.all(extremeKinds.map(kind => sourceExtremes(time, kind)));
+    referenceExtremes.set(time % day, extremes);
+  }
+  const compass = ["calm", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW", "N"];
+  const japanese = ["静穏", "北北東", "北東", "東北東", "東", "東南東", "南東", "南南東", "南", "南南西", "南西", "西南西", "西", "西北西", "北西", "北北西", "北"];
+  function verifyPublishedWeather(row, id) {
+    const target = Date.parse(row.observedAt);
+    const map = maps.get(target % day)?.[id];
+    const isWind = row.weather.windSpeed !== undefined;
+    for (const [key, metric] of [["temp", row.weather.temperature], ["wind", row.weather.windSpeed], ["windDirection", row.weather.windDirection]]) {
+      if (!metric) continue;
+      const [value, quality] = map?.[key] ?? [null, null];
+      const expected = [0, 1, 4].includes(quality) && value !== null ? key === "windDirection" ? compass[value] : value : null;
+      assert.deepEqual([metric.value, metric.quality], [expected, quality], id + " " + stamp(target) + " " + key);
+    }
+    const reportedDay = new Date(target - 1 + 9 * hour).toISOString().slice(0, 10);
+    assert.equal(row.dayExtremes.reportingDate, reportedDay);
+    const extremes = referenceExtremes.get(target % day);
+    for (const [index, name] of ["temperatureMax","temperatureMin","windMax","gustMax"].entries()) {
+      if (!isWind && index >= 2) continue;
+      const cells = extremes[index].get(id);
+      const metric = row.dayExtremes[name];
+      const [value, quality] = cells ?? [null, null];
+      assert.deepEqual([metric.value, metric.quality], [[4, 5, 8].includes(quality) ? value : null, quality]);
+      if (cells && index >= 2) {
+        const direction = [4, 5, 8].includes(cells[3]) ? compass[japanese.indexOf(cells[2])] ?? null : null;
+        assert.deepEqual([metric.direction, metric.directionQuality], [cells[2] === "風向不定" ? "variable" : direction, cells[3]]);
+      }
+      if (cells) {
+        const tIndex = index < 2 ? 2 : 4;
+        const [h, m, quality] = cells.slice(tIndex, tIndex + 3);
+        const start = Date.parse(reportedDay + "T00:00:00+09:00");
+        const at = h !== null && m !== null && [4, 5, 8].includes(quality) ? new Date(start + h * hour + m * 60000).toISOString() : null;
+        assert.deepEqual([metric.occurredAt, metric.timeQuality], [at, quality]);
+      }
+    }
+  }
+  verifyPublishedWeather(weatherLatest.observation, weatherStation);
+  weatherHistory.observations.forEach(row => verifyPublishedWeather(row, weatherStation));
   const snowLatest = await profile("latest", () => query.latest("48141"));
   verifyPublishedRain(snowLatest.observation, "48141");
+  verifyPublishedWeather(snowLatest.observation, "48141");
   const rainLatest = await profile("rainOnlyLatest", () => query.latest(rainOnlyId));
   verifyPublishedRain(rainLatest.observation, rainOnlyId);
   const history = await profile("history", () => query.history("48141", 336));
   assert.equal(history.observations.length, 336);
   assert.ok(history.observations.every(item => item.publishedAt));
   if (amedasHours) assert.ok(history.observations.every(item => item.snowfall1h.publishedAt && item.snowfall1h.observedAt === item.observedAt));
-  history.observations.forEach(observation => verifyPublishedRain(observation, "48141"));
+  history.observations.forEach(observation => {
+    verifyPublishedRain(observation, "48141");
+    verifyPublishedWeather(observation, "48141");
+  });
   const rainHistory = await profile("rainOnlyHistory", () => query.history(rainOnlyId, 336));
   assert.equal(rainHistory.observations.length, 336);
   rainHistory.observations.forEach(observation => verifyPublishedRain(observation, rainOnlyId));
+  const mcpHistoryBytes = {};
+  for (const stationId of ["48141", weatherStation]) {
+    const res = await runtime.dispatchFetch("http://localhost/mcp", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call",
+        params: { name: "get_observation_history", arguments: { station_id: stationId, hours: 336, lang: "ja" } } }),
+    });
+    assert.equal(res.status, 200);
+    const bytes = await res.arrayBuffer();
+    const reply = JSON.parse(new TextDecoder().decode(bytes));
+    assert.ok(reply.result && !reply.result.isError, JSON.stringify(reply.error ?? reply.result?.content));
+    assert.deepEqual(reply.result.structuredContent, JSON.parse(reply.result.content[0].text));
+    const rows = reply.result.structuredContent.observations;
+    assert.equal(rows.length, 336);
+    rows.forEach(row => verifyPublishedWeather(row, stationId));
+    mcpHistoryBytes[stationId] = bytes.byteLength;
+  }
   const projectedQueryReadsPerDay = 2000 * reads.ranking + 1000 * (reads.search +
-    Math.max(reads.latest, reads.rainOnlyLatest) + Math.max(reads.history, reads.rainOnlyHistory));
+    Math.max(reads.latest, reads.rainOnlyLatest, reads.weatherStationLatest, reads.temperatureOnlyLatest) + Math.max(reads.history, reads.rainOnlyHistory, reads.weatherStationHistory));
   console.log(JSON.stringify({
     verifiedHours: 24, restored: [...skipped].map(stamp), stations: stations.length, snowStations: snowStations.length,
     precipitationStations: rainStations.length, verifiedStationHoursOfPrecipitation: verifiedPrecipitationReadings,
     hourlyPrecipitationGroupsAfterDay15: retainedRain.n, rawFiles: objects.length,
+    verifiedHourlyWeatherStationHours: verifiedWeatherStationsHours, verifiedNonSnowExtremeStationHours,
     verifiedHourlySnowfallHours: amedasHours, hourlySnowfallRowsAfterDay15: snowfallRows,
     rawBytes: objects.reduce((sum, entry) => sum + entry.size, 0), rowsAfterDay15: size.results[0].n,
     d1BytesAfterExpiry: size.meta.size_after, logicalReadsPerUncachedQuery: reads,
+    mcp336HourResponseBodyBytes: mcpHistoryBytes,
     projectedQueryReadsPerDay,
   }, null, 2));
   assert.ok(projectedQueryReadsPerDay <= 4_000_000, "Uncached queries alone exceed the release budget");

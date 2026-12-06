@@ -1,6 +1,6 @@
 ---
 name: powdercrawl
-description: Look up observed snow depth, snowfall and precipitation totals, station history, and regional snowfall rankings in Japan using Japan Meteorological Agency data.
+description: Look up observed snow depth, snowfall, precipitation, temperature, wind, station history, and regional snowfall rankings in Japan using Japan Meteorological Agency data.
 ---
 
 # Powdercrawl
@@ -23,6 +23,7 @@ If a Powdercrawl plugin or MCP connection is already available, use its tools di
 | --- | --- |
 | Which station serves this area? | Call `search_stations` with a place name or station number. Use `region` to narrow the search. Check the station name and prefecture, then pass its `id` to the next tool. |
 | How much precipitation fell? | Use `get_latest_observations` or `get_observation_history`. Choose a rolling period from `precipitationPeriods`, the total for `precipitationDate` from `precipitationToday`, or the completed daily total from `precipitationTotal`. Report precipitation in mm. For sites with both measurements, give snowfall in cm first. |
+| What temperature and wind accompanied the snowfall? | Use `get_latest_observations` or hourly `get_observation_history`. Read `weather.observedAt` for temperature, wind direction and 10-minute mean wind speed. Cite the separate `dayExtremes.asOf`, JST reporting date and occurrence time for highs, lows, maximum wind and gusts. Use `station.sensorSites` for separately located instruments. |
 | How deep is the snow? How much has fallen? | Call `get_latest_observations`. Use `observation.snowDepth` for snow on the ground. For snowfall over a given period, select the entry in `observation.snowfallPeriods` with the requested `hours`. |
 | How has snow depth at Hakuba changed in three days? | Call `get_latest_observations` with `{"station_id":"48141","lang":"en"}`. In `snowDepthChanges`, select `hours: 72` (or `168` for seven days). Report the signed change in cm and both endpoint times, `start.observedAt` and `end.observedAt`. |
 | How much snow fell each hour at Hakuba over the last three hours? | Call `get_observation_history` with `{"station_id":"48141","hours":3,"lang":"en"}`. Pair each `snowfall1h.value` with its own hour-ending time, `snowfall1h.observedAt`. For daily history, set `interval` to `"daily"` and specify `days`. |

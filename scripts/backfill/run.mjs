@@ -3,6 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { JST, jstDayStart, kinds } from '@powdercrawl/snow-data/jma/source';
 import { ingestDay } from '../../apps/worker/src/ingest/daily.ts';
 import { ingestSeason } from '../../apps/worker/src/ingest/season.ts';
+import { ingestStationMap } from '../../apps/worker/src/ingest/hourly-snowfall.ts';
 import { ingestHour } from '../../apps/worker/src/ingest/store.ts';
 import { emptyUsage } from '../../apps/worker/src/ingest/usage.ts';
 import { planRange } from './range.ts';
@@ -14,26 +15,33 @@ export async function runBackfill(env, dataset, targets, onResult) {
   for (const target of dataset === 'season' ? targets.toReversed() : targets) {
     const stamp = new Date(target + JST).toISOString().slice(0, dataset === 'hourly' ? 16 : 10);
     const usage = emptyUsage();
+    const mapUsage = emptyUsage();
     let status;
     let detail;
     try {
       // The oldest slot can expire while the remote session is starting.
       const now = Date.now();
       planRange(dataset, stamp, stamp, now);
-      if (dataset === "hourly") await ingestHour(env, target, { usage });
-      else if (dataset === "daily") await ingestDay(env, target, { checkedFor: jstDayStart(now), usage });
+      if (dataset === "hourly") {
+        await ingestHour(env, target, { usage });
+        await ingestStationMap(env.DB, target, now, mapUsage, true);
+      } else if (dataset === "daily") await ingestDay(env, target, { checkedFor: jstDayStart(now), usage });
       else await ingestSeason(env, stamp, { usage });
 
       if (usage.fetches === 0 && usage.r2Gets === 0) {
         status = 'skipped';
-        detail = dataset === 'season' ? '同日または新しい集計日を保存済み' : '保存済み';
-      } else if (dataset === 'hourly' && usage.fetches === 0 && usage.r2Gets === 1) {
+        detail = dataset === 'season' ? '同日または新しい集計日を保存済み' : 'CSV保存済み';
+      } else if (dataset === 'hourly' && usage.fetches === 0 && usage.r2Gets < kinds.length) {
         status = 'completed';
-        detail = '公開済みの降水量CSV原本から降水観測所データを復元';
+        detail = '公開済みのCSV原本から観測値を復元';
       } else {
         status = 'completed';
         detail = `CSV ${usage.files}件を確認`;
         if (usage.files < expectedFiles) detail += `、季節休止 ${expectedFiles - usage.files}件`;
+      }
+      if (mapUsage.files) {
+        status = 'completed';
+        detail += '、アメダス1件を確認';
       }
     } catch (error) {
       status = 'failed';
@@ -41,7 +49,7 @@ export async function runBackfill(env, dataset, targets, onResult) {
     }
     totals[status]++;
     await onResult({ stamp, status, detail });
-    if (usage.fetches && targets.length > 1) await delay(1000);
+    if ((usage.fetches || mapUsage.fetches) && targets.length > 1) await delay(1000);
   }
   return totals;
 }

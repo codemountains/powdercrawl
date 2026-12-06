@@ -37,8 +37,8 @@ export function renderHistoryTable(table: Table, title: string, lang: Locale) {
     return '<tr><th scope="row">' + info + '</th>' + readings + '</tr>'
   }).join('')
   const name = escapeHtml(title)
-  const hint = t((hourly ? '日時' : '日付') + 'を選ぶと、品質・データソース・更新時刻を確認できます。',
-    'Select a ' + (hourly ? 'time' : 'date') + ' to see quality, sources and update times.')
+  const hint = t((hourly ? '日時' : '日付') + 'を選ぶと、すべての観測項目・品質・データソース・更新時刻を確認できます。',
+    'Select a ' + (hourly ? 'time' : 'date') + ' to see all measurements, quality, sources and update times.')
   return '<p class="table-hint">' + hint + '</p><div class="scroll history-scroll" tabindex="0" role="region" aria-label="' + name + '"><table class="history-readings"><caption>' +
     name + '</caption><thead><tr>' + heads + '</tr></thead><tbody>' + body + '</tbody></table></div>'
 }

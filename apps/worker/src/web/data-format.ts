@@ -10,7 +10,7 @@ export const qualityLabels: Record<number, [string, string]> = {
   8: ['正常値', 'normal'], 5: ['準正常値・注意', 'quasi-normal, caution'], 4: ['資料不足値', 'insufficient data'],
   3: ['疑問値', 'questionable'], 2: ['利用不適値', 'unsuitable'], 1: ['資料なし', 'unreported'], 0: ['統計しない', 'not calculated'],
 }
-const amedasQualityLabels: Record<number, [string, string]> = {
+export const amedasQualityLabels: Record<number, [string, string]> = {
   0: ['正常値', 'normal'], 1: ['準正常値・注意', 'quasi-normal, caution'],
   2: ['品質上の理由で非表示', 'withheld for quality'], 3: ['品質上の理由で非表示', 'withheld for quality'],
   4: ['資料不足値', 'insufficient data'], 5: ['休止中', 'suspended'], 6: ['欠測', 'missing'], 7: ['観測対象外', 'not observed'],
@@ -34,10 +34,11 @@ export function calendarDate(day: string, lang: Locale, includeYear = true) {
     : months[month - 1] + ' ' + date + (includeYear ? ', ' + year : '')
 }
 
-export function schema(variables: string[], place: Station | string, coverage?: string | null, precipitation: string[] = []) {
+export function schema(variables: string[], place: Station | string, coverage?: string | null,
+  precipitation: string[] = [], additional: { '@type': string; name: string; unitText?: string }[] = []) {
   return {
     variableMeasured: [...variables.map(name => ({ '@type': 'PropertyValue', name, unitText: 'cm' })),
-      ...precipitation.map(name => ({ '@type': 'PropertyValue', name, unitText: 'mm' }))],
+      ...precipitation.map(name => ({ '@type': 'PropertyValue', name, unitText: 'mm' })), ...additional],
     spatialCoverage: typeof place === 'string' ? { '@type': 'Place', name: place } : {
       '@type': 'Place', name: place.name, alternateName: place.nameEn || undefined, identifier: place.id, address: place.address,
       geo: { '@type': 'GeoCoordinates', latitude: place.latitude, longitude: place.longitude, elevation: place.elevation },
@@ -122,6 +123,8 @@ export function dataFormat(lang: Locale) {
   const observationElements = (s: Station) => [
     ...(s.elements.includes('snow_depth') ? [t('積雪・降雪', 'Snow depth and snowfall')] : []),
     ...(s.elements.includes('precipitation') ? [t('降水量', 'Precipitation')] : []),
+    ...(s.elements.includes('temperature') ? [t('気温', 'Temperature')] : []),
+    ...(s.elements.includes('wind') ? [t('風', 'Wind')] : []),
   ].join(t('、', ', '))
   const periodPrecipitation = (hours: number) => t(hours + '時間降水量', hours + '-hour precipitation')
   const labels = dataLabels(lang)

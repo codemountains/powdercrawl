@@ -30,6 +30,6 @@ export function snowfallPeriodParam(params: URLSearchParams) {
 export function elementParam(params: URLSearchParams) {
   const value = params.get('element')
   if (value === null) return undefined
-  if (value === 'snow_depth' || value === 'precipitation') return value
+  if (value === 'snow_depth' || value === 'precipitation' || value === 'temperature' || value === 'wind') return value
   throw new RangeError('element')
 }

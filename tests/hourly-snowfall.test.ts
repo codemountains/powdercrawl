@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { hourlySnowfallSourceUrl, parseHourlySnowfall } from '@powdercrawl/snow-data/jma/hourly-snowfall';
+import { hourlySnowfallSourceUrl, parseHourlySnowfall, weatherFromMap } from '@powdercrawl/snow-data/jma/hourly-snowfall';
 
 const bytes = (data: unknown) => new TextEncoder().encode(JSON.stringify(data)).buffer;
 
@@ -44,4 +44,17 @@ test('rejects invalid maps and changed tuple schemas but preserves individual st
   assert.throws(() => parseHourlySnowfall(bytes(partial), stations), /No matching/);
   assert.deepEqual(parseHourlySnowfall(bytes(partial), new Set(['48141', '11016'])).get('48141'),
     { value: null, quality: null, state: 'missing' });
+});
+
+test('weather groups preserve a partial station, a calm wind and independent AQC flags', () => {
+  const ids = ['48141', '48142', '50066'];
+  const map = { '48141': { temp: [-2, 0], windDirection: [0, 0], wind: [0, 0] },
+    '50066': { temp: [0, 1] }, '48142': { snow1h: [2, 0] } };
+  assert.deepEqual(JSON.parse(weatherFromMap(map, ids)), {
+    '48': { '48141': [-2, 0, 0, 0, 0, 0] }, '50': { '50066': [0, 1, null, null, null, null] },
+  });
+  assert.throws(() => weatherFromMap({ '48141': { windDirection: [18, 0] } }, ids), /windDirection value/);
+  assert.throws(() => weatherFromMap({ '48141': { temp: [11, 8] } }, ids), /temp quality/);
+  assert.throws(() => weatherFromMap({ '48141': { wind: ['bad', 0] } }, ids), /wind value/);
+  assert.throws(() => weatherFromMap({}, ids), /No matching/);
 });

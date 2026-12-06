@@ -44,6 +44,7 @@ const counters = ['rowsRead', 'rowsWritten', 'r2Gets', 'r2Puts', 'bytesStored'];
 const usageLogNames = new Set([
   ...scheduledOperations,
   'web.cache_revision',
+  'mcp.cache_hit',
   ...[...queries, 'region', 'regions', 'stationIds'].map((name) => 'query.' + name),
 ]);
 const emptyUsage = () => Object.fromEntries(counters.map((key) => [key, 0]));
@@ -216,8 +217,11 @@ function measuredUsage(trace, group) {
   if (group.kind === 'cron') {
     complete &&= group.operation === 'daily_and_season' ? has('daily') && has('season') : has(group.operation);
   } else if (queries.includes(group.operation)) {
-    if (group.cache === 'hit' || group.cache === 'miss') complete &&= has('web.cache_revision');
-    if (group.cache !== 'hit') complete &&= has('query.' + group.operation);
+    // MCP responses carry no cache header. Every tool call reads the cache generation,
+    // and an edge answer logs mcp.cache_hit in place of its query.
+    const mcp = group.format === 'mcp';
+    if (group.cache === 'hit' || group.cache === 'miss' || mcp) complete &&= has('web.cache_revision');
+    if (group.cache !== 'hit' && !(mcp && has('mcp.cache_hit'))) complete &&= has('query.' + group.operation);
   } else {
     // Protocol-only MCP requests perform no data queries.
     complete &&= protocols.includes(group.operation);

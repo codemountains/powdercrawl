@@ -90,7 +90,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
         entries.join('') +
         '</urlset>',
       {
-        headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate' },
+        headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
       },
     );
   }

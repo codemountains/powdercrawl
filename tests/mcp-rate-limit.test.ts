@@ -97,7 +97,7 @@ test('tool exceptions count as errors and a failed metrics write preserves the t
   });
   const [failed] = await replies(await send(nearby(1)));
   assert.equal(failed.result.isError, true);
-  assert.deepEqual(writeDataPoint.mock.calls[0].arguments[0].blobs, ['error']);
+  assert.deepEqual(writeDataPoint.mock.calls[0].arguments[0].blobs, ['error', 'bypass']);
 
   writeDataPoint.mock.mockImplementationOnce(() => {
     throw new Error('Telemetry unavailable');

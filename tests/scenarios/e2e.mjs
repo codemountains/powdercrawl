@@ -200,8 +200,15 @@ try {
       for (const needle of absent) assert.ok(!content.includes(needle), url + " unexpectedly contains " + needle);
     }
   }
-  const { stations } = await call("search_stations", { query: "白馬" });
+  const hakuba = await call("search_stations", { query: "白馬" });
+  const { stations } = hakuba;
   assert.equal(stations[0].id, "48141");
+  assert.ok(!("hint" in hakuba));
+  // A name that matches no snow depth station points the client to find_nearby_stations.
+  for (const query of ["宗谷岬", "苗場スキー場"]) {
+    assert.match((await call("search_stations", { query })).hint, /find_nearby_stations/, query);
+  }
+  assert.ok(!("hint" in await call("search_stations", { query: "宗谷岬", element: "precipitation" })));
   const allIds = activeStations.map(station => station.id);
   const hokkaidoIds = activeStations.filter(station => station.region_id === "hokkaido").map(station => station.id);
   assert.ok(hokkaidoIds.length > 20);

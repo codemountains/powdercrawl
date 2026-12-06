@@ -100,6 +100,8 @@ function nonSnowObservation(row: z.infer<typeof precipitationObservation>, rain:
 
 const weatherDescription = " When available, weather reports temperature (°C) on the hour. Wind speed (m/s) and wind direction (where the wind comes from) are averages over the 10 minutes ending at weather.observedAt. dayExtremes contains JMA’s highest/lowest temperature, maximum 10-minute mean wind speed and maximum gust so far on reportingDate (JST), through asOf. Cite occurredAt and the direction at each wind extreme. Keep AMeDAS AQC separate from CSV quality. Midnight CSVs close the previous day.";
 
+const resortHint = "No matching station measures snow depth. For a ski resort or mountain, resolve its coordinates and call find_nearby_stations with element \"snow_depth\". Report each station's elevation and distance.";
+
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 function result<T extends object>(data: T | null) {
@@ -139,10 +141,21 @@ function serverFor(env: Env, origin: string, allowQuery: () => Promise<boolean>)
 
   registerTool("search_stations", {
     title: "Search observation stations",
-    description: "Find Japanese snow, precipitation, temperature and wind observation stations by number, name, region or Japanese address for powder skiing and snowboarding. Use the station number for subsequent observations.",
+    description: "Find Japanese snow, precipitation, temperature and wind observation stations by number, name, region or Japanese address for powder skiing and snowboarding. Use the station number for subsequent observations. For a ski resort or mountain name, resolve its coordinates and call find_nearby_stations with element \"snow_depth\".",
     inputSchema: z.object({ query: stationQuery.optional(), region, element, limit, offset: z.int().min(0).default(0), lang: language }),
-    outputSchema: z.object({ stations: z.array(station), total: z.number(), ...citation }),
-  }, (data, filters) => data.search(filters));
+    outputSchema: z.object({
+      stations: z.array(station), total: z.number(), ...citation,
+      hint: z.string().optional().describe("Next step when no matching station measures snow depth"),
+    }),
+  }, async (data, filters) => {
+    const found = await data.search(filters);
+    // Resort and mountain names rarely match a station, or match one without snow depth (Niseko).
+    // Point the AI client to a coordinate search instead of letting the answer stop here.
+    // Powdercrawl keeps no resort master data (docs/product.md), so the client resolves the coordinates.
+    const snowless = filters.query !== undefined && !filters.element
+      && !found.stations.some(s => s.elements.includes("snow_depth"));
+    return snowless ? { ...found, hint: resortHint } : found;
+  });
 
   registerTool("find_nearby_stations", {
     title: "Find nearby observation stations",

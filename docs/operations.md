@@ -177,6 +177,22 @@ Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.g
 
 When upgrading the Grafana provider, run `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64` in `infra/grafana` and commit the lock file so both local development and CI verify the installed package.
 
+### Ingestion heartbeat
+
+An external heartbeat monitor confirms that hourly ingestion keeps succeeding. The Worker pings it only after fetched JMA files pass parsing and their rows are committed to D1 ([`heartbeat.ts`](../apps/worker/src/ingest/heartbeat.ts)). This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
+
+The heartbeat is optional and set per environment. Without the secret, the Worker sends nothing.
+
+1. In Better Stack, create a [heartbeat monitor](https://betterstack.com/docs/uptime/cron-and-heartbeat-monitor/) for each environment you want to watch. Expect a heartbeat every hour, and allow a grace period of about one hour so the incident aligns with the Grafana alert.
+2. Store the monitor's secret URL as a Worker secret. It persists across deploys:
+
+   ```sh
+   npx wrangler secret put INGEST_HEARTBEAT_URL                   # staging
+   npx wrangler secret put INGEST_HEARTBEAT_URL --env production  # production
+   ```
+
+3. After the next hourly publication, confirm that the monitor leaves **Pending**. To stop sending, run `npx wrangler secret delete INGEST_HEARTBEAT_URL` with the same `--env`. To rotate a leaked URL, reset it in Better Stack and store the new one.
+
 ### Staging URL
 
 Find the hostname under the staging Worker's **Settings → Domains & Routes**, then:

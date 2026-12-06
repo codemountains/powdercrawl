@@ -3,6 +3,7 @@ import { dailyHistoryLimitDays } from "@powdercrawl/snow-data/query";
 import { retainedAfter } from "@powdercrawl/snow-data/query/hourly-time";
 import { scheduledHourlySnowfall } from "./hourly-snowfall";
 import { recordingFailure } from "./failures";
+import { sendHeartbeat } from "./heartbeat";
 import { type IngestEnv } from "./raw";
 import { ingestHour } from "./store";
 import { measureCron, measureD1, type CronUsage, type Usage } from "./usage";
@@ -167,4 +168,6 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
       VALUES (?, ?, 'failed', ?, ?)`).bind(Date.now(), target, usage.files, detail);
     await measureD1(usage, env.DB.batch([failure, event]));
   });
+  // Only after the fetched files passed parsing and their rows were committed to D1.
+  if (usage.published) await sendHeartbeat(env.INGEST_HEARTBEAT_URL);
 }

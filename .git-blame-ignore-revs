@@ -1,0 +1,5 @@
+# Commits that are mostly mechanical reformatting. GitHub skips them in blame views automatically.
+# Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Add Biome for linting and formatting (#121)
+8cc7e0e75acd79d9fc475849a19a781b76494f90

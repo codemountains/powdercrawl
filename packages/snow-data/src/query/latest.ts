@@ -1,4 +1,5 @@
 import { HOUR, jma as source } from '../jma/source.ts';
+import { dayExtremes, hourlyWeather, latestWeatherHour, snowExtremeCells, type WeatherRow } from './weather.ts';
 import { retainedAfter } from './hourly-time.ts';
 import { hourlyPrecipitation } from './precipitation.ts';
 import { seasonSnowfall, seasonSnowfallSql, type SeasonSnowfallRow } from './season.ts';
@@ -44,17 +45,20 @@ function observedDepthSpan(rows: Joined[], startHour: number) {
   return { value: last.snow_depth! - first.snow_depth!, start: point(first), end: point(last) };
 }
 
+type LatestStationRow = LatestRow & { extrema: string | null };
+
 async function latestRows(q: QueryContext, id: string) {
   const cutoff = retainedAfter(q.now);
   const params = [cutoff, q.now, id, ...snowDepthChangeHours.map(hours => hours * HOUR)];
   const latestColumns = `${observedColumns},ref.hour,
+    CASE WHEN o.observed_at=ref.hour THEN ${snowExtremeCells} END AS extrema,
     CASE WHEN o.observed_at=ref.hour THEN json_extract(o.extras,'$.sndall') END AS snowfall_cells,
     coalesce(CASE WHEN o.observed_at=ref.hour THEN json_extract(o.extras,'$.preall') END,
       json_extract(p.readings,'$."' || s.id || '"')) AS rain_cells,
     p.fetched_at AS rain_fetched_at,p.published_at AS rain_published_at`;
   const rainJoin = `LEFT JOIN hourly_precipitation p ON p.station_group=substr(s.id,1,2)
     AND p.observed_at=ref.hour AND (o.observed_at IS NULL OR o.observed_at=ref.hour)`;
-  const rows = await q.read<LatestRow>('latest', `${reference}, offsets(ms) AS (VALUES (0),(?4),(?5))
+  const rows = await q.read<LatestStationRow>('latest', `${reference}, offsets(ms) AS (VALUES (0),(?4),(?5))
     SELECT s.*, ${latestColumns} FROM stations s CROSS JOIN ref CROSS JOIN offsets
     LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour-offsets.ms AND o.observed_at>?1
     ${rainJoin}
@@ -74,7 +78,7 @@ async function latestRows(q: QueryContext, id: string) {
 
   // Re-read the national reference, station and whole 7-day window together.
   // An intervening correction or new publication is reflected in the entire response.
-  return q.read<LatestRow>('latest', `${reference}
+  return q.read<LatestStationRow>('latest', `${reference}
     SELECT s.*, ${latestColumns} FROM stations s CROSS JOIN ref
     LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at BETWEEN ref.hour-?4 AND ref.hour
       AND o.observed_at>?1
@@ -96,8 +100,26 @@ export async function latest(q: QueryContext, id: string) {
     current.fetchedAt = stamp(currentRow.rain_fetched_at);
     current.publishedAt = stamp(currentRow.rain_published_at);
   }
+  let weatherRow: (WeatherRow & { extrema: string | null }) | undefined;
+  if (station.elements.includes('temperature') || station.elements.includes('wind')) {
+    [weatherRow] = await q.read<WeatherRow & { extrema: string | null }>('latest',
+      `WITH target AS (SELECT ${latestWeatherHour} AS hour)
+       SELECT target.hour AS observed_at, json_extract(w.readings,'$."' || ?3 || '"') AS cells,
+         w.fetched_at, w.published_at, json_extract(e.readings,'$."' || ?3 || '"') AS extrema
+       FROM target LEFT JOIN hourly_weather w ON w.station_group=substr(?3,1,2) AND w.observed_at=target.hour
+       LEFT JOIN hourly_weather_extremes e ON ?5=1 AND e.station_group=substr(?3,1,2) AND e.observed_at=?4`,
+      [retainedAfter(q.now), q.now, id, row.hour, Number(row.snow_id === null)]);
+  }
+  const weather = hourlyWeather(station, weatherRow);
+  const extrema = dayExtremes(station, currentRow?.extrema ?? weatherRow?.extrema, row.hour);
+  const weatherFields = { ...(weather && { weather }), ...(extrema && { dayExtremes: extrema }) };
+  if (!station.elements.includes('precipitation') && !station.elements.includes('snow_depth') && weather) {
+    current.observedAt = weather.observedAt;
+    current.fetchedAt = weather.fetchedAt;
+    current.publishedAt = weather.publishedAt;
+  }
   if (row.snow_id === null) {
-    return { station, observation: { ...current, snowfallPeriods: [], snowfall1h: hourlySnowfall(undefined, null), ...precipitation },
+    return { station, observation: { ...current, snowfallPeriods: [], snowfall1h: hourlySnowfall(undefined, null), ...precipitation, ...weatherFields },
       snowDepthChanges: [], seasonSnowfall: null, source, url: station.url };
   }
   const cells: (number | null)[] = JSON.parse(currentRow?.snowfall_cells ?? '[]') ?? [];
@@ -124,6 +146,6 @@ export async function latest(q: QueryContext, id: string) {
      SELECT target.hour, ${snowfallColumns} FROM target LEFT JOIN hourly_snowfall f
      ON f.station_id=?4 AND f.observed_at=target.hour`, [cutoff, q.now, row.hour, id]);
   const [season] = await q.read<SeasonSnowfallRow>('latest', seasonSnowfallSql, [id]);
-  return { station, observation: { ...current, snowfallPeriods, snowfall1h: hourlySnowfall(snow, snow.hour), ...precipitation },
+  return { station, observation: { ...current, snowfallPeriods, snowfall1h: hourlySnowfall(snow, snow.hour), ...precipitation, ...weatherFields },
     snowDepthChanges, seasonSnowfall: seasonSnowfall(season, q.now), source, url: station.url };
 }

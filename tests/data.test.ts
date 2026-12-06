@@ -12,12 +12,29 @@ test('official master joins snow station IDs and combines elements across sites'
   const archives = await Promise.all(['ame','snow'].map(kind => readFile(new URL(`./fixtures/master/${kind}_master.zip`, import.meta.url))));
   const joined = joinStationMasters(...archives);
   assert.deepEqual(joined.stations.map(site => [site.id, site.snow_id, site.name_en]), [
-    ['13011', null, 'Horonobe'], ['36846', null, 'Onahama'], ['48141','48920','Hakuba'], ['74182','74900','Kochi'],
+    ['13011', null, 'Horonobe'], ['36846', null, 'Onahama'], ['48141','48920','Hakuba'], ['50066', null, 'Fujisan'], ['74182','74900','Kochi'],
   ]);
-  const [horonobe, onahama, , kochi] = joined.stations;
+  const [horonobe, onahama, hakuba, fuji, kochi] = joined.stations;
   assert.deepEqual(JSON.parse(horonobe.elements), ['precipitation']);
   assert.equal(onahama.elevation, 3); // The rain gauge and wind sensor have different addresses.
+  assert.ok(JSON.parse(onahama.elements).includes('wind'));
+  assert.equal(JSON.parse(onahama.sensor_sites!).wind.elevation, 5);
+  assert.equal(JSON.parse(kochi.sensor_sites!).wind.address, '高知市江陽町');
+  assert.equal(hakuba.sensor_sites, null);
+  assert.deepEqual(JSON.parse(fuji.elements), ['temperature']);
   assert.ok(JSON.parse(kochi.elements).includes('wind'));
+});
+
+test('weather station discovery uses observed elements and the actual sensor site', async t => {
+  const db = await database(t);
+  const data = new SnowData(db, 'https://powder.example');
+  assert.equal((await data.search({ query: '富士山', element: 'temperature' })).stations[0]?.id, '50066');
+  assert.equal((await data.search({ query: '50066', element: 'wind' })).total, 0);
+  assert.equal((await data.search({ query: '13011', element: 'temperature' })).total, 0);
+  const result = await data.nearby({ element: 'wind', latitude: 36 + 57.8 / 60, longitude: 140 + 53 / 60, radiusKm: 0.1 });
+  assert.equal(result.stations[0]?.station.id, '36846');
+  assert.equal(result.stations[0].distanceKm, 0);
+  assert.equal(result.stations[0].station.sensorSites?.wind?.elevation, 5);
 });
 
 test('the region directory lists active regions and prefectures separately in geographic order', async t => {

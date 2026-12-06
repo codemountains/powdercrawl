@@ -1,3 +1,4 @@
+import { dayExtremes, hourlyWeather, latestWeatherHour, snowExtremeCells, type WeatherRow } from './weather.ts';
 import { DAY, HOUR, jstDayStart, jma as source } from '../jma/source.ts';
 import { expectedObservationHour, historyLimitHours, retainedAfter } from './hourly-time.ts';
 import { hourlyPrecipitation, dailyPrecipitation, type PrecipitationRow } from './precipitation.ts';
@@ -17,27 +18,38 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
   // The expected hour is the earliest possible end. Read both sources in the same
   // D1 batch as the end-hour lookup so a concurrent publication cannot split the snapshot.
   const earliest = Math.max(expected - spanMs, Math.floor(cutoff) + 1);
+  const observesWeather = `(instr(elements,'"temperature"')>0 OR instr(elements,'"wind"')>0)`;
+  const group = (condition: string) => `(SELECT substr(id,1,2) FROM stations WHERE id=?1 AND ${condition})`;
+  const stationCells = `json_extract(readings,'$."' || ?1 || '"')`;
+  const groupedRows = (table: string, condition: string) => q.db.prepare(`SELECT observed_at,${stationCells} AS cells,fetched_at,published_at
+    FROM ${table} WHERE station_group=${group(condition)} AND observed_at BETWEEN ?2 AND ?3 AND cells IS NOT NULL`).bind(id, earliest, q.now);
   const result = await q.db.batch([
-    q.db.prepare(`WITH ${historySpan} SELECT s.*, span.end_hour
+    q.db.prepare(`WITH ${historySpan} SELECT s.*, (SELECT first_hour FROM weather_start WHERE id=1) AS weather_start_hour,
+      max(span.end_hour, CASE WHEN ${observesWeather}
+      THEN coalesce(${latestWeatherHour},span.end_hour) ELSE span.end_hour END) AS end_hour
       FROM stations s CROSS JOIN span WHERE s.id=?4 AND s.is_active=1`).bind(cutoff, q.now, expected, id),
-    q.db.prepare(`SELECT ${observedColumns},json_extract(o.extras,'$.preall') AS cells FROM observations o
+    q.db.prepare(`SELECT ${observedColumns},json_extract(o.extras,'$.preall') AS cells,
+      ${snowExtremeCells} AS extrema FROM observations o
       WHERE o.station_id=? AND o.observed_at BETWEEN ? AND ?`).bind(id, earliest, q.now),
     q.db.prepare(`SELECT f.observed_at, ${snowfallColumns} FROM hourly_snowfall f
       WHERE f.station_id=? AND f.observed_at BETWEEN ? AND ?`).bind(id, earliest, q.now),
-    q.db.prepare(`SELECT observed_at,json_extract(readings,'$."' || ?1 || '"') AS cells,fetched_at,published_at
-      FROM hourly_precipitation WHERE station_group=substr(?1,1,2) AND observed_at BETWEEN ?2 AND ?3
-      AND cells IS NOT NULL`).bind(id, earliest, q.now),
+    groupedRows('hourly_precipitation', `snow_id IS NULL AND instr(elements,'"precipitation"')>0`),
+    groupedRows('hourly_weather', observesWeather),
+    groupedRows('hourly_weather_extremes', 'snow_id IS NULL AND ' + observesWeather),
   ]);
   q.record('history', result);
-  const [header] = result[0].results as (StationRecord & { end_hour: number })[];
+  const [header] = result[0].results as (StationRecord & { end_hour: number; weather_start_hour: number })[];
   if (!header) return null;
   const station = q.station(header);
-  const csvRows = result[1].results as (ObservedRow & PrecipitationRow)[];
+  const onlyWeather = !station.elements.includes('snow_depth') && !station.elements.includes('precipitation');
+  const csvRows = result[1].results as (ObservedRow & PrecipitationRow & { extrema: string | null })[];
   const snowfallRows = result[2].results as (SnowfallRow & { observed_at: number })[];
   const rainRows = result[3].results as (PrecipitationRow & { observed_at: number })[];
   const rainByHour = new Map(rainRows.map(row => [row.observed_at, row]));
   const csvByHour = new Map(csvRows.map(row => [row.observed_at, row]));
   const snowfallByHour = new Map(snowfallRows.map(row => [row.observed_at, row]));
+  const weatherByHour = new Map((result[4].results as WeatherRow[]).map(row => [row.observed_at, row]));
+  const extremesByHour = new Map((result[5].results as WeatherRow[]).map(row => [row.observed_at, row]));
   const observations = [];
   let firstAvailable: number | undefined;
   let lastAvailable: number | undefined;
@@ -46,11 +58,19 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
     const csv = csvByHour.get(hour);
     const snowfall = snowfallByHour.get(hour);
     const rain = rainByHour.get(hour);
+    const hourly = weatherByHour.get(hour);
+    const extrema = extremesByHour.get(hour);
+    const collectingWeather = hour >= header.weather_start_hour;
+    const weather = hourly || collectingWeather ? hourlyWeather(station, hourly, hour) : undefined;
+    const extremeCells = csv?.extrema ?? extrema?.cells;
+    const extremes = extremeCells || collectingWeather || header.snow_id !== null ? dayExtremes(station, extremeCells, hour) : undefined;
     const current = observation(csv, hour);
-    observations.push({ ...current, fetchedAt: current.fetchedAt ?? stamp(rain?.fetched_at),
-      publishedAt: current.publishedAt ?? stamp(rain?.published_at), snowfall1h: hourlySnowfall(snowfall, hour),
-      ...hourlyPrecipitation(csv?.cells ?? rain?.cells, hour) });
-    if (csv || snowfall || rain) {
+    const otherSource = onlyWeather ? hourly : rain;
+    observations.push({ ...current, fetchedAt: current.fetchedAt ?? stamp(otherSource?.fetched_at),
+      publishedAt: current.publishedAt ?? stamp(otherSource?.published_at), snowfall1h: hourlySnowfall(snowfall, hour),
+      ...hourlyPrecipitation(csv?.cells ?? rain?.cells, hour),
+      ...(weather && { weather }), ...(extremes && { dayExtremes: extremes }) });
+    if (csv || snowfall || rain || hourly || extrema) {
       firstAvailable ??= hour;
       lastAvailable = hour;
     }

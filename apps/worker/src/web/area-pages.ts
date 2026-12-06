@@ -26,7 +26,7 @@ export async function regionsPage({ data, lang }: PageContext): Promise<Page> {
     },
   })
   return {
-    title: t('地域別の積雪・降水観測', 'Snow and precipitation observations by region'),
+    title: t('地域別の観測所', 'Observation stations by region'),
     description: t('地方ごとの観測所数は、都道府県別の観測所数の合計です。', 'Each regional count is the sum of its prefectural station counts.'),
     dataset: { isBasedOn: masterSource },
     dataView: { schemaType: 'CollectionPage', facts: [
@@ -42,7 +42,7 @@ export async function regionsPage({ data, lang }: PageContext): Promise<Page> {
 }
 
 export async function regionPage({ data, path, lang }: PageContext, id: string): Promise<Page | null> {
-  const { t, labels, href, stationCell, observedTime, metric } = dataFormat(lang)
+  const { t, labels, href, stationCell, observationElements, observedTime, metric } = dataFormat(lang)
   const result = await data.region(id)
   if (!result) return null
   const hasSnow = result.stations.some(({ station }) => station.elements.includes('snow_depth'))
@@ -64,10 +64,10 @@ export async function regionPage({ data, path, lang }: PageContext, id: string):
     sections: [{
       heading: t('地域内の観測所', 'Stations in this area'),
       table: { headers: [labels.station, ...(hasSnow ? [labels.snowDepth, t('24時間降雪量', '24-hour snowfall')] : []),
-        ...(hasRain ? [t('24時間降水量', '24-hour precipitation')] : []), labels.published], rows: result.stations.map(({ station, observation }) => [
+        ...(hasRain ? [t('24時間降水量', '24-hour precipitation')] : []), labels.published, t('観測項目', 'Observations')], rows: result.stations.map(({ station, observation }) => [
         stationCell(station), ...(hasSnow ? station.elements.includes('snow_depth')
           ? [metric(observation.snowDepth, 'snowDepth'), metric(observation.snowfall24h, 'snowfall')] : ['—', '—'] : []),
-        ...(hasRain ? [station.elements.includes('precipitation') ? metric(observation.precipitation24h, 'precipitation') : '—'] : []), timestamp(observation.publishedAt),
+        ...(hasRain ? [station.elements.includes('precipitation') ? metric(observation.precipitation24h, 'precipitation') : '—'] : []), timestamp(observation.publishedAt), observationElements(station),
       ]) },
     }],
   }

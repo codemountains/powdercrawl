@@ -10,12 +10,14 @@ function queryKana(input: string) {
   return input.replace(/[ぁ-ゖ]/g, letter => String.fromCharCode(letter.charCodeAt(0) + 0x60));
 }
 
-export type StationElement = 'snow_depth' | 'precipitation';
+export type StationElement = 'snow_depth' | 'precipitation' | 'temperature' | 'wind';
 export type StationFilters = { query?: string; region?: string; element?: StationElement };
 
 function elementCondition(element?: StationElement) {
   if (element === 'snow_depth') return ' AND s.snow_id IS NOT NULL';
-  if (element === 'precipitation') return " AND EXISTS (SELECT 1 FROM json_each(s.elements) WHERE value='precipitation')";
+  if (element === 'precipitation' || element === 'temperature' || element === 'wind') {
+    return ` AND EXISTS (SELECT 1 FROM json_each(s.elements) WHERE value='${element}')`;
+  }
   if (element !== undefined) throw new RangeError('Unknown station element');
   return '';
 }
@@ -99,17 +101,23 @@ export async function nearby(q: QueryContext, { latitude, longitude, element, ra
   integer(limit, 1, maxResultLimit, 'limit');
   // Any meridional degree exceeds 110 km; this range includes every station in the circle.
   const latitudeSpan = radiusKm / 110;
+  const sensor = element === 'temperature' || element === 'wind' ? element : undefined;
+  const sensorLatitude = sensor ? `coalesce(json_extract(s.sensor_sites,'$.${sensor}.latitude'),s.latitude)` : 's.latitude';
   const rows = await q.read<StationRecord>('nearby',
-    'SELECT s.* FROM stations s WHERE s.is_active=1 AND s.latitude BETWEEN ?1 AND ?2' + elementCondition(element),
+    `SELECT s.* FROM stations s WHERE s.is_active=1 AND ${sensorLatitude} BETWEEN ?1 AND ?2` + elementCondition(element),
     [latitude - latitudeSpan, latitude + latitudeSpan]);
-  const nearby = rows.map(row => ({ row, distanceKm: distanceKm(latitude, longitude, row.latitude, row.longitude) }))
+  const nearby = rows.map(row => {
+    const station = q.station(row);
+    const site = sensor ? station.sensorSites?.[sensor] ?? station : station;
+    return { station, distanceKm: distanceKm(latitude, longitude, site.latitude, site.longitude) };
+  })
     .filter(item => item.distanceKm <= radiusKm)
-    .sort((a, b) => a.distanceKm - b.distanceKm || a.row.id.localeCompare(b.row.id));
+    .sort((a, b) => a.distanceKm - b.distanceKm || a.station.id.localeCompare(b.station.id));
   const url = citationUrl(q.base + '/stations/nearby', {
     latitude, longitude, element, radius_km: radiusKm === defaultNearbyRadiusKm ? undefined : radiusKm,
     limit: limit === defaultResultLimit ? undefined : limit,
   });
   return { stations: nearby.slice(0, limit).map(item => ({
-    station: q.station(item.row), distanceKm: Math.round(item.distanceKm * 1000) / 1000,
+    station: item.station, distanceKm: Math.round(item.distanceKm * 1000) / 1000,
   })), total: nearby.length, source: masterSource, url };
 }

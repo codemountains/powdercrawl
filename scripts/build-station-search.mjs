@@ -43,6 +43,8 @@ try {
           observations: [
             ...(elements.includes('snow_depth') ? [language === 'ja' ? '積雪・降雪' : 'Snow'] : []),
             ...(elements.includes('precipitation') ? [language === 'ja' ? '降水量' : 'Precipitation'] : []),
+            ...(elements.includes('temperature') ? [language === 'ja' ? '気温' : 'Temperature'] : []),
+            ...(elements.includes('wind') ? [language === 'ja' ? '風向・風速' : 'Wind'] : []),
           ].join(language === 'ja' ? '、' : ', '),
         },
       }));

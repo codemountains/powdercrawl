@@ -58,7 +58,7 @@ To run a check on demand, open the workflow in **Actions** and select **Run work
 
 Run **Actions → Backfill JMA CSV → Run workflow** on `main`. Choose `environment` (`staging` by default, or `production`) and `dataset` (`hourly`, `daily`, or `season`). The runner connects to that environment's D1 and R2 through remote bindings, using the environment's Cloudflare secrets.
 
-The daily backfill recovers snow maxima. Scheduled precipitation jobs collect daily totals and check corrections independently. The hourly backfill also repairs precipitation from the published raw CSV for reporting hours after collection began.
+The daily backfill recovers snow maxima. Scheduled precipitation jobs collect daily totals and check corrections independently. The hourly backfill repairs precipitation and weather extremes from the published raw CSVs and fetches missing AMeDAS weather maps for hours after the corresponding series began. If JMA has already removed the map, the run reports the failed hour.
 
 Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly` and `YYYY-MM-DD` for `daily` and `season`. For a single point, use the same value for both.
 
@@ -270,7 +270,7 @@ The report shows usage for normal and recovery days and the largest daily query 
 
 ### Local scale test
 
-Collect 24 consecutive hours of real files named `YYYYMMDDHH00-<kind>.csv` in one directory. Optionally add `YYYYMMDDHH00-amedas.json` files to also check 1-hour snowfall. File names use JST. Then run:
+Collect 24 consecutive hours of real files named `YYYYMMDDHH00-<kind>.csv` in one directory. Include the corresponding `YYYYMMDDHH00-amedas.json` files to check hourly temperature, wind and 1-hour snowfall against the station maps. File names use JST. Then run:
 
 ```sh
 npm run build

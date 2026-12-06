@@ -28,7 +28,12 @@ export function localPath(path: string, lang: Locale) {
 // Each station has one page per view, in the order of its navigation tabs.
 export const stationViews = ['', '/hourly', '/daily', '/statistics'] as const
 export function viewsForStation(elements: string[]) {
-  return stationViews.filter(view => view !== '/statistics' || elements.includes('snow_depth'))
+  const snow = elements.includes('snow_depth')
+  return stationViews.filter(view => {
+    if (view === '/statistics') return snow
+    if (view === '/daily') return snow || elements.includes('precipitation')
+    return true
+  })
 }
 export type StationView = typeof stationViews[number]
 
@@ -56,6 +61,8 @@ export function elementControls(path: string, query: URLSearchParams, lang: Loca
     ['', t('すべて', 'All')],
     ['snow_depth', t('積雪・降雪', 'Snow depth and snowfall')],
     ['precipitation', t('降水量', 'Precipitation')],
+    ['temperature', t('気温', 'Temperature')],
+    ['wind', t('風', 'Wind')],
   ]
   return elements.map(([value, label]) => {
     const search = new URLSearchParams(query)
@@ -79,7 +86,7 @@ export function stationLink(station: StationCell): Link {
 export interface Quantity {
   kind: 'quantity'
   value: number
-  unit: 'cm' | 'mm'
+  unit: 'cm' | 'mm' | '°C' | 'm/s'
 }
 
 export interface Reading {

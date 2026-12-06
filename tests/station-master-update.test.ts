@@ -34,7 +34,7 @@ function fixtureMigrations(t: TestContext, setup: string) {
 }
 
 test('archive publication, row order and unused JMA columns produce no station update', async t => {
-  const dir = fixtureMigrations(t, "UPDATE stations SET is_active = id IN ('48141', '74182', '13011', '36846');");
+  const dir = fixtureMigrations(t, "UPDATE stations SET is_active = id IN ('48141', '74182', '13011', '36846', '50066');");
   const files = readdirSync(dir).sort();
   const republishedAme = revise(ame, '20260401', rows => rows.reverse().map(row => row.replace(',9.9,3,', ',10.0,3,')));
   const republishedSnow = revise(snow, '20260402', rows => rows.reverse());
@@ -54,6 +54,7 @@ test('station migrations update metadata, add, retire and reactivate sites, and 
   const active = db.prepare('SELECT id, name_en, elevation FROM stations WHERE is_active = 1 ORDER BY id');
   const rainSites = [['13011', 'Horonobe', 5], ['36846', 'Onahama', 3]];
   const hakuba = ['48141', 'Hakuba', 703];
+  const fuji = ['50066', 'Fujisan', 3775];
   const kochi = ['74182', 'Kochi', 1];
   const stations = () => active.all().map(row => [row.id, row.name_en, row.elevation]);
 
@@ -65,17 +66,17 @@ test('station migrations update metadata, add, retire and reactivate sites, and 
   }
 
   await apply(ame, snow);
-  assert.deepEqual(stations(), [...rainSites, hakuba, kochi]);
+  assert.deepEqual(stations(), [...rainSites, hakuba, fuji, kochi]);
   assert.deepEqual(db.prepare("SELECT id FROM stations WHERE active=1 ORDER BY id").all().map(row => row.id),
     [hakuba[0], kochi[0]]);
   assert.equal(db.prepare("SELECT is_active FROM stations WHERE id = '11016'").get()?.is_active, 0);
 
   // Hakuba is the first row in both archive excerpts.
   await apply(revise(ame, '20260410', rows => rows.slice(1)), revise(snow, '20260410', rows => rows.slice(1)));
-  assert.deepEqual(stations(), [...rainSites, kochi]);
+  assert.deepEqual(stations(), [...rainSites, fuji, kochi]);
   assert.equal(db.prepare("SELECT is_active FROM stations WHERE id = '48141'").get()?.is_active, 0);
   await apply(revise(ame, '20260411', rows => rows), revise(snow, '20260411', rows => rows));
-  assert.deepEqual(stations(), [...rainSites, hakuba, kochi]);
+  assert.deepEqual(stations(), [...rainSites, hakuba, fuji, kochi]);
 
   // Comparing both effective dates prevents a stale AMeDAS ZIP from rolling back one half of the join.
   const files = readdirSync(dir).sort();

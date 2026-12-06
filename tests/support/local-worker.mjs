@@ -4,11 +4,25 @@ import { fileURLToPath } from "node:url";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { applyMigrations } from "./migrations.mjs";
 
-export async function localWorker(outboundService, assetsDirectory) {
+export async function localWorker(outboundService, assetsDirectory, now) {
   const root = new URL("../../", import.meta.url);
   const config = JSON.parse(await readFile(new URL("wrangler.jsonc", root), "utf8"));
+  // Keep public HTTP queries in the replay retention window, preserving elapsed-time measurements.
+  const replayClock = now === undefined ? {} : {
+    script: `{
+      const realNow = Date.now;
+      let started;
+      Date.now = () => {
+        const time = realNow();
+        started ??= time;
+        return ${Number(now)} + (time - started);
+      };
+    }\n`
+      + await readFile(new URL("dist/index.js", root), "utf8"),
+  };
   const runtime = new Miniflare(convertV4MiniflareOptions({
     rootPath: fileURLToPath(root), scriptPath: "dist/index.js",
+    ...replayClock,
     modules: true, compatibilityDate: config.compatibility_date,
     compatibilityFlags: config.compatibility_flags, bindings: config.vars,
     d1Databases: ["DB"], r2Buckets: ["RAW"],

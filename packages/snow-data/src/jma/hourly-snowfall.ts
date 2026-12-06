@@ -31,9 +31,17 @@ function reading(tuple: unknown, station: string): HourlySnowfallReading {
   return { value: null, quality, state: 'missing' };
 }
 
-export function parseHourlySnowfall(bytes: ArrayBuffer, stations: ReadonlySet<string>): Map<string, HourlySnowfallReading> {
+export function readStationMap(bytes: ArrayBuffer): Record<string, unknown> {
   const data: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes));
   if (!isObject(data)) throw new Error('Invalid AMeDAS station map');
+  return data;
+}
+
+export function parseHourlySnowfall(bytes: ArrayBuffer, stations: ReadonlySet<string>): Map<string, HourlySnowfallReading> {
+  return snowfallFromMap(readStationMap(bytes), stations);
+}
+
+export function snowfallFromMap(data: Record<string, unknown>, stations: ReadonlySet<string>) {
   const readings = new Map<string, HourlySnowfallReading>();
   let foundSnowfall = false;
   for (const id of stations) {
@@ -48,4 +56,36 @@ export function parseHourlySnowfall(bytes: ArrayBuffer, stations: ReadonlySet<st
   }
   if (!foundSnowfall) throw new Error('No matching snow1h station in AMeDAS map');
   return readings;
+}
+
+const weatherKeys = ['temp', 'windDirection', 'wind'] as const;
+
+export function weatherFromMap(data: Record<string, unknown>, stations: readonly string[]) {
+  const groups: Record<string, Record<string, (number | null)[]>> = {};
+  let found = false;
+  for (const id of stations) {
+    const group = groups[id.slice(0, 2)] ??= {};
+    const row = data[id];
+    if (row === undefined) continue;
+    if (!isObject(row)) throw new Error('Invalid AMeDAS station row for ' + id);
+    if (!weatherKeys.some(key => Object.hasOwn(row, key))) continue;
+    group[id] = weatherKeys.flatMap(key => {
+      if (!Object.hasOwn(row, key)) return [null, null];
+      const tuple = row[key];
+      if (!Array.isArray(tuple) || tuple.length !== 2) throw new Error('Invalid AMeDAS ' + key + ' tuple for ' + id);
+      const [value, quality] = tuple;
+      if (quality !== null && (!Number.isInteger(quality) || quality < 0 || quality > 7)) {
+        throw new Error('Invalid AMeDAS ' + key + ' quality for ' + id);
+      }
+      if (value !== null && (typeof value !== 'number' || !Number.isFinite(value) ||
+        (key === 'wind' && value < 0) ||
+        (key === 'windDirection' && (!Number.isInteger(value) || value < 0 || value > 16)))) {
+        throw new Error('Invalid AMeDAS ' + key + ' value for ' + id);
+      }
+      return [value, quality];
+    });
+    found = true;
+  }
+  if (!found) throw new Error('No matching weather stations in AMeDAS map');
+  return JSON.stringify(groups);
 }

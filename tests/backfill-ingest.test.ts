@@ -21,7 +21,7 @@ async function setup(t: TestContext, respond: (url: URL) => Promise<Response> | 
   const requests: URL[] = [];
   t.mock.method(globalThis, 'fetch', (input: string | Request, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
-    if (url.hostname !== 'www.data.jma.go.jp') return original(input, init);
+    if (url.hostname !== 'www.data.jma.go.jp' && url.hostname !== 'www.jma.go.jp') return original(input, init);
     requests.push(url);
     return respond(url);
   });
@@ -59,6 +59,32 @@ test('manual hourly backfill publishes later targets after a failure and skips a
   assert.equal(expired.results[0].status, 'failed');
   assert.match(expired.results[0].detail, /exceeds the backfill window/);
   assert.equal(requests.length, before);
+});
+
+test('manual hourly backfill recovers an absent AMeDAS weather publication independently of stored CSVs', async t => {
+  let available = false;
+  const { db, run, requests } = await setup(t, async url => {
+    if (url.hostname === 'www.jma.go.jp') {
+      return available ? Response.json({ '48141': { snow1h: [0, 0], temp: [-1.5, 0] } }) : new Response(null, { status: 404 });
+    }
+    const [, kind] = /\/(\w+)00_\d{12}\.csv$/.exec(url.pathname)!;
+    return new Response(await fixture('202611300000-' + kind + '.csv'));
+  });
+  t.mock.method(Date, 'now', () => midnight + HOUR);
+  await db.prepare('UPDATE weather_start SET first_hour=?').bind(midnight).run();
+  assert.equal((await run('hourly', [midnight])).results[0].status, 'failed');
+  assert.equal(await db.prepare('SELECT observed_at FROM ingest_hours').first('observed_at'), midnight);
+  available = true;
+  requests.length = 0;
+  const result = await run('hourly', [midnight]);
+  assert.equal(result.results[0].status, 'completed');
+  assert.match(result.results[0].detail, /アメダス1件/);
+  assert.deepEqual(requests.map(url => url.hostname), ['www.jma.go.jp']);
+  assert.equal(await db.prepare(`SELECT json_extract(readings,'$."48141"[0]') AS temp
+    FROM hourly_weather WHERE station_group='48' AND observed_at=?`).bind(midnight).first('temp'), -1.5);
+  requests.length = 0;
+  assert.equal((await run('hourly', [midnight])).results[0].status, 'skipped');
+  assert.equal(requests.length, 0);
 });
 
 test('summer daily HTTP 404 is a suspension only within the published availability window', async t => {

@@ -6,7 +6,7 @@ The rules themselves are defined in code and published on the [Metrics and quali
 
 ## Sources
 
-Powdercrawl uses JMA observations from precipitation and snow stations in Japan. A station can have separate sensor sites for different elements.
+Powdercrawl uses JMA observations from weather stations in Japan. A station can have separate sensor sites for different elements.
 
 | Source | Used for | Reference |
 | --- | --- | --- |
@@ -14,12 +14,12 @@ Powdercrawl uses JMA observations from precipitation and snow stations in Japan.
 | Nationwide CSV, daily (`mxsncMMDD.csv`, `sndallMMDD.csv`) | Daily snow history: maximum snow depth and maximum 24-hour snowfall for each completed day | Same as above |
 | Daily precipitation CSV | Precipitation total for a completed reporting day | [Column definitions](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_predaily.html) |
 | Season total CSV (`smsnd_smMMDD.csv`) | Season snowfall total and its accumulation period | [Column definitions](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_smsnd.html) |
-| AMeDAS map JSON (`/bosai/amedas/data/map/YYYYMMDDHH0000.json`) | 1-hour snowfall (`snow1h`) and its AQC quality flag, which the CSV files do not include | [AMeDAS](https://www.jma.go.jp/bosai/amedas/) |
+| AMeDAS map JSON (`/bosai/amedas/data/map/YYYYMMDDHH0000.json`) | Hourly temperature, wind direction and speed, and 1-hour snowfall, each with its AQC flag | [AMeDAS](https://www.jma.go.jp/bosai/amedas/) |
 | Station lists (regional stations and snow stations) | Station master: names, readings, location, coordinates, elevation | [AMeDAS station lists](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) |
 
-Temperature and wind are collected for the snow stations. See the [Issues](https://github.com/codemountains/powdercrawl/issues).
+JMA reports wind direction and speed as averages over the ten minutes ending at the observation time. The temperature and wind extrema in its hourly CSVs cover the JST reporting day through the file’s reference time. The value, occurrence time and wind direction have independent quality flags. See [AMeDAS observations](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) and [JMA’s wind CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_mxwsp.html).
 
-Not collected: climatological normals, ratios to normal, all-time records, past seasons, forecasts, analyzed snow depth or snowfall, humidity, pressure, current or hourly temperature, hourly wind, and sunshine duration.
+Not collected: climatological normals, ratios to normal, all-time records, past seasons, forecasts, analyzed snow depth or snowfall, humidity, pressure, and sunshine duration.
 
 ## Upstream behavior
 

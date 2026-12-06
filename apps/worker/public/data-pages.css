@@ -152,6 +152,8 @@ html { scroll-padding-top: calc(6.25rem + 1.25rem); }
   .data-sections .history-readings th, .data-sections .history-readings td { padding-inline: .35rem; }
   .history-readings .history-time { font-size: .8rem; }
   .history-readings .quantity { white-space: normal; }
+  /* Additional measurements remain available from the timestamp on narrow screens. */
+  .history-readings tr > :nth-child(n + 7) { display: none; }
   .history-readings .reading-state, .history-readings .reading-notice { overflow-wrap: anywhere; }
   .ranking-readings thead th:first-child { width: 2.75rem; }
   .ranking-readings .reading-notice { line-height: 1.4; }

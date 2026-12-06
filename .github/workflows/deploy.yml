@@ -42,6 +42,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_CUSTOM_DOMAIN: ${{ secrets.CLOUDFLARE_CUSTOM_DOMAIN }}
+          WAF_VERIFY_HOSTNAME: ${{ inputs.environment == 'staging' && secrets.WAF_VERIFY_HOSTNAME || '' }}
           OPENAI_APPS_CHALLENGE: ${{ secrets.OPENAI_APPS_CHALLENGE }}
           CHATGPT_URL: ${{ vars.CHATGPT_URL }}
           CLAUDE_URL: ${{ vars.CLAUDE_URL }}
@@ -50,7 +51,6 @@ jobs:
         run: |
           : "${CLOUDFLARE_ACCOUNT_ID:?Set the CLOUDFLARE_ACCOUNT_ID secret}"
           : "${CLOUDFLARE_API_TOKEN:?Set the CLOUDFLARE_API_TOKEN secret}"
-          npx wrangler d1 migrations apply DB --remote --force
           deploy_args=(
             --var "CHATGPT_URL:$CHATGPT_URL"
             --var "CLAUDE_URL:$CLAUDE_URL"
@@ -58,15 +58,15 @@ jobs:
             --var "MUSE_URL_EN:$MUSE_URL_EN"
           )
           if [[ -z "$CLOUDFLARE_ENV" ]]; then
-            # Keep the existing workers.dev URL when registering staging custom domains.
-            jq '.workers_dev = true' wrangler.jsonc > wrangler.staging-deploy.json
-            deploy_args+=(--config=wrangler.staging-deploy.json)
-            staging_domain=staging.powdercrawl.com
-            if [[ "$CLOUDFLARE_CUSTOM_DOMAIN" != "$staging_domain" ]]; then
-              deploy_args+=(--domain="$staging_domain")
+            if [[ ! "$WAF_VERIFY_HOSTNAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.powdercrawl\.com$ ]]; then
+              echo "Set WAF_VERIFY_HOSTNAME to a hostname under powdercrawl.com."
+              exit 1
             fi
-          fi
-          if [[ -n "$CLOUDFLARE_CUSTOM_DOMAIN" ]]; then
+            # Keep the existing workers.dev URL alongside the Access-protected domain.
+            jq '.workers_dev = true' wrangler.jsonc > wrangler.staging-deploy.json
+            deploy_args+=(--config=wrangler.staging-deploy.json --domain="$WAF_VERIFY_HOSTNAME")
+          elif [[ -n "$CLOUDFLARE_CUSTOM_DOMAIN" ]]; then
             deploy_args+=(--domain="$CLOUDFLARE_CUSTOM_DOMAIN")
           fi
+          npx wrangler d1 migrations apply DB --remote --force
           npx wrangler deploy "${deploy_args[@]}"

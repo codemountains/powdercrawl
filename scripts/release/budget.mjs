@@ -34,8 +34,8 @@ export function releaseBudget(input) {
   const storage = input.powdercrawlStorage;
   const normal = input.normalDay;
   const recovery = input.recoveryDay;
-  const monthly = (dailyKey, monthlyKey) => number(normal, dailyKey) * (30 - days)
-    + number(recovery, dailyKey) * days + number(other, monthlyKey);
+  const monthly = (dailyKey, monthlyKey) =>
+    number(normal, dailyKey) * (30 - days) + number(recovery, dailyKey) * days + number(other, monthlyKey);
   const dbBytes = number(storage, 'peakD1Bytes');
   // MB and GB are decimal here. R2 storage is the projected GB-month on the bill.
   const shared = [
@@ -43,14 +43,22 @@ export function releaseBudget(input) {
     ['d1AccountBytes', 5_000_000_000, dbBytes + number(other, 'peakD1Bytes')],
     ['r2ClassAPer30Days', 1_000_000, monthly('r2ClassA', 'r2ClassAPer30Days')],
     ['r2ClassBPer30Days', 10_000_000, monthly('r2ClassB', 'r2ClassBPer30Days')],
-    ['r2GBMonths', 10, number(storage, 'r2GBMonths', { integer: false })
-      + number(other, 'r2GBMonths', { integer: false })],
+    [
+      'r2GBMonths',
+      10,
+      number(storage, 'r2GBMonths', { integer: false }) + number(other, 'r2GBMonths', { integer: false }),
+    ],
   ];
 
   function scenario(day) {
     // Only Workers requests and D1 reads grow with public read-only queries.
     const resources = [
-      ['workerRequestsPerDay', 100_000, number(day, 'workerRequests') + number(other, 'workerRequestsPerDay'), requestsPerBatch],
+      [
+        'workerRequestsPerDay',
+        100_000,
+        number(day, 'workerRequests') + number(other, 'workerRequestsPerDay'),
+        requestsPerBatch,
+      ],
       ['d1RowsReadPerDay', 5_000_000, number(day, 'd1RowsRead') + number(other, 'd1RowsReadPerDay'), readsPerBatch],
       ['d1RowsWrittenPerDay', 100_000, number(day, 'd1RowsWritten') + number(other, 'd1RowsWrittenPerDay')],
       ...shared,
@@ -76,19 +84,24 @@ export function releaseBudget(input) {
     }
     for (const [key, limit, baseline, perBatch = 0] of resources) {
       const projected = baseline + perBatch * (targetQueriesPerDay / batchSize);
-      usageAt5000[key] = { projected, limit, percent: 100 * projected / limit };
+      usageAt5000[key] = { projected, limit, percent: (100 * projected) / limit };
     }
     const at80Percent = capacity(0.8);
     return {
       usageAt5000,
       within80Percent: at80Percent.baselineFits && at80Percent.maxQueriesPerDayAtMix >= targetQueriesPerDay,
-      at80Percent, atFullLimit: capacity(1),
+      at80Percent,
+      atFullLimit: capacity(1),
     };
   }
 
   return {
-    measurementNote: input.measurementNote, targetQueriesPerDay, queriesPerBatch: mix, recoveryDaysIn30Days: days,
-    normalDay: scenario(normal), recoveryDay: scenario(recovery),
+    measurementNote: input.measurementNote,
+    targetQueriesPerDay,
+    queriesPerBatch: mix,
+    recoveryDaysIn30Days: days,
+    normalDay: scenario(normal),
+    recoveryDay: scenario(recovery),
   };
 }
 

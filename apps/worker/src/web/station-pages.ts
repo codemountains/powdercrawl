@@ -1,84 +1,159 @@
+import { jma } from '@powdercrawl/snow-data/jma/source';
 import {
-  dailyHistoryDayChoices, dailyHistoryDefaultDays, dailyHistoryLimitDays, defaultHistoryHours, historyHourChoices, precipitationHours, snowfallHours,
-  type Observation, type Station,
-} from '@powdercrawl/snow-data/query'
-import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
-import { comparisonCutoff, comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
-import { jma } from '@powdercrawl/snow-data/jma/source'
-import { masterSource } from '@powdercrawl/snow-data/stations/master'
-import { dataFormat, coverage, qualityLabels, schema, timestamp, type DisplayMetric, type MetricKind } from './data-format'
-import { stationWeather } from './weather-format'
-import { elementParam, integerParam, numericParam } from './params'
+  dailyHistoryDayChoices,
+  dailyHistoryDefaultDays,
+  dailyHistoryLimitDays,
+  defaultHistoryHours,
+  historyHourChoices,
+  type Observation,
+  precipitationHours,
+  type Station,
+  snowfallHours,
+} from '@powdercrawl/snow-data/query';
+import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
+import { comparisonCutoff, comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
+import { masterSource } from '@powdercrawl/snow-data/stations/master';
 import {
-  elementControls, link, regionRanking, stationPath, viewsForStation, translator,
-  type Cell, type Link, type Locale, type Page, type PageContext, type Section, type StationView,
-} from './model'
+  coverage,
+  type DisplayMetric,
+  dataFormat,
+  type MetricKind,
+  qualityLabels,
+  schema,
+  timestamp,
+} from './data-format';
+import {
+  type Cell,
+  elementControls,
+  type Link,
+  type Locale,
+  link,
+  type Page,
+  type PageContext,
+  regionRanking,
+  type Section,
+  type StationView,
+  stationPath,
+  translator,
+  viewsForStation,
+} from './model';
+import { elementParam, integerParam, numericParam } from './params';
+import { stationWeather } from './weather-format';
 
-const hourlySources = [jma, 'https://www.jma.go.jp/bosai/amedas/']
+const hourlySources = [jma, 'https://www.jma.go.jp/bosai/amedas/'];
 
 function stationViewLabels(lang: Locale): Record<StationView, string> {
-  const t = translator(lang)
-  return { '': t('最新', 'Latest'), '/hourly': t('1時間ごと', 'Hourly'), '/daily': t('日ごと', 'Daily'), '/statistics': t('期間統計', 'Statistics') }
+  const t = translator(lang);
+  return {
+    '': t('最新', 'Latest'),
+    '/hourly': t('1時間ごと', 'Hourly'),
+    '/daily': t('日ごと', 'Daily'),
+    '/statistics': t('期間統計', 'Statistics'),
+  };
 }
 
 /** Parts shared by the pages of one station. */
 function stationKit({ path, url, lang }: PageContext, id: string) {
-  const f = dataFormat(lang)
-  const { t, labels, href, stationCell, prefectureLink } = f
-  const viewLabels = stationViewLabels(lang)
+  const f = dataFormat(lang);
+  const { t, labels, href, stationCell, prefectureLink } = f;
+  const viewLabels = stationViewLabels(lang);
   // The current tab keeps the query that selects its window.
-  const navigation = (s: Station): Link[] => viewsForStation(s.elements).map(view => {
-    const target = stationPath(id, view)
-    return { ...link(viewLabels[view], href(target) + (path === target ? url.search : '')), current: path === target }
-  })
+  const navigation = (s: Station): Link[] =>
+    viewsForStation(s.elements).map((view) => {
+      const target = stationPath(id, view);
+      return {
+        ...link(viewLabels[view], href(target) + (path === target ? url.search : '')),
+        current: path === target,
+      };
+    });
   const stationFacts = (s: Station) => [
     { label: t('観測所番号', 'Station number'), value: s.id },
     { label: labels.prefecture, value: prefectureLink(s) },
-  ]
+  ];
   const availablePeriod = (from: string | null, to: string | null): Cell => {
-    if (!from || !to) return t('期間内に保存された観測値はありません。', 'No observations stored in this window.')
-    return from === to ? timestamp(from) : { kind: 'parts', parts: [timestamp(from), ' – ', timestamp(to)] }
-  }
+    if (!from || !to) return t('期間内に保存された観測値はありません。', 'No observations stored in this window.');
+    return from === to ? timestamp(from) : { kind: 'parts', parts: [timestamp(from), ' – ', timestamp(to)] };
+  };
   const location = (s: Station): Section => ({
     heading: t('観測地点', 'Observation site'),
     table: {
-      headers: [labels.station, t('所在地', 'Address'), labels.prefecture, t('緯度・経度', 'Latitude, longitude'), labels.elevation],
+      headers: [
+        labels.station,
+        t('所在地', 'Address'),
+        labels.prefecture,
+        t('緯度・経度', 'Latitude, longitude'),
+        labels.elevation,
+      ],
       rows: [
-        [stationCell(s), s.address, prefectureLink(s), s.latitude.toFixed(5) + ', ' + s.longitude.toFixed(5), s.elevation + ' m'],
-        ...(['temperature', 'wind'] as const).flatMap(element => {
-          const site = s.sensorSites?.[element]
-          if (!site) return []
-          return [[element === 'temperature' ? t('気温の観測地点', 'Temperature sensor site') : t('風の観測地点', 'Wind sensor site'),
-            site.address, prefectureLink(s), site.latitude.toFixed(5) + ', ' + site.longitude.toFixed(5), site.elevation + ' m']]
+        [
+          stationCell(s),
+          s.address,
+          prefectureLink(s),
+          s.latitude.toFixed(5) + ', ' + s.longitude.toFixed(5),
+          s.elevation + ' m',
+        ],
+        ...(['temperature', 'wind'] as const).flatMap((element) => {
+          const site = s.sensorSites?.[element];
+          if (!site) return [];
+          return [
+            [
+              element === 'temperature'
+                ? t('気温の観測地点', 'Temperature sensor site')
+                : t('風の観測地点', 'Wind sensor site'),
+              site.address,
+              prefectureLink(s),
+              site.latitude.toFixed(5) + ', ' + site.longitude.toFixed(5),
+              site.elevation + ' m',
+            ],
+          ];
         }),
       ],
     },
-  })
+  });
   // 1-hour snowfall comes from AMeDAS and the other metrics from the CSV; show both times when they differ.
-  const updateTimes = (csvMetrics: string) => (hourly: string | null, csv: string | null): Cell =>
-    hourly === csv ? timestamp(csv) : { kind: 'parts', parts: [
-      t('1時間降雪量 ', '1-hour snowfall '), timestamp(hourly), ' / ', csvMetrics + ' ', timestamp(csv),
-    ] }
-  const periodSnowfall = (hours: number) => t(hours + '時間降雪量', hours + '-hour snowfall')
-  const accumulation = t('対象日の累計降水量', 'Precipitation on the reporting day')
-  const withReportingDate = (cell: Cell, date: string | null): Cell => date
-    ? { kind: 'parts', parts: [cell, t('（', ' ('), timestamp(date), t(' JST）', ' JST)')] } : cell
-  const fetched = t('取得時刻', 'Fetched')
-  return { ...f, navigation, stationFacts, availablePeriod, location, updateTimes, periodSnowfall, accumulation, withReportingDate, fetched }
+  const updateTimes =
+    (csvMetrics: string) =>
+    (hourly: string | null, csv: string | null): Cell =>
+      hourly === csv
+        ? timestamp(csv)
+        : {
+            kind: 'parts',
+            parts: [t('1時間降雪量 ', '1-hour snowfall '), timestamp(hourly), ' / ', csvMetrics + ' ', timestamp(csv)],
+          };
+  const periodSnowfall = (hours: number) => t(hours + '時間降雪量', hours + '-hour snowfall');
+  const accumulation = t('対象日の累計降水量', 'Precipitation on the reporting day');
+  const withReportingDate = (cell: Cell, date: string | null): Cell =>
+    date ? { kind: 'parts', parts: [cell, t('（', ' ('), timestamp(date), t(' JST）', ' JST)')] } : cell;
+  const fetched = t('取得時刻', 'Fetched');
+  return {
+    ...f,
+    navigation,
+    stationFacts,
+    availablePeriod,
+    location,
+    updateTimes,
+    periodSnowfall,
+    accumulation,
+    withReportingDate,
+    fetched,
+  };
 }
 
 export async function stationDirectoryPage({ data, url, lang }: PageContext): Promise<Page> {
-  const { t, labels, href, stationCell, prefectureLink, observationElements } = dataFormat(lang)
-  const query = url.searchParams
-  const term = (query.get('q') ?? '').trim()
-  const region = query.get('region') || undefined
-  const area = resolveRegionFilter(region)
-  if (!area) throw new RangeError('Unknown region')
-  const element = elementParam(query)
-  const stations = await data.listStations({ query: term, region, element })
+  const { t, labels, href, stationCell, prefectureLink, observationElements } = dataFormat(lang);
+  const query = url.searchParams;
+  const term = (query.get('q') ?? '').trim();
+  const region = query.get('region') || undefined;
+  const area = resolveRegionFilter(region);
+  if (!area) throw new RangeError('Unknown region');
+  const element = elementParam(query);
+  const stations = await data.listStations({ query: term, region, element });
   return {
     title: t('観測所一覧', 'Station directory'),
-    description: t('気象庁の観測所を地域や観測項目で検索できます。', 'Find JMA stations by area and observation element.'),
+    description: t(
+      '気象庁の観測所を地域や観測項目で検索できます。',
+      'Find JMA stations by area and observation element.',
+    ),
     dataset: { isBasedOn: masterSource },
     dataView: {
       schemaType: 'CollectionPage',
@@ -92,268 +167,637 @@ export async function stationDirectoryPage({ data, url, lang }: PageContext): Pr
     },
     sections: [
       {
-        heading: t('該当する観測所', 'Matching stations'), controls: elementControls(href('/stations'), query, lang),
-        paragraphs: stations.length === 0 ? [t('この条件に該当する観測所はありません。', 'No stations match this query.')] : [],
-        table: { headers: [labels.station, labels.prefecture, labels.elevation, t('観測項目', 'Observations')], rows: stations.map(s => [stationCell(s), prefectureLink(s), s.elevation + ' m', observationElements(s)]) },
+        heading: t('該当する観測所', 'Matching stations'),
+        controls: elementControls(href('/stations'), query, lang),
+        paragraphs:
+          stations.length === 0 ? [t('この条件に該当する観測所はありません。', 'No stations match this query.')] : [],
+        table: {
+          headers: [labels.station, labels.prefecture, labels.elevation, t('観測項目', 'Observations')],
+          rows: stations.map((s) => [stationCell(s), prefectureLink(s), s.elevation + ' m', observationElements(s)]),
+        },
       },
     ],
-  }
+  };
 }
 
 export async function stationDailyPage(ctx: PageContext, id: string): Promise<Page | null> {
-  const { t, labels, href, name, reportingDate, annotatedMetric, navigation, stationFacts, availablePeriod, location, fetched } = stationKit(ctx, id)
-  const days = integerParam(ctx.url.searchParams, 'days', dailyHistoryDefaultDays, dailyHistoryLimitDays)
-  const result = await ctx.data.dailyHistory(id, days)
-  if (!result) return null
-  const s = result.station
-  const snow = s.elements.includes('snow_depth')
-  const rain = s.elements.includes('precipitation')
-  if (!snow && !rain) return null
-  const columns = [...(snow ? [t('日最深積雪', 'Maximum snow depth'), t('24時間降雪量の日最大値', 'Peak 24h snowfall')] : []),
-    ...(rain ? [t('日降水量', 'Daily precipitation')] : [])]
+  const {
+    t,
+    labels,
+    href,
+    name,
+    reportingDate,
+    annotatedMetric,
+    navigation,
+    stationFacts,
+    availablePeriod,
+    location,
+    fetched,
+  } = stationKit(ctx, id);
+  const days = integerParam(ctx.url.searchParams, 'days', dailyHistoryDefaultDays, dailyHistoryLimitDays);
+  const result = await ctx.data.dailyHistory(id, days);
+  if (!result) return null;
+  const s = result.station;
+  const snow = s.elements.includes('snow_depth');
+  const rain = s.elements.includes('precipitation');
+  if (!snow && !rain) return null;
+  const columns = [
+    ...(snow ? [t('日最深積雪', 'Maximum snow depth'), t('24時間降雪量の日最大値', 'Peak 24h snowfall')] : []),
+    ...(rain ? [t('日降水量', 'Daily precipitation')] : []),
+  ];
   return {
     title: name(s) + t('の日別観測値', ' daily observations'),
-    description: snow ? t('前日までの日最深積雪と24時間降雪量の日最大値を示します。降水観測地点では日降水量も掲載します。',
-      'Daily maximum snow depth and peak 24-hour snowfall through yesterday, with daily totals at precipitation stations.')
+    description: snow
+      ? t(
+          '前日までの日最深積雪と24時間降雪量の日最大値を示します。降水観測地点では日降水量も掲載します。',
+          'Daily maximum snow depth and peak 24-hour snowfall through yesterday, with daily totals at precipitation stations.',
+        )
       : t('前日までの各日の降水量です。', 'Total precipitation for each completed day in Japan.'),
-    dataset: schema(snow ? ['Daily maximum snow depth', 'Daily maximum of rolling 24-hour snowfall'] : [],
-      s, coverage(result.availableFrom, result.availableTo), rain ? ['Daily precipitation'] : []),
-    dataView: { navigation: navigation(s), facts: [
-      ...stationFacts(s),
-      { label: t('表示期間', 'Requested window'), value: days + t('日間', days === 1 ? ' day' : ' days') },
-      { label: t('取得済みの期間（JST）', 'Available dates (JST)'), value: availablePeriod(result.availableFrom, result.availableTo) },
-    ] },
+    dataset: schema(
+      snow ? ['Daily maximum snow depth', 'Daily maximum of rolling 24-hour snowfall'] : [],
+      s,
+      coverage(result.availableFrom, result.availableTo),
+      rain ? ['Daily precipitation'] : [],
+    ),
+    dataView: {
+      navigation: navigation(s),
+      facts: [
+        ...stationFacts(s),
+        { label: t('表示期間', 'Requested window'), value: days + t('日間', days === 1 ? ' day' : ' days') },
+        {
+          label: t('取得済みの期間（JST）', 'Available dates (JST)'),
+          value: availablePeriod(result.availableFrom, result.availableTo),
+        },
+      ],
+    },
     sections: [
-      { heading: t('日ごとの観測値', 'Daily observations'),
-        controls: dailyHistoryDayChoices.map(d => ({ ...link(d + t('日間', ' days'), href(ctx.path) + '?days=' + d), current: d === days })),
-        table: { presentation: 'daily', visibleColumns: 1 + columns.length, headers: [t('対象日（JST）', 'Date (JST)'), ...columns,
-          ...(snow ? [fetched, labels.published] : []), ...(rain ? [t('降水量の取得時刻', 'Precipitation fetched'), t('降水量の公開時刻', 'Precipitation published')] : [])],
-          rows: result.observations.toReversed().map(o => [reportingDate(o.date),
-            ...(snow ? [annotatedMetric(o.snowDepthMax, 'snowDepth'), annotatedMetric(o.snowfall24hMax, 'snowfall')] : []),
-            ...(rain ? [annotatedMetric(o.precipitationTotal, 'precipitation')] : []),
-            ...(snow ? [timestamp(o.fetchedAt), timestamp(o.publishedAt)] : []),
-            ...(rain ? [timestamp(o.precipitationTotal.fetchedAt), timestamp(o.precipitationTotal.publishedAt)] : [])]) } },
+      {
+        heading: t('日ごとの観測値', 'Daily observations'),
+        controls: dailyHistoryDayChoices.map((d) => ({
+          ...link(d + t('日間', ' days'), href(ctx.path) + '?days=' + d),
+          current: d === days,
+        })),
+        table: {
+          presentation: 'daily',
+          visibleColumns: 1 + columns.length,
+          headers: [
+            t('対象日（JST）', 'Date (JST)'),
+            ...columns,
+            ...(snow ? [fetched, labels.published] : []),
+            ...(rain
+              ? [t('降水量の取得時刻', 'Precipitation fetched'), t('降水量の公開時刻', 'Precipitation published')]
+              : []),
+          ],
+          rows: result.observations
+            .toReversed()
+            .map((o) => [
+              reportingDate(o.date),
+              ...(snow
+                ? [annotatedMetric(o.snowDepthMax, 'snowDepth'), annotatedMetric(o.snowfall24hMax, 'snowfall')]
+                : []),
+              ...(rain ? [annotatedMetric(o.precipitationTotal, 'precipitation')] : []),
+              ...(snow ? [timestamp(o.fetchedAt), timestamp(o.publishedAt)] : []),
+              ...(rain ? [timestamp(o.precipitationTotal.fetchedAt), timestamp(o.precipitationTotal.publishedAt)] : []),
+            ]),
+        },
+      },
       location(s),
     ],
-  }
+  };
 }
 
 export async function stationHourlyPage(ctx: PageContext, id: string): Promise<Page | null> {
   const {
-    t, labels, href, name, observedTime, annotatedMetric, navigation, stationFacts, availablePeriod, location, updateTimes, periodSnowfall, periodPrecipitation, accumulation, withReportingDate, fetched,
-  } = stationKit(ctx, id)
-  const hours = integerParam(ctx.url.searchParams, 'hours', defaultHistoryHours, historyLimitHours)
-  const result = await ctx.data.history(id, hours)
-  if (!result) return null
-  const s = result.station
-  const snow = s.elements.includes('snow_depth')
-  const rain = s.elements.includes('precipitation')
-  const weather = stationWeather(s, ctx.lang)
-  const times = snow ? updateTimes(t('気象庁CSV', 'JMA CSV')) : (_: string | null, csv: string | null) => timestamp(csv)
+    t,
+    labels,
+    href,
+    name,
+    observedTime,
+    annotatedMetric,
+    navigation,
+    stationFacts,
+    availablePeriod,
+    location,
+    updateTimes,
+    periodSnowfall,
+    periodPrecipitation,
+    accumulation,
+    withReportingDate,
+    fetched,
+  } = stationKit(ctx, id);
+  const hours = integerParam(ctx.url.searchParams, 'hours', defaultHistoryHours, historyLimitHours);
+  const result = await ctx.data.history(id, hours);
+  if (!result) return null;
+  const s = result.station;
+  const snow = s.elements.includes('snow_depth');
+  const rain = s.elements.includes('precipitation');
+  const weather = stationWeather(s, ctx.lang);
+  const times = snow
+    ? updateTimes(t('気象庁CSV', 'JMA CSV'))
+    : (_: string | null, csv: string | null) => timestamp(csv);
   // Keep 1h and 24h beside snowfall in the table; the row details include every other duration.
-  const keyPeriods = rain ? [1, 24] : []
-  const otherPeriods = rain ? precipitationHours.filter(h => h !== 1 && h !== 24) : []
-  const snowColumns = snow ? [labels.snowDepth, periodSnowfall(1), periodSnowfall(24)] : []
+  const keyPeriods = rain ? [1, 24] : [];
+  const otherPeriods = rain ? precipitationHours.filter((h) => h !== 1 && h !== 24) : [];
+  const snowColumns = snow ? [labels.snowDepth, periodSnowfall(1), periodSnowfall(24)] : [];
   return {
     title: name(s) + t('の毎時観測値', ' hourly observations'),
-    description: t('気象庁が発表した各正時の観測値を、地点の観測項目ごとに示します。', 'JMA observations for each reporting hour and instrument at this station.'),
+    description: t(
+      '気象庁が発表した各正時の観測値を、地点の観測項目ごとに示します。',
+      'JMA observations for each reporting hour and instrument at this station.',
+    ),
     dataset: {
-      ...schema(snow ? ['Snow depth', '1-hour snowfall', '24-hour snowfall'] : [], s, coverage(result.availableFrom, result.availableTo),
-        rain ? [...precipitationHours.map(h => h + '-hour precipitation'), 'Precipitation on the reporting day'] : [], weather.variables),
+      ...schema(
+        snow ? ['Snow depth', '1-hour snowfall', '24-hour snowfall'] : [],
+        s,
+        coverage(result.availableFrom, result.availableTo),
+        rain ? [...precipitationHours.map((h) => h + '-hour precipitation'), 'Precipitation on the reporting day'] : [],
+        weather.variables,
+      ),
       isBasedOn: snow || weather.active ? hourlySources : [jma],
     },
-    dataView: { navigation: navigation(s), facts: [
-      ...stationFacts(s),
-      { label: t('表示期間', 'Requested window'), value: hours + t('時間', hours === 1 ? ' hour' : ' hours') },
-      { label: t('取得済みの期間', 'Available observations'), value: availablePeriod(result.availableFrom, result.availableTo) },
-    ] },
+    dataView: {
+      navigation: navigation(s),
+      facts: [
+        ...stationFacts(s),
+        { label: t('表示期間', 'Requested window'), value: hours + t('時間', hours === 1 ? ' hour' : ' hours') },
+        {
+          label: t('取得済みの期間', 'Available observations'),
+          value: availablePeriod(result.availableFrom, result.availableTo),
+        },
+      ],
+    },
     sections: [
-      { heading: t('時間ごとの観測値', 'Hourly observations'),
-        controls: historyHourChoices.map(h => ({
-          ...link(h === 24 ? t('24時間', '24 hours') : h / 24 + t('日間', ' days'), href(ctx.path) + '?hours=' + h), current: h === hours,
+      {
+        heading: t('時間ごとの観測値', 'Hourly observations'),
+        controls: historyHourChoices.map((h) => ({
+          ...link(h === 24 ? t('24時間', '24 hours') : h / 24 + t('日間', ' days'), href(ctx.path) + '?hours=' + h),
+          current: h === hours,
         })),
         table: {
-          presentation: 'hourly', visibleColumns: 1 + snowColumns.length + keyPeriods.length + weather.currentLabels.length,
-          headers: [labels.observed, ...snowColumns, ...keyPeriods.map(periodPrecipitation), ...weather.currentLabels,
-            ...(rain ? [...otherPeriods.map(periodPrecipitation), accumulation] : []), ...weather.detailLabels,
+          presentation: 'hourly',
+          visibleColumns: 1 + snowColumns.length + keyPeriods.length + weather.currentLabels.length,
+          headers: [
+            labels.observed,
+            ...snowColumns,
+            ...keyPeriods.map(periodPrecipitation),
+            ...weather.currentLabels,
+            ...(rain ? [...otherPeriods.map(periodPrecipitation), accumulation] : []),
+            ...weather.detailLabels,
             ...(snow || rain ? [fetched, labels.published] : []),
-            ...(weather.active ? [t('気温・風の取得時刻', 'Hourly weather fetched'), t('気温・風の公開時刻', 'Hourly weather published')] : [])],
-          rows: result.observations.toReversed().map(o => [
-            observedTime(o.observedAt),
-            ...(snow ? [annotatedMetric(o.snowDepth, 'snowDepth'), annotatedMetric(o.snowfall1h, 'snowfall'), annotatedMetric(o.snowfall24h, 'snowfall')] : []),
-            ...keyPeriods.map(hours => annotatedMetric(o.precipitationPeriods.find(p => p.hours === hours)!, 'precipitation')),
-            ...weather.currentCells(o.weather),
-            ...(rain ? [...otherPeriods.map(hours => annotatedMetric(o.precipitationPeriods.find(p => p.hours === hours)!, 'precipitation')),
-              withReportingDate(annotatedMetric(o.precipitationToday, 'precipitation'), o.precipitationDate)] : []),
-            ...weather.historyDetails(o),
-            ...(snow || rain ? [times(o.snowfall1h.fetchedAt, o.fetchedAt), times(o.snowfall1h.publishedAt, o.publishedAt)] : []),
-            ...(weather.active ? [timestamp(o.weather?.fetchedAt ?? null), timestamp(o.weather?.publishedAt ?? null)] : [])]),
+            ...(weather.active
+              ? [t('気温・風の取得時刻', 'Hourly weather fetched'), t('気温・風の公開時刻', 'Hourly weather published')]
+              : []),
+          ],
+          rows: result.observations
+            .toReversed()
+            .map((o) => [
+              observedTime(o.observedAt),
+              ...(snow
+                ? [
+                    annotatedMetric(o.snowDepth, 'snowDepth'),
+                    annotatedMetric(o.snowfall1h, 'snowfall'),
+                    annotatedMetric(o.snowfall24h, 'snowfall'),
+                  ]
+                : []),
+              ...keyPeriods.map((hours) =>
+                annotatedMetric(o.precipitationPeriods.find((p) => p.hours === hours)!, 'precipitation'),
+              ),
+              ...weather.currentCells(o.weather),
+              ...(rain
+                ? [
+                    ...otherPeriods.map((hours) =>
+                      annotatedMetric(o.precipitationPeriods.find((p) => p.hours === hours)!, 'precipitation'),
+                    ),
+                    withReportingDate(annotatedMetric(o.precipitationToday, 'precipitation'), o.precipitationDate),
+                  ]
+                : []),
+              ...weather.historyDetails(o),
+              ...(snow || rain
+                ? [times(o.snowfall1h.fetchedAt, o.fetchedAt), times(o.snowfall1h.publishedAt, o.publishedAt)]
+                : []),
+              ...(weather.active
+                ? [timestamp(o.weather?.fetchedAt ?? null), timestamp(o.weather?.publishedAt ?? null)]
+                : []),
+            ]),
         },
-      }, location(s),
+      },
+      location(s),
     ],
-  }
+  };
 }
 
 export async function stationLatestPage(ctx: PageContext, id: string): Promise<Page | null> {
   const {
-    t, tr, labels, href, name, observedTime, reportingDate, value, quality, isNormalQuality, metricSource, metric,
-    navigation, stationFacts, location, periodSnowfall, periodPrecipitation, accumulation, withReportingDate, fetched,
-  } = stationKit(ctx, id)
-  const result = await ctx.data.latest(id)
-  if (!result) return null
-  const { station: s, observation: obs, seasonSnowfall } = result
-  const snow = s.elements.includes('snow_depth')
-  const rain = s.elements.includes('precipitation')
-  const weather = stationWeather(s, ctx.lang)
-  const depth = labels.snowDepth
-  const hourlySnowfall = periodSnowfall(1)
-  const snowfall = periodSnowfall(24)
+    t,
+    tr,
+    labels,
+    href,
+    name,
+    observedTime,
+    reportingDate,
+    value,
+    quality,
+    isNormalQuality,
+    metricSource,
+    metric,
+    navigation,
+    stationFacts,
+    location,
+    periodSnowfall,
+    periodPrecipitation,
+    accumulation,
+    withReportingDate,
+    fetched,
+  } = stationKit(ctx, id);
+  const result = await ctx.data.latest(id);
+  if (!result) return null;
+  const { station: s, observation: obs, seasonSnowfall } = result;
+  const snow = s.elements.includes('snow_depth');
+  const rain = s.elements.includes('precipitation');
+  const weather = stationWeather(s, ctx.lang);
+  const depth = labels.snowDepth;
+  const hourlySnowfall = periodSnowfall(1);
+  const snowfall = periodSnowfall(24);
   const csvMetrics = snow
     ? t('積雪深・3〜72時間の降雪量', 'Depth and 3–72-hour snowfall') + (rain ? t('・降水量', ' and precipitation') : '')
-    : t('降水量', 'Precipitation')
-  const stationName = name(s)
-  const { prefecture } = s
+    : t('降水量', 'Precipitation');
+  const stationName = name(s);
+  const { prefecture } = s;
   const summaryReading = (m: DisplayMetric, kind: MetricKind): Cell => ({
-    kind: 'reading', value: value(m, kind),
-    quality: (m.state === 'observed' || m.state === 'no_phenomenon') && m.quality !== null && !isNormalQuality(m) ? quality(m) : undefined,
-  })
-  const summaryAt = snow || rain ? obs.observedAt : obs.weather?.observedAt ?? null
-  const time = observedTime(summaryAt)
-  const summaryTime: Cell = summaryAt && Date.parse(summaryAt) < comparisonCutoff(ctx.data.now)
-    ? { kind: 'parts', parts: [time, t('（' + comparisonWindowHours + '時間超前）', ' (over ' + comparisonWindowHours + ' hours old)')] } : time
+    kind: 'reading',
+    value: value(m, kind),
+    quality:
+      (m.state === 'observed' || m.state === 'no_phenomenon') && m.quality !== null && !isNormalQuality(m)
+        ? quality(m)
+        : undefined,
+  });
+  const summaryAt = snow || rain ? obs.observedAt : (obs.weather?.observedAt ?? null);
+  const time = observedTime(summaryAt);
+  const summaryTime: Cell =
+    summaryAt && Date.parse(summaryAt) < comparisonCutoff(ctx.data.now)
+      ? {
+          kind: 'parts',
+          parts: [
+            time,
+            t('（' + comparisonWindowHours + '時間超前）', ' (over ' + comparisonWindowHours + ' hours old)'),
+          ],
+        }
+      : time;
   const metricRow = (label: Cell, m: DisplayMetric, kind: MetricKind, observedAt: string | null): Cell[] => [
-    label, { kind: 'reading', value: value(m, kind) }, (m.state === 'observed' || m.state === 'no_phenomenon') ? observedTime(observedAt) : '—',
-    quality(m), m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—',
-  ]
+    label,
+    { kind: 'reading', value: value(m, kind) },
+    m.state === 'observed' || m.state === 'no_phenomenon' ? observedTime(observedAt) : '—',
+    quality(m),
+    m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—',
+  ];
   const endpoint = ({ observedAt, snowDepth }: Pick<Observation, 'observedAt' | 'snowDepth'>): Cell => {
-    const reading = value(snowDepth, 'snowDepth')
-    const code = snowDepth.quality
-    const note = code !== null && code >= 2 && code <= 5 ? qualityLabels[code] : undefined
-    return { kind: 'parts', parts: [timestamp(observedAt), ' ', {
-      kind: 'reading', value: reading, quality: note && tr(note),
-      source: snowDepth.sourceUrl ? link(metricSource(snowDepth), snowDepth.sourceUrl) : undefined,
-    }] }
-  }
-  const signedChange = (value: number) => (value > 0 ? '+' : '') + value + ' cm'
+    const reading = value(snowDepth, 'snowDepth');
+    const code = snowDepth.quality;
+    const note = code !== null && code >= 2 && code <= 5 ? qualityLabels[code] : undefined;
+    return {
+      kind: 'parts',
+      parts: [
+        timestamp(observedAt),
+        ' ',
+        {
+          kind: 'reading',
+          value: reading,
+          quality: note && tr(note),
+          source: snowDepth.sourceUrl ? link(metricSource(snowDepth), snowDepth.sourceUrl) : undefined,
+        },
+      ],
+    };
+  };
+  const signedChange = (value: number) => (value > 0 ? '+' : '') + value + ' cm';
   const observedRows = result.snowDepthChanges.flatMap(({ hours, observedSpan }) => {
-    if (!observedSpan) return []
-    return [[
-      t(hours / 24 + '日間のうち', 'Within ' + hours / 24 + ' days'),
-      signedChange(observedSpan.value), endpoint(observedSpan.start), endpoint(observedSpan.end),
-    ]]
-  })
-  const snowSections: Section[] = snow ? [
-    { heading: t('積雪深と降雪量', 'Snow depth and snowfall'), table: {
-      presentation: 'latest',
-      headers: [labels.metric, labels.value, labels.observed, labels.quality, labels.source],
-      rows: [metricRow(depth, obs.snowDepth, 'snowDepth', obs.observedAt),
-        metricRow(hourlySnowfall, obs.snowfall1h, 'snowfall', obs.snowfall1h.observedAt),
-        metricRow(snowfall, obs.snowfall24h, 'snowfall', obs.observedAt)],
-    } },
-    { heading: t('期間別の降雪量', 'Snowfall by period'), table: {
-      headers: [labels.period, labels.value, labels.observed, labels.quality, labels.source],
-      rows: obs.snowfallPeriods.map(reading => metricRow(periodSnowfall(reading.hours), reading, 'snowfall', obs.observedAt)),
-    } },
-    { heading: t('シーズン累積降雪量', 'Season snowfall total'),
-      ...(seasonSnowfall ? { table: {
-        headers: [t('起算日（JST）', 'Start date (JST)'), t('集計終了日（JST）', 'Through (JST)'),
-          t('気象庁の累積値', 'JMA total'), fetched, labels.published],
-        rows: [[timestamp(seasonSnowfall.startDate), reportingDate(seasonSnowfall.endDate, true), metric(seasonSnowfall, 'snowfall', 'visible'),
-          timestamp(seasonSnowfall.fetchedAt), timestamp(seasonSnowfall.publishedAt)]],
-      } } : { paragraphs: [t('この観測所のシーズン累積値はまだ取得されていません。', 'No season total is available for this station yet.')] }) },
-    { heading: t('積雪深の変化', 'Snow depth change'),
-      paragraphs: [t('Powdercrawlが終了時の積雪深から開始時の積雪深を引いて計算します。', 'Powdercrawl calculates the change by subtracting the starting snow depth from the ending snow depth.')],
-      table: {
-        headers: [t('比較期間', 'Period'), t('変化量', 'Change'), t('開始時の積雪深', 'Starting snow depth'), t('終了時の積雪深', 'Ending snow depth')],
-        rows: result.snowDepthChanges.map(change => [
-          t(change.hours / 24 + '日前比', change.hours / 24 + '-day change'),
-          change.value === null ? t('算出不可', 'Unavailable') : signedChange(change.value) + (change.zeroAssumedAt ? t('（参考値）', ' (estimate)') : ''),
-          endpoint(change.start), endpoint(change.end),
-        ]),
-      } },
-    ...(observedRows.length ? [{ heading: t('観測で確認できた変化', 'Change between available observations'),
-      paragraphs: [t('対象期間内の最初と最後の有効な観測値を使って、その2時点間の積雪深の変化を示します。', 'The change covers the first and last valid snow depth readings available within each period.')],
-      table: { headers: [t('対象期間', 'Period'), t('実測値の差', 'Observed change'), t('最初の実測', 'First reading'), t('最後の実測', 'Last reading')], rows: observedRows },
-    }] : []),
-  ] : []
-  const rain24h = obs.precipitationPeriods?.find(p => p.hours === 24)
-  const precipitationSections: Section[] = rain ? [{
-    heading: t('期間別の降水量', 'Precipitation by period'),
-    table: {
-      headers: [labels.period, labels.value, labels.observed, labels.quality, labels.source],
-      rows: [...obs.precipitationPeriods.map(p => metricRow(periodPrecipitation(p.hours), p, 'precipitation', obs.observedAt)),
-        metricRow(withReportingDate(accumulation, obs.precipitationDate), obs.precipitationToday, 'precipitation', obs.observedAt)],
-    },
-  }] : []
+    if (!observedSpan) return [];
+    return [
+      [
+        t(hours / 24 + '日間のうち', 'Within ' + hours / 24 + ' days'),
+        signedChange(observedSpan.value),
+        endpoint(observedSpan.start),
+        endpoint(observedSpan.end),
+      ],
+    ];
+  });
+  const snowSections: Section[] = snow
+    ? [
+        {
+          heading: t('積雪深と降雪量', 'Snow depth and snowfall'),
+          table: {
+            presentation: 'latest',
+            headers: [labels.metric, labels.value, labels.observed, labels.quality, labels.source],
+            rows: [
+              metricRow(depth, obs.snowDepth, 'snowDepth', obs.observedAt),
+              metricRow(hourlySnowfall, obs.snowfall1h, 'snowfall', obs.snowfall1h.observedAt),
+              metricRow(snowfall, obs.snowfall24h, 'snowfall', obs.observedAt),
+            ],
+          },
+        },
+        {
+          heading: t('期間別の降雪量', 'Snowfall by period'),
+          table: {
+            headers: [labels.period, labels.value, labels.observed, labels.quality, labels.source],
+            rows: obs.snowfallPeriods.map((reading) =>
+              metricRow(periodSnowfall(reading.hours), reading, 'snowfall', obs.observedAt),
+            ),
+          },
+        },
+        {
+          heading: t('シーズン累積降雪量', 'Season snowfall total'),
+          ...(seasonSnowfall
+            ? {
+                table: {
+                  headers: [
+                    t('起算日（JST）', 'Start date (JST)'),
+                    t('集計終了日（JST）', 'Through (JST)'),
+                    t('気象庁の累積値', 'JMA total'),
+                    fetched,
+                    labels.published,
+                  ],
+                  rows: [
+                    [
+                      timestamp(seasonSnowfall.startDate),
+                      reportingDate(seasonSnowfall.endDate, true),
+                      metric(seasonSnowfall, 'snowfall', 'visible'),
+                      timestamp(seasonSnowfall.fetchedAt),
+                      timestamp(seasonSnowfall.publishedAt),
+                    ],
+                  ],
+                },
+              }
+            : {
+                paragraphs: [
+                  t(
+                    'この観測所のシーズン累積値はまだ取得されていません。',
+                    'No season total is available for this station yet.',
+                  ),
+                ],
+              }),
+        },
+        {
+          heading: t('積雪深の変化', 'Snow depth change'),
+          paragraphs: [
+            t(
+              'Powdercrawlが終了時の積雪深から開始時の積雪深を引いて計算します。',
+              'Powdercrawl calculates the change by subtracting the starting snow depth from the ending snow depth.',
+            ),
+          ],
+          table: {
+            headers: [
+              t('比較期間', 'Period'),
+              t('変化量', 'Change'),
+              t('開始時の積雪深', 'Starting snow depth'),
+              t('終了時の積雪深', 'Ending snow depth'),
+            ],
+            rows: result.snowDepthChanges.map((change) => [
+              t(change.hours / 24 + '日前比', change.hours / 24 + '-day change'),
+              change.value === null
+                ? t('算出不可', 'Unavailable')
+                : signedChange(change.value) + (change.zeroAssumedAt ? t('（参考値）', ' (estimate)') : ''),
+              endpoint(change.start),
+              endpoint(change.end),
+            ]),
+          },
+        },
+        ...(observedRows.length
+          ? [
+              {
+                heading: t('観測で確認できた変化', 'Change between available observations'),
+                paragraphs: [
+                  t(
+                    '対象期間内の最初と最後の有効な観測値を使って、その2時点間の積雪深の変化を示します。',
+                    'The change covers the first and last valid snow depth readings available within each period.',
+                  ),
+                ],
+                table: {
+                  headers: [
+                    t('対象期間', 'Period'),
+                    t('実測値の差', 'Observed change'),
+                    t('最初の実測', 'First reading'),
+                    t('最後の実測', 'Last reading'),
+                  ],
+                  rows: observedRows,
+                },
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const rain24h = obs.precipitationPeriods?.find((p) => p.hours === 24);
+  const precipitationSections: Section[] = rain
+    ? [
+        {
+          heading: t('期間別の降水量', 'Precipitation by period'),
+          table: {
+            headers: [labels.period, labels.value, labels.observed, labels.quality, labels.source],
+            rows: [
+              ...obs.precipitationPeriods.map((p) =>
+                metricRow(periodPrecipitation(p.hours), p, 'precipitation', obs.observedAt),
+              ),
+              metricRow(
+                withReportingDate(accumulation, obs.precipitationDate),
+                obs.precipitationToday,
+                'precipitation',
+                obs.observedAt,
+              ),
+            ],
+          },
+        },
+      ]
+    : [];
   return {
-    title: snow ? t(stationName + '（' + prefecture + '）の積雪深・24時間降雪量', stationName + ', ' + prefecture + ' – snow depth and 24-hour snowfall')
-      : t(stationName + '（' + prefecture + '）の' + dataFormat('ja').observationElements(s),
-        stationName + ', ' + prefecture + ' – ' + dataFormat('en').observationElements(s).toLowerCase()),
-    description: snow ? t('気象庁の' + stationName + '観測所（' + prefecture + '、標高' + s.elevation + ' m）での積雪深と、過去24時間に降った雪の量です。',
-      'Snow depth and snowfall over the past 24 hours at the JMA station in ' + stationName + ', ' + prefecture + ' (elevation ' + s.elevation + ' m).')
-      : t(stationName + 'の観測所で記録した最新の観測値と対象日の集計値です。',
-        'Latest observations and reporting-day values at the ' + stationName + ' station.'),
+    title: snow
+      ? t(
+          stationName + '（' + prefecture + '）の積雪深・24時間降雪量',
+          stationName + ', ' + prefecture + ' – snow depth and 24-hour snowfall',
+        )
+      : t(
+          stationName + '（' + prefecture + '）の' + dataFormat('ja').observationElements(s),
+          stationName + ', ' + prefecture + ' – ' + dataFormat('en').observationElements(s).toLowerCase(),
+        ),
+    description: snow
+      ? t(
+          '気象庁の' +
+            stationName +
+            '観測所（' +
+            prefecture +
+            '、標高' +
+            s.elevation +
+            ' m）での積雪深と、過去24時間に降った雪の量です。',
+          'Snow depth and snowfall over the past 24 hours at the JMA station in ' +
+            stationName +
+            ', ' +
+            prefecture +
+            ' (elevation ' +
+            s.elevation +
+            ' m).',
+        )
+      : t(
+          stationName + 'の観測所で記録した最新の観測値と対象日の集計値です。',
+          'Latest observations and reporting-day values at the ' + stationName + ' station.',
+        ),
     dataset: {
-      ...schema(snow ? ['Snow depth', '1-hour snowfall', ...snowfallHours.map(h => h + '-hour snowfall'), 'Season snowfall total', 'Snow depth change'] : [],
-        s, undefined, rain ? [...obs.precipitationPeriods.map(p => p.hours + '-hour precipitation'), 'Precipitation on the reporting day'] : [], weather.variables),
+      ...schema(
+        snow
+          ? [
+              'Snow depth',
+              '1-hour snowfall',
+              ...snowfallHours.map((h) => h + '-hour snowfall'),
+              'Season snowfall total',
+              'Snow depth change',
+            ]
+          : [],
+        s,
+        undefined,
+        rain
+          ? [
+              ...obs.precipitationPeriods.map((p) => p.hours + '-hour precipitation'),
+              'Precipitation on the reporting day',
+            ]
+          : [],
+        weather.variables,
+      ),
       isBasedOn: snow || weather.active ? hourlySources : [jma],
     },
-    dataView: { navigation: navigation(s), facts: [
-      ...(snow ? [{ label: depth, value: summaryReading(obs.snowDepth, 'snowDepth') },
-        { label: snowfall, value: summaryReading(obs.snowfall24h, 'snowfall') }] : []),
-      ...(rain && rain24h ? [{ label: periodPrecipitation(24), value: summaryReading(rain24h, 'precipitation') }] : []),
-      { label: snow ? t('積雪深・24時間降雪量の基準時刻', 'Reference time for depth and 24-hour snowfall') : labels.observed, value: summaryTime },
-      ...stationFacts(s),
-    ] },
-    sections: [...snowSections, ...precipitationSections, ...weather.sections(obs),
-      { heading: t('観測と更新', 'Observation and update times'), table: {
-        headers: [labels.metric, labels.observed, fetched, labels.published],
-        rows: [
-          ...(snow ? [[hourlySnowfall, timestamp(obs.snowfall1h.observedAt), timestamp(obs.snowfall1h.fetchedAt), timestamp(obs.snowfall1h.publishedAt)]] : []),
-          ...(snow || rain ? [[csvMetrics, timestamp(obs.observedAt), timestamp(obs.fetchedAt), timestamp(obs.publishedAt)]] : []),
-          ...(weather.active ? [[t('毎時の気温・風（アメダス）', 'Hourly weather (AMeDAS)'), timestamp(obs.weather?.observedAt ?? null),
-            timestamp(obs.weather?.fetchedAt ?? null), timestamp(obs.weather?.publishedAt ?? null)]] : []),
-        ],
-      } }, { ...location(s), links: snow ? [link(t('地域の24時間降雪量ランキング', 'Regional 24-hour snowfall ranking'), href(regionRanking(s.prefectureId)))] : [] },
+    dataView: {
+      navigation: navigation(s),
+      facts: [
+        ...(snow
+          ? [
+              { label: depth, value: summaryReading(obs.snowDepth, 'snowDepth') },
+              { label: snowfall, value: summaryReading(obs.snowfall24h, 'snowfall') },
+            ]
+          : []),
+        ...(rain && rain24h
+          ? [{ label: periodPrecipitation(24), value: summaryReading(rain24h, 'precipitation') }]
+          : []),
+        {
+          label: snow
+            ? t('積雪深・24時間降雪量の基準時刻', 'Reference time for depth and 24-hour snowfall')
+            : labels.observed,
+          value: summaryTime,
+        },
+        ...stationFacts(s),
+      ],
+    },
+    sections: [
+      ...snowSections,
+      ...precipitationSections,
+      ...weather.sections(obs),
+      {
+        heading: t('観測と更新', 'Observation and update times'),
+        table: {
+          headers: [labels.metric, labels.observed, fetched, labels.published],
+          rows: [
+            ...(snow
+              ? [
+                  [
+                    hourlySnowfall,
+                    timestamp(obs.snowfall1h.observedAt),
+                    timestamp(obs.snowfall1h.fetchedAt),
+                    timestamp(obs.snowfall1h.publishedAt),
+                  ],
+                ]
+              : []),
+            ...(snow || rain
+              ? [[csvMetrics, timestamp(obs.observedAt), timestamp(obs.fetchedAt), timestamp(obs.publishedAt)]]
+              : []),
+            ...(weather.active
+              ? [
+                  [
+                    t('毎時の気温・風（アメダス）', 'Hourly weather (AMeDAS)'),
+                    timestamp(obs.weather?.observedAt ?? null),
+                    timestamp(obs.weather?.fetchedAt ?? null),
+                    timestamp(obs.weather?.publishedAt ?? null),
+                  ],
+                ]
+              : []),
+          ],
+        },
+      },
+      {
+        ...location(s),
+        links: snow
+          ? [
+              link(
+                t('地域の24時間降雪量ランキング', 'Regional 24-hour snowfall ranking'),
+                href(regionRanking(s.prefectureId)),
+              ),
+            ]
+          : [],
+      },
     ],
-  }
+  };
 }
 
 export async function stationStatisticsPage({ data, path, url, lang }: PageContext, id: string): Promise<Page | null> {
-  const { t, labels, href, name, stationCell, observedTime } = dataFormat(lang)
-  const result = await data.statistics(id, numericParam(url.searchParams, 'hours'))
-  if (!result || !result.station.elements.includes('snow_depth')) return null
-  const { station, hours, start, end, snowDepth } = result
-  const viewLabels = stationViewLabels(lang)
-  const amount = (value: number | null): Cell => value === null ? t('算出不可', 'Unavailable') : { kind: 'quantity', unit: 'cm', value }
+  const { t, labels, href, name, stationCell, observedTime } = dataFormat(lang);
+  const result = await data.statistics(id, numericParam(url.searchParams, 'hours'));
+  if (!result?.station.elements.includes('snow_depth')) return null;
+  const { station, hours, start, end, snowDepth } = result;
+  const viewLabels = stationViewLabels(lang);
+  const amount = (value: number | null): Cell =>
+    value === null ? t('算出不可', 'Unavailable') : { kind: 'quantity', unit: 'cm', value };
   return {
     title: name(station) + t('の積雪深の期間統計', ' snow depth statistics'),
-    description: t('指定期間の毎時積雪深のうち、気象庁の品質8・5の観測値から最小・最大・平均を計算しています。',
-      'Minimum, maximum and mean of hourly snow depth readings with JMA quality 8 or 5 during the requested period.'),
+    description: t(
+      '指定期間の毎時積雪深のうち、気象庁の品質8・5の観測値から最小・最大・平均を計算しています。',
+      'Minimum, maximum and mean of hourly snow depth readings with JMA quality 8 or 5 during the requested period.',
+    ),
     dataset: schema(['Minimum snow depth', 'Maximum snow depth', 'Mean snow depth'], station, coverage(start, end)),
-    dataView: { facts: [
-      { label: labels.station, value: stationCell(station) },
-      { label: t('対象の観測時刻', 'Observation hours'), value: { kind: 'parts', parts: [timestamp(start), ' – ', timestamp(end)] } },
-      { label: labels.period, value: hours + t('時間', ' hours') },
-      { label: t('最後の有効な観測', 'Last valid observation'), value: result.lastValidObservedAt
-        ? observedTime(result.lastValidObservedAt) : t('有効な観測なし', 'No valid observations') },
-      { label: labels.source, value: link(t('気象庁', 'JMA'), result.source) },
-    ], navigation: [
-      // The hourly tab opens the same window of readings that these statistics summarize.
-      link(viewLabels[''], station.url), link(viewLabels['/hourly'], result.historyUrl),
-      link(viewLabels['/daily'], station.url + '/daily'), { ...link(viewLabels['/statistics'], result.url), current: true },
-    ] },
-    sections: [{ heading: t('有効な実測値による集計', 'Statistics from valid readings'),
-      controls: historyHourChoices.map(n => ({ ...link(n + t('時間', ' h'), href(path) + '?hours=' + n), current: n === hours })),
-      table: { headers: [labels.metric, labels.value], rows: [
-        [t('最小積雪深', 'Minimum snow depth'), amount(snowDepth.min)],
-        [t('最大積雪深', 'Maximum snow depth'), amount(snowDepth.max)],
-        [t('平均積雪深', 'Mean snow depth'), amount(snowDepth.mean)],
-        [t('有効観測数 / 期待観測数', 'Valid / expected readings'), snowDepth.validCount + ' / ' + snowDepth.expectedCount],
-        [t('充足率', 'Coverage'), (snowDepth.coverage * 100).toLocaleString(lang, { maximumFractionDigits: 2 }) + '%'],
-        [t('準正常値（品質5）の観測数', 'Quasi-normal readings (quality 5)'), String(snowDepth.quasiNormalCount)],
-      ] },
-      links: [link(t('集計に使った毎時の観測値とデータソース', 'Hourly readings and their sources'), result.historyUrl)],
-    }],
-  }
+    dataView: {
+      facts: [
+        { label: labels.station, value: stationCell(station) },
+        {
+          label: t('対象の観測時刻', 'Observation hours'),
+          value: { kind: 'parts', parts: [timestamp(start), ' – ', timestamp(end)] },
+        },
+        { label: labels.period, value: hours + t('時間', ' hours') },
+        {
+          label: t('最後の有効な観測', 'Last valid observation'),
+          value: result.lastValidObservedAt
+            ? observedTime(result.lastValidObservedAt)
+            : t('有効な観測なし', 'No valid observations'),
+        },
+        { label: labels.source, value: link(t('気象庁', 'JMA'), result.source) },
+      ],
+      navigation: [
+        // The hourly tab opens the same window of readings that these statistics summarize.
+        link(viewLabels[''], station.url),
+        link(viewLabels['/hourly'], result.historyUrl),
+        link(viewLabels['/daily'], station.url + '/daily'),
+        { ...link(viewLabels['/statistics'], result.url), current: true },
+      ],
+    },
+    sections: [
+      {
+        heading: t('有効な実測値による集計', 'Statistics from valid readings'),
+        controls: historyHourChoices.map((n) => ({
+          ...link(n + t('時間', ' h'), href(path) + '?hours=' + n),
+          current: n === hours,
+        })),
+        table: {
+          headers: [labels.metric, labels.value],
+          rows: [
+            [t('最小積雪深', 'Minimum snow depth'), amount(snowDepth.min)],
+            [t('最大積雪深', 'Maximum snow depth'), amount(snowDepth.max)],
+            [t('平均積雪深', 'Mean snow depth'), amount(snowDepth.mean)],
+            [
+              t('有効観測数 / 期待観測数', 'Valid / expected readings'),
+              snowDepth.validCount + ' / ' + snowDepth.expectedCount,
+            ],
+            [
+              t('充足率', 'Coverage'),
+              (snowDepth.coverage * 100).toLocaleString(lang, { maximumFractionDigits: 2 }) + '%',
+            ],
+            [t('準正常値（品質5）の観測数', 'Quasi-normal readings (quality 5)'), String(snowDepth.quasiNormalCount)],
+          ],
+        },
+        links: [
+          link(t('集計に使った毎時の観測値とデータソース', 'Hourly readings and their sources'), result.historyUrl),
+        ],
+      },
+    ],
+  };
 }

@@ -1,21 +1,27 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { database } from './support/database.ts';
 
-test('Grafana coverage counts eligible stations and station history preserves gaps', t => {
+test('Grafana coverage counts eligible stations and station history preserves gaps', (t) => {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   const migrations = new URL('../migrations/', import.meta.url);
-  for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
+  for (const file of readdirSync(migrations)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()) {
     db.exec(readFileSync(new URL(file, migrations), 'utf8'));
   }
-  const query = (name: string) => db.prepare(readFileSync(new URL('../infra/grafana/queries/' + name + '.sql', import.meta.url), 'utf8'));
+  const query = (name: string) =>
+    db.prepare(readFileSync(new URL('../infra/grafana/queries/' + name + '.sql', import.meta.url), 'utf8'));
   const coverage = query('coverage');
   assert.deepEqual({ ...coverage.get() }, { depth: null, snowfall: null });
 
-  const ids = db.prepare('SELECT id FROM stations WHERE is_active=1 AND snow_id IS NOT NULL ORDER BY id LIMIT 4').all().map(row => String(row.id));
+  const ids = db
+    .prepare('SELECT id FROM stations WHERE is_active=1 AND snow_id IS NOT NULL ORDER BY id LIMIT 4')
+    .all()
+    .map((row) => String(row.id));
   db.prepare('UPDATE stations SET is_active = (snow_id IS NULL OR id IN (?,?,?,?))').run(...ids);
   const hour = 3_600_000;
   const latest = Math.floor(Date.now() / hour) * hour - hour;
@@ -38,13 +44,21 @@ test('Grafana coverage counts eligible stations and station history preserves ga
   const history = query('station-history');
   const from = String(latest - 2 * hour);
   const to = String(latest);
-  assert.deepEqual(history.all(ids[0], from, to).map(row => [row.time, row.depth, row.snowfall]), [
-    [latest - 2 * hour, 12, 3], [latest - hour, null, null], [latest, 0, null],
-  ]);
-  assert.deepEqual(history.all(ids[0], String(latest - hour / 2), to).map(row => row.time), [latest]);
+  assert.deepEqual(
+    history.all(ids[0], from, to).map((row) => [row.time, row.depth, row.snowfall]),
+    [
+      [latest - 2 * hour, 12, 3],
+      [latest - hour, null, null],
+      [latest, 0, null],
+    ],
+  );
+  assert.deepEqual(
+    history.all(ids[0], String(latest - hour / 2), to).map((row) => row.time),
+    [latest],
+  );
 });
 
-test('Grafana coverage reads stay bounded as older observation hours accumulate', async t => {
+test('Grafana coverage reads stay bounded as older observation hours accumulate', async (t) => {
   const db = await database(t);
   const coverage = db.prepare(readFileSync(new URL('../infra/grafana/queries/coverage.sql', import.meta.url), 'utf8'));
   const seedHour = db.prepare(`INSERT INTO observations
@@ -54,9 +68,11 @@ test('Grafana coverage reads stay bounded as older observation hours accumulate'
   const latest = Math.floor(Date.now() / hour) * hour - hour;
   await seedHour.bind(latest).run();
   const baseline = await coverage.all();
-  await db.batch([1, 2, 3, 4].map(offset => seedHour.bind(latest - offset * hour)));
+  await db.batch([1, 2, 3, 4].map((offset) => seedHour.bind(latest - offset * hour)));
   const withHistory = await coverage.all();
   assert.deepEqual(withHistory.results, baseline.results);
-  assert.ok(withHistory.meta.rows_read < 2 * baseline.meta.rows_read,
-    `Adding older hours increased reads from ${baseline.meta.rows_read} to ${withHistory.meta.rows_read}`);
+  assert.ok(
+    withHistory.meta.rows_read < 2 * baseline.meta.rows_read,
+    `Adding older hours increased reads from ${baseline.meta.rows_read} to ${withHistory.meta.rows_read}`,
+  );
 });

@@ -5,7 +5,9 @@ import worker from '../apps/worker/src/index';
 
 function nearby(id: number) {
   return {
-    jsonrpc: '2.0', id, method: 'tools/call',
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
     params: { name: 'find_nearby_stations', arguments: { latitude: 36, longitude: 137 } },
   };
 }
@@ -28,13 +30,20 @@ function fixture(capacity: number) {
 
   const send = (body: unknown, ip?: string) => {
     const headers = new Headers({
-      'content-type': 'application/json', accept: 'application/json, text/event-stream',
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
       'mcp-protocol-version': '2025-06-18',
     });
     if (ip) headers.set('cf-connecting-ip', ip);
-    return worker.fetch(new Request('https://powder.example/mcp', {
-      method: 'POST', headers, body: JSON.stringify(body),
-    }), env, ctx);
+    return worker.fetch(
+      new Request('https://powder.example/mcp', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      }),
+      env,
+      ctx,
+    );
   };
   return { keys, read, send, writeDataPoint };
 }
@@ -65,27 +74,34 @@ test('a single MCP tool consumes one slot and the next HTTP request receives 429
 test('a legacy batch returns a result for each call and only admitted tools read D1', async () => {
   const { send, keys, read, writeDataPoint } = fixture(2);
   const messages = await replies(await send([nearby(1), nearby(2), nearby(3)], '192.0.2.1'));
-  assert.deepEqual(messages.map(message => message.id).sort(), [1, 2, 3]);
-  const accepted = messages.filter(message => !message.result.isError);
-  const rejected = messages.filter(message => message.result.isError);
-  assert.deepEqual(accepted.map(message => message.result.structuredContent.total), [0, 0]);
+  assert.deepEqual(messages.map((message) => message.id).sort(), [1, 2, 3]);
+  const accepted = messages.filter((message) => !message.result.isError);
+  const rejected = messages.filter((message) => message.result.isError);
+  assert.deepEqual(
+    accepted.map((message) => message.result.structuredContent.total),
+    [0, 0],
+  );
   assert.equal(rejected.length, 1);
   assert.match(rejected[0].result.content[0].text, /60/);
   assert.equal(read.mock.callCount(), 2);
   assert.equal(keys.length, 3);
   assert.equal(new Set(keys).size, 1);
-  const outcomes = writeDataPoint.mock.calls.map(call => call.arguments[0].blobs?.[0]);
+  const outcomes = writeDataPoint.mock.calls.map((call) => call.arguments[0].blobs?.[0]);
   assert.deepEqual(outcomes.sort(), ['ok', 'ok', 'rate_limited']);
 });
 
 test('tool exceptions count as errors and a failed metrics write preserves the tool response', async () => {
   const { send, read, writeDataPoint } = fixture(3);
-  read.mock.mockImplementationOnce(async () => { throw new Error('Query unavailable'); });
+  read.mock.mockImplementationOnce(async () => {
+    throw new Error('Query unavailable');
+  });
   const [failed] = await replies(await send(nearby(1)));
   assert.equal(failed.result.isError, true);
   assert.deepEqual(writeDataPoint.mock.calls[0].arguments[0].blobs, ['error']);
 
-  writeDataPoint.mock.mockImplementationOnce(() => { throw new Error('Telemetry unavailable'); });
+  writeDataPoint.mock.mockImplementationOnce(() => {
+    throw new Error('Telemetry unavailable');
+  });
   const [ok] = await replies(await send(nearby(2)));
   assert.equal(ok.result.structuredContent.total, 0);
 });

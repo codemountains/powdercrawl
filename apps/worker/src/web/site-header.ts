@@ -1,22 +1,24 @@
-import { anchor, escapeHtml } from './html'
-import { localPath, translator, type Locale } from './model'
-import { homeIcon } from './home-icons'
+import { homeIcon } from './home-icons';
+import { anchor, escapeHtml } from './html';
+import { type Locale, localPath, translator } from './model';
 
 export function renderSiteHeader(lang: Locale, alternate: string) {
-  const t = translator(lang)
-  const path = (route: string) => localPath(route, lang)
+  const t = translator(lang);
+  const path = (route: string) => localPath(route, lang);
   const navigation = [
     { label: t('観測所', 'Stations'), href: path('/stations') },
     { label: t('地域', 'Regions'), href: path('/regions') },
     { label: t('ランキング', 'Rankings'), href: path('/rankings') },
     { label: t('使い方', 'Guide'), href: path('/docs') },
     { label: t('指標と品質', 'Methodology'), href: path('/methodology') },
-  ].map(anchor).join('')
-  const altLang = t('en', 'ja')
-  const language = `<a class="site-language" lang="${altLang}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${homeIcon('globe')}${t('English', '日本語')}</a>`
-  const github = `<a href="https://github.com/codemountains/powdercrawl" aria-label="${t('Powdercrawl の GitHub リポジトリ', 'Powdercrawl on GitHub')}"><img src="/clients/github.svg" alt="" width="20" height="20">GitHub</a>`
-  const actions = language + github
-  const navLabel = t('メインナビゲーション', 'Main navigation')
+  ]
+    .map(anchor)
+    .join('');
+  const altLang = t('en', 'ja');
+  const language = `<a class="site-language" lang="${altLang}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${homeIcon('globe')}${t('English', '日本語')}</a>`;
+  const github = `<a href="https://github.com/codemountains/powdercrawl" aria-label="${t('Powdercrawl の GitHub リポジトリ', 'Powdercrawl on GitHub')}"><img src="/clients/github.svg" alt="" width="20" height="20">GitHub</a>`;
+  const actions = language + github;
+  const navLabel = t('メインナビゲーション', 'Main navigation');
   return `<header class="site-header">
     <div class="site-header-frame">
       <a class="site-wordmark" href="${path('/')}">
@@ -29,5 +31,5 @@ export function renderSiteHeader(lang: Locale, alternate: string) {
         <nav aria-label="${navLabel}">${navigation}${actions}</nav>
       </details>
     </div>
-  </header>`
+  </header>`;
 }

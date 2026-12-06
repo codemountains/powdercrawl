@@ -1,15 +1,45 @@
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
 const cases = [
-  { operation: "search", path: "/stations?q=長野", tool: "search_stations", args: { query: "長野" } },
-  { operation: "latest", path: "/stations/48141", tool: "get_latest_observations", args: { station_id: "48141" } },
-  { operation: "history", path: "/stations/48141/hourly?hours=336", tool: "get_observation_history", args: { station_id: "48141", hours: 336 } },
-  { operation: "dailyHistory", path: "/stations/48141/daily?days=30", tool: "get_observation_history", args: { station_id: "48141", interval: "daily", days: 30 } },
-  { operation: "rankings", path: "/rankings/snowfall/24h?limit=100", tool: "get_rankings", args: { limit: 100 } },
-  { operation: "nearby", path: "/stations/nearby?latitude=36.7&longitude=137.86", tool: "find_nearby_stations", args: { latitude: 36.7, longitude: 137.86 } },
-  { operation: "compare", path: "/stations/compare?station_ids=48141,54816&period_hours=3", tool: "compare_stations", args: { station_ids: ["48141", "54816"], period_hours: 3 } },
-  { operation: "statistics", path: "/stations/48141/statistics?hours=336", tool: "get_statistics", args: { station_id: "48141", hours: 336 } },
-  { operation: "searchObservations", path: "/observations/search?region=nagano&min_snowfall=1&period_hours=3", tool: "search_observations", args: { region: "nagano", min_snowfall: 1, period_hours: 3 } },
+  { operation: 'search', path: '/stations?q=長野', tool: 'search_stations', args: { query: '長野' } },
+  { operation: 'latest', path: '/stations/48141', tool: 'get_latest_observations', args: { station_id: '48141' } },
+  {
+    operation: 'history',
+    path: '/stations/48141/hourly?hours=336',
+    tool: 'get_observation_history',
+    args: { station_id: '48141', hours: 336 },
+  },
+  {
+    operation: 'dailyHistory',
+    path: '/stations/48141/daily?days=30',
+    tool: 'get_observation_history',
+    args: { station_id: '48141', interval: 'daily', days: 30 },
+  },
+  { operation: 'rankings', path: '/rankings/snowfall/24h?limit=100', tool: 'get_rankings', args: { limit: 100 } },
+  {
+    operation: 'nearby',
+    path: '/stations/nearby?latitude=36.7&longitude=137.86',
+    tool: 'find_nearby_stations',
+    args: { latitude: 36.7, longitude: 137.86 },
+  },
+  {
+    operation: 'compare',
+    path: '/stations/compare?station_ids=48141,54816&period_hours=3',
+    tool: 'compare_stations',
+    args: { station_ids: ['48141', '54816'], period_hours: 3 },
+  },
+  {
+    operation: 'statistics',
+    path: '/stations/48141/statistics?hours=336',
+    tool: 'get_statistics',
+    args: { station_id: '48141', hours: 336 },
+  },
+  {
+    operation: 'searchObservations',
+    path: '/observations/search?region=nagano&min_snowfall=1&period_hours=3',
+    tool: 'search_observations',
+    args: { region: 'nagano', min_snowfall: 1, period_hours: 3 },
+  },
 ];
 
 function fail(row, error) {
@@ -19,8 +49,8 @@ function fail(row, error) {
 
 export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) {
   const origin = new URL(base);
-  if (!["http:", "https:"].includes(origin.protocol) || origin.href !== origin.origin + "/") {
-    throw new Error("Expected an HTTP(S) origin, for example https://powdercrawl.example");
+  if (!['http:', 'https:'].includes(origin.protocol) || origin.href !== origin.origin + '/') {
+    throw new Error('Expected an HTTP(S) origin, for example https://powdercrawl.example');
   }
   const rows = [];
 
@@ -39,14 +69,16 @@ export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) 
     const timeout = AbortSignal.timeout(30_000);
     try {
       const response = await fetchImpl(url, {
-        ...init, redirect: "manual", signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+        ...init,
+        redirect: 'manual',
+        signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
       });
       row.status = response.status;
-      row.rayId = response.headers.get("cf-ray")?.split("-")[0].toLowerCase() || null;
-      if (row.surface === "web") row.cache = response.headers.get("x-powdercrawl-cache") ?? "bypass";
+      row.rayId = response.headers.get('cf-ray')?.split('-')[0].toLowerCase() || null;
+      if (row.surface === 'web') row.cache = response.headers.get('x-powdercrawl-cache') ?? 'bypass';
       // Streamable HTTP permits 405 when the optional standalone SSE stream is unsupported.
-      row.ok = response.ok || (row.operation === "stream" && response.status === 405);
-      if (!row.ok) fail(row, "HTTP " + response.status);
+      row.ok = response.ok || (row.operation === 'stream' && response.status === 405);
+      if (!row.ok) fail(row, 'HTTP ' + response.status);
       return response;
     } catch (error) {
       fail(row, error);
@@ -57,18 +89,22 @@ export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) 
   }
 
   for (const { operation, path } of cases) {
-    for (const lang of ["ja", "en"]) {
-      const url = new URL((lang === "en" ? "/en" : "") + path, origin);
-      for (const format of ["html", "markdown"]) {
-        const accept = "text/" + format;
+    for (const lang of ['ja', 'en']) {
+      const url = new URL((lang === 'en' ? '/en' : '') + path, origin);
+      for (const format of ['html', 'markdown']) {
+        const accept = 'text/' + format;
         for (const attempt of [1, 2]) {
-          const row = { surface: "web", operation, lang, format, attempt };
+          const row = { surface: 'web', operation, lang, format, attempt };
           try {
-            const response = await request(row, url, { method: "GET", headers: { accept } });
+            const response = await request(row, url, { method: 'GET', headers: { accept } });
             const body = await response.text();
-            if (row.ok && (response.headers.get("content-type")?.split(";")[0] !== accept ||
-              response.headers.get("content-language") !== lang || !body.trim())) {
-              fail(row, "Expected a nonempty " + lang + " " + accept + " response");
+            if (
+              row.ok &&
+              (response.headers.get('content-type')?.split(';')[0] !== accept ||
+                response.headers.get('content-language') !== lang ||
+                !body.trim())
+            ) {
+              fail(row, 'Expected a nonempty ' + lang + ' ' + accept + ' response');
             }
           } catch (error) {
             fail(row, error);
@@ -78,17 +114,30 @@ export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) 
     }
   }
 
-  const client = new Client({ name: "powdercrawl-release-probe", version: "1.0" }, { versionNegotiation: { mode: "legacy" } });
+  const client = new Client(
+    { name: 'powdercrawl-release-probe', version: '1.0' },
+    { versionNegotiation: { mode: 'legacy' } },
+  );
   const pending = new Set();
-  const transport = new StreamableHTTPClientTransport(new URL("/mcp", origin), {
+  const transport = new StreamableHTTPClientTransport(new URL('/mcp', origin), {
     fetch(url, init) {
       const rpc = init.body ? JSON.parse(init.body) : null;
-      const probe = cases.find(entry => entry.tool === rpc?.params?.name && entry.args.interval === rpc.params.arguments?.interval);
-      const row = { surface: "mcp", operation: probe?.operation ?? rpc?.method ?? "stream",
-        rpcMethod: rpc?.method ?? null, format: "mcp", lang: probe ? "ja" : null };
+      const probe = cases.find(
+        (entry) => entry.tool === rpc?.params?.name && entry.args.interval === rpc.params.arguments?.interval,
+      );
+      const row = {
+        surface: 'mcp',
+        operation: probe?.operation ?? rpc?.method ?? 'stream',
+        rpcMethod: rpc?.method ?? null,
+        format: 'mcp',
+        lang: probe ? 'ja' : null,
+      };
       const promise = request(row, new URL(url), init);
       pending.add(promise);
-      promise.then(() => pending.delete(promise), () => pending.delete(promise));
+      promise.then(
+        () => pending.delete(promise),
+        () => pending.delete(promise),
+      );
       return promise;
     },
   });
@@ -100,7 +149,7 @@ export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) 
       await work();
       return true;
     } catch (error) {
-      const row = rows.slice(before).findLast(entry => entry.method === "POST");
+      const row = rows.slice(before).findLast((entry) => entry.method === 'POST');
       if (!row) throw error;
       fail(row, error);
       return false;
@@ -110,14 +159,15 @@ export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) 
     if (await step(() => client.connect(transport))) {
       await step(async () => {
         const { tools } = await client.listTools();
-        if (!cases.every(entry => tools.some(tool => tool.name === entry.tool))) {
-          throw new Error("MCP tool list is missing a required tool");
+        if (!cases.every((entry) => tools.some((tool) => tool.name === entry.tool))) {
+          throw new Error('MCP tool list is missing a required tool');
         }
       });
       for (const { tool, args } of cases) {
         await step(async () => {
           const result = await client.callTool({ name: tool, arguments: args });
-          if (result.isError || !result.structuredContent) throw new Error(tool + " returned no successful structured result");
+          if (result.isError || !result.structuredContent)
+            throw new Error(tool + ' returned no successful structured result');
         });
       }
     }
@@ -134,9 +184,9 @@ export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) 
 
 if (import.meta.main) {
   try {
-    if (process.argv.length !== 3) throw new Error("Usage: node scripts/release/probe.mjs URL");
-    const rows = await runReleaseProbe(process.argv[2], fetch, row => console.log(JSON.stringify(row)));
-    if (rows.some(row => !row.ok)) process.exitCode = 1;
+    if (process.argv.length !== 3) throw new Error('Usage: node scripts/release/probe.mjs URL');
+    const rows = await runReleaseProbe(process.argv[2], fetch, (row) => console.log(JSON.stringify(row)));
+    if (rows.some((row) => !row.ok)) process.exitCode = 1;
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

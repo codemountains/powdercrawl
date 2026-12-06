@@ -1,6 +1,6 @@
-import { dailySourceUrl, sourceUrl, JST } from '../jma/source.ts';
 import { snowfallHours } from '../jma/snowfall-periods.ts';
-import { stamp, type Metric } from './readings.ts';
+import { dailySourceUrl, JST, sourceUrl } from '../jma/source.ts';
+import { type Metric, stamp } from './readings.ts';
 
 export type PrecipitationMetric = Omit<Metric, 'unit'> & { unit: 'mm' };
 export const precipitationHours = [1, ...snowfallHours] as const;
@@ -30,6 +30,9 @@ export function hourlyPrecipitation(json: string | null | undefined, hour: numbe
 }
 
 export function dailyPrecipitation(row: PrecipitationRow | undefined, day: number) {
-  return { ...reading(row?.cells ? JSON.parse(row.cells) : [], 0, row?.cells ? dailySourceUrl('predaily', day) : null),
-    fetchedAt: stamp(row?.fetched_at), publishedAt: stamp(row?.published_at) };
+  return {
+    ...reading(row?.cells ? JSON.parse(row.cells) : [], 0, row?.cells ? dailySourceUrl('predaily', day) : null),
+    fetchedAt: stamp(row?.fetched_at),
+    publishedAt: stamp(row?.published_at),
+  };
 }

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { hourlySnowfallSourceUrl, parseHourlySnowfall, weatherFromMap } from '@powdercrawl/snow-data/jma/hourly-snowfall';
+import {
+  hourlySnowfallSourceUrl,
+  parseHourlySnowfall,
+  weatherFromMap,
+} from '@powdercrawl/snow-data/jma/hourly-snowfall';
 
 const bytes = (data: unknown) => new TextEncoder().encode(JSON.stringify(data)).buffer;
 
@@ -12,12 +16,15 @@ test('official AMeDAS map reports measured zero separately from missing and unus
   const fixture = await readFile(new URL('./fixtures/jma/202611300000-amedas.json', import.meta.url));
   const stations = new Set(['48141', '20356', '11001', '11111']);
   const rows = parseHourlySnowfall(Uint8Array.from(fixture).buffer, stations);
-  assert.deepEqual([...rows], [
-    ['48141', { value: 0, quality: 0, state: 'observed' }],
-    ['20356', { value: null, quality: 6, state: 'missing' }],
-    ['11001', { value: null, quality: null, state: 'not_observed' }],
-    ['11111', { value: null, quality: null, state: 'missing' }],
-  ]);
+  assert.deepEqual(
+    [...rows],
+    [
+      ['48141', { value: 0, quality: 0, state: 'observed' }],
+      ['20356', { value: null, quality: 6, state: 'missing' }],
+      ['11001', { value: null, quality: null, state: 'not_observed' }],
+      ['11111', { value: null, quality: null, state: 'missing' }],
+    ],
+  );
 });
 
 test('map quality flags use the AMeDAS scale and missing readings are never replaced by zeros', () => {
@@ -42,16 +49,23 @@ test('rejects invalid maps and changed tuple schemas but preserves individual st
   }
   const partial = { '48141': { snow: [1, 0] }, '11016': { snow1h: [0, 0] } };
   assert.throws(() => parseHourlySnowfall(bytes(partial), stations), /No matching/);
-  assert.deepEqual(parseHourlySnowfall(bytes(partial), new Set(['48141', '11016'])).get('48141'),
-    { value: null, quality: null, state: 'missing' });
+  assert.deepEqual(parseHourlySnowfall(bytes(partial), new Set(['48141', '11016'])).get('48141'), {
+    value: null,
+    quality: null,
+    state: 'missing',
+  });
 });
 
 test('weather groups preserve a partial station, a calm wind and independent AQC flags', () => {
   const ids = ['48141', '48142', '50066'];
-  const map = { '48141': { temp: [-2, 0], windDirection: [0, 0], wind: [0, 0] },
-    '50066': { temp: [0, 1] }, '48142': { snow1h: [2, 0] } };
+  const map = {
+    '48141': { temp: [-2, 0], windDirection: [0, 0], wind: [0, 0] },
+    '50066': { temp: [0, 1] },
+    '48142': { snow1h: [2, 0] },
+  };
   assert.deepEqual(JSON.parse(weatherFromMap(map, ids)), {
-    '48': { '48141': [-2, 0, 0, 0, 0, 0] }, '50': { '50066': [0, 1, null, null, null, null] },
+    '48': { '48141': [-2, 0, 0, 0, 0, 0] },
+    '50': { '50066': [0, 1, null, null, null, null] },
   });
   assert.throws(() => weatherFromMap({ '48141': { windDirection: [18, 0] } }, ids), /windDirection value/);
   assert.throws(() => weatherFromMap({ '48141': { temp: [11, 8] } }, ids), /temp quality/);

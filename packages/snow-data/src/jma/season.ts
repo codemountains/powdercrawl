@@ -1,6 +1,6 @@
-import { DAY, HOUR, JST, jma } from './source.ts';
-import { morningReleaseHour } from './release-slots.ts';
 import type { MetricState } from './csv.ts';
+import { morningReleaseHour } from './release-slots.ts';
+import { DAY, HOUR, JST, jma } from './source.ts';
 
 const collectionTime = morningReleaseHour * HOUR + 15 * 60_000;
 
@@ -14,8 +14,20 @@ export function seasonSourceUrl(endDate: string) {
 }
 
 const header = [
-  '観測所番号', '都道府県', '地点', '国際地点番号', '観測時刻(年)', '観測時刻(月)', '観測時刻(日)',
-  '観測時刻(時)', '観測時刻(分)', '累積降雪量（cm）', '累積降雪量の品質情報', '起算年', '起算月', '起算日',
+  '観測所番号',
+  '都道府県',
+  '地点',
+  '国際地点番号',
+  '観測時刻(年)',
+  '観測時刻(月)',
+  '観測時刻(日)',
+  '観測時刻(時)',
+  '観測時刻(分)',
+  '累積降雪量（cm）',
+  '累積降雪量の品質情報',
+  '起算年',
+  '起算月',
+  '起算日',
 ];
 
 export interface SeasonReading {
@@ -32,7 +44,8 @@ function csvDate(year: string, month: string, date: string) {
   }
   const iso = [year, month.padStart(2, '0'), date.padStart(2, '0')].join('-');
   const epoch = Date.parse(iso);
-  if (!Number.isFinite(epoch) || new Date(epoch).toISOString().slice(0, 10) !== iso) throw new Error('smsnd: invalid CSV date');
+  if (!Number.isFinite(epoch) || new Date(epoch).toISOString().slice(0, 10) !== iso)
+    throw new Error('smsnd: invalid CSV date');
   return iso;
 }
 
@@ -52,7 +65,8 @@ export function parseSeason(bytes: ArrayBuffer, endDate: string, stations: Set<s
     if (!stations.has(id)) continue;
     if (seen.has(id)) throw new Error('smsnd: duplicate station ' + id);
     seen.add(id);
-    if (!/^\d*$/.test(cells[9]) || !/^[0123458]?$/.test(cells[10])) throw new Error('smsnd: invalid value or quality for ' + id);
+    if (!/^\d*$/.test(cells[9]) || !/^[0123458]?$/.test(cells[10]))
+      throw new Error('smsnd: invalid value or quality for ' + id);
     const value = cells[9] === '' ? null : Number(cells[9]);
     const quality = cells[10] === '' ? null : Number(cells[10]);
     if (value !== null && !Number.isSafeInteger(value)) throw new Error('smsnd: invalid snowfall for ' + id);

@@ -1,30 +1,35 @@
-import assert from 'node:assert/strict'
-import { after, before, test } from 'node:test'
-import { setTimeout as delay } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
-import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
-import { chromium, type Browser, type Locator, type Page } from 'playwright-core'
-import { DAY, HOUR, JST, dailySourceUrl, jstDayStart, sourceUrl } from '@powdercrawl/snow-data/jma/source'
-import { createWebApp } from '../../apps/worker/src/web'
-import { applyMigrations } from '../support/migrations.mjs'
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { DAY, dailySourceUrl, HOUR, JST, jstDayStart, sourceUrl } from '@powdercrawl/snow-data/jma/source';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
+import { createWebApp } from '../../apps/worker/src/web';
+import { applyMigrations } from '../support/migrations.mjs';
 
-const origin = 'https://powder.example'
-const assets = new URL('../../apps/worker/public/', import.meta.url)
-const app = createWebApp()
-const hour = Math.floor(Date.now() / HOUR) * HOUR
-const day = jstDayStart(hour) - DAY
-let runtime: Miniflare
-let db: D1Database
-let browser: Browser
+const origin = 'https://powder.example';
+const assets = new URL('../../apps/worker/public/', import.meta.url);
+const app = createWebApp();
+const hour = Math.floor(Date.now() / HOUR) * HOUR;
+const day = jstDayStart(hour) - DAY;
+let runtime: Miniflare;
+let db: D1Database;
+let browser: Browser;
 
 before(async () => {
-  browser = await chromium.launch({ channel: 'chrome' })
-  runtime = new Miniflare(convertV4MiniflareOptions({
-    modules: true, script: 'export default { fetch() { return new Response() } }', d1Databases: ['DB'],
-  }))
-  db = await runtime.getD1Database('DB')
-  await applyMigrations(db)
-  await db.prepare(`WITH sample (id, snowfall, quality) AS (VALUES
+  browser = await chromium.launch({ channel: 'chrome' });
+  runtime = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      script: 'export default { fetch() { return new Response() } }',
+      d1Databases: ['DB'],
+    }),
+  );
+  db = await runtime.getD1Database('DB');
+  await applyMigrations(db);
+  await db
+    .prepare(`WITH sample (id, snowfall, quality) AS (VALUES
       ('48141', 0, 5), ('48031', 0, 8), ('11016', 12, 8),
       ('14163', 8, 8), ('54816', 26, 8), ('54841', 26, 8),
       ('11061', 22, 8), ('11076', 18, 8), ('11121', 15, 8),
@@ -35,427 +40,579 @@ before(async () => {
     SELECT id, ?, 47, 8, 'observed', snowfall, quality, 'observed', CASE WHEN id='48141' THEN json_object('preall', json_array(0.5,8,1,8,2,8,3,8,4.5,8,5,8,6,8,7,8),
        'mxtemsadext', json_array(6.4,8,1,29,8), 'mntemsadext', json_array(-4.1,8,0,22,8),
        'mxwsp', json_array(2.4,8,'北北東',8,1,30,8), 'gust', json_array(5.2,8,'北北西',5,1,26,8)) ELSE '{}' END, ?, ? FROM sample`)
-    .bind(hour, hour + 60_000, hour + 120_000).run()
-  await db.prepare(`INSERT INTO hourly_weather(station_group, observed_at, readings, fetched_at, published_at)
+    .bind(hour, hour + 60_000, hour + 120_000)
+    .run();
+  await db
+    .prepare(`INSERT INTO hourly_weather(station_group, observed_at, readings, fetched_at, published_at)
     VALUES ('48', ?1, '{"48141":[0,0,0,0,0,0]}', ?2, ?3), ('50', ?1, '{"50066":[-2.1,0,null,null,null,null]}', ?2, ?3)`)
-    .bind(hour, hour + 180_000, hour + 240_000).run()
-  await db.prepare(`INSERT INTO hourly_snowfall
+    .bind(hour, hour + 180_000, hour + 240_000)
+    .run();
+  await db
+    .prepare(`INSERT INTO hourly_snowfall
     (station_id, observed_at, value, quality, state, fetched_at, published_at)
-    VALUES ('48141', ?, 3, 0, 'observed', ?, ?)`).bind(hour, hour + 180_000, hour + 240_000).run()
-  await db.prepare(`INSERT INTO hourly_precipitation(station_group, observed_at, readings, fetched_at, published_at)
-    VALUES ('12', ?, '{"12066":[0,8,1,8,2,8,3,8,4.5,8,5,8,6,8,7,8]}', ?, ?)`).bind(hour, hour + 60_000, hour + 120_000).run()
-  await db.prepare(`INSERT INTO daily_precipitation(station_group, day, readings, fetched_at, published_at)
-    VALUES ('12', ?, '{"12066":[9.5,8]}', ?, ?)`).bind(day, day + DAY + 180_000, day + DAY + 240_000).run()
-  await db.prepare(`INSERT INTO daily_precipitation(station_group, day, readings, fetched_at, published_at)
-    VALUES ('48', ?, '{"48141":[9.5,8]}', ?, ?)`).bind(day, day + DAY + 180_000, day + DAY + 240_000).run()
-  await db.prepare(`INSERT INTO daily_observations
+    VALUES ('48141', ?, 3, 0, 'observed', ?, ?)`)
+    .bind(hour, hour + 180_000, hour + 240_000)
+    .run();
+  await db
+    .prepare(`INSERT INTO hourly_precipitation(station_group, observed_at, readings, fetched_at, published_at)
+    VALUES ('12', ?, '{"12066":[0,8,1,8,2,8,3,8,4.5,8,5,8,6,8,7,8]}', ?, ?)`)
+    .bind(hour, hour + 60_000, hour + 120_000)
+    .run();
+  await db
+    .prepare(`INSERT INTO daily_precipitation(station_group, day, readings, fetched_at, published_at)
+    VALUES ('12', ?, '{"12066":[9.5,8]}', ?, ?)`)
+    .bind(day, day + DAY + 180_000, day + DAY + 240_000)
+    .run();
+  await db
+    .prepare(`INSERT INTO daily_precipitation(station_group, day, readings, fetched_at, published_at)
+    VALUES ('48', ?, '{"48141":[9.5,8]}', ?, ?)`)
+    .bind(day, day + DAY + 180_000, day + DAY + 240_000)
+    .run();
+  await db
+    .prepare(`INSERT INTO daily_observations
     (station_id, day, snow_depth_max, snow_depth_max_quality, snow_depth_max_status, snowfall_24h_max,
      snowfall_24h_max_quality, snowfall_24h_max_status, fetched_at, published_at, source_kind)
     VALUES ('48141', ?, 55, 8, 'observed', 12, 8, 'observed', ?, ?, 'daily')`)
-    .bind(day, day + DAY + 60_000, day + DAY + 120_000).run()
-})
-after(async () => { await Promise.all([runtime?.dispose(), browser?.close()]) })
+    .bind(day, day + DAY + 60_000, day + DAY + 120_000)
+    .run();
+});
+after(async () => {
+  await Promise.all([runtime?.dispose(), browser?.close()]);
+});
 
 async function serveData(page: Page, site = origin) {
-  await page.route(site + '/**', async route => {
-    const url = new URL(route.request().url())
+  await page.route(site + '/**', async (route) => {
+    const url = new URL(route.request().url());
     if (route.request().isNavigationRequest()) {
-      const response = await app.request(url.href, {}, { DB: db })
-      return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() })
+      const response = await app.request(url.href, {}, { DB: db });
+      return route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      });
     }
-    return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) })
-  })
+    return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) });
+  });
 }
 
 // Narrow screens list the header links in a disclosure menu.
 async function clickHeaderLink(page: Page, selector: string) {
-  const menu = page.locator('.site-mobile-nav')
-  if (await menu.isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
-  await page.getByRole('banner').locator(selector).filter({ visible: true }).click()
+  const menu = page.locator('.site-mobile-nav');
+  if ((await menu.isVisible()) && (await menu.getAttribute('open')) === null) await menu.locator('summary').click();
+  await page.getByRole('banner').locator(selector).filter({ visible: true }).click();
 }
 
-test('every page shares the home header and footer, but only the home page draws the grid', async t => {
-  const page = await browser.newPage({ javaScriptEnabled: false })
-  t.after(() => page.close())
-  await serveData(page)
-  const boxes = (selector: string, top = 0) => page.locator(selector).evaluateAll((elements, top) => elements
-    .filter(element => element.checkVisibility())
-    .map(element => {
-      const { x, y, width, height } = element.getBoundingClientRect()
-      return [element.textContent!.trim(), ...[x, y - top, width, height].map(Math.round)]
-    }), top)
+test('every page shares the home header and footer, but only the home page draws the grid', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  t.after(() => page.close());
+  await serveData(page);
+  const boxes = (selector: string, top = 0) =>
+    page.locator(selector).evaluateAll(
+      (elements, top) =>
+        elements
+          .filter((element) => element.checkVisibility())
+          .map((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return [element.textContent!.trim(), ...[x, y - top, width, height].map(Math.round)];
+          }),
+      top,
+    );
   const measure = async (path: string) => {
-    await page.goto(origin + path)
-    await page.evaluate(() => document.fonts.ready.then(() => {}))
-    const footerTop = await page.locator('footer').evaluate(footer => footer.getBoundingClientRect().top)
+    await page.goto(origin + path);
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+    const footerTop = await page.locator('footer').evaluate((footer) => footer.getBoundingClientRect().top);
     return {
       header: await boxes('header, header :is(a, summary)'),
       footer: await boxes('footer, footer :is(b, a)', footerTop),
-      links: await page.locator('header a:not([hreflang]), footer a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+      links: await page
+        .locator('header a:not([hreflang]), footer a')
+        .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
       grid: await page.evaluate(() => {
-        const frame = document.querySelector('.site-header-frame')!
-        return [getComputedStyle(frame).borderLeftColor, getComputedStyle(frame, '::before').content,
-          getComputedStyle(document.querySelector('.foot')!).borderLeftColor]
+        const frame = document.querySelector('.site-header-frame')!;
+        return [
+          getComputedStyle(frame).borderLeftColor,
+          getComputedStyle(frame, '::before').content,
+          getComputedStyle(document.querySelector('.foot')!).borderLeftColor,
+        ];
       }),
-    }
-  }
-  const transparent = 'rgba(0, 0, 0, 0)'
+    };
+  };
+  const transparent = 'rgba(0, 0, 0, 0)';
   for (const width of [1280, 375]) {
-    await page.setViewportSize({ width, height: 800 })
+    await page.setViewportSize({ width, height: 800 });
     for (const [home, paths] of [
       ['/', ['/stations', '/rankings', '/docs', '/unknown-page']],
       ['/en', ['/en/regions', '/en/privacy']],
     ] as const) {
-      const expected = await measure(home)
-      const [frameLine, joint, footLine] = expected.grid
-      assert.ok(frameLine !== transparent && joint !== 'none' && footLine !== transparent, 'grid on ' + home)
+      const expected = await measure(home);
+      const [frameLine, joint, footLine] = expected.grid;
+      assert.ok(frameLine !== transparent && joint !== 'none' && footLine !== transparent, 'grid on ' + home);
       for (const path of paths) {
-        const actual = await measure(path)
-        assert.deepEqual(actual.header, expected.header, path + ' at ' + width + 'px')
-        assert.deepEqual(actual.footer, expected.footer, path + ' at ' + width + 'px')
-        assert.deepEqual(actual.links, expected.links, path)
-        assert.deepEqual(actual.grid, [transparent, 'none', transparent], path)
+        const actual = await measure(path);
+        assert.deepEqual(actual.header, expected.header, path + ' at ' + width + 'px');
+        assert.deepEqual(actual.footer, expected.footer, path + ' at ' + width + 'px');
+        assert.deepEqual(actual.links, expected.links, path);
+        assert.deepEqual(actual.grid, [transparent, 'none', transparent], path);
       }
     }
     // The header stays at the top, so linked sections must start below it.
-    await page.goto(origin + '/terms#liability')
+    await page.goto(origin + '/terms#liability');
     const { scrolled, header, section } = await page.evaluate(() => {
-      const { top, bottom } = document.querySelector('header')!.getBoundingClientRect()
-      return { scrolled: scrollY, header: { top, bottom }, section: document.getElementById('liability')!.getBoundingClientRect().top }
-    })
-    assert.ok(scrolled > 0, 'the fragment scrolls the terms at ' + width + 'px')
-    assert.equal(header.top, 0)
-    assert.ok(section >= header.bottom, `#liability starts at ${section}px under a ${header.bottom}px header`)
+      const { top, bottom } = document.querySelector('header')!.getBoundingClientRect();
+      return {
+        scrolled: scrollY,
+        header: { top, bottom },
+        section: document.getElementById('liability')!.getBoundingClientRect().top,
+      };
+    });
+    assert.ok(scrolled > 0, 'the fragment scrolls the terms at ' + width + 'px');
+    assert.equal(header.top, 0);
+    assert.ok(section >= header.bottom, `#liability starts at ${section}px under a ${header.bottom}px header`);
   }
-})
+});
 
-test('guides, legal pages and error pages share the ranking layout on mobile and desktop', async t => {
-  const site = 'https://long-staging-hostname.layout-regression.example'
-  const page = await browser.newPage({ javaScriptEnabled: false })
-  t.after(() => page.close())
-  await serveData(page, site)
-  const headingLayout = () => page.locator('main h1').evaluate(title => {
-    const bounds = title.getBoundingClientRect()
-    const style = getComputedStyle(title)
-    return {
-      left: bounds.left, top: bounds.top, fontSize: style.fontSize, fontWeight: style.fontWeight,
-      headerHeight: document.querySelector('header')!.getBoundingClientRect().height,
-    }
-  })
+test('guides, legal pages and error pages share the ranking layout on mobile and desktop', async (t) => {
+  const site = 'https://long-staging-hostname.layout-regression.example';
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  t.after(() => page.close());
+  await serveData(page, site);
+  const headingLayout = () =>
+    page.locator('main h1').evaluate((title) => {
+      const bounds = title.getBoundingClientRect();
+      const style = getComputedStyle(title);
+      return {
+        left: bounds.left,
+        top: bounds.top,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        headerHeight: document.querySelector('header')!.getBoundingClientRect().height,
+      };
+    });
   for (const width of [320, 1280]) {
-    await page.setViewportSize({ width, height: 800 })
+    await page.setViewportSize({ width, height: 800 });
     for (const prefix of ['', '/en']) {
-      await page.goto(site + prefix + '/rankings')
-      const expectedLayout = await headingLayout()
+      await page.goto(site + prefix + '/rankings');
+      const expectedLayout = await headingLayout();
       for (const [path, status] of [
-        ['/docs', 200], ['/methodology', 200], ['/docs/mcp', 200], ['/terms', 200], ['/privacy', 200],
-        ['/stations/48141/hourly?hours=337', 400], ['/unknown-page', 404],
+        ['/docs', 200],
+        ['/methodology', 200],
+        ['/docs/mcp', 200],
+        ['/terms', 200],
+        ['/privacy', 200],
+        ['/stations/48141/hourly?hours=337', 400],
+        ['/unknown-page', 404],
       ] as const) {
-        const url = new URL(prefix + path, site)
-        const response = await page.goto(url.href)
-        assert.equal(response?.status(), status, url.href)
-        assert.deepEqual(await headingLayout(), expectedLayout, page.url())
-        const markdown = page.getByRole('main').getByRole('link', { name: /Markdown/i })
-        assert.equal(await markdown.getAttribute('href'), url.pathname + '.md' + url.search)
-        const linkBox = await markdown.boundingBox()
-        const firstSection = await page.locator('main section').first().boundingBox()
-        assert.ok(linkBox && firstSection && linkBox.y + linkBox.height <= firstSection.y, page.url())
-        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
-          [...document.querySelectorAll('main .scroll')].every(region => region.scrollWidth <= region.clientWidth)), page.url())
+        const url = new URL(prefix + path, site);
+        const response = await page.goto(url.href);
+        assert.equal(response?.status(), status, url.href);
+        assert.deepEqual(await headingLayout(), expectedLayout, page.url());
+        const markdown = page.getByRole('main').getByRole('link', { name: /Markdown/i });
+        assert.equal(await markdown.getAttribute('href'), url.pathname + '.md' + url.search);
+        const linkBox = await markdown.boundingBox();
+        const firstSection = await page.locator('main section').first().boundingBox();
+        assert.ok(linkBox && firstSection && linkBox.y + linkBox.height <= firstSection.y, page.url());
+        assert.ok(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <= window.innerWidth &&
+              [...document.querySelectorAll('main .scroll')].every(
+                (region) => region.scrollWidth <= region.clientWidth,
+              ),
+          ),
+          page.url(),
+        );
         if (path === '/docs/mcp') {
-          const endpoint = page.getByText(site + '/mcp', { exact: true })
-          assert.ok(await endpoint.isVisible())
-          assert.ok(await endpoint.evaluate(el => el.scrollWidth <= el.clientWidth), 'connection URL fits the page')
-          const tools = page.getByRole('table', { name: prefix ? 'Read-only tools' : '読み取り専用ツール' })
-          assert.deepEqual(await tools.getByRole('rowheader').allTextContents(),
-            ['search_stations', 'find_nearby_stations', 'get_latest_observations', 'get_observation_history',
-              'get_rankings', 'compare_stations', 'get_statistics', 'search_observations'])
+          const endpoint = page.getByText(site + '/mcp', { exact: true });
+          assert.ok(await endpoint.isVisible());
+          assert.ok(await endpoint.evaluate((el) => el.scrollWidth <= el.clientWidth), 'connection URL fits the page');
+          const tools = page.getByRole('table', { name: prefix ? 'Read-only tools' : '読み取り専用ツール' });
+          assert.deepEqual(await tools.getByRole('rowheader').allTextContents(), [
+            'search_stations',
+            'find_nearby_stations',
+            'get_latest_observations',
+            'get_observation_history',
+            'get_rankings',
+            'compare_stations',
+            'get_statistics',
+            'search_observations',
+          ]);
         }
         if (status >= 400) {
-          const directory = page.getByRole('main').getByRole('link', { name: prefix ? 'Station directory' : '観測所一覧' })
-          assert.ok(await directory.isVisible())
-          await directory.click()
-          assert.equal(page.url(), site + prefix + '/stations')
+          const directory = page
+            .getByRole('main')
+            .getByRole('link', { name: prefix ? 'Station directory' : '観測所一覧' });
+          assert.ok(await directory.isVisible());
+          await directory.click();
+          assert.equal(page.url(), site + prefix + '/stations');
         }
       }
     }
   }
-})
+});
 
 async function checkDataTable(page: Page, expectedValue: string) {
-  const main = page.getByRole('main')
-  const table = main.getByRole('table', { name: /\S/ }).filter({ hasText: expectedValue }).first()
-  assert.ok(await table.isVisible(), page.url())
-  assert.ok(await table.getByRole('columnheader').count())
-  const markdown = main.getByRole('link', { name: /Markdown/i }).first()
-  assert.ok(await markdown.isVisible())
-  const href = await markdown.getAttribute('href')
-  assert.ok(href)
-  const target = new URL(href, page.url())
-  const current = new URL(page.url())
-  assert.equal(target.pathname, current.pathname + '.md')
-  assert.deepEqual([...target.searchParams].sort(), [...current.searchParams].sort())
-  assert.ok(await markdown.evaluate(link => {
-    const firstTable = link.closest('main')?.querySelector('table')
-    return firstTable && Boolean(link.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING)
-  }), 'Markdown is available before the observation table')
-  assert.ok(await main.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), page.url())
-  return table
+  const main = page.getByRole('main');
+  const table = main.getByRole('table', { name: /\S/ }).filter({ hasText: expectedValue }).first();
+  assert.ok(await table.isVisible(), page.url());
+  assert.ok(await table.getByRole('columnheader').count());
+  const markdown = main.getByRole('link', { name: /Markdown/i }).first();
+  assert.ok(await markdown.isVisible());
+  const href = await markdown.getAttribute('href');
+  assert.ok(href);
+  const target = new URL(href, page.url());
+  const current = new URL(page.url());
+  assert.equal(target.pathname, current.pathname + '.md');
+  assert.deepEqual([...target.searchParams].sort(), [...current.searchParams].sort());
+  assert.ok(
+    await markdown.evaluate((link) => {
+      const firstTable = link.closest('main')?.querySelector('table');
+      return firstTable && Boolean(link.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }),
+    'Markdown is available before the observation table',
+  );
+  assert.ok(await main.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), page.url());
+  return table;
 }
 
-async function checkHistory(page: Page, table: Locator, expected: {
-  count: number; time: string; values: number[]; source: string; updated: number[]
-}) {
-  const rows = table.locator('tbody > tr')
-  const times = await rows.locator('th[scope="row"] time.history-time').evaluateAll(nodes => nodes.map(node => node.getAttribute('datetime')))
-  assert.equal(times.length, expected.count)
-  for (let i = 1; i < times.length; i++) assert.ok(times[i - 1]! > times[i]!, 'latest date or hour first')
-  const index = times.indexOf(expected.time)
-  assert.ok(index >= 0, expected.time)
-  const row = rows.nth(index)
-  const values = await row.locator(':scope > td .quantity-number').allTextContents()
-  assert.deepEqual(values, expected.values.map(String))
-  assert.ok(await row.evaluate(el => Array.from((el as HTMLTableRowElement).cells).every(cell => {
-    const bounds = cell.getBoundingClientRect()
-    return bounds.left >= 0 && bounds.right <= window.innerWidth
-  })), 'all history columns fit the viewport')
-  assert.ok(await table.evaluate(el => {
-    const region = el.closest('[role="region"]')
-    return !region || region.clientWidth >= region.scrollWidth
-  }), 'history can be read without scrolling horizontally')
+async function checkHistory(
+  page: Page,
+  table: Locator,
+  expected: {
+    count: number;
+    time: string;
+    values: number[];
+    source: string;
+    updated: number[];
+  },
+) {
+  const rows = table.locator('tbody > tr');
+  const times = await rows
+    .locator('th[scope="row"] time.history-time')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('datetime')));
+  assert.equal(times.length, expected.count);
+  for (let i = 1; i < times.length; i++) assert.ok(times[i - 1]! > times[i]!, 'latest date or hour first');
+  const index = times.indexOf(expected.time);
+  assert.ok(index >= 0, expected.time);
+  const row = rows.nth(index);
+  const values = await row.locator(':scope > td .quantity-number').allTextContents();
+  assert.deepEqual(values, expected.values.map(String));
+  assert.ok(
+    await row.evaluate((el) =>
+      Array.from((el as HTMLTableRowElement).cells).every((cell) => {
+        const bounds = cell.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= window.innerWidth;
+      }),
+    ),
+    'all history columns fit the viewport',
+  );
+  assert.ok(
+    await table.evaluate((el) => {
+      const region = el.closest('[role="region"]');
+      return !region || region.clientWidth >= region.scrollWidth;
+    }),
+    'history can be read without scrolling horizontally',
+  );
 
-  const button = row.locator('button[popovertarget]').first()
-  const detail = page.locator('div[popover][id="' + await button.getAttribute('popovertarget') + '"]')
-  assert.equal(await detail.isVisible(), false)
-  await button.press('Enter')
-  await detail.waitFor({ state: 'visible' })
-  assert.ok(await detail.locator('a[href="' + expected.source + '"]').isVisible(), 'source for this observation')
+  const button = row.locator('button[popovertarget]').first();
+  const detail = page.locator('div[popover][id="' + (await button.getAttribute('popovertarget')) + '"]');
+  assert.equal(await detail.isVisible(), false);
+  await button.press('Enter');
+  await detail.waitFor({ state: 'visible' });
+  assert.ok(await detail.locator('a[href="' + expected.source + '"]').isVisible(), 'source for this observation');
   for (const value of expected.updated) {
-    const iso = new Date(value).toISOString()
-    assert.ok(await detail.locator('time[datetime="' + iso + '"]').first().isVisible(), iso)
+    const iso = new Date(value).toISOString();
+    assert.ok(
+      await detail
+        .locator('time[datetime="' + iso + '"]')
+        .first()
+        .isVisible(),
+      iso,
+    );
   }
-  await page.keyboard.press('Escape')
-  await detail.waitFor({ state: 'hidden' })
+  await page.keyboard.press('Escape');
+  await detail.waitFor({ state: 'hidden' });
 }
 
 for (const { prefix, query, name, width } of [
   { prefix: '', query: '?q=', name: '白馬', width: 320 },
   { prefix: '/en', query: '?q=Hakuba&region=nagano', name: 'Hakuba', width: 1280 },
 ]) {
-  test(`the station directory at ${width}px links to observations and mobile histories without JavaScript (${name})`, async t => {
-    const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width, height: 800 } })
-    t.after(() => page.close())
-    await serveData(page)
-    await page.goto(origin + prefix + '/stations' + query)
-    assert.equal(await page.getByRole('searchbox').count(), 0)
-    const results = await checkDataTable(page, name)
-    await results.getByRole('link', { name: new RegExp(name) }).click()
-    const station = prefix + '/stations/48141'
-    assert.equal(new URL(page.url()).pathname, station)
-    const title = prefix ? 'Hakuba, Nagano – snow depth and 24-hour snowfall' : '白馬（長野県）の積雪深・24時間降雪量'
-    assert.equal(await page.title(), title + ' | Powdercrawl')
-    assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), title)
-    const description = await page.locator('meta[name="description"]').getAttribute('content')
-    assert.ok(description?.includes(prefix ? 'JMA station in Hakuba, Nagano (elevation 703 m)' : '気象庁の白馬観測所（長野県、標高703 m）'))
-    const facts = page.locator('.data-facts')
-    assert.deepEqual(await facts.locator('.reading-value').allTextContents(), ['47 cm', '0 cm', '4.5 mm'])
-    assert.match(await facts.innerText(), prefix ? /quasi-normal, caution/ : /準正常値・注意/)
-    assert.equal(await facts.locator('time').getAttribute('datetime'), new Date(hour).toISOString())
-    const latest = await checkDataTable(page, '47 cm')
+  test(`the station directory at ${width}px links to observations and mobile histories without JavaScript (${name})`, async (t) => {
+    const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width, height: 800 } });
+    t.after(() => page.close());
+    await serveData(page);
+    await page.goto(origin + prefix + '/stations' + query);
+    assert.equal(await page.getByRole('searchbox').count(), 0);
+    const results = await checkDataTable(page, name);
+    await results.getByRole('link', { name: new RegExp(name) }).click();
+    const station = prefix + '/stations/48141';
+    assert.equal(new URL(page.url()).pathname, station);
+    const title = prefix ? 'Hakuba, Nagano – snow depth and 24-hour snowfall' : '白馬（長野県）の積雪深・24時間降雪量';
+    assert.equal(await page.title(), title + ' | Powdercrawl');
+    assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), title);
+    const description = await page.locator('meta[name="description"]').getAttribute('content');
+    assert.ok(
+      description?.includes(
+        prefix ? 'JMA station in Hakuba, Nagano (elevation 703 m)' : '気象庁の白馬観測所（長野県、標高703 m）',
+      ),
+    );
+    const facts = page.locator('.data-facts');
+    assert.deepEqual(await facts.locator('.reading-value').allTextContents(), ['47 cm', '0 cm', '4.5 mm']);
+    assert.match(await facts.innerText(), prefix ? /quasi-normal, caution/ : /準正常値・注意/);
+    assert.equal(await facts.locator('time').getAttribute('datetime'), new Date(hour).toISOString());
+    const latest = await checkDataTable(page, '47 cm');
     const headers = prefix
       ? ['Metric', 'Snow depth', '1-hour snowfall', '24-hour snowfall']
-      : ['指標', '積雪深', '1時間降雪量', '24時間降雪量']
-    assert.deepEqual(await latest.getByRole('columnheader').allTextContents(), headers)
-    const fields = prefix ? ['Value', 'Observed', 'Quality', 'Source'] : ['値', '観測時刻', '品質', 'データソース']
-    assert.deepEqual(await latest.getByRole('rowheader').allTextContents(), fields)
-    const timestamps = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[1], exact: true }) })
-    assert.equal(await timestamps.locator('time[datetime="' + new Date(hour).toISOString() + '"]').count(), 3)
-    const values = latest.getByRole('row').filter({ has: page.getByRole('rowheader', { name: fields[0], exact: true }) })
-    assert.deepEqual(await values.getByRole('cell').allTextContents(), ['47 cm', '3 cm', '0 cm'])
+      : ['指標', '積雪深', '1時間降雪量', '24時間降雪量'];
+    assert.deepEqual(await latest.getByRole('columnheader').allTextContents(), headers);
+    const fields = prefix ? ['Value', 'Observed', 'Quality', 'Source'] : ['値', '観測時刻', '品質', 'データソース'];
+    assert.deepEqual(await latest.getByRole('rowheader').allTextContents(), fields);
+    const timestamps = latest
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: fields[1], exact: true }) });
+    assert.equal(await timestamps.locator('time[datetime="' + new Date(hour).toISOString() + '"]').count(), 3);
+    const values = latest
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: fields[0], exact: true }) });
+    assert.deepEqual(await values.getByRole('cell').allTextContents(), ['47 cm', '3 cm', '0 cm']);
 
     if (width === 320) {
-      const location = page.getByRole('region', { name: '観測地点', exact: true })
-      assert.ok(await location.evaluate(el => el.scrollWidth > el.clientWidth))
-      await location.press('ArrowRight')
+      const location = page.getByRole('region', { name: '観測地点', exact: true });
+      assert.ok(await location.evaluate((el) => el.scrollWidth > el.clientWidth));
+      await location.press('ArrowRight');
       // Page-side animation callbacks are disabled with JavaScript. Poll from the test process.
-      for (let i = 0; i < 30 && await location.evaluate(el => el.scrollLeft === 0); i++) await delay(30)
-      assert.ok(await location.evaluate(el => el.scrollLeft > 0), 'ArrowRight scrolls the site details')
+      for (let i = 0; i < 30 && (await location.evaluate((el) => el.scrollLeft === 0)); i++) await delay(30);
+      assert.ok(await location.evaluate((el) => el.scrollLeft > 0), 'ArrowRight scrolls the site details');
     }
 
-    const main = page.getByRole('main')
-    await page.setViewportSize({ width: 320, height: 800 })
-    await main.locator('a[href$="/48141/daily"]').first().click()
-    await main.locator('a[href$="?days=14"]').click()
-    const daily = await checkDataTable(page, '55')
-    const date = new Date(day + JST).toISOString().slice(0, 10)
+    const main = page.getByRole('main');
+    await page.setViewportSize({ width: 320, height: 800 });
+    await main.locator('a[href$="/48141/daily"]').first().click();
+    await main.locator('a[href$="?days=14"]').click();
+    const daily = await checkDataTable(page, '55');
+    const date = new Date(day + JST).toISOString().slice(0, 10);
     await checkHistory(page, daily, {
-      count: 14, time: date, values: [55, 12, 9.5],
-      source: dailySourceUrl('mxsnc', day), updated: [day + DAY + 60_000, day + DAY + 120_000],
-    })
-    await main.getByRole('link', { name: /Markdown/i }).first().click()
-    const dayLine = (await page.locator('body').innerText()).split('\n').find(line => line.startsWith('|') && line.includes(dailySourceUrl('mxsnc', day)))
-    assert.ok(dayLine)
+      count: 14,
+      time: date,
+      values: [55, 12, 9.5],
+      source: dailySourceUrl('mxsnc', day),
+      updated: [day + DAY + 60_000, day + DAY + 120_000],
+    });
+    await main
+      .getByRole('link', { name: /Markdown/i })
+      .first()
+      .click();
+    const dayLine = (await page.locator('body').innerText())
+      .split('\n')
+      .find((line) => line.startsWith('|') && line.includes(dailySourceUrl('mxsnc', day)));
+    assert.ok(dayLine);
     for (const expected of ['55 cm', '12 cm', '9.5 mm', dailySourceUrl('mxsnc', day), '00:01:00 JST', '00:02:00 JST']) {
-      assert.ok(dayLine.includes(expected), expected)
+      assert.ok(dayLine.includes(expected), expected);
     }
-    await page.goBack()
-    await main.locator('a[href$="/48141/hourly"]').first().click()
-    await main.locator('a[href$="?hours=24"]').first().click()
-    const history = await checkDataTable(page, '47')
-    assert.equal(new URL(page.url()).searchParams.get('hours'), '24')
+    await page.goBack();
+    await main.locator('a[href$="/48141/hourly"]').first().click();
+    await main.locator('a[href$="?hours=24"]').first().click();
+    const history = await checkDataTable(page, '47');
+    assert.equal(new URL(page.url()).searchParams.get('hours'), '24');
     await checkHistory(page, history, {
-      count: 24, time: new Date(hour).toISOString(), values: [47, 3, 0, 0.5, 4.5, 0, 0],
-      source: sourceUrl('snc', hour), updated: [hour + 60_000, hour + 120_000, hour + 180_000, hour + 240_000],
-    })
-    const translated = (prefix ? '' : '/en') + '/stations/48141/hourly'
-    await clickHeaderLink(page, 'a[hreflang]')
-    assert.equal(page.url(), origin + translated + '?hours=24')
-    await checkDataTable(page, '47')
-    await main.getByRole('link', { name: /Markdown/i }).first().click()
-    assert.equal(page.url(), origin + translated + '.md?hours=24')
-    const markdown = await page.locator('body').innerText()
-    assert.match(markdown, /47 cm/)
-    assert.ok(markdown.split('\n|')[0].includes(origin + translated + '?hours=24'))
-  })
+      count: 24,
+      time: new Date(hour).toISOString(),
+      values: [47, 3, 0, 0.5, 4.5, 0, 0],
+      source: sourceUrl('snc', hour),
+      updated: [hour + 60_000, hour + 120_000, hour + 180_000, hour + 240_000],
+    });
+    const translated = (prefix ? '' : '/en') + '/stations/48141/hourly';
+    await clickHeaderLink(page, 'a[hreflang]');
+    assert.equal(page.url(), origin + translated + '?hours=24');
+    await checkDataTable(page, '47');
+    await main
+      .getByRole('link', { name: /Markdown/i })
+      .first()
+      .click();
+    assert.equal(page.url(), origin + translated + '.md?hours=24');
+    const markdown = await page.locator('body').innerText();
+    assert.match(markdown, /47 cm/);
+    assert.ok(markdown.split('\n|')[0].includes(origin + translated + '?hours=24'));
+  });
 }
 
-test('national and regional rankings show real results and retain citation details on mobile without JavaScript', async t => {
-  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } })
-  t.after(() => page.close())
-  await serveData(page)
-  await page.goto(origin + '/en/regions')
-  const regions = await checkDataTable(page, 'Nagano')
-  await regions.getByRole('link', { name: 'Nagano', exact: true }).click()
-  const readings = await checkDataTable(page, '47 cm')
-  const details = readings.locator('details').first()
-  const source = details.getByRole('link', { includeHidden: true })
-  assert.equal(await source.isVisible(), false)
-  await details.locator('summary').press('Enter')
-  assert.equal(await source.isVisible(), true)
-  const main = page.getByRole('main')
-  const ranking = '/regions/nagano/rankings/snowfall/24h'
-  assert.ok(await main.locator('a[href="/en' + ranking + '"]').isVisible())
-  await clickHeaderLink(page, 'a[href="/en/rankings"]')
-  const preview = await checkDataTable(page, 'Sekiyama')
+test('national and regional rankings show real results and retain citation details on mobile without JavaScript', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } });
+  t.after(() => page.close());
+  await serveData(page);
+  await page.goto(origin + '/en/regions');
+  const regions = await checkDataTable(page, 'Nagano');
+  await regions.getByRole('link', { name: 'Nagano', exact: true }).click();
+  const readings = await checkDataTable(page, '47 cm');
+  const details = readings.locator('details').first();
+  const source = details.getByRole('link', { includeHidden: true });
+  assert.equal(await source.isVisible(), false);
+  await details.locator('summary').press('Enter');
+  assert.equal(await source.isVisible(), true);
+  const main = page.getByRole('main');
+  const ranking = '/regions/nagano/rankings/snowfall/24h';
+  assert.ok(await main.locator('a[href="/en' + ranking + '"]').isVisible());
+  await clickHeaderLink(page, 'a[href="/en/rankings"]');
+  const preview = await checkDataTable(page, 'Sekiyama');
   const expected = [
-    [1, '54816'], [1, '54841'], [3, '11061'], [4, '11076'], [5, '11121'], [6, '11016'],
-    [7, '14163'], [8, '11176'], [9, '11276'], [10, '48031'], [10, '48141'],
-  ]
-  const rankedStations = (table: Locator) => table.locator('tbody > tr').evaluateAll(rows => rows.map(row => {
-    const station = row.querySelector<HTMLAnchorElement>('th a[href*="/stations/"]')!
-    return [Number(row.querySelector('td')!.textContent), new URL(station.href).pathname.split('/').at(-1)]
-  }))
-  assert.deepEqual(await rankedStations(preview), expected.slice(0, 10))
-  const national = '/en/rankings/snowfall/24h'
-  await main.locator('a[href="' + national + '"]').first().click()
-  const full = await checkDataTable(page, 'Hakuba')
-  assert.deepEqual(await rankedStations(full), expected)
-  const limitTen = main.getByRole('navigation', { name: 'Results' }).getByRole('link', { name: '10', exact: true })
-  await limitTen.click()
-  assert.equal(page.url(), origin + national + '?limit=10')
-  assert.equal(await limitTen.getAttribute('aria-current'), 'page')
-  const topTen = await checkDataTable(page, 'Sekiyama')
-  assert.deepEqual(await rankedStations(topTen), expected.slice(0, 10))
-  const areas = main.locator('#areas')
-  const areaLink = areas.locator('a[href="/en' + ranking + '"]')
+    [1, '54816'],
+    [1, '54841'],
+    [3, '11061'],
+    [4, '11076'],
+    [5, '11121'],
+    [6, '11016'],
+    [7, '14163'],
+    [8, '11176'],
+    [9, '11276'],
+    [10, '48031'],
+    [10, '48141'],
+  ];
+  const rankedStations = (table: Locator) =>
+    table.locator('tbody > tr').evaluateAll((rows) =>
+      rows.map((row) => {
+        const station = row.querySelector<HTMLAnchorElement>('th a[href*="/stations/"]')!;
+        return [Number(row.querySelector('td')!.textContent), new URL(station.href).pathname.split('/').at(-1)];
+      }),
+    );
+  assert.deepEqual(await rankedStations(preview), expected.slice(0, 10));
+  const national = '/en/rankings/snowfall/24h';
+  await main
+    .locator('a[href="' + national + '"]')
+    .first()
+    .click();
+  const full = await checkDataTable(page, 'Hakuba');
+  assert.deepEqual(await rankedStations(full), expected);
+  const limitTen = main.getByRole('navigation', { name: 'Results' }).getByRole('link', { name: '10', exact: true });
+  await limitTen.click();
+  assert.equal(page.url(), origin + national + '?limit=10');
+  assert.equal(await limitTen.getAttribute('aria-current'), 'page');
+  const topTen = await checkDataTable(page, 'Sekiyama');
+  assert.deepEqual(await rankedStations(topTen), expected.slice(0, 10));
+  const areas = main.locator('#areas');
+  const areaLink = areas.locator('a[href="/en' + ranking + '"]');
   for (const width of [1440, 320]) {
-    await page.setViewportSize({ width, height: 800 })
-    await clickHeaderLink(page, 'a[href="/en/rankings"]')
-    const last = await preview.locator('tbody > tr').nth(9).boundingBox()
-    const section = await areas.boundingBox()
-    assert.ok(last && section && section.y >= last.y + last.height, 'area selector follows all ten results at ' + width + 'px')
-    await areaLink.click()
-    assert.equal(page.url(), origin + '/en' + ranking)
+    await page.setViewportSize({ width, height: 800 });
+    await clickHeaderLink(page, 'a[href="/en/rankings"]');
+    const last = await preview.locator('tbody > tr').nth(9).boundingBox();
+    const section = await areas.boundingBox();
+    assert.ok(
+      last && section && section.y >= last.y + last.height,
+      'area selector follows all ten results at ' + width + 'px',
+    );
+    await areaLink.click();
+    assert.equal(page.url(), origin + '/en' + ranking);
   }
-  await main.locator('a[href$="?limit=100"]').click()
-  assert.equal(page.url(), origin + '/en' + ranking + '?limit=100')
-  const ranked = await checkDataTable(page, 'Hakuba')
-  assert.deepEqual(await ranked.locator('tbody tr td:first-child').allTextContents(), ['1', '1'])
-  const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText())
-  assert.equal(schema['@type'], 'Dataset')
-  assert.deepEqual(schema.variableMeasured.map((metric: { name: string }) => metric.name), ['24-hour snowfall'])
-  const row = ranked.getByRole('row').filter({ hasText: 'Hakuba' })
-  assert.equal(await row.locator(':scope > th, :scope > td').count(), 3)
-  assert.ok(await ranked.evaluate(el => {
-    const region = el.closest('[role="region"]')
-    return el.getBoundingClientRect().right <= innerWidth && (!region || region.clientWidth >= region.scrollWidth)
-  }), 'rank, station and snowfall fit at 320px')
-  const amount = row.getByRole('button', { name: /0\s*cm/ })
-  assert.match(await amount.innerText(), /0\s*cm/)
-  assert.match(await row.innerText(), /caution|quasi-normal/i)
-  const detail = page.locator('div[popover][id="' + await amount.getAttribute('popovertarget') + '"]')
-  await amount.press('Enter')
-  assert.ok(await detail.isVisible())
-  assert.match(await detail.innerText(), /5.*quasi-normal/i)
-  assert.equal(await main.locator('.data-facts time[datetime="' + new Date(hour).toISOString() + '"]').count(), 1)
-  const csv = sourceUrl('sndall', hour)
-  assert.ok(await detail.locator('a[href="' + csv + '"]').isVisible())
-  const published = new Date(hour + 120_000).toISOString()
-  assert.ok(await detail.locator('time[datetime="' + published + '"]').isVisible())
-  await page.keyboard.press('Escape')
-  await detail.waitFor({ state: 'hidden' })
-  await clickHeaderLink(page, 'a[hreflang]')
-  assert.equal(page.url(), origin + ranking + '?limit=100')
-  await checkDataTable(page, '白馬')
-  await main.getByRole('link', { name: /Markdown/i }).first().click()
-  assert.equal(page.url(), origin + ranking + '.md?limit=100')
-  const md = await page.locator('body').innerText()
-  assert.ok(md.split('\n|')[0].includes('](' + origin + ranking + '?limit=100)'))
-  const hakuba = md.split('\n').find(line => line.startsWith('|') && line.includes('/stations/48141'))
-  assert.ok(hakuba)
-  for (const needle of ['0 cm', '5 (準正常値・注意)', csv, '/regions/nagano', '長野県']) assert.ok(hakuba.includes(needle), needle)
-})
+  await main.locator('a[href$="?limit=100"]').click();
+  assert.equal(page.url(), origin + '/en' + ranking + '?limit=100');
+  const ranked = await checkDataTable(page, 'Hakuba');
+  assert.deepEqual(await ranked.locator('tbody tr td:first-child').allTextContents(), ['1', '1']);
+  const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText());
+  assert.equal(schema['@type'], 'Dataset');
+  assert.deepEqual(
+    schema.variableMeasured.map((metric: { name: string }) => metric.name),
+    ['24-hour snowfall'],
+  );
+  const row = ranked.getByRole('row').filter({ hasText: 'Hakuba' });
+  assert.equal(await row.locator(':scope > th, :scope > td').count(), 3);
+  assert.ok(
+    await ranked.evaluate((el) => {
+      const region = el.closest('[role="region"]');
+      return el.getBoundingClientRect().right <= innerWidth && (!region || region.clientWidth >= region.scrollWidth);
+    }),
+    'rank, station and snowfall fit at 320px',
+  );
+  const amount = row.getByRole('button', { name: /0\s*cm/ });
+  assert.match(await amount.innerText(), /0\s*cm/);
+  assert.match(await row.innerText(), /caution|quasi-normal/i);
+  const detail = page.locator('div[popover][id="' + (await amount.getAttribute('popovertarget')) + '"]');
+  await amount.press('Enter');
+  assert.ok(await detail.isVisible());
+  assert.match(await detail.innerText(), /5.*quasi-normal/i);
+  assert.equal(await main.locator('.data-facts time[datetime="' + new Date(hour).toISOString() + '"]').count(), 1);
+  const csv = sourceUrl('sndall', hour);
+  assert.ok(await detail.locator('a[href="' + csv + '"]').isVisible());
+  const published = new Date(hour + 120_000).toISOString();
+  assert.ok(await detail.locator('time[datetime="' + published + '"]').isVisible());
+  await page.keyboard.press('Escape');
+  await detail.waitFor({ state: 'hidden' });
+  await clickHeaderLink(page, 'a[hreflang]');
+  assert.equal(page.url(), origin + ranking + '?limit=100');
+  await checkDataTable(page, '白馬');
+  await main
+    .getByRole('link', { name: /Markdown/i })
+    .first()
+    .click();
+  assert.equal(page.url(), origin + ranking + '.md?limit=100');
+  const md = await page.locator('body').innerText();
+  assert.ok(md.split('\n|')[0].includes('](' + origin + ranking + '?limit=100)'));
+  const hakuba = md.split('\n').find((line) => line.startsWith('|') && line.includes('/stations/48141'));
+  assert.ok(hakuba);
+  for (const needle of ['0 cm', '5 (準正常値・注意)', csv, '/regions/nagano', '長野県'])
+    assert.ok(hakuba.includes(needle), needle);
+});
 
-test('precipitation stations show their own readings and applicable history tabs in HTML and Markdown', async t => {
-  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } })
-  t.after(() => page.close())
-  await serveData(page)
+test('precipitation stations show their own readings and applicable history tabs in HTML and Markdown', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } });
+  t.after(() => page.close());
+  await serveData(page);
   for (const prefix of ['', '/en']) {
-    const path = prefix + '/stations/12066'
-    for (const [view, expected] of [['', '4.5 mm'], ['/hourly?hours=1', '0 mm'], ['/daily?days=1', '9.5 mm']]) {
-      await page.goto(origin + path + view)
-      const main = page.getByRole('main')
-      const table = await checkDataTable(page, expected)
-      assert.equal(await main.locator('a[href*="/12066/statistics"]').count(), 0)
-      assert.doesNotMatch(await table.innerText(), /降雪量|snowfall|積雪深|snow depth/i)
-      const variables = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText()).variableMeasured
-      assert.ok(variables.length && variables.every((v: { unitText: string }) => v.unitText === 'mm'))
-      await main.getByRole('link', { name: /Markdown/i }).first().click()
-      assert.ok((await page.locator('body').innerText()).includes(expected))
+    const path = prefix + '/stations/12066';
+    for (const [view, expected] of [
+      ['', '4.5 mm'],
+      ['/hourly?hours=1', '0 mm'],
+      ['/daily?days=1', '9.5 mm'],
+    ]) {
+      await page.goto(origin + path + view);
+      const main = page.getByRole('main');
+      const table = await checkDataTable(page, expected);
+      assert.equal(await main.locator('a[href*="/12066/statistics"]').count(), 0);
+      assert.doesNotMatch(await table.innerText(), /降雪量|snowfall|積雪深|snow depth/i);
+      const variables = JSON.parse(
+        await page.locator('script[type="application/ld+json"]').innerText(),
+      ).variableMeasured;
+      assert.ok(variables.length && variables.every((v: { unitText: string }) => v.unitText === 'mm'));
+      await main
+        .getByRole('link', { name: /Markdown/i })
+        .first()
+        .click();
+      assert.ok((await page.locator('body').innerText()).includes(expected));
     }
-    assert.equal((await page.goto(origin + path + '/statistics'))?.status(), 404)
+    assert.equal((await page.goto(origin + path + '/statistics'))?.status(), 404);
   }
-})
+});
 
-test('station weather shows hourly measurements and reporting-day extremes in both languages and formats', async t => {
-  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } })
-  t.after(() => page.close())
-  await serveData(page)
+test('station weather shows hourly measurements and reporting-day extremes in both languages and formats', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } });
+  t.after(() => page.close());
+  await serveData(page);
   for (const prefix of ['', '/en']) {
-    const weatherPath = origin + prefix + '/stations/48141'
-    const heading = (ja: string, en: string) => prefix ? en : ja
-    await page.goto(weatherPath)
-    const wind = page.getByRole('region', { name: heading('風', 'Wind'), exact: true })
-    assert.ok(await wind.isVisible())
-    assert.ok((await wind.innerText()).includes(heading('静穏', 'calm')))
-    const gust = wind.getByRole('row').filter({ has: page.getByRole('rowheader', { name: heading('最大瞬間風速', 'Maximum gust') }) })
-    for (const text of ['5.2 m/s', '01:26 JST', heading('北北西', 'NNW'), '5 (']) assert.ok((await gust.innerText()).includes(text), text)
-    assert.ok(await gust.locator('a[href="' + sourceUrl('gust', hour) + '"]').isVisible())
-    const latest = await (await app.request(weatherPath + '.md', {}, { DB: db })).text()
-    assert.ok(latest.includes('0 °C') && latest.includes('-4.1 °C') && latest.includes('5.2 m/s'))
-    await page.goto(weatherPath + '/hourly?hours=1')
-    await page.locator('button[popovertarget^="history-"]').first().click()
-    const details = page.getByRole('dialog')
+    const weatherPath = origin + prefix + '/stations/48141';
+    const heading = (ja: string, en: string) => (prefix ? en : ja);
+    await page.goto(weatherPath);
+    const wind = page.getByRole('region', { name: heading('風', 'Wind'), exact: true });
+    assert.ok(await wind.isVisible());
+    assert.ok((await wind.innerText()).includes(heading('静穏', 'calm')));
+    const gust = wind
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: heading('最大瞬間風速', 'Maximum gust') }) });
+    for (const text of ['5.2 m/s', '01:26 JST', heading('北北西', 'NNW'), '5 ('])
+      assert.ok((await gust.innerText()).includes(text), text);
+    assert.ok(await gust.locator('a[href="' + sourceUrl('gust', hour) + '"]').isVisible());
+    const latest = await (await app.request(weatherPath + '.md', {}, { DB: db })).text();
+    assert.ok(latest.includes('0 °C') && latest.includes('-4.1 °C') && latest.includes('5.2 m/s'));
+    await page.goto(weatherPath + '/hourly?hours=1');
+    await page.locator('button[popovertarget^="history-"]').first().click();
+    const details = page.getByRole('dialog');
     for (const text of ['0 °C', '0 m/s', '5.2 m/s', heading('静穏', 'calm'), heading('北北西', 'NNW')]) {
-      assert.ok((await details.innerText()).includes(text), text)
+      assert.ok((await details.innerText()).includes(text), text);
     }
-    const history = await (await app.request(weatherPath + '/hourly.md?hours=1', {}, { DB: db })).text()
-    assert.ok(history.includes(sourceUrl('gust', hour)) && history.includes('0 °C'))
-    const fuji = origin + prefix + '/stations/50066'
-    await page.goto(fuji)
-    const temp = page.getByRole('region', { name: heading('気温', 'Temperature'), exact: true })
-    assert.ok((await temp.innerText()).includes('-2.1 °C'))
-    assert.equal(await page.getByRole('main').locator('a[href$="/50066/daily"]').count(), 0)
-    assert.equal((await page.goto(fuji + '/daily'))?.status(), 404)
+    const history = await (await app.request(weatherPath + '/hourly.md?hours=1', {}, { DB: db })).text();
+    assert.ok(history.includes(sourceUrl('gust', hour)) && history.includes('0 °C'));
+    const fuji = origin + prefix + '/stations/50066';
+    await page.goto(fuji);
+    const temp = page.getByRole('region', { name: heading('気温', 'Temperature'), exact: true });
+    assert.ok((await temp.innerText()).includes('-2.1 °C'));
+    assert.equal(await page.getByRole('main').locator('a[href$="/50066/daily"]').count(), 0);
+    assert.equal((await page.goto(fuji + '/daily'))?.status(), 404);
   }
-})
+});

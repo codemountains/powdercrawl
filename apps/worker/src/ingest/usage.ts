@@ -15,7 +15,16 @@ export interface Usage {
 }
 
 export const emptyUsage = (): Usage => ({
-  d1Statements: 0, rowsRead: 0, rowsWritten: 0, fetches: 0, r2Gets: 0, r2Puts: 0, bytesStored: 0, dbSize: 0, files: 0, stations: 0,
+  d1Statements: 0,
+  rowsRead: 0,
+  rowsWritten: 0,
+  fetches: 0,
+  r2Gets: 0,
+  r2Puts: 0,
+  bytesStored: 0,
+  dbSize: 0,
+  files: 0,
+  stations: 0,
 });
 
 export interface CronUsage extends Usage {
@@ -43,10 +52,10 @@ export async function measureD1<T extends D1Result | D1Result[]>(usage: Usage, r
 export async function measureCron<T>(operation: string, work: (usage: CronUsage) => Promise<T>) {
   const started = Date.now();
   const usage: CronUsage = { operation, ...emptyUsage() };
-  let outcome = "failed";
+  let outcome = 'failed';
   try {
     const result = await work(usage);
-    outcome = "ok";
+    outcome = 'ok';
     return result;
   } finally {
     try {

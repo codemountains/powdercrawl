@@ -1,12 +1,12 @@
-import { DAY, HOUR, jstDayStart } from "@powdercrawl/snow-data/jma/source";
-import { dailyHistoryLimitDays } from "@powdercrawl/snow-data/query";
-import { retainedAfter } from "@powdercrawl/snow-data/query/hourly-time";
-import { scheduledHourlySnowfall } from "./hourly-snowfall";
-import { recordingFailure } from "./failures";
-import { sendHeartbeat } from "./heartbeat";
-import { type IngestEnv } from "./raw";
-import { ingestHour } from "./store";
-import { measureCron, measureD1, type CronUsage, type Usage } from "./usage";
+import { DAY, HOUR, jstDayStart } from '@powdercrawl/snow-data/jma/source';
+import { dailyHistoryLimitDays } from '@powdercrawl/snow-data/query';
+import { retainedAfter } from '@powdercrawl/snow-data/query/hourly-time';
+import { recordingFailure } from './failures';
+import { sendHeartbeat } from './heartbeat';
+import { scheduledHourlySnowfall } from './hourly-snowfall';
+import type { IngestEnv } from './raw';
+import { ingestHour } from './store';
+import { type CronUsage, measureCron, measureD1, type Usage } from './usage';
 
 const MINUTE = HOUR / 60;
 
@@ -25,21 +25,25 @@ async function expire(env: IngestEnv, now: number, usage: Usage) {
       SELECT t, 0, ?4, 'JMA retrieval window elapsed', 1 FROM hours
       WHERE t < ?3 AND NOT EXISTS (SELECT 1 FROM ingest_hours WHERE observed_at = t)
       ON CONFLICT(observed_at) DO UPDATE SET expired = 1 WHERE expired = 0`).bind(horizon, HOUR, before, now),
-    env.DB.prepare("DELETE FROM hourly_weather WHERE observed_at <= ?").bind(retainedAfter(now)),
-    env.DB.prepare("DELETE FROM hourly_weather_ingests WHERE observed_at <= ?").bind(retainedAfter(now)),
-    env.DB.prepare("DELETE FROM hourly_weather_extremes WHERE observed_at <= ?").bind(retainedAfter(now)),
-    env.DB.prepare("DELETE FROM hourly_precipitation WHERE observed_at <= ?").bind(retainedAfter(now)),
-    env.DB.prepare("DELETE FROM daily_precipitation WHERE day < ?").bind(jstDayStart(now) - dailyHistoryLimitDays * DAY),
-    env.DB.prepare("DELETE FROM daily_precipitation_ingests WHERE day < ?").bind(jstDayStart(now) - dailyHistoryLimitDays * DAY),
-    env.DB.prepare("DELETE FROM observations WHERE observed_at <= ?").bind(retainedAfter(now)),
-    env.DB.prepare("DELETE FROM ingest_hours WHERE observed_at <= ?").bind(retainedAfter(now)),
-    env.DB.prepare("DELETE FROM hourly_snowfall WHERE observed_at <= ?").bind(retainedAfter(now)),
-    env.DB.prepare("DELETE FROM hourly_snowfall_ingests WHERE observed_at <= ?").bind(retainedAfter(now)),
-    env.DB.prepare("DELETE FROM daily_observations WHERE day < ?").bind(jstDayStart(now) - dailyHistoryLimitDays * DAY),
-    env.DB.prepare("DELETE FROM daily_ingests WHERE day < ?").bind(jstDayStart(now) - dailyHistoryLimitDays * DAY),
-    env.DB.prepare("DELETE FROM daily_staging WHERE checked_for < ?").bind(jstDayStart(now) - 7 * DAY),
-    env.DB.prepare("DELETE FROM ingest_events WHERE event_at <= ?").bind(now - 7 * DAY),
-    env.DB.prepare("DELETE FROM ingest_failures WHERE observed_at < ?").bind(horizon),
+    env.DB.prepare('DELETE FROM hourly_weather WHERE observed_at <= ?').bind(retainedAfter(now)),
+    env.DB.prepare('DELETE FROM hourly_weather_ingests WHERE observed_at <= ?').bind(retainedAfter(now)),
+    env.DB.prepare('DELETE FROM hourly_weather_extremes WHERE observed_at <= ?').bind(retainedAfter(now)),
+    env.DB.prepare('DELETE FROM hourly_precipitation WHERE observed_at <= ?').bind(retainedAfter(now)),
+    env.DB.prepare('DELETE FROM daily_precipitation WHERE day < ?').bind(
+      jstDayStart(now) - dailyHistoryLimitDays * DAY,
+    ),
+    env.DB.prepare('DELETE FROM daily_precipitation_ingests WHERE day < ?').bind(
+      jstDayStart(now) - dailyHistoryLimitDays * DAY,
+    ),
+    env.DB.prepare('DELETE FROM observations WHERE observed_at <= ?').bind(retainedAfter(now)),
+    env.DB.prepare('DELETE FROM ingest_hours WHERE observed_at <= ?').bind(retainedAfter(now)),
+    env.DB.prepare('DELETE FROM hourly_snowfall WHERE observed_at <= ?').bind(retainedAfter(now)),
+    env.DB.prepare('DELETE FROM hourly_snowfall_ingests WHERE observed_at <= ?').bind(retainedAfter(now)),
+    env.DB.prepare('DELETE FROM daily_observations WHERE day < ?').bind(jstDayStart(now) - dailyHistoryLimitDays * DAY),
+    env.DB.prepare('DELETE FROM daily_ingests WHERE day < ?').bind(jstDayStart(now) - dailyHistoryLimitDays * DAY),
+    env.DB.prepare('DELETE FROM daily_staging WHERE checked_for < ?').bind(jstDayStart(now) - 7 * DAY),
+    env.DB.prepare('DELETE FROM ingest_events WHERE event_at <= ?').bind(now - 7 * DAY),
+    env.DB.prepare('DELETE FROM ingest_failures WHERE observed_at < ?').bind(horizon),
   ];
   await measureD1(usage, env.DB.batch(statements));
 }
@@ -65,7 +69,11 @@ async function recoveryTarget(env: IngestEnv, now: number, minute: number, usage
   const latest = Math.floor(now / HOUR) * HOUR - HOUR;
   const oldest = Math.ceil((now - DAY) / HOUR) * HOUR;
   const policy = recoveryPolicy(minute);
-  const { results: [row] } = await measureD1(usage, env.DB.prepare(`WITH RECURSIVE hours(t) AS (
+  const {
+    results: [row],
+  } = await measureD1(
+    usage,
+    env.DB.prepare(`WITH RECURSIVE hours(t) AS (
     SELECT ?1 UNION ALL SELECT t + ?2 FROM hours WHERE t < ?3
   ), candidates(t, operation, priority) AS (
     SELECT t, 'backfill', CASE
@@ -96,78 +104,100 @@ async function recoveryTarget(env: IngestEnv, now: number, minute: number, usage
     WHERE ?9 AND observed_at = ?1
       AND NOT EXISTS (SELECT 1 FROM hourly_final_checks WHERE observed_at = ?1)
   ) SELECT t, operation FROM candidates ORDER BY priority, t LIMIT 1`)
-    .bind(oldest, HOUR, latest, now - HOUR, now - 10 * MINUTE, Number(policy.latestRetry), Number(policy.expiringFirst),
-      Number(policy.latestCorrection), Number(policy.finalCheck), Number(policy.finalFirst))
-    .all<{ t: number; operation: "backfill" | "correction" | "final" }>());
+      .bind(
+        oldest,
+        HOUR,
+        latest,
+        now - HOUR,
+        now - 10 * MINUTE,
+        Number(policy.latestRetry),
+        Number(policy.expiringFirst),
+        Number(policy.latestCorrection),
+        Number(policy.finalCheck),
+        Number(policy.finalFirst),
+      )
+      .all<{ t: number; operation: 'backfill' | 'correction' | 'final' }>(),
+  );
   return row;
 }
 
 export function scheduledIngestion(cron: string, now: number, env: IngestEnv): Promise<void> {
-  if (cron === "7,20,27,30,40,47,50,54 * * * *" && [7, 27, 47, 54].includes(new Date(now).getUTCMinutes())) {
+  if (cron === '7,20,27,30,40,47,50,54 * * * *' && [7, 27, 47, 54].includes(new Date(now).getUTCMinutes())) {
     return scheduledHourlySnowfall(now, env.DB);
   }
-  return measureCron("hourly", usage => runIngestion(cron, now, env, usage));
+  return measureCron('hourly', (usage) => runIngestion(cron, now, env, usage));
 }
 
 async function runIngestion(cron: string, now: number, env: IngestEnv, usage: CronUsage) {
   const currentHour = Math.floor(now / HOUR) * HOUR;
   const minute = Math.floor((now - currentHour) / MINUTE);
-  await recordingFailure(usage, async () => {
-    let refresh = false;
-    let finalCheckAt: number | undefined;
-    switch (cron) {
-      case "17 18 * * *":
-        usage.operation = "expire";
-        await expire(env, now, usage);
-        return;
-      // Cloudflare can deliver the previous triggers while the combined schedule propagates.
-      case "55 * * * *":
-      case "0,5,10 * * * *":
-      case "0,5,10,55 * * * *":
-      case "0,5,10,53,55 * * * *": {
-        if (minute === 53 || (minute === 55 && cron !== "0,5,10,53,55 * * * *")) {
-          usage.target = currentHour;
-          break;
-        }
-        usage.operation = "retry";
-        usage.target = minute === 55 ? currentHour : currentHour - HOUR;
-        // Unpublished hours also include jobs killed before recording a failure.
-        // Each scheduled slot gets a chance even when :53 and :55 are two minutes apart.
-        const { results: [due] } = await measureD1(usage, env.DB.prepare(`SELECT 1
+  await recordingFailure(
+    usage,
+    async () => {
+      let refresh = false;
+      let finalCheckAt: number | undefined;
+      switch (cron) {
+        case '17 18 * * *':
+          usage.operation = 'expire';
+          await expire(env, now, usage);
+          return;
+        // Cloudflare can deliver the previous triggers while the combined schedule propagates.
+        case '55 * * * *':
+        case '0,5,10 * * * *':
+        case '0,5,10,55 * * * *':
+        case '0,5,10,53,55 * * * *': {
+          if (minute === 53 || (minute === 55 && cron !== '0,5,10,53,55 * * * *')) {
+            usage.target = currentHour;
+            break;
+          }
+          usage.operation = 'retry';
+          usage.target = minute === 55 ? currentHour : currentHour - HOUR;
+          // Unpublished hours also include jobs killed before recording a failure.
+          // Each scheduled slot gets a chance even when :53 and :55 are two minutes apart.
+          const {
+            results: [due],
+          } = await measureD1(
+            usage,
+            env.DB.prepare(`SELECT 1
           WHERE NOT EXISTS (SELECT 1 FROM ingest_hours WHERE observed_at = ?1)
             AND NOT EXISTS (SELECT 1 FROM ingest_failures WHERE observed_at = ?1
               AND (last_attempt_at >= ?2 OR expired = 1))`)
-          .bind(usage.target, now).all());
-        if (!due) return;
-        break;
+              .bind(usage.target, now)
+              .all(),
+          );
+          if (!due) return;
+          break;
+        }
+        case '20,30,40,50 * * * *':
+        case '7,20,27,30,40,47,50,54 * * * *': {
+          usage.operation = 'backfill';
+          const target = await recoveryTarget(env, now, minute, usage);
+          if (!target) return;
+          usage.target = target.t;
+          usage.operation = target.operation === 'final' ? 'correction' : target.operation;
+          refresh = target.operation !== 'backfill';
+          if (target.operation === 'final') finalCheckAt = now;
+          break;
+        }
+        default:
+          throw new Error(`unknown ingest cron: ${cron}`);
       }
-      case "20,30,40,50 * * * *":
-      case "7,20,27,30,40,47,50,54 * * * *":
-        usage.operation = "backfill";
-        const target = await recoveryTarget(env, now, minute, usage);
-        if (!target) return;
-        usage.target = target.t;
-        usage.operation = target.operation === "final" ? "correction" : target.operation;
-        refresh = target.operation !== "backfill";
-        if (target.operation === "final") finalCheckAt = now;
-        break;
-      default:
-        throw new Error(`unknown ingest cron: ${cron}`);
-    }
-    // A snow CSV missing during the early probe may still appear at the normal publication time.
-    await ingestHour(env, usage.target, { refresh, usage, deferSuspension: minute === 53, finalCheckAt });
-  }, async detail => {
-    const { target } = usage;
-    if (target === undefined) return;
-    const failure = env.DB.prepare(`INSERT INTO ingest_failures
+      // A snow CSV missing during the early probe may still appear at the normal publication time.
+      await ingestHour(env, usage.target, { refresh, usage, deferSuspension: minute === 53, finalCheckAt });
+    },
+    async (detail) => {
+      const { target } = usage;
+      if (target === undefined) return;
+      const failure = env.DB.prepare(`INSERT INTO ingest_failures
       (observed_at, attempts, last_attempt_at, last_error) VALUES (?, 1, ?, ?)
       ON CONFLICT(observed_at) DO UPDATE SET attempts = attempts + 1,
         last_attempt_at = excluded.last_attempt_at, last_error = excluded.last_error
       WHERE last_attempt_at < excluded.last_attempt_at`).bind(target, now, detail);
-    const event = env.DB.prepare(`INSERT INTO ingest_events(event_at, observed_at, outcome, file_count, detail)
+      const event = env.DB.prepare(`INSERT INTO ingest_events(event_at, observed_at, outcome, file_count, detail)
       VALUES (?, ?, 'failed', ?, ?)`).bind(Date.now(), target, usage.files, detail);
-    await measureD1(usage, env.DB.batch([failure, event]));
-  });
+      await measureD1(usage, env.DB.batch([failure, event]));
+    },
+  );
   // Only after the fetched files passed parsing and their rows were committed to D1.
   if (usage.published) await sendHeartbeat(env.INGEST_HEARTBEAT_URL);
 }

@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { releaseBudget } from '../../scripts/release/budget.mjs';
 
-const example = () => JSON.parse(readFileSync(new URL('../../scripts/release/budget.example.json', import.meta.url), 'utf8'));
+const example = () =>
+  JSON.parse(readFileSync(new URL('../../scripts/release/budget.example.json', import.meta.url), 'utf8'));
 
 test('5,000 uncached queries include session traffic, non-query work and other account usage', () => {
   const report = releaseBudget(example());
@@ -28,8 +29,16 @@ test('threshold includes exact equality and reports fixed costs that already exc
   input.recoveryDay.d1RowsWritten = 79_000;
   const { normalDay, recoveryDay } = releaseBudget(input);
   assert.equal(normalDay.within80Percent, true);
-  assert.deepEqual(normalDay.at80Percent, { baselineFits: true, maxQueriesPerDayAtMix: 5000, limitingResources: ['workerRequestsPerDay'] });
-  assert.deepEqual(recoveryDay.at80Percent, { baselineFits: false, maxQueriesPerDayAtMix: 0, limitingResources: ['d1RowsWrittenPerDay'] });
+  assert.deepEqual(normalDay.at80Percent, {
+    baselineFits: true,
+    maxQueriesPerDayAtMix: 5000,
+    limitingResources: ['workerRequestsPerDay'],
+  });
+  assert.deepEqual(recoveryDay.at80Percent, {
+    baselineFits: false,
+    maxQueriesPerDayAtMix: 0,
+    limitingResources: ['d1RowsWrittenPerDay'],
+  });
   assert.equal(recoveryDay.within80Percent, false);
   assert.equal(recoveryDay.atFullLimit.baselineFits, true);
 

@@ -41,9 +41,9 @@ function fixture(capacity: number) {
 
 async function replies(response: Response) {
   assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/);
-  const text = await response.text();
-  return text.split(/\r?\n/).filter(line => line.startsWith('data: ')).map(line => JSON.parse(line.slice(6)));
+  assert.match(response.headers.get('content-type') ?? '', /application\/json/);
+  const body = await response.json();
+  return Array.isArray(body) ? body : [body];
 }
 
 test('a single MCP tool consumes one slot and the next HTTP request receives 429 before D1', async () => {

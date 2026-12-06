@@ -97,10 +97,10 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID` | ID of the Cloudflare account that holds the D1 database and R2 bucket |
 | `CLOUDFLARE_API_TOKEN` | Token for that account that can deploy Workers, edit D1, and read R2 buckets. The first deploy also needs permission to create Workers. See [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/). |
-| `CLOUDFLARE_CUSTOM_DOMAIN` (optional) | Hostname only, with no scheme, path, or wildcard |
+| `CLOUDFLARE_CUSTOM_DOMAIN` (production only, optional) | Hostname only, with no scheme, path, or wildcard |
 | `OPENAI_APPS_CHALLENGE` (optional) | ChatGPT domain verification token ([steps](#chatgpt-domain-verification)) |
 
-The [staging deployment](../.github/workflows/deploy.yml) registers the custom domain used for WAF trials and keeps the existing `workers.dev` endpoint available to staging clients. The optional domain secret adds another hostname in staging or supplies the production hostname. Each custom domain must belong to an active zone in the same account. Give the deploy token **Zone → Workers Routes → Write** on that zone, including for staging. To retire an optional domain, delete its secret and remove the hostname under the Worker's **Settings → Domains & Routes**. See [Cloudflare's deployment permissions](https://developers.cloudflare.com/workers/authorization/workers/#routes-and-custom-domains).
+Set up the [WAF verification hostname](#waf-verification-access) before deploying staging. It must belong to the same active zone as production. Give the staging deploy token **Zone → Workers Routes → Write** on that zone. Inspect **Settings → Domains & Routes** after changing a hostname and remove any retired mapping. See [Cloudflare's deployment permissions](https://developers.cloudflare.com/workers/authorization/workers/#routes-and-custom-domains).
 
 To publish an agent link, open **Settings → Environments** in GitHub, select `staging` or `production`, and add its HTTPS URL under **Environment variables**.
 
@@ -126,7 +126,13 @@ The workflow runs the type check, tests, dry runs for both environments, and the
 
 ### Zone WAF
 
-Edit the [WAF rules](../infra/cloudflare/waf.tf) in a pull request. The [WAF workflow](../.github/workflows/waf.yml) previews the proposed rules with a mock provider. Staging and production share a Cloudflare zone, so they use one Terraform state and one GitHub environment for WAF operations. Once the staging domain serves the Worker, WAF changes can be applied independently of Worker deployments.
+Edit the [WAF rules](../infra/cloudflare/waf.tf) in a pull request. The [WAF workflow](../.github/workflows/waf.yml) previews the proposed rules with a mock provider. The verification and production hosts share a Cloudflare zone and use one Terraform state. Once the verification domain serves the staging Worker, WAF changes can be applied independently of Worker deployments.
+
+#### WAF verification access
+
+1. In Cloudflare Zero Trust, create a dedicated [Access service token](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/). Before attaching the custom domain to the staging Worker, create a [self-hosted Access application](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path) for the exact hostname and all its paths. Add a **Service Auth** policy that includes only the dedicated token. Enable **401 Response for Service Auth policies** so unauthenticated probes get a deterministic denial.
+2. Store the hostname, without a scheme or path, as the GitHub Actions repository secret `WAF_VERIFY_HOSTNAME`. Store the token pair as `WAF_VERIFY_ACCESS_CLIENT_ID` and `WAF_VERIFY_ACCESS_CLIENT_SECRET` in the `staging` environment. To rotate the token, update the secrets and verify the replacement before revoking the previous token.
+3. Deploy the staging Worker and use **Actions → WAF → Run workflow → verify-staging** on `main`. After changing the hostname, run `plan`, confirm the change is limited to the intended host expressions, and run `apply` before verifying WAF enforcement on the new host. Check that the previous hostname no longer serves the Worker.
 
 #### WAF state and credentials
 
@@ -134,7 +140,7 @@ Edit the [WAF rules](../infra/cloudflare/waf.tf) in a pull request. The [WAF wor
 2. In the GitHub `production` environment, set variables `WAF_STATE_BUCKET` and `CLOUDFLARE_ZONE_ID`. Set secrets `R2_STATE_ACCESS_KEY_ID`, `R2_STATE_SECRET_ACCESS_KEY`, and `CLOUDFLARE_WAF_API_TOKEN`. The workflow also uses the existing `CLOUDFLARE_ACCOUNT_ID` secret.
 3. Inspect the two zone [phase entry points](https://developers.cloudflare.com/ruleset-engine/basic-operations/view-rulesets/). Include any existing rules in the corresponding Terraform resource and import each existing entry point before the first apply. An empty entry point may exist even if the dashboard shows zero rules. The hostname filter skips the entire rate limiting phase on matching paths. If another rule already limits those paths on production, resolve that overlap before installing the filter.
 
-For local planning or import, work in `infra/cloudflare`. Set `TF_VAR_cloudflare_zone_id` to the zone ID, `CLOUDFLARE_API_TOKEN` to the WAF token, and `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` to the bucket credentials. The commands below also use the account ID and state bucket name.
+For local planning or import, work in `infra/cloudflare`. Set `TF_VAR_cloudflare_zone_id` to the zone ID, `TF_VAR_waf_verify_hostname` to the verification host, `CLOUDFLARE_API_TOKEN` to the WAF token, and `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` to the bucket credentials. The commands below also use the account ID and state bucket name.
 
 ```sh
 export AWS_ENDPOINT_URL_S3="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
@@ -147,13 +153,14 @@ terraform plan
 
 #### First-time zone setup
 
-1. Confirm the staging Worker's custom domain is active under **Settings → Domains & Routes**. In **Actions → WAF → Run workflow**, select `main` and run `verify-staging` for a baseline. The `workers.dev` endpoint is outside this zone's WAF.
+1. Confirm the staging Worker's verification domain is active under **Settings → Domains & Routes** and Access denies requests without credentials. The `workers.dev` endpoint is outside this zone's WAF.
 2. Before the zone rate limit is first enabled, run `plan` and confirm the intended hosts in the filter expression. Use `prepare-staging` to install the custom rules. In [Cloudflare Rules simulator](https://developers.cloudflare.com/rules/simulator/), verify that a protected path on each participating host does not match the skip rule. Then run `apply` from the same revision.
 
 #### Production rollout and recovery
 
 - For an already active zone rate limit, run `plan` after merge. A hostname-only rollout should update the existing skip expression in place. Compare the threshold with normal MCP sessions and release probes, including clients sharing an outbound IP. Run `apply` to start enforcement on the added host. To roll back production independently, remove its hostname, update the test, then plan and apply the reviewed change.
-- Run `verify-staging` on staging, then run the [release probe](../scripts/release/probe.mjs) against the production origin. Check the next scheduled observation. The two hosts share a counter for each source IP at a Cloudflare location, so a lower threshold for a staging test would also affect production.
+- Run `verify-staging` to check Access and live WAF enforcement before releasing Worker changes, then run the [release probe](../scripts/release/probe.mjs) against the production origin after deployment. Check the next scheduled observation.
+- The two hosts share one Free-plan rate limiting rule and a counter for each source IP at a Cloudflare location. Use the Terraform plan to review proposed rule changes. Live verification exercises the active rule. To test a different threshold before it applies to production, use a separate Cloudflare zone.
 - During rollout, compare Security Events for the rule with Worker invocations, D1 rows read, and MCP success. If legitimate traffic is blocked, raise the threshold or disable the rate limit and apply the change.
 - During an incident, narrow the affected host's emergency rule to the necessary paths, enable it, and apply. Disable it after recovery, then verify public reads and the latest observation time.
 

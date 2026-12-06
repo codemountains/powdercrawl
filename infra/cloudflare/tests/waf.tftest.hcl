@@ -1,7 +1,8 @@
 mock_provider "cloudflare" {}
 
 variables {
-  cloudflare_zone_id = "00000000000000000000000000000000"
+  cloudflare_zone_id  = "00000000000000000000000000000000"
+  waf_verify_hostname = "test-fixture.powdercrawl.com"
 }
 
 run "preview_public_rules" {
@@ -24,7 +25,7 @@ run "preview_public_rules" {
       cloudflare_ruleset.custom.rules[0].enabled &&
       cloudflare_ruleset.custom.rules[0].action == "skip" &&
       toset(cloudflare_ruleset.custom.rules[0].action_parameters.phases) == toset(["http_ratelimit"]) &&
-      cloudflare_ruleset.custom.rules[0].expression == "not (http.host in {\"powdercrawl.com\" \"staging.powdercrawl.com\"}) and (${cloudflare_ruleset.rate_limit.rules[0].expression})"
+      cloudflare_ruleset.custom.rules[0].expression == "not (http.host in {\"powdercrawl.com\" ${jsonencode(var.waf_verify_hostname)}}) and (${cloudflare_ruleset.rate_limit.rules[0].expression})"
     )
     error_message = "Only production and staging should reach the rate limiting phase for the selected paths."
   }
@@ -34,8 +35,18 @@ run "preview_public_rules" {
       cloudflare_ruleset.custom.rules[1].action == "block" &&
       startswith(cloudflare_ruleset.custom.rules[1].expression, "http.host eq \"powdercrawl.com\" and (") &&
       cloudflare_ruleset.custom.rules[2].action == "block" &&
-      startswith(cloudflare_ruleset.custom.rules[2].expression, "http.host eq \"staging.powdercrawl.com\" and (")
+      startswith(cloudflare_ruleset.custom.rules[2].expression, "http.host eq ${jsonencode(var.waf_verify_hostname)} and (")
     )
     error_message = "Each emergency rule must block only its own host's selected paths."
   }
+}
+
+run "reject_production_as_verification_host" {
+  command = plan
+
+  variables {
+    waf_verify_hostname = "powdercrawl.com"
+  }
+
+  expect_failures = [var.waf_verify_hostname]
 }

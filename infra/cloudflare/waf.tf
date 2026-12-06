@@ -1,5 +1,5 @@
 locals {
-  rate_limited_hosts = ["powdercrawl.com", "staging.powdercrawl.com"]
+  rate_limited_hosts = ["powdercrawl.com", var.waf_verify_hostname]
   host_set           = join(" ", [for host in local.rate_limited_hosts : jsonencode(host)])
 
   # The Free zone can match paths without a regex. Each wildcard stands in
@@ -71,7 +71,7 @@ resource "cloudflare_ruleset" "custom" {
     {
       ref         = "powdercrawl_staging_emergency_block"
       description = "Pause staging MCP, observation search, and hourly history"
-      expression  = "http.host eq \"staging.powdercrawl.com\" and (${local.protected_paths})"
+      expression  = "http.host eq ${jsonencode(var.waf_verify_hostname)} and (${local.protected_paths})"
       action      = "block"
       enabled     = false
     },

@@ -17,3 +17,8 @@ await cp(
   new URL('../plugins/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url),
   new URL('../apps/worker/public/agent-onboarding/SKILL.md', import.meta.url),
 );
+// Keep the public logo URL stable for marketplace listings.
+await cp(
+  new URL('../plugins/powdercrawl/assets/powdercrawl-logo.png', import.meta.url),
+  new URL('../apps/worker/public/brand/powdercrawl-logo.png', import.meta.url),
+);

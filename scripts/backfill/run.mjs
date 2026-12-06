@@ -27,6 +27,9 @@ export async function runBackfill(env, dataset, targets, onResult) {
       if (usage.fetches === 0 && usage.r2Gets === 0) {
         status = 'skipped';
         detail = dataset === 'season' ? '同日または新しい集計日を保存済み' : '保存済み';
+      } else if (dataset === 'hourly' && usage.fetches === 0 && usage.r2Gets === 1) {
+        status = 'completed';
+        detail = '公開済みの降水量CSV原本から降水観測所データを復元';
       } else {
         status = 'completed';
         detail = `CSV ${usage.files}件を確認`;

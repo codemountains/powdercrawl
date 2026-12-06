@@ -4,8 +4,10 @@ import test from "node:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { unstable_splitSqlQuery as splitSql } from "wrangler";
 import { DAY, HOUR, JST, dailySourceUrl, jstDayStart } from "@powdercrawl/snow-data/jma/source";
-import { scheduledDaily } from "../apps/worker/src/ingest/daily";
+import { scheduledDaily, scheduledDailyPrecipitation } from "../apps/worker/src/ingest/daily";
 import { scheduledIngestion } from "../apps/worker/src/ingest/jobs";
+
+import { applyMigrations } from "./support/migrations.mjs";
 
 const root = new URL("../", import.meta.url);
 const day = Date.parse("2026-11-29T00:00:00+09:00");
@@ -24,7 +26,7 @@ test("published midnight migration, daily sources, retries, corrections and rete
     const sql = await readFile(new URL("migrations/" + file, root), "utf8");
     await db.batch(splitSql(sql).map(statement => db.prepare(statement)));
   }
-  await db.prepare("CREATE TABLE stations(id TEXT PRIMARY KEY, active INTEGER DEFAULT 1)").run();
+  await db.prepare("CREATE TABLE stations(id TEXT PRIMARY KEY, is_active INTEGER DEFAULT 1, snow_id TEXT DEFAULT '1')").run();
   await db.prepare("CREATE TABLE station_master(id INTEGER PRIMARY KEY)").run();
   await db.batch(ids.map(id => db.prepare("INSERT INTO stations(id) VALUES(?)").bind(id)));
   await migration("0001_initial.sql");
@@ -40,6 +42,7 @@ test("published midnight migration, daily sources, retries, corrections and rete
   await migration("0005_daily.sql");
   await migration("0006_season.sql");
   await migration("0007_hourly_snowfall.sql");
+  await migration("0012_precipitation.sql");
   assert.deepEqual((await db.prepare(`SELECT day,source_kind,snow_depth_max,snowfall_24h_max,
     snowfall_24h_max_quality FROM daily_observations`).all()).results, [{
     day: midnight - DAY, source_kind: "hourly", snow_depth_max: 6, snowfall_24h_max: 11, snowfall_24h_max_quality: 5,
@@ -177,4 +180,60 @@ test("published midnight migration, daily sources, retries, corrections and rete
     .bind(summerDay).all();
   assert.deepEqual(summer.results, [{ snow_depth_max_status: "out_of_season", snowfall_24h_max_status: "out_of_season" }]);
   assert.match(dailySourceUrl("mxsnc", summerDay), /mxsnc0801\.csv$/);
+});
+
+test("official daily precipitation starts at rollout, recovers a staged file and publishes corrections", async t => {
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: "export default {}", d1Databases: ["DB"], r2Buckets: ["RAW"],
+  }));
+  t.after(() => mf.dispose());
+  const db = await mf.getD1Database("DB");
+  const raw = await mf.getR2Bucket("RAW");
+  await applyMigrations(db);
+  const env = { DB: db, RAW: raw };
+  const date = Date.parse("2026-12-05T00:00:00+09:00");
+  await db.prepare("UPDATE precipitation_start SET day=?").bind(date).run();
+  const run = (offset: number) => scheduledDailyPrecipitation(date + DAY + offset * HOUR, env);
+  const readings = () => db.prepare("SELECT readings FROM daily_precipitation WHERE day=? AND station_group='11'")
+    .bind(date).first<string>("readings");
+  const fixture = await readFile(new URL("tests/fixtures/jma/20261205-predaily.csv", root), "latin1");
+  const original = fetch;
+  let fetches = 0;
+  let correction = false;
+  let fail = false;
+  t.mock.method(globalThis, "fetch", async (request: string | Request, init?: RequestInit) => {
+    const url = new URL(typeof request === "string" ? request : request.url);
+    if (url.hostname !== "www.data.jma.go.jp") return original(request, init);
+    assert.match(url.pathname, /pre_rct\/alltable\/predaily1205\.csv$/);
+    fetches++;
+    if (fail) return new Response(null, { status: 503 });
+    return new Response(Buffer.from(correction ? fixture.replace(",,,0.5,8,", ",,,0.0,5,") : fixture, "latin1"));
+  });
+  await run(1);
+  assert.equal(fetches, 0);
+  await db.prepare(`CREATE TRIGGER stop_rain BEFORE INSERT ON daily_precipitation_ingests
+    BEGIN SELECT RAISE(ABORT, 'interrupted'); END`).run();
+  await assert.rejects(run(5), /interrupted/);
+  assert.equal(await readings(), null);
+  assert.equal(fetches, 1);
+  assert.equal((await raw.list()).objects.length, 1);
+  await db.prepare("DROP TRIGGER stop_rain").run();
+  await run(5.25);
+  await run(5.5);
+  assert.equal(fetches, 1);
+  assert.deepEqual(JSON.parse((await readings())!), { "11001": [0.5, 8] });
+  assert.deepEqual(JSON.parse((await db.prepare("SELECT readings FROM daily_precipitation WHERE station_group='48' AND day=?")
+    .bind(date).first<string>("readings"))!), { "48141": [1.5, 8] });
+  fail = true;
+  await assert.rejects(run(13), /503/);
+  assert.deepEqual(JSON.parse((await readings())!), { "11001": [0.5, 8] });
+  fail = false;
+  correction = true;
+  await run(13.25);
+  assert.deepEqual(JSON.parse((await readings())!), { "11001": [0, 5] });
+  assert.equal((await raw.list()).objects.length, 2);
+  await scheduledIngestion("17 18 * * *", date + 30 * DAY + 3 * HOUR, env);
+  assert.ok(await readings());
+  await scheduledIngestion("17 18 * * *", date + 31 * DAY + 3 * HOUR, env);
+  assert.equal(await readings(), null);
 });

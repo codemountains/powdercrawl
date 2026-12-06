@@ -27,6 +27,9 @@ export function localPath(path: string, lang: Locale) {
 
 // Each station has one page per view, in the order of its navigation tabs.
 export const stationViews = ['', '/hourly', '/daily', '/statistics'] as const
+export function viewsForStation(elements: string[]) {
+  return stationViews.filter(view => view !== '/statistics' || elements.includes('snow_depth'))
+}
 export type StationView = typeof stationViews[number]
 
 export function stationPath(id: string, view: StationView = '') {
@@ -47,6 +50,21 @@ export function link(label: string, href: string): Link {
   return { label, href }
 }
 
+export function elementControls(path: string, query: URLSearchParams, lang: Locale): Link[] {
+  const t = translator(lang)
+  const elements = [
+    ['', t('すべて', 'All')],
+    ['snow_depth', t('積雪・降雪', 'Snow depth and snowfall')],
+    ['precipitation', t('降水量', 'Precipitation')],
+  ]
+  return elements.map(([value, label]) => {
+    const search = new URLSearchParams(query)
+    if (value) search.set('element', value)
+    else search.delete('element')
+    return { ...link(label, path + (search.size ? '?' + search : '')), current: value === (query.get('element') ?? '') }
+  })
+}
+
 export interface StationCell {
   kind: 'station'
   name: string
@@ -61,7 +79,7 @@ export function stationLink(station: StationCell): Link {
 export interface Quantity {
   kind: 'quantity'
   value: number
-  unit: 'cm'
+  unit: 'cm' | 'mm'
 }
 
 export interface Reading {
@@ -91,6 +109,7 @@ export type Cell =
 export type Table = {
   headers: string[]
   rowHeader?: number
+  visibleColumns?: number
 } & (
   | { presentation?: 'latest' | 'hourly' | 'daily'; rows: Cell[][] }
   | { presentation: 'ranking'; periodHours: number; rows: Array<[rank: string, station: StationCell, snowfall: Reading, prefecture: Link, published: Cell]> }

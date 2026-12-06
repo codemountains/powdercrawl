@@ -9,7 +9,7 @@ export const observedColumns = `o.observed_at,o.fetched_at,o.published_at,o.snow
 export const snowfallColumns = `f.value, f.quality, f.state, f.fetched_at AS snowfall_fetched_at, f.published_at AS snowfall_published_at`;
 
 export interface Station {
-  id: string; name: string; kana: string; nameEn: string; address: string;
+  id: string; elements: string[]; name: string; kana: string; nameEn: string; address: string;
   latitude: number; longitude: number; elevation: number;
   regionId: string; region: string; prefectureId: string; prefecture: string; url: string;
 }
@@ -27,7 +27,7 @@ export interface ObservedRow {
   snowfall_24h: number | null; snowfall_24h_quality: number | null; snowfall_24h_status: Status;
 }
 export type Joined = StationRecord & ObservedRow & { hour: number | null };
-export type LatestRow = Joined & { snowfall_cells: string | null };
+export type LatestRow = Joined & { snowfall_cells: string | null; rain_cells: string | null; rain_fetched_at: number | null; rain_published_at: number | null };
 export type PeriodRow = Joined & { period_value: number | null; period_quality: number | null };
 export type SnowfallRow = Omit<HourlySnowfallReading, 'state'> & {
   state: HourlySnowfallReading['state'] | null;

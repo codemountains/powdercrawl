@@ -24,6 +24,9 @@ async function expire(env: IngestEnv, now: number, usage: Usage) {
       SELECT t, 0, ?4, 'JMA retrieval window elapsed', 1 FROM hours
       WHERE t < ?3 AND NOT EXISTS (SELECT 1 FROM ingest_hours WHERE observed_at = t)
       ON CONFLICT(observed_at) DO UPDATE SET expired = 1 WHERE expired = 0`).bind(horizon, HOUR, before, now),
+    env.DB.prepare("DELETE FROM hourly_precipitation WHERE observed_at <= ?").bind(retainedAfter(now)),
+    env.DB.prepare("DELETE FROM daily_precipitation WHERE day < ?").bind(jstDayStart(now) - dailyHistoryLimitDays * DAY),
+    env.DB.prepare("DELETE FROM daily_precipitation_ingests WHERE day < ?").bind(jstDayStart(now) - dailyHistoryLimitDays * DAY),
     env.DB.prepare("DELETE FROM observations WHERE observed_at <= ?").bind(retainedAfter(now)),
     env.DB.prepare("DELETE FROM ingest_hours WHERE observed_at <= ?").bind(retainedAfter(now)),
     env.DB.prepare("DELETE FROM hourly_snowfall WHERE observed_at <= ?").bind(retainedAfter(now)),
@@ -72,6 +75,14 @@ async function recoveryTarget(env: IngestEnv, now: number, minute: number, usage
         WHEN t = ?1 AND ?7 THEN ?5
         WHEN t = ?3 AND ?6 THEN ?5
         ELSE ?4 END)
+    UNION ALL
+    SELECT h.observed_at, 'backfill', 2
+    FROM ingest_hours h CROSS JOIN precipitation_start s
+    LEFT JOIN hourly_precipitation_ingests p ON p.observed_at=h.observed_at
+    LEFT JOIN ingest_failures f ON f.observed_at=h.observed_at
+    WHERE s.id=1 AND h.observed_at BETWEEN ?1 AND ?3 AND h.observed_at>=s.first_hour
+      AND json_extract(h.manifest,'$.preall.sha256') IS NOT p.hash
+      AND (f.last_attempt_at IS NULL OR f.last_attempt_at<=?4)
     UNION ALL
     SELECT observed_at, 'correction', 3 FROM ingest_hours WHERE ?8 AND observed_at = ?3
     UNION ALL

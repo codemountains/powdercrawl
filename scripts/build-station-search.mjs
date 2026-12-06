@@ -6,7 +6,7 @@ import { localPath } from '../apps/worker/src/web/model.ts';
 import { openRepositoryDatabase } from './repository-database.mjs';
 
 const { db } = openRepositoryDatabase(fileURLToPath(new URL('../migrations/', import.meta.url)));
-const stations = db.prepare('SELECT * FROM stations WHERE active = 1 ORDER BY id').all();
+const stations = db.prepare('SELECT * FROM stations WHERE is_active = 1 ORDER BY id').all();
 db.close();
 
 function municipality(address) {
@@ -25,6 +25,7 @@ try {
   for (const station of stations) {
     const prefecture = areaByName(station.prefecture_id);
     const town = municipality(station.address);
+    const elements = JSON.parse(station.elements);
     const hiragana = station.kana.replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
     const content = [
       station.id, station.name, station.kana, hiragana, station.name_en, town, station.address,
@@ -39,6 +40,10 @@ try {
           title: language === 'ja' ? station.name : station.name_en,
           location: language === 'ja' ? prefecture.ja + town : town + ', ' + prefecture.en,
           elevation: String(station.elevation),
+          observations: [
+            ...(elements.includes('snow_depth') ? [language === 'ja' ? '積雪・降雪' : 'Snow'] : []),
+            ...(elements.includes('precipitation') ? [language === 'ja' ? '降水量' : 'Precipitation'] : []),
+          ].join(language === 'ja' ? '、' : ', '),
         },
       }));
     }
@@ -49,7 +54,7 @@ try {
   checkErrors(await created.index.writeFiles({ outputPath }));
   // The site serves Pagefind's generated bundle, so its MIT notice ships alongside it.
   await copyFile(new URL('../node_modules/pagefind/LICENSE/LICENSE', import.meta.url), new URL('../apps/worker/public/pagefind/LICENSE.txt', import.meta.url));
-  console.log(`Indexed ${stations.length} snow stations in Japanese and English.`);
+  console.log(`Indexed ${stations.length} stations in Japanese and English.`);
 } finally {
   await pagefind.close();
 }

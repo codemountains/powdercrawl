@@ -1,4 +1,4 @@
-import { DAY, JST, type DailyKind, type Kind } from "./source.ts";
+import { DAY, JST, type DailyCsvKind, type Kind } from "./source.ts";
 import { snowfallHours, snowfallOffset } from "./snowfall-periods.ts";
 
 type Cell = string | number | null;
@@ -35,6 +35,7 @@ function extreme(label: string, unit: string, wind = false) {
   ];
 }
 const fields = {
+  predaily: pair(9, "当日の値", "(mm)"),
   snc: pair(9, "現在の積雪の深さ", "(cm)"),
   sndall: snowfallHours.flatMap(hours => [
     ...pair(21 + snowfallOffset(hours), hours + "時間降雪量 現在値", "(cm)"),
@@ -64,13 +65,13 @@ export function parseCsv(kind: Kind, bytes: ArrayBuffer, hour: number, stations:
   return parseRows(kind, bytes, stations, stamps, kind === "snc");
 }
 
-export function parseDailyCsv(kind: DailyKind, bytes: ArrayBuffer, day: number, stations: Set<string>): FileRows {
+export function parseDailyCsv(kind: DailyCsvKind, bytes: ArrayBuffer, day: number, stations: Set<string>): FileRows {
   // Official MMDD files identify the completed JST date and leave hour/minute empty.
   const date = new Date(day + JST).toISOString().slice(0, 10).replaceAll("-", ",");
   return parseRows(kind, bytes, stations, [date + ",,,", date + ",24,00,"], kind === "mxsnc");
 }
 
-function parseRows(kind: Kind, bytes: ArrayBuffer, stations: Set<string>, stamps: string[], keepWmo: boolean): FileRows {
+function parseRows(kind: Kind | "predaily", bytes: ArrayBuffer, stations: Set<string>, stamps: string[], keepWmo: boolean): FileRows {
   const lines = decoder.decode(bytes).trimEnd().split(/\r?\n/);
   const header = lines[0].normalize("NFKC").replace(/\d{1,2}日(?=の)/g, "当日").split(",");
   if (common.some((label, i) => header[i]?.replace("観測時刻", "現在時刻") !== label)

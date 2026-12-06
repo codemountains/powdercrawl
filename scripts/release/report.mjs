@@ -15,7 +15,7 @@ const cronOperations = new Map([
   // Historical traces from before station master updates moved to GitHub Actions.
   ["32 18 * * SUN", "station_master"],
 ]);
-const ingestOperations = ["hourly", "retry", "backfill", "correction", "expire", "daily", "season", "hourly_snowfall"];
+const ingestOperations = ["hourly", "retry", "backfill", "correction", "expire", "daily", "daily_precipitation", "season", "hourly_snowfall"];
 const scheduledOperations = [...ingestOperations, "station_master"];
 const counters = ["rowsRead", "rowsWritten", "r2Gets", "r2Puts", "bytesStored"];
 const usageLogNames = new Set([...scheduledOperations, "web.cache_revision",
@@ -119,14 +119,15 @@ function groupFor(trace, probe) {
   const hasSeason = jobs.some(item => item.operation === "season");
   const joint = (trace.cron === dailyCron && ([4, 10, 16, 20].includes(trace.scheduledHour) || hasSeason))
     || (hasSeason && jobs.some(item => item.operation === "daily"));
-  const operation = joint ? "daily_and_season" : log?.operation ?? cronOperations.get(trace.cron) ?? "unknown";
+  const operation = joint ? "daily_and_season" : jobs.some(item => item.operation === "daily") ? "daily"
+    : log?.operation ?? cronOperations.get(trace.cron) ?? "unknown";
   let activity = "unknown";
   if (trace.failed) activity = "failed";
   else if (log && trace.outcome === "ok") {
     if (operation === "station_master" && nonnegative(log.rowsWritten)) activity = log.rowsWritten ? "updated" : "unchanged";
     else if (operation === "expire") activity = "active";
     else if (jobs.some(job => job.stations > 0)) activity = "active";
-    else if ((!joint || jobs.length === 2) && jobs.every(job => job.stations === 0)) activity = "idle";
+    else if ((!joint || (hasSeason && jobs.some(job => job.operation === "daily"))) && jobs.every(job => job.stations === 0)) activity = "idle";
   }
   return { ...label, operation, activity };
 }

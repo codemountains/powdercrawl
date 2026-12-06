@@ -46,20 +46,20 @@ async function jma(request) {
     data["48141"].snow1h = [snowfall.get(time), time === recent - HOUR ? 1 : 0];
     return Response.json(data);
   }
-  const daily = path.match(/\/(mxsnc|sndall|smsnd_sm)(\d{4})\.csv$/);
+  const daily = path.match(/\/(mxsnc|sndall|smsnd_sm|predaily)(\d{4})\.csv$/);
   if (daily) {
     const kind = daily[1] === "smsnd_sm" ? "smsnd" : daily[1];
     const date = (kind === "smsnd" ? [seasonalDate] : dailyDates).find(d => d.slice(5).replace("-", "") === daily[2]);
     assert.ok(date, "Unexpected JMA day " + path);
     dailyRequests.push(kind);
     if (dailySnowUnavailable && kind === "sndall") return new Response(null, { status: 503 });
-    const file = await readFile(new URL(`../fixtures/jma/20261129-${kind}.csv`, import.meta.url), "latin1");
+    const file = await readFile(new URL(`../fixtures/jma/${kind === "predaily" ? "20261205" : "20261129"}-${kind}.csv`, import.meta.url), "latin1");
     const [header, ...rows] = file.trimEnd().split(/\r?\n/);
     const shifted = rows.map(line => {
       const cells = line.split(",");
       cells.splice(4, 3, ...date.split("-"));
       if (kind === "smsnd") cells.splice(11, 3, ...date.split("-").slice(0, 2), "1");
-      else if (cells[0] === "48141") cells[kind === "mxsnc" ? 9 : 35] = kind === "mxsnc" ? "41" : correctDaily ? "36" : "32";
+      else if (kind !== "predaily" && cells[0] === "48141") cells[kind === "mxsnc" ? 9 : 35] = kind === "mxsnc" ? "41" : correctDaily ? "36" : "32";
       return cells.join(",");
     });
     return new Response(Buffer.from([header, ...shifted].join("\r\n"), "latin1"));
@@ -106,6 +106,12 @@ async function jma(request) {
       rows.push(cells.join(","));
     }
   }
+  if (kind === "preall") {
+    const rainOnly = rows[1].split(",");
+    rainOnly[0] = "11001";
+    rainOnly.splice(25, 2, "0.5", "8");
+    rows.push(rainOnly.join(","));
+  }
   return new Response(Buffer.from(rows.join("\r\n"), "latin1"));
 }
 
@@ -116,8 +122,9 @@ try {
   const skill = await readFile(new URL("../../plugins/powdercrawl/skills/powdercrawl/SKILL.md", import.meta.url));
   const webSkill = await readFile(new URL("../../apps/worker/public/agent-onboarding/SKILL.md", import.meta.url));
   assert.deepEqual(webSkill, skill, "The built Web asset contains the bundled plugin skill");
-  const { results: activeStations } = await db.prepare("SELECT id, region_id FROM stations WHERE active=1 ORDER BY id").all();
-  const count = activeStations.length;
+  const { results: activeStations } = await db.prepare("SELECT id, region_id,snow_id FROM stations WHERE is_active=1 ORDER BY id").all();
+  const count = activeStations.filter(station => station.snow_id !== null).length;
+  await db.prepare("UPDATE precipitation_start SET day=?,first_hour=?").bind(today-3*DAY,sevenDaysAgo).run();
   assert.ok(count > 300);
   for (const hour of snowDepths.keys()) {
     await scheduled(hourlyCron, hour + 53 * 60_000);
@@ -220,6 +227,14 @@ try {
   assert.equal((await client.callTool({ name: "search_stations", arguments: { query: tooLong } })).isError, true);
   assert.equal((await runtime.dispatchFetch(origin + "/stations?" + new URLSearchParams({ q: tooLong }))).status, 400);
   const args = { station_id: stations[0].id };
+  const rainArgs = { station_id: "11001" };
+  const rainLatest = await call("get_latest_observations", rainArgs);
+  assert.deepEqual(rainLatest.observation.precipitationPeriods.map(p => p.hours), [1, 3, 6, 12, 24, 48, 72]);
+  assert.equal(rainLatest.observation.precipitationPeriods[0].value, 0.5);
+  assert.equal(rainLatest.observation.precipitationPeriods[0].unit, "mm");
+  assert.ok(!("snowDepth" in rainLatest.observation));
+  const rainHistory = await call("get_observation_history", { ...rainArgs, hours: 1 });
+  assert.equal(rainHistory.observations[0].precipitationPeriods[0].value, 0.5);
   const beforeSnow = await call("get_latest_observations", args);
   assert.equal(beforeSnow.seasonSnowfall, null);
   assert.equal(beforeSnow.observation.snowfall1h.value, null);
@@ -230,13 +245,18 @@ try {
   await assert.rejects(scheduled(dailyCron, seasonCheck));
   assert.equal(await db.prepare("SELECT end_date FROM season_publication").first("end_date"), seasonalDate);
   assert.equal(await db.prepare("SELECT count(*) AS n FROM daily_ingests").first("n"), 0);
-  assert.deepEqual(dailyRequests.sort(), ["mxsnc", "smsnd", "sndall"]);
+  assert.deepEqual(dailyRequests.sort(), ["mxsnc", "predaily", "smsnd", "sndall"]);
   dailyRequests.length = 0;
   dailySnowUnavailable = false;
   await scheduled(dailyCron, seasonCheck + 10 * 60_000);
   assert.deepEqual(dailyRequests, ["sndall"], "Resume only the unfinished daily file after season success");
   await scheduled(dailyCron, seasonCheck + 2 * HOUR);
   const latest = await call("get_latest_observations", args);
+  const rainDaily = await call("get_observation_history", { ...rainArgs, interval: "daily", days: 3 });
+  const dailyRain = rainDaily.observations.find(row => row.date === seasonalDate);
+  assert.equal(dailyRain.precipitationTotal.unit, "mm");
+  assert.ok(dailyRain.precipitationTotal.sourceUrl.includes("predaily"));
+  assert.ok(!("snowDepthMax" in dailyRain));
   assert.equal(latest.seasonSnowfall.value, 68);
   assert.equal(latest.seasonSnowfall.endDate, seasonalDate);
   assert.equal(latest.seasonSnowfall.quality, 8);

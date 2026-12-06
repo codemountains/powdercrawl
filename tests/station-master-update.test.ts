@@ -24,15 +24,17 @@ function fixtureMigrations(t: TestContext, setup: string) {
   mkdirSync(tmp, { recursive: true });
   const dir = mkdtempSync(join(tmp, 'station-master-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  for (const name of readdirSync(migrations).filter(name => /^000[1-4]_.*\.sql$/.test(name))) {
+  const names = readdirSync(migrations).filter(name => name.endsWith('.sql')).sort();
+  for (const name of names) {
     copyFileSync(new URL(name, migrations), join(dir, name));
   }
-  writeFileSync(join(dir, '0005_fixture.sql'), setup);
+  const next = String(parseInt(names.at(-1)!, 10) + 1).padStart(4, '0');
+  writeFileSync(join(dir, next + '_fixture.sql'), setup);
   return dir;
 }
 
 test('archive publication, row order and unused JMA columns produce no station update', async t => {
-  const dir = fixtureMigrations(t, "UPDATE stations SET active = id IN ('48141', '74182');");
+  const dir = fixtureMigrations(t, "UPDATE stations SET is_active = id IN ('48141', '74182', '13011', '36846');");
   const files = readdirSync(dir).sort();
   const republishedAme = revise(ame, '20260401', rows => rows.reverse().map(row => row.replace(',9.9,3,', ',10.0,3,')));
   const republishedSnow = revise(snow, '20260402', rows => rows.reverse());
@@ -42,14 +44,15 @@ test('archive publication, row order and unused JMA columns produce no station u
 
 test('station migrations update metadata, add, retire and reactivate sites, and converge when rerun', async t => {
   const dir = fixtureMigrations(t, `
-    UPDATE stations SET active = id IN ('11016', '48141');
-    DELETE FROM stations WHERE id = '74182';
+    UPDATE stations SET is_active = id IN ('11016', '48141');
+    DELETE FROM stations WHERE id IN ('74182', '13011');
     UPDATE stations SET elevation = 702 WHERE id = '48141';
   `);
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   for (const name of readdirSync(dir).sort()) db.exec(readFileSync(join(dir, name), 'utf8'));
-  const active = db.prepare('SELECT id, name_en, elevation FROM stations WHERE active = 1 ORDER BY id');
+  const active = db.prepare('SELECT id, name_en, elevation FROM stations WHERE is_active = 1 ORDER BY id');
+  const rainSites = [['13011', 'Horonobe', 5], ['36846', 'Onahama', 3]];
   const hakuba = ['48141', 'Hakuba', 703];
   const kochi = ['74182', 'Kochi', 1];
   const stations = () => active.all().map(row => [row.id, row.name_en, row.elevation]);
@@ -62,15 +65,17 @@ test('station migrations update metadata, add, retire and reactivate sites, and 
   }
 
   await apply(ame, snow);
-  assert.deepEqual(stations(), [hakuba, kochi]);
-  assert.equal(db.prepare("SELECT active FROM stations WHERE id = '11016'").get()?.active, 0);
+  assert.deepEqual(stations(), [...rainSites, hakuba, kochi]);
+  assert.deepEqual(db.prepare("SELECT id FROM stations WHERE active=1 ORDER BY id").all().map(row => row.id),
+    [hakuba[0], kochi[0]]);
+  assert.equal(db.prepare("SELECT is_active FROM stations WHERE id = '11016'").get()?.is_active, 0);
 
-  // The fixture starts with Hakuba, followed by both of Kochi's observing sites.
+  // Hakuba is the first row in both archive excerpts.
   await apply(revise(ame, '20260410', rows => rows.slice(1)), revise(snow, '20260410', rows => rows.slice(1)));
-  assert.deepEqual(stations(), [kochi]);
-  assert.equal(db.prepare("SELECT active FROM stations WHERE id = '48141'").get()?.active, 0);
+  assert.deepEqual(stations(), [...rainSites, kochi]);
+  assert.equal(db.prepare("SELECT is_active FROM stations WHERE id = '48141'").get()?.is_active, 0);
   await apply(revise(ame, '20260411', rows => rows), revise(snow, '20260411', rows => rows));
-  assert.deepEqual(stations(), [hakuba, kochi]);
+  assert.deepEqual(stations(), [...rainSites, hakuba, kochi]);
 
   // Comparing both effective dates prevents a stale AMeDAS ZIP from rolling back one half of the join.
   const files = readdirSync(dir).sort();

@@ -22,9 +22,8 @@ function historyValue(cell: Cell, lang: Locale) {
 export function renderHistoryTable(table: Table, title: string, lang: Locale) {
   const t = translator(lang)
   const hourly = table.presentation === 'hourly'
-  const columns = hourly
-    ? [t('日時（JST）', 'Time (JST)'), table.headers[1], table.headers[2], table.headers[3]]
-    : [table.headers[0], table.headers[1], t('24時間降雪量の日最大値', 'Peak 24h snowfall')]
+  const columns = table.headers.slice(0, table.visibleColumns)
+  if (hourly) columns[0] = t('日時（JST）', 'Time (JST)')
   const heads = columns.map(label => '<th scope="col">' + escapeHtml(label) + '</th>').join('')
   const body = table.rows.map(([time, ...values], i) => {
     const id = 'history-' + table.presentation + '-' + i

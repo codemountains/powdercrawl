@@ -1,5 +1,6 @@
 import { DAY, HOUR, jstDayStart, jma as source } from '../jma/source.ts';
 import { expectedObservationHour, historyLimitHours, retainedAfter } from './hourly-time.ts';
+import { hourlyPrecipitation, dailyPrecipitation, type PrecipitationRow } from './precipitation.ts';
 import { dailyHistoryDefaultDays, dailyHistoryLimitDays, dailyObservation, jstDate, type DailyRow } from './daily.ts';
 import type { StationRecord } from '../stations/master.ts';
 import { citationUrl } from './discovery.ts';
@@ -18,18 +19,23 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
   const earliest = Math.max(expected - spanMs, Math.floor(cutoff) + 1);
   const result = await q.db.batch([
     q.db.prepare(`WITH ${historySpan} SELECT s.*, span.end_hour
-      FROM stations s CROSS JOIN span WHERE s.id=?4 AND s.active=1`).bind(cutoff, q.now, expected, id),
-    q.db.prepare(`SELECT ${observedColumns} FROM observations o
+      FROM stations s CROSS JOIN span WHERE s.id=?4 AND s.is_active=1`).bind(cutoff, q.now, expected, id),
+    q.db.prepare(`SELECT ${observedColumns},json_extract(o.extras,'$.preall') AS cells FROM observations o
       WHERE o.station_id=? AND o.observed_at BETWEEN ? AND ?`).bind(id, earliest, q.now),
     q.db.prepare(`SELECT f.observed_at, ${snowfallColumns} FROM hourly_snowfall f
       WHERE f.station_id=? AND f.observed_at BETWEEN ? AND ?`).bind(id, earliest, q.now),
+    q.db.prepare(`SELECT observed_at,json_extract(readings,'$."' || ?1 || '"') AS cells,fetched_at,published_at
+      FROM hourly_precipitation WHERE station_group=substr(?1,1,2) AND observed_at BETWEEN ?2 AND ?3
+      AND cells IS NOT NULL`).bind(id, earliest, q.now),
   ]);
   q.record('history', result);
   const [header] = result[0].results as (StationRecord & { end_hour: number })[];
   if (!header) return null;
   const station = q.station(header);
-  const csvRows = result[1].results as ObservedRow[];
+  const csvRows = result[1].results as (ObservedRow & PrecipitationRow)[];
   const snowfallRows = result[2].results as (SnowfallRow & { observed_at: number })[];
+  const rainRows = result[3].results as (PrecipitationRow & { observed_at: number })[];
+  const rainByHour = new Map(rainRows.map(row => [row.observed_at, row]));
   const csvByHour = new Map(csvRows.map(row => [row.observed_at, row]));
   const snowfallByHour = new Map(snowfallRows.map(row => [row.observed_at, row]));
   const observations = [];
@@ -39,8 +45,12 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
     if (hour <= cutoff) continue;
     const csv = csvByHour.get(hour);
     const snowfall = snowfallByHour.get(hour);
-    observations.push({ ...observation(csv, hour), snowfall1h: hourlySnowfall(snowfall, hour) });
-    if (csv || snowfall) {
+    const rain = rainByHour.get(hour);
+    const current = observation(csv, hour);
+    observations.push({ ...current, fetchedAt: current.fetchedAt ?? stamp(rain?.fetched_at),
+      publishedAt: current.publishedAt ?? stamp(rain?.published_at), snowfall1h: hourlySnowfall(snowfall, hour),
+      ...hourlyPrecipitation(csv?.cells ?? rain?.cells, hour) });
+    if (csv || snowfall || rain) {
       firstAvailable ??= hour;
       lastAvailable = hour;
     }
@@ -53,21 +63,35 @@ export async function dailyHistory(q: QueryContext, id: string, days = dailyHist
   integer(days, 1, dailyHistoryLimitDays, 'days');
   const end = jstDayStart(q.now) - DAY;
   const start = end - (days - 1) * DAY;
-  const rows = await q.read<StationRecord & DailyRow>('dailyHistory', `SELECT s.*,d.*
-    FROM stations s LEFT JOIN daily_observations d ON d.station_id=s.id AND d.day BETWEEN ?2 AND ?3
-    WHERE s.id=?1 AND s.active=1 ORDER BY d.day`, [id, start, end]);
+  const result = await q.db.batch([
+    q.db.prepare(`SELECT s.*,d.* FROM stations s LEFT JOIN daily_observations d
+      ON d.station_id=s.id AND d.day BETWEEN ?2 AND ?3 WHERE s.id=?1 AND s.is_active=1`).bind(id, start, end),
+    q.db.prepare(`SELECT day,json_extract(readings,'$."' || ?1 || '"') AS cells,fetched_at,published_at
+      FROM daily_precipitation WHERE station_group=substr(?1,1,2) AND day BETWEEN ?2 AND ?3
+      AND cells IS NOT NULL`).bind(id, start, end),
+  ]);
+  q.record('dailyHistory', result);
+  const rows = result[0].results as (StationRecord & DailyRow)[];
   if (!rows.length) return null;
   const station = q.station(rows[0]);
-  const byDay = new Map<number, DailyRow>();
-  for (const row of rows) {
-    if (row.day !== null) byDay.set(row.day, row);
-  }
+  const byDay = new Map(rows.map(row => [row.day, row]));
+  const rainRows = result[1].results as (PrecipitationRow & { day: number })[];
+  const rainByDay = new Map(rainRows.map(row => [row.day, row]));
   const observations = [];
+  let first = null;
+  let last = null;
   for (let day = start; day <= end; day += DAY) {
-    observations.push(dailyObservation(byDay.get(day), day));
+    const snow = byDay.get(day);
+    const rain = rainByDay.get(day);
+    const row = dailyObservation(snow, day);
+    const precipitationTotal = dailyPrecipitation(rain, day);
+    observations.push({ ...row, fetchedAt: station.elements.includes('snow_depth') ? row.fetchedAt : precipitationTotal.fetchedAt,
+      publishedAt: station.elements.includes('snow_depth') ? row.publishedAt : precipitationTotal.publishedAt, precipitationTotal });
+    if (snow || rain) {
+      first ??= day;
+      last = day;
+    }
   }
-  const first = rows[0].day;
-  const last = rows[rows.length - 1].day;
   return { station, interval: 'daily' as const, days, observations,
     availableFrom: first === null ? null : jstDate(first), availableTo: last === null ? null : jstDate(last),
     source, url: station.url + '/daily' + (days === dailyHistoryDefaultDays ? '' : '?days=' + days) };
@@ -86,7 +110,7 @@ export async function statistics(q: QueryContext, id: string, hours = defaultSta
     FROM stations s CROSS JOIN span LEFT JOIN observations o ON o.station_id=s.id
       AND o.observed_at BETWEEN span.end_hour-?4 AND span.end_hour AND o.observed_at>?1
       AND o.snow_depth_status='observed' AND o.snow_depth_quality IN (8,5) AND o.snow_depth IS NOT NULL
-    WHERE s.active=1 AND s.id=?5 GROUP BY s.id`,
+    WHERE s.is_active=1 AND s.snow_id IS NOT NULL AND s.id=?5 GROUP BY s.id`,
   [retainedAfter(q.now), q.now, expectedObservationHour(q.now), (hours - 1) * HOUR, id]);
   if (!row) return null;
   const station = q.station(row);

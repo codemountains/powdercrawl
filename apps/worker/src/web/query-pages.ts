@@ -1,8 +1,8 @@
 import { defaultNearbyRadiusKm, defaultResultLimit, type SnowData, type SnowfallHours } from '@powdercrawl/snow-data/query'
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters'
 import { dataFormat, schema, timestamp } from './data-format'
-import { numericParam, snowfallPeriodParam } from './params'
-import { link, type Locale, type Page, type PageContext, type Section } from './model'
+import { elementParam, numericParam, snowfallPeriodParam } from './params'
+import { elementControls, link, type Locale, type Page, type PageContext, type Section } from './model'
 
 // Pages whose query parameters define the view. Their canonical URLs keep the query.
 
@@ -19,16 +19,16 @@ function snapshotTable(lang: Locale, hours: SnowfallHours, rows: SnapshotRows): 
 }
 
 export async function nearbyPage({ data, url, lang }: PageContext): Promise<Page> {
-  const { t, labels, stationCell } = dataFormat(lang)
+  const { t, labels, href, stationCell, observationElements } = dataFormat(lang)
   const q = url.searchParams
   const latitude = numericParam(q, 'latitude')
   const longitude = numericParam(q, 'longitude')
   if (latitude === undefined || longitude === undefined) throw new RangeError('latitude / longitude')
   const radiusKm = numericParam(q, 'radius_km') ?? defaultNearbyRadiusKm
   const limit = numericParam(q, 'limit') ?? defaultResultLimit
-  const result = await data.nearby({ latitude, longitude, radiusKm, limit })
+  const result = await data.nearby({ latitude, longitude, radiusKm, limit, element: elementParam(q) })
   return {
-    title: t('周辺の積雪観測所', 'Nearby snow stations'),
+    title: t('周辺の観測所', 'Nearby observation stations'),
     description: t('指定した座標から観測所までの直線距離が短い順に表示します。', 'Stations in order of straight-line distance from the requested coordinates.'),
     dataset: { isBasedOn: result.source },
     dataView: { facts: [
@@ -38,10 +38,10 @@ export async function nearbyPage({ data, url, lang }: PageContext): Promise<Page
       { label: t('表示上限', 'Limit'), value: String(limit) },
       { label: labels.source, value: link(labels.stationDirectory, result.source) },
     ] },
-    sections: [{ heading: t('指定地点に近い観測所', 'Stations near this point'),
+    sections: [{ heading: t('指定地点に近い観測所', 'Stations near this point'), controls: elementControls(href('/stations/nearby'), q, lang),
       paragraphs: result.total ? [] : [t('半径内に観測所はありません。', 'There are no stations within this radius.')],
-      table: { headers: [labels.station, t('距離', 'Distance'), labels.elevation, labels.prefecture], rows: result.stations.map(({ station, distanceKm }) =>
-        [stationCell(station), distanceKm + ' km', station.elevation + ' m', station.prefecture]) } }],
+      table: { headers: [labels.station, t('距離', 'Distance'), labels.elevation, labels.prefecture, t('観測項目', 'Observations')], rows: result.stations.map(({ station, distanceKm }) =>
+        [stationCell(station), distanceKm + ' km', station.elevation + ' m', station.prefecture, observationElements(station)]) } }],
   }
 }
 

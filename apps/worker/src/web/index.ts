@@ -2,7 +2,7 @@ import { SnowData } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import { cacheable, cacheKey } from './cache';
+import { cacheable, cacheKey, edgeCacheControl, pageCacheScope } from './cache';
 import { discovery } from './discovery';
 import { guide } from './guide';
 import { conditional, preferredFormat, representation } from './http';
@@ -32,6 +32,21 @@ export function createWebApp() {
     const lang: Locale = en ? 'en' : 'ja';
     const now = Date.now();
     const data = new SnowData(c.env.DB, url.origin, lang, now);
+    if (url.pathname === '/sitemap.xml' && typeof caches !== 'undefined') {
+      // The sitemap lists only the station catalog, which changes a few times a year.
+      // A day-old copy is acceptable, so this key skips the D1 revision read.
+      const key = new Request(url.origin + '/sitemap.xml?__pc_build=' + (c.env.WORKER_VERSION?.id ?? 'local'));
+      const cached = await caches.default.match(key);
+      const response = cached ? new Response(cached.body, cached) : (await discovery(url.pathname, url.origin, data))!;
+      if (!cached) {
+        const stored = response.clone();
+        stored.headers.set('Cache-Control', 'public, max-age=86400');
+        c.executionCtx.waitUntil(caches.default.put(key, stored));
+      }
+      response.headers.set('Cache-Control', 'public, max-age=3600');
+      response.headers.set('X-Powdercrawl-Cache', cached ? 'hit' : 'miss');
+      return response;
+    }
     if (['/llms.txt', '/robots.txt', '/sitemap.xml'].includes(url.pathname)) {
       return (await discovery(url.pathname, url.origin, data))!;
     }
@@ -51,7 +66,7 @@ export function createWebApp() {
       return c.redirect(url.href, 308);
     }
     const edge = typeof caches !== 'undefined' && cacheable(path, url) ? caches.default : undefined;
-    const key = edge ? await cacheKey(c.env, url, format, now) : null;
+    const key = edge ? await cacheKey(c.env, url, now, pageCacheScope(url, format)) : null;
     if (edge && key) {
       const cached = await edge.match(key);
       if (cached) {
@@ -104,7 +119,7 @@ export function createWebApp() {
       // Keep browser copies revalidating. The edge copy has a short, bounded life
       // and is addressable only through a versioned, representation-specific key.
       const stored = response.clone();
-      stored.headers.set('Cache-Control', 'public, max-age=1800');
+      stored.headers.set('Cache-Control', edgeCacheControl);
       c.executionCtx.waitUntil(edge.put(key, stored));
       response.headers.set('X-Powdercrawl-Cache', 'miss');
     }

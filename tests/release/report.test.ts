@@ -219,3 +219,23 @@ test('exclude ambiguous rays, missing data, and failed observations from per-req
   assert.equal(group.unknownOutcomes, 1);
   assert.equal(group.failures, 1);
 });
+
+test('MCP tool calls answered by the edge count only the cache generation read', async () => {
+  const trace = (ray: string, logs: unknown[]) => ({
+    event: { request: { headers: { 'cf-ray': ray } } },
+    outcome: 'ok',
+    logs: logs.map((value) => ({ message: [value] })),
+  });
+  const hit = { operation: 'mcp.cache_hit', rowsRead: 0, rowsWritten: 0 };
+  const mcp = (rayId: string) => ({ ...probe(rayId), surface: 'mcp', format: 'mcp', cache: null });
+  const report = await releaseReport(
+    [trace('aa', [revision, hit]), trace('bb', [revision, query(30)]), trace('cc', [query(30)])],
+    [mcp('aa'), mcp('bb'), mcp('cc')],
+  );
+  const [group] = report.groups;
+  assert.equal(group.samples, 3);
+  assert.equal(group.usageSamples, 2);
+  // Totals keep partial samples. The missing generation read marks the last one incomplete.
+  assert.equal(group.usage.rowsRead, 62);
+  assert.equal(report.coverage.incompleteUsage, 1);
+});

@@ -5,7 +5,7 @@ import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import { SnowData } from '@powdercrawl/snow-data/query';
 import { joinStationMasters } from '@powdercrawl/snow-data/stations/master';
 import { createWebApp } from '../apps/worker/src/web';
-import { cacheKey } from '../apps/worker/src/web/cache';
+import { cacheKey, pageCacheScope } from '../apps/worker/src/web/cache';
 import { database } from './support/database';
 
 test('official master joins snow station IDs and combines elements across sites', async () => {
@@ -416,8 +416,10 @@ test('Web cache keys track ranking eligibility, retention and reporting boundari
     VALUES(?,?,'missing',7,8,'observed','{}',?,?)`);
   await insertObservation.bind(station, observedAt, observedAt, observedAt).run();
   const dataAt = (now: number) => new SnowData(db, origin, 'ja', now);
-  const keyAt = async (path: string, now: number) =>
-    (await cacheKey({ DB: db } as Env, new URL(path, origin), 'html', now)).url;
+  const keyAt = async (path: string, now: number) => {
+    const url = new URL(path, origin);
+    return (await cacheKey({ DB: db } as Env, url, now, pageCacheScope(url, 'html'))).url;
+  };
 
   const latestPath = '/stations/' + station;
   const dayStart = Date.parse('2026-11-30T00:00:00+09:00');

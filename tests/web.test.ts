@@ -234,7 +234,7 @@ test('both landing pages expose the headline, title, localized station search an
     assert.equal(website['@type'], 'WebSite')
     assert.equal(website.name, 'Powdercrawl')
     assert.equal(website.description, prefix
-      ? 'Find where fresh snow has fallen across Japan. Explore hourly snow depth and snowfall from JMA stations.'
+      ? 'How many centimeters of fresh snow fell, and where? Ask your AI agent to quickly find a spot you’ll want to ski or ride.'
       : '新雪は、どこに何cm降った？AI エージェントに聞けば、滑りたい場所がすぐ見つかる。')
     const trigger = html.match(/<button\b[^>]*\bpopovertarget="([^"]+)"[^>]*>[\s\S]*?<\/button>/)
     const popupId = trigger?.[1]

@@ -44,6 +44,7 @@ jobs:
           CLOUDFLARE_CUSTOM_DOMAIN: ${{ secrets.CLOUDFLARE_CUSTOM_DOMAIN }}
           WAF_VERIFY_HOSTNAME: ${{ inputs.environment == 'staging' && secrets.WAF_VERIFY_HOSTNAME || '' }}
           OPENAI_APPS_CHALLENGE: ${{ secrets.OPENAI_APPS_CHALLENGE }}
+          INGEST_HEARTBEAT_URL: ${{ secrets.INGEST_HEARTBEAT_URL }}
           CHATGPT_URL: ${{ vars.CHATGPT_URL }}
           CLAUDE_URL: ${{ vars.CLAUDE_URL }}
           MUSE_URL_JA: ${{ vars.MUSE_URL_JA }}
@@ -57,6 +58,12 @@ jobs:
             --var "MUSE_URL_JA:$MUSE_URL_JA"
             --var "MUSE_URL_EN:$MUSE_URL_EN"
           )
+          # Runtime secrets come from this GitHub environment. An unset secret uploads an empty
+          # value, which turns the feature off, because deploys never delete omitted secrets.
+          # JSON keeps the values literal and out of the command line.
+          secrets_file="$RUNNER_TEMP/worker-secrets.json"
+          (umask 077 && jq -n '{INGEST_HEARTBEAT_URL: (env.INGEST_HEARTBEAT_URL // "")}' > "$secrets_file")
+          deploy_args+=(--secrets-file "$secrets_file")
           if [[ -z "$CLOUDFLARE_ENV" ]]; then
             if [[ ! "$WAF_VERIFY_HOSTNAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.powdercrawl\.com$ ]]; then
               echo "Set WAF_VERIFY_HOSTNAME to a hostname under powdercrawl.com."

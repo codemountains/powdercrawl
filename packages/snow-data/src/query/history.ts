@@ -5,26 +5,47 @@ import type { StationRecord } from '../stations/master.ts';
 import { citationUrl } from './discovery.ts';
 import { defaultHistoryHours, defaultStatisticsHours } from './defaults.ts';
 import { historySpan, integer, type QueryContext } from './context.ts';
-import { hourlySnowfall, observation, observedColumns, snowfallColumns, stamp, type Joined, type SnowfallRow } from './readings.ts';
+import { hourlySnowfall, observation, observedColumns, snowfallColumns, stamp, type ObservedRow, type SnowfallRow } from './readings.ts';
 
 export async function history(q: QueryContext, id: string, hours = defaultHistoryHours) {
   integer(hours, 1, historyLimitHours, 'hours');
   // Include an already-collected current hour, without anchoring the window to stale data.
   const expected = expectedObservationHour(q.now);
   const cutoff = retainedAfter(q.now);
-  const sql = `WITH RECURSIVE ${historySpan},
-    slots(hour, remaining) AS (SELECT end_hour, ?4 FROM span
-      UNION ALL SELECT hour-?5, remaining-1 FROM slots WHERE remaining>1 AND hour-?5>?1)
-    SELECT s.*,slots.hour,${observedColumns},${snowfallColumns} FROM stations s CROSS JOIN slots
-    LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=slots.hour
-    LEFT JOIN hourly_snowfall f ON f.station_id=s.id AND f.observed_at=slots.hour
-    WHERE s.id=?6 AND s.active=1 ORDER BY slots.hour`;
-  const rows = await q.read<Joined & SnowfallRow>('history', sql, [cutoff, q.now, expected, hours, HOUR, id]);
-  if (!rows.length) return null;
-  const station = q.station(rows[0]);
-  const observations = rows.map(row => ({ ...observation(row, row.hour), snowfall1h: hourlySnowfall(row, row.hour) }));
-  const available = rows.filter(row => row.observed_at !== null || row.snowfall_published_at !== null);
-  return { station, hours, observations, availableFrom: stamp(available[0]?.hour), availableTo: stamp(available.at(-1)?.hour),
+  const spanMs = (hours - 1) * HOUR;
+  // The expected hour is the earliest possible end. Read both sources in the same
+  // D1 batch as the end-hour lookup so a concurrent publication cannot split the snapshot.
+  const earliest = Math.max(expected - spanMs, Math.floor(cutoff) + 1);
+  const result = await q.db.batch([
+    q.db.prepare(`WITH ${historySpan} SELECT s.*, span.end_hour
+      FROM stations s CROSS JOIN span WHERE s.id=?4 AND s.active=1`).bind(cutoff, q.now, expected, id),
+    q.db.prepare(`SELECT ${observedColumns} FROM observations o
+      WHERE o.station_id=? AND o.observed_at BETWEEN ? AND ?`).bind(id, earliest, q.now),
+    q.db.prepare(`SELECT f.observed_at, ${snowfallColumns} FROM hourly_snowfall f
+      WHERE f.station_id=? AND f.observed_at BETWEEN ? AND ?`).bind(id, earliest, q.now),
+  ]);
+  q.record('history', result);
+  const [header] = result[0].results as (StationRecord & { end_hour: number })[];
+  if (!header) return null;
+  const station = q.station(header);
+  const csvRows = result[1].results as ObservedRow[];
+  const snowfallRows = result[2].results as (SnowfallRow & { observed_at: number })[];
+  const csvByHour = new Map(csvRows.map(row => [row.observed_at, row]));
+  const snowfallByHour = new Map(snowfallRows.map(row => [row.observed_at, row]));
+  const observations = [];
+  let firstAvailable: number | undefined;
+  let lastAvailable: number | undefined;
+  for (let hour = header.end_hour - spanMs; hour <= header.end_hour; hour += HOUR) {
+    if (hour <= cutoff) continue;
+    const csv = csvByHour.get(hour);
+    const snowfall = snowfallByHour.get(hour);
+    observations.push({ ...observation(csv, hour), snowfall1h: hourlySnowfall(snowfall, hour) });
+    if (csv || snowfall) {
+      firstAvailable ??= hour;
+      lastAvailable = hour;
+    }
+  }
+  return { station, hours, observations, availableFrom: stamp(firstAvailable), availableTo: stamp(lastAvailable),
     source, url: station.url + '/hourly' + (hours === defaultHistoryHours ? '' : '?hours=' + hours) };
 }
 

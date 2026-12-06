@@ -9,6 +9,8 @@
 
 ## Finishing a change
 
+Use the [github-pr-description skill](.agents/skills/github-pr-description/SKILL.md) when preparing a pull request for this repository.
+
 1. Open a pull request from a working branch to `main`.
 2. Wait for CI and check the result. If it fails, fix the cause and confirm the re-run. If no CI is configured, say so and report local results.
 3. Report the results to the user and get approval before merging into `main`.

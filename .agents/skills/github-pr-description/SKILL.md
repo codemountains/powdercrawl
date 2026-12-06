@@ -7,7 +7,8 @@ description: Draft, open, or update a Powdercrawl GitHub pull request using the 
 
 ## Prepare the PR body
 
-- Read `.github/pull_request_template.md` from the repository root and review the diff against the PR base. Use the template to explain why the change is needed, what it changes, and how it works. Record the checks actually run and their results. Include relevant impact, review guidance, and issue links. Remove instructional comments and inapplicable optional sections.
+- Check the current branch and working tree status. Confirm the intended PR head and base, and review the full branch diff against that base, including for updates after follow-up commits. Before publishing, verify the intended changes are committed and pushed to the PR head branch.
+- Read `.github/pull_request_template.md` from the repository root and use its structure. Summarize what reviewers or users will see and why the change matters before describing implementation details. Base the title and body on the full branch diff. Record the checks actually run and their results. Include relevant impact, review guidance, and issue links. Remove instructional comments and inapplicable optional sections.
 - Before opening a PR or retrying a failed creation, look for an open PR with the intended head and base. If one exists, update it in place. Read its current body, update the relevant sections, and preserve unrelated text, existing attachments, and its draft or ready-for-review status.
 
 ## Capture web screenshots

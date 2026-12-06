@@ -12,19 +12,21 @@ import {
 
 export async function regionsPage({ data, lang }: PageContext): Promise<Page> {
   const { t, labels, href } = dataFormat(lang)
-  const { regions, prefectures } = orderedRegionLists(await data.regions())
+  const all = await data.regions()
+  const snowyAreas = new Set(all.filter(area => area.snowCount > 0).map(area => area.id))
+  const { regions, prefectures } = orderedRegionLists(all)
   const areaSection = (heading: string, nameColumn: string, areas: typeof regions): Section => ({
     heading,
     table: {
       headers: [nameColumn, t('観測所数', 'Stations'), t('ランキング', 'Ranking')],
       rows: areas.map(area => [
         link(area.name, href('/regions/' + area.id)), String(area.count),
-        link(t('24時間降雪量', '24-hour snowfall'), href(regionRanking(area.id))),
+        snowyAreas.has(area.id) ? link(t('24時間降雪量', '24-hour snowfall'), href(regionRanking(area.id))) : '—',
       ]),
     },
   })
   return {
-    title: t('地域別の積雪観測', 'Snow observations by region'),
+    title: t('地域別の積雪・降水観測', 'Snow and precipitation observations by region'),
     description: t('地方ごとの観測所数は、都道府県別の観測所数の合計です。', 'Each regional count is the sum of its prefectural station counts.'),
     dataset: { isBasedOn: masterSource },
     dataView: { schemaType: 'CollectionPage', facts: [
@@ -43,10 +45,12 @@ export async function regionPage({ data, path, lang }: PageContext, id: string):
   const { t, labels, href, stationCell, observedTime, metric } = dataFormat(lang)
   const result = await data.region(id)
   if (!result) return null
+  const hasSnow = result.stations.some(({ station }) => station.elements.includes('snow_depth'))
+  const hasRain = result.stations.some(({ station }) => station.elements.includes('precipitation'))
   return {
-    title: result.name + t('の積雪観測', ' snow observations'),
-    description: t('積雪深と24時間降雪量の観測時刻をそろえています。', 'Snow depth and 24-hour snowfall share one observation time.'),
-    dataset: schema(['Snow depth', '24-hour snowfall'], result.name, result.observedAt),
+    title: result.name + t('の観測値', ' observations'),
+    description: t('同じ観測時刻の値を観測所ごとに表示します。', 'Station readings at a common observation time.'),
+    dataset: schema(hasSnow ? ['Snow depth', '24-hour snowfall'] : [], result.name, result.observedAt, hasRain ? ['24-hour precipitation'] : []),
     dataView: {
       facts: [
         { label: t('観測所数', 'Stations'), value: String(result.stations.length) },
@@ -54,13 +58,16 @@ export async function regionPage({ data, path, lang }: PageContext, id: string):
       ],
       navigation: [
         { ...link(t('観測所別', 'By station'), href(path)), current: true },
-        link(t('降雪量順', 'By snowfall'), href(regionRanking(id))),
+        ...(hasSnow ? [link(t('降雪量順', 'By snowfall'), href(regionRanking(id)))] : []),
       ],
     },
     sections: [{
       heading: t('地域内の観測所', 'Stations in this area'),
-      table: { headers: [labels.station, labels.snowDepth, t('24時間降雪量', '24-hour snowfall'), labels.published], rows: result.stations.map(({ station, observation }) => [
-        stationCell(station), metric(observation.snowDepth, 'snowDepth'), metric(observation.snowfall24h, 'snowfall'), timestamp(observation.publishedAt),
+      table: { headers: [labels.station, ...(hasSnow ? [labels.snowDepth, t('24時間降雪量', '24-hour snowfall')] : []),
+        ...(hasRain ? [t('24時間降水量', '24-hour precipitation')] : []), labels.published], rows: result.stations.map(({ station, observation }) => [
+        stationCell(station), ...(hasSnow ? station.elements.includes('snow_depth')
+          ? [metric(observation.snowDepth, 'snowDepth'), metric(observation.snowfall24h, 'snowfall')] : ['—', '—'] : []),
+        ...(hasRain ? [station.elements.includes('precipitation') ? metric(observation.precipitation24h, 'precipitation') : '—'] : []), timestamp(observation.publishedAt),
       ]) },
     }],
   }
@@ -105,7 +112,7 @@ export async function rankingPage(
     },
   }
   if (overview) {
-    const active = new Map(regions.map(r => [r.id, r.name]))
+    const active = new Map(regions.filter(r => r.snowCount > 0).map(r => [r.id, r.name]))
     const groups = new Map<string, Cell[]>()
     for (const prefecture of prefectures.values()) {
       const { id, regionId } = prefecture

@@ -78,7 +78,7 @@ html { scroll-padding-top: calc(6.25rem + 1.25rem); }
 .history-readings { table-layout: fixed; }
 .data-sections .history-readings th, .data-sections .history-readings td { min-width: 0; white-space: normal; }
 .history-readings :is(th[scope="col"], td):not(:first-child) { text-align: end; }
-.history-readings thead th { text-wrap: balance; }
+.history-readings thead th { text-wrap: balance; overflow-wrap: anywhere; }
 .history-readings .history-time { font-size: .9rem; }
 .history-time span { display: inline-block; text-decoration: underline dotted #929a9c; text-underline-offset: .25em; }
 .history-time span + span { font-weight: 600; }
@@ -151,6 +151,8 @@ html { scroll-padding-top: calc(6.25rem + 1.25rem); }
   .latest-readings td { font-size: .78rem; }
   .data-sections .history-readings th, .data-sections .history-readings td { padding-inline: .35rem; }
   .history-readings .history-time { font-size: .8rem; }
+  .history-readings .quantity { white-space: normal; }
+  .history-readings .reading-state, .history-readings .reading-notice { overflow-wrap: anywhere; }
   .ranking-readings thead th:first-child { width: 2.75rem; }
   .ranking-readings .reading-notice { line-height: 1.4; }
 }

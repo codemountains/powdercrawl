@@ -1,4 +1,5 @@
 import { jma as source } from '../jma/source.ts';
+import { hourlyPrecipitation } from './precipitation.ts';
 import { comparisonCutoff, retainedAfter } from './hourly-time.ts';
 import { areaByName } from '../stations/regions.ts';
 import { snowfallOffset, type SnowfallHours } from '../jma/snowfall-periods.ts';
@@ -14,12 +15,25 @@ import {
 export async function regionObservations(q: QueryContext, id: string) {
   const area = areaByName(id);
   if (!area) return null;
-  const rows = await q.read<Joined>('region', `${reference}
-    SELECT s.*, ${observedColumns},ref.hour FROM stations s CROSS JOIN ref
+  const rows = await q.read<Joined & { rain_cells: string | null; rain_fetched_at: number | null; rain_published_at: number | null }>('region', `${reference}
+    SELECT s.*, ${observedColumns},ref.hour,
+      coalesce(json_extract(o.extras,'$.preall'), json_extract(p.readings,'$."' || s.id || '"')) AS rain_cells,
+      p.fetched_at AS rain_fetched_at,p.published_at AS rain_published_at FROM stations s CROSS JOIN ref
     LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour
-    WHERE s.active=1 AND (s.region_id=?3 OR s.prefecture_id=?3) ORDER BY s.id`, [retainedAfter(q.now), q.now, area.id]);
+    LEFT JOIN hourly_precipitation p ON p.station_group=substr(s.id,1,2) AND p.observed_at=ref.hour AND o.observed_at IS NULL
+    WHERE s.is_active=1 AND (s.region_id=?3 OR s.prefecture_id=?3) ORDER BY s.id`, [retainedAfter(q.now), q.now, area.id]);
   if (!rows.length) return null;
-  return { stations: rows.map(row => ({ station: q.station(row), observation: observation(row, row.hour) })),
+  const stations = rows.map(row => {
+    const current = observation(row, row.hour);
+    if (row.observed_at === null && row.rain_cells !== null) {
+      current.fetchedAt = stamp(row.rain_fetched_at);
+      current.publishedAt = stamp(row.rain_published_at);
+    }
+    const rain = hourlyPrecipitation(row.rain_cells, row.hour);
+    return { station: q.station(row), observation: { ...current,
+      precipitation24h: rain.precipitationPeriods.find(p => p.hours === 24)! } };
+  });
+  return { stations,
     observedAt: stamp(rows[0].hour), name: area[q.lang], source, url: q.base + '/regions/' + area.id };
 }
 
@@ -29,10 +43,10 @@ function snapshot(q: QueryContext, operation: string, hours: SnowfallHours, wher
     `json_extract(o.extras,'$.sndall[${offset}]') AS period_value,
      json_extract(o.extras,'$.sndall[${offset + 1}]') AS period_quality`;
   return q.read<PeriodRow>(operation, `${reference}
-    SELECT s.id,s.name,s.name_en,s.kana,s.address,s.latitude,s.longitude,s.elevation,
+    SELECT s.id,s.elements,s.name,s.name_en,s.kana,s.address,s.latitude,s.longitude,s.elevation,
       s.prefecture_id,s.region_id,${observedColumns},${columns},(SELECT hour FROM ref) AS hour
     FROM stations s LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=(SELECT hour FROM ref)
-    WHERE s.active=1 ${where}`, [retainedAfter(q.now), q.now, ...params]);
+    WHERE s.is_active=1 AND s.snow_id IS NOT NULL ${where}`, [retainedAfter(q.now), q.now, ...params]);
 }
 
 function periodObservation(q: QueryContext, row: PeriodRow, hours: SnowfallHours) {

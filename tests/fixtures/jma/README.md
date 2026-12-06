@@ -7,3 +7,5 @@
 `202611300000-amedas.json` は同時刻の[気象庁アメダス全国地図データ](https://www.jma.go.jp/bosai/amedas/data/map/20261130000000.json)から、5地点の積雪深・1時間降雪量・24時間降雪量の項目を抜粋した。1時間降雪量は白馬が正常な0 cm、新得が欠測、宗谷岬（11001）が観測対象外。正時は日本時間のファイル名で識別し、JSON本体に日時は含まれない。
 
 `20261129-smsnd.csv` は2026年11月1日〜29日のシーズン累積降雪量の原本から、ヘッダーと5地点を抜粋した。白馬は68 cm・品質8、大間は0 cm・品質5、根室は数値空欄・品質8で「現象なし」。観測日は2026年11月29日で時・分は空欄、起算日の「日」はゼロ埋めのない `1` として収録されている。[気象庁の累積降雪量CSV仕様](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_smsnd.html)
+
+`20261205-predaily.csv` は[気象庁の日降水量CSV](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_predaily.html)の2026年12月5日分から、宗谷岬・札幌・白馬を抜粋した。

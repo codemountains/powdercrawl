@@ -10,14 +10,22 @@ function queryKana(input: string) {
   return input.replace(/[ぁ-ゖ]/g, letter => String.fromCharCode(letter.charCodeAt(0) + 0x60));
 }
 
-export type StationFilters = { query?: string; region?: string };
+export type StationElement = 'snow_depth' | 'precipitation';
+export type StationFilters = { query?: string; region?: string; element?: StationElement };
 
-function stationFilter({ query = '', region }: StationFilters) {
+function elementCondition(element?: StationElement) {
+  if (element === 'snow_depth') return ' AND s.snow_id IS NOT NULL';
+  if (element === 'precipitation') return " AND EXISTS (SELECT 1 FROM json_each(s.elements) WHERE value='precipitation')";
+  if (element !== undefined) throw new RangeError('Unknown station element');
+  return '';
+}
+
+function stationFilter({ query = '', region, element }: StationFilters) {
   const text = normalizeStationQuery(query);
   if (text === null) throw new RangeError('Search text is too long');
   const regionId = areaId(region);
   const params: string[] = [];
-  let where = ' FROM stations s WHERE s.active=1';
+  let where = ' FROM stations s WHERE s.is_active=1' + elementCondition(element);
   if (text) {
     params.push(text, queryKana(text), areaByName(text)?.id ?? '');
     where += ` AND (instr(s.id,?1)>0 OR instr(s.name,?1)>0 OR instr(s.kana,?2)>0
@@ -41,34 +49,50 @@ export async function searchStations(q: QueryContext, { limit = defaultResultLim
   integer(limit, 1, maxResultLimit, 'limit');
   integer(offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
   const { where, params, text, regionId } = stationFilter(filters);
-  const result = await q.db.batch<StationRecord & { total: number }>([
-    q.db.prepare('SELECT COUNT(*) AS total' + where).bind(...params),
-    q.db.prepare('SELECT s.*' + where + ' ORDER BY s.id LIMIT ? OFFSET ?').bind(...params, limit, offset),
-  ]);
-  q.record('search', result);
+  // A name or address search scans the small national catalog. Page its matches in memory
+  // to return an exact total from the same snapshot without a second scan.
+  let page: StationRecord[];
+  let total: number;
+  if (text) {
+    const matches = await q.read<StationRecord>('search', 'SELECT s.*' + where + ' ORDER BY s.id', params);
+    total = matches.length;
+    page = matches.slice(offset, offset + limit);
+  } else {
+    const result = await q.db.batch<StationRecord & { total: number }>([
+      q.db.prepare('SELECT COUNT(*) AS total' + where).bind(...params),
+      q.db.prepare('SELECT s.*' + where + ' ORDER BY s.id LIMIT ? OFFSET ?').bind(...params, limit, offset),
+    ]);
+    q.record('search', result);
+    total = result[0].results[0].total;
+    page = result[1].results;
+  }
   const url = new URL(q.base + '/stations');
   if (text) url.searchParams.set('q', text);
   if (regionId) url.searchParams.set('region', regionId);
-  return { total: result[0].results[0].total, stations: result[1].results.map(row => q.station(row)), url: url.href, source };
+  if (filters.element) url.searchParams.set('element', filters.element);
+  return { total, stations: page.map(row => q.station(row)), url: url.href, source };
 }
 
 export async function stationIds(q: QueryContext) {
-  const rows = await q.read<{ id: string }>('stationIds', 'SELECT id FROM stations WHERE active=1 ORDER BY id');
+  const rows = await q.read<{ id: string }>('stationIds', 'SELECT id FROM stations WHERE is_active=1 ORDER BY id');
   return rows.map(row => row.id);
 }
 
 export async function regions(q: QueryContext) {
-  const rows = await q.read<{ region_id: string; prefecture_id: string; count: number }>('regions',
-    'SELECT region_id,prefecture_id,COUNT(*) AS count FROM stations WHERE active=1 GROUP BY prefecture_id,region_id');
-  const counts = new Map<string, number>();
+  const rows = await q.read<{ region_id: string; prefecture_id: string; count: number; snow: number }>('regions',
+    'SELECT region_id,prefecture_id,COUNT(*) AS count,COUNT(snow_id) AS snow FROM stations WHERE is_active=1 GROUP BY prefecture_id,region_id');
+  const counts = new Map<string, { count: number; snowCount: number }>();
   for (const row of rows) {
-    for (const id of new Set([row.region_id, row.prefecture_id])) counts.set(id, (counts.get(id) ?? 0) + row.count);
+    for (const id of new Set([row.region_id, row.prefecture_id])) {
+      const previous = counts.get(id);
+      counts.set(id, { count: (previous?.count ?? 0) + row.count, snowCount: (previous?.snowCount ?? 0) + row.snow });
+    }
   }
-  return [...counts].map(([id, count]) => ({ id, name: areaByName(id)![q.lang], count }));
+  return [...counts].map(([id, count]) => ({ id, name: areaByName(id)![q.lang], ...count }));
 }
 
-export async function nearby(q: QueryContext, { latitude, longitude, radiusKm = defaultNearbyRadiusKm, limit = defaultResultLimit }: {
-  latitude: number; longitude: number; radiusKm?: number; limit?: number;
+export async function nearby(q: QueryContext, { latitude, longitude, element, radiusKm = defaultNearbyRadiusKm, limit = defaultResultLimit }: {
+  latitude: number; longitude: number; element?: StationElement; radiusKm?: number; limit?: number;
 }) {
   if (!within(latitude, -90, 90) || !within(longitude, -180, 180)) throw new RangeError('Invalid coordinates');
   if (!within(radiusKm, 0, maxNearbyRadiusKm) || radiusKm === 0) throw new RangeError('Invalid radius');
@@ -76,13 +100,13 @@ export async function nearby(q: QueryContext, { latitude, longitude, radiusKm = 
   // Any meridional degree exceeds 110 km; this range includes every station in the circle.
   const latitudeSpan = radiusKm / 110;
   const rows = await q.read<StationRecord>('nearby',
-    'SELECT * FROM stations WHERE active=1 AND latitude BETWEEN ?1 AND ?2',
+    'SELECT s.* FROM stations s WHERE s.is_active=1 AND s.latitude BETWEEN ?1 AND ?2' + elementCondition(element),
     [latitude - latitudeSpan, latitude + latitudeSpan]);
   const nearby = rows.map(row => ({ row, distanceKm: distanceKm(latitude, longitude, row.latitude, row.longitude) }))
     .filter(item => item.distanceKm <= radiusKm)
     .sort((a, b) => a.distanceKm - b.distanceKm || a.row.id.localeCompare(b.row.id));
   const url = citationUrl(q.base + '/stations/nearby', {
-    latitude, longitude, radius_km: radiusKm === defaultNearbyRadiusKm ? undefined : radiusKm,
+    latitude, longitude, element, radius_km: radiusKm === defaultNearbyRadiusKm ? undefined : radiusKm,
     limit: limit === defaultResultLimit ? undefined : limit,
   });
   return { stations: nearby.slice(0, limit).map(item => ({

@@ -46,7 +46,7 @@ function stationOption(station, index) {
   title.textContent = station.meta.title
   const details = document.createElement('span')
   const elevation = japanese ? '標高' + station.meta.elevation + ' m' : 'Elevation ' + station.meta.elevation + ' m'
-  details.textContent = station.meta.location + ' · ' + elevation
+  details.textContent = [station.meta.location, elevation, station.meta.observations].filter(Boolean).join(' · ')
   option.append(title, details)
   return option
 }

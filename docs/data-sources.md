@@ -6,17 +6,18 @@ The rules themselves are defined in code and published on the [Metrics and quali
 
 ## Sources
 
-Powdercrawl uses JMA data only, for the stations in the snow station list (336 at present). It stores no weather data from stations without snow observation.
+Powdercrawl uses JMA observations from precipitation and snow stations in Japan. A station can have separate sensor sites for different elements.
 
 | Source | Used for | Reference |
 | --- | --- | --- |
 | Nationwide CSV, hourly (`snc`, `sndall`, `mxsnc`, `preall`, `mxtemsadext`, `mntemsadext`, `mxwsp`, `gust`) | Snow depth, rolling snowfall for 3–72 hours, daily maximum snow depth, precipitation, temperature, and wind | [CSV download specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_readme.html) |
-| Nationwide CSV, daily (`mxsncMMDD.csv`, `sndallMMDD.csv`) | Daily history: maximum snow depth and maximum 24-hour snowfall for each completed day | Same as above |
+| Nationwide CSV, daily (`mxsncMMDD.csv`, `sndallMMDD.csv`) | Daily snow history: maximum snow depth and maximum 24-hour snowfall for each completed day | Same as above |
+| Daily precipitation CSV | Precipitation total for a completed reporting day | [Column definitions](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_predaily.html) |
 | Season total CSV (`smsnd_smMMDD.csv`) | Season snowfall total and its accumulation period | [Column definitions](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_smsnd.html) |
 | AMeDAS map JSON (`/bosai/amedas/data/map/YYYYMMDDHH0000.json`) | 1-hour snowfall (`snow1h`) and its AQC quality flag, which the CSV files do not include | [AMeDAS](https://www.jma.go.jp/bosai/amedas/) |
 | Station lists (regional stations and snow stations) | Station master: names, readings, location, coordinates, elevation | [AMeDAS station lists](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) |
 
-Temperature, wind, and precipitation are collected but not served yet. See the [Issues](https://github.com/codemountains/powdercrawl/issues).
+Temperature and wind are collected for the snow stations. See the [Issues](https://github.com/codemountains/powdercrawl/issues).
 
 Not collected: climatological normals, ratios to normal, all-time records, past seasons, forecasts, analyzed snow depth or snowfall, humidity, pressure, current or hourly temperature, hourly wind, and sunshine duration.
 

@@ -51,7 +51,7 @@ locals {
       }
       station_list = {
         url  = "/accounts/${var.cloudflare_account_id}/d1/database/${env.database_id}/query"
-        body = jsonencode({ sql = "SELECT name || ' (' || id || ')' AS __text, id AS __value FROM stations WHERE active=1 ORDER BY id" })
+        body = jsonencode({ sql = "SELECT name || ' (' || id || ')' AS __text, id AS __value FROM stations WHERE is_active=1 AND snow_id IS NOT NULL ORDER BY id" })
         rows = local.dashboard_d1_rows
         columns = [
           { selector = "__text", text = "__text", type = "string" },

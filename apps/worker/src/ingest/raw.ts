@@ -9,7 +9,7 @@ export function assertRawWrites(env: IngestEnv) {
 
 /** IDs of the active snow stations in ID order. Parsers keep only these stations. */
 export async function activeStations(db: D1Database, usage: Usage): Promise<Set<string>> {
-  const { results } = await measureD1(usage, db.prepare("SELECT id FROM stations WHERE active=1 ORDER BY id").all<{ id: string }>());
+  const { results } = await measureD1(usage, db.prepare("SELECT id FROM stations WHERE is_active=1 AND snow_id IS NOT NULL ORDER BY id").all<{ id: string }>());
   const stations = new Set(results.map(row => row.id));
   if (!stations.size) throw new Error("snow station master is empty");
   return stations;

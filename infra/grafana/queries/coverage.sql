@@ -14,4 +14,4 @@ SELECT
     nullif(count(CASE WHEN coalesce(snowfall_24h_status, 'missing') NOT IN ('out_of_season', 'not_observed') THEN 1 END), 0) AS snowfall
 FROM latest CROSS JOIN stations s
 LEFT JOIN observations o ON o.station_id = s.id AND o.observed_at = latest.hour
-WHERE s.active = 1
+WHERE s.is_active = 1 AND s.snow_id IS NOT NULL

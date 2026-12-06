@@ -32,11 +32,17 @@ before(async () => {
     INSERT INTO observations
     (station_id, observed_at, snow_depth, snow_depth_quality, snow_depth_status, snowfall_24h,
      snowfall_24h_quality, snowfall_24h_status, extras, fetched_at, published_at)
-    SELECT id, ?, 47, 8, 'observed', snowfall, quality, 'observed', '{}', ?, ? FROM sample`)
+    SELECT id, ?, 47, 8, 'observed', snowfall, quality, 'observed', CASE WHEN id='48141' THEN json_object('preall', json_array(0.5,8,1,8,2,8,3,8,4.5,8,5,8,6,8,7,8)) ELSE '{}' END, ?, ? FROM sample`)
     .bind(hour, hour + 60_000, hour + 120_000).run()
   await db.prepare(`INSERT INTO hourly_snowfall
     (station_id, observed_at, value, quality, state, fetched_at, published_at)
     VALUES ('48141', ?, 3, 0, 'observed', ?, ?)`).bind(hour, hour + 180_000, hour + 240_000).run()
+  await db.prepare(`INSERT INTO hourly_precipitation(station_group, observed_at, readings, fetched_at, published_at)
+    VALUES ('12', ?, '{"12066":[0,8,1,8,2,8,3,8,4.5,8,5,8,6,8,7,8]}', ?, ?)`).bind(hour, hour + 60_000, hour + 120_000).run()
+  await db.prepare(`INSERT INTO daily_precipitation(station_group, day, readings, fetched_at, published_at)
+    VALUES ('12', ?, '{"12066":[9.5,8]}', ?, ?)`).bind(day, day + DAY + 180_000, day + DAY + 240_000).run()
+  await db.prepare(`INSERT INTO daily_precipitation(station_group, day, readings, fetched_at, published_at)
+    VALUES ('48', ?, '{"48141":[9.5,8]}', ?, ?)`).bind(day, day + DAY + 180_000, day + DAY + 240_000).run()
   await db.prepare(`INSERT INTO daily_observations
     (station_id, day, snow_depth_max, snow_depth_max_quality, snow_depth_max_status, snowfall_24h_max,
      snowfall_24h_max_quality, snowfall_24h_max_status, fetched_at, published_at, source_kind)
@@ -247,7 +253,7 @@ for (const { prefix, query, name, width } of [
     const description = await page.locator('meta[name="description"]').getAttribute('content')
     assert.ok(description?.includes(prefix ? 'JMA station in Hakuba, Nagano (elevation 703 m)' : '気象庁の白馬観測所（長野県、標高703 m）'))
     const facts = page.locator('.data-facts')
-    assert.deepEqual(await facts.locator('.reading-value').allTextContents(), ['47 cm', '0 cm'])
+    assert.deepEqual(await facts.locator('.reading-value').allTextContents(), ['47 cm', '0 cm', '4.5 mm'])
     assert.match(await facts.innerText(), prefix ? /quasi-normal, caution/ : /準正常値・注意/)
     assert.equal(await facts.locator('time').getAttribute('datetime'), new Date(hour).toISOString())
     const latest = await checkDataTable(page, '47 cm')
@@ -278,13 +284,13 @@ for (const { prefix, query, name, width } of [
     const daily = await checkDataTable(page, '55')
     const date = new Date(day + JST).toISOString().slice(0, 10)
     await checkHistory(page, daily, {
-      count: 14, time: date, values: [55, 12],
+      count: 14, time: date, values: [55, 12, 9.5],
       source: dailySourceUrl('mxsnc', day), updated: [day + DAY + 60_000, day + DAY + 120_000],
     })
     await main.getByRole('link', { name: /Markdown/i }).first().click()
     const dayLine = (await page.locator('body').innerText()).split('\n').find(line => line.startsWith('|') && line.includes(dailySourceUrl('mxsnc', day)))
     assert.ok(dayLine)
-    for (const expected of ['55 cm', '12 cm', dailySourceUrl('mxsnc', day), '00:01:00 JST', '00:02:00 JST']) {
+    for (const expected of ['55 cm', '12 cm', '9.5 mm', dailySourceUrl('mxsnc', day), '00:01:00 JST', '00:02:00 JST']) {
       assert.ok(dayLine.includes(expected), expected)
     }
     await page.goBack()
@@ -293,7 +299,7 @@ for (const { prefix, query, name, width } of [
     const history = await checkDataTable(page, '47')
     assert.equal(new URL(page.url()).searchParams.get('hours'), '24')
     await checkHistory(page, history, {
-      count: 24, time: new Date(hour).toISOString(), values: [47, 3, 0],
+      count: 24, time: new Date(hour).toISOString(), values: [47, 3, 0, 0.5, 4.5],
       source: sourceUrl('snc', hour), updated: [hour + 60_000, hour + 120_000, hour + 180_000, hour + 240_000],
     })
     const translated = (prefix ? '' : '/en') + '/stations/48141/hourly'
@@ -393,4 +399,25 @@ test('national and regional rankings show real results and retain citation detai
   const hakuba = md.split('\n').find(line => line.startsWith('|') && line.includes('/stations/48141'))
   assert.ok(hakuba)
   for (const needle of ['0 cm', '5 (準正常値・注意)', csv, '/regions/nagano', '長野県']) assert.ok(hakuba.includes(needle), needle)
+})
+
+test('precipitation stations show their own readings and applicable history tabs in HTML and Markdown', async t => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } })
+  t.after(() => page.close())
+  await serveData(page)
+  for (const prefix of ['', '/en']) {
+    const path = prefix + '/stations/12066'
+    for (const [view, expected] of [['', '4.5 mm'], ['/hourly?hours=1', '0 mm'], ['/daily?days=1', '9.5 mm']]) {
+      await page.goto(origin + path + view)
+      const main = page.getByRole('main')
+      const table = await checkDataTable(page, expected)
+      assert.equal(await main.locator('a[href*="/12066/statistics"]').count(), 0)
+      assert.doesNotMatch(await table.innerText(), /降雪量|snowfall|積雪深|snow depth/i)
+      const variables = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText()).variableMeasured
+      assert.ok(variables.length && variables.every((v: { unitText: string }) => v.unitText === 'mm'))
+      await main.getByRole('link', { name: /Markdown/i }).first().click()
+      assert.ok((await page.locator('body').innerText()).includes(expected))
+    }
+    assert.equal((await page.goto(origin + path + '/statistics'))?.status(), 404)
+  }
 })

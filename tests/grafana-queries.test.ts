@@ -15,8 +15,8 @@ test('Grafana coverage counts eligible stations and station history preserves ga
   const coverage = query('coverage');
   assert.deepEqual({ ...coverage.get() }, { depth: null, snowfall: null });
 
-  const ids = db.prepare('SELECT id FROM stations WHERE active=1 ORDER BY id LIMIT 4').all().map(row => String(row.id));
-  db.prepare('UPDATE stations SET active = id IN (?,?,?,?)').run(...ids);
+  const ids = db.prepare('SELECT id FROM stations WHERE is_active=1 AND snow_id IS NOT NULL ORDER BY id LIMIT 4').all().map(row => String(row.id));
+  db.prepare('UPDATE stations SET is_active = (snow_id IS NULL OR id IN (?,?,?,?))').run(...ids);
   const hour = 3_600_000;
   const latest = Math.floor(Date.now() / hour) * hour - hour;
   const add = db.prepare(`INSERT INTO observations
@@ -49,7 +49,7 @@ test('Grafana coverage reads stay bounded as older observation hours accumulate'
   const coverage = db.prepare(readFileSync(new URL('../infra/grafana/queries/coverage.sql', import.meta.url), 'utf8'));
   const seedHour = db.prepare(`INSERT INTO observations
     (station_id, observed_at, snow_depth_status, snowfall_24h_status, extras, fetched_at, published_at)
-    SELECT id, ?, 'missing', 'missing', '{}', 0, 0 FROM stations WHERE active = 1`);
+    SELECT id, ?, 'missing', 'missing', '{}', 0, 0 FROM stations WHERE is_active = 1`);
   const hour = 3_600_000;
   const latest = Math.floor(Date.now() / hour) * hour - hour;
   await seedHour.bind(latest).run();

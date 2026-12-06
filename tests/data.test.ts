@@ -12,14 +12,17 @@ test('official master joins snow station IDs and combines elements across sites'
   const archives = await Promise.all(['ame','snow'].map(kind => readFile(new URL(`./fixtures/master/${kind}_master.zip`, import.meta.url))));
   const joined = joinStationMasters(...archives);
   assert.deepEqual(joined.stations.map(site => [site.id, site.snow_id, site.name_en]), [
-    ['48141','48920','Hakuba'], ['74182','74900','Kochi'],
+    ['13011', null, 'Horonobe'], ['36846', null, 'Onahama'], ['48141','48920','Hakuba'], ['74182','74900','Kochi'],
   ]);
-  assert.ok(JSON.parse(joined.stations[1].elements).includes('wind'));
+  const [horonobe, onahama, , kochi] = joined.stations;
+  assert.deepEqual(JSON.parse(horonobe.elements), ['precipitation']);
+  assert.equal(onahama.elevation, 3); // The rain gauge and wind sensor have different addresses.
+  assert.ok(JSON.parse(kochi.elements).includes('wind'));
 });
 
 test('the region directory lists active regions and prefectures separately in geographic order', async t => {
   const db = await database(t);
-  await db.prepare(`UPDATE stations SET active = id IN (
+  await db.prepare(`UPDATE stations SET is_active = id IN (
     SELECT MIN(id) FROM stations WHERE prefecture_id IN ('hokkaido', 'aomori', 'akita', 'aichi') GROUP BY prefecture_id
   )`).run();
   const app = createWebApp();
@@ -52,7 +55,9 @@ test('shared station search, ranking eligibility, gaps, quality, ties and retent
     assert.equal((await data().search({ query: name })).stations[0].id, '48141');
   }
   const nagano = (await data().search({ region: '長野県', limit: 100 })).stations;
-  const naganoIds = nagano.map(station => station.id);
+  const snowStations = (await data().search({ region: 'nagano', element: 'snow_depth', limit: 100 })).stations;
+  assert.ok(snowStations.length < nagano.length);
+  const naganoIds = snowStations.map(station => station.id);
   assert.ok(nagano.length > 5 && nagano.every(station => station.regionId === 'chubu'));
   assert.equal((await data().search({ query: '長野県' })).total, nagano.length);
   assert.equal((await data().search({ region: 'nagano', offset: 200 })).total, nagano.length);
@@ -90,8 +95,8 @@ test('shared station search, ranking eligibility, gaps, quality, ties and retent
     assert.match(latest.observation.snowDepth.sourceUrl, /snc00_202611300000.csv$/);
     assert.deepEqual(ranking.rows.map(row => row.rank), ranks);
     assert.equal(ranking.eligible, ranks.length);
-    assert.equal(ranking.total, nagano.length);
-    assert.equal(ranking.excluded, nagano.length - ranks.length);
+    assert.equal(ranking.total, snowStations.length);
+    assert.equal(ranking.excluded, snowStations.length - ranks.length);
     if (ranks.length) {
       assert.equal(ranking.rows[0].observation.snowfall24h.quality, 5);
       assert.equal(ranking.rows[2].observation.snowfall24h.value, 0);

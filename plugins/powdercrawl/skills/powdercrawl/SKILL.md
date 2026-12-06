@@ -1,6 +1,6 @@
 ---
 name: powdercrawl
-description: Look up observed snow depth, snowfall totals, station history, and regional snowfall rankings in Japan using Japan Meteorological Agency data.
+description: Look up observed snow depth, snowfall and precipitation totals, station history, and regional snowfall rankings in Japan using Japan Meteorological Agency data.
 ---
 
 # Powdercrawl
@@ -22,16 +22,17 @@ If a Powdercrawl plugin or MCP connection is already available, use its tools di
 | What the user wants to know | How to look it up |
 | --- | --- |
 | Which station serves this area? | Call `search_stations` with a place name or station number. Use `region` to narrow the search. Check the station name and prefecture, then pass its `id` to the next tool. |
+| How much precipitation fell? | Use `get_latest_observations` or `get_observation_history`. Choose a rolling period from `precipitationPeriods`, the total for `precipitationDate` from `precipitationToday`, or the completed daily total from `precipitationTotal`. Report precipitation in mm. For sites with both measurements, give snowfall in cm first. |
 | How deep is the snow? How much has fallen? | Call `get_latest_observations`. Use `observation.snowDepth` for snow on the ground. For snowfall over a given period, select the entry in `observation.snowfallPeriods` with the requested `hours`. |
 | How has snow depth at Hakuba changed in three days? | Call `get_latest_observations` with `{"station_id":"48141","lang":"en"}`. In `snowDepthChanges`, select `hours: 72` (or `168` for seven days). Report the signed change in cm and both endpoint times, `start.observedAt` and `end.observedAt`. |
 | How much snow fell each hour at Hakuba over the last three hours? | Call `get_observation_history` with `{"station_id":"48141","hours":3,"lang":"en"}`. Pair each `snowfall1h.value` with its own hour-ending time, `snowfall1h.observedAt`. For daily history, set `interval` to `"daily"` and specify `days`. |
 | Which three stations in Nagano Prefecture recorded the most snowfall in the past 24 hours? | Call `get_rankings` with `{"region":"nagano","period_hours":24,"limit":3,"lang":"en"}`. Use the common `observedAt` and each row's `rank`, `station`, and `reading`. Keep tied ranks. |
 
-For a location given as coordinates, use `find_nearby_stations` to find the closest stations. Use `search_observations` to filter by criteria such as elevation and snow depth. Use `compare_stations` to compare several stations at the same observation time. For the minimum, maximum, and mean snow depth and the number of valid observations at one station, use `get_statistics`.
+For a location given as coordinates, use `find_nearby_stations` to find the closest stations. For a snow-specific search, specify `element: "snow_depth"`. Use `search_observations` to filter by criteria such as elevation and snow depth. Use `compare_stations` to compare several stations at the same observation time. For the minimum, maximum, and mean snow depth and the number of valid observations at one station, use `get_statistics`.
 
 ## Report readings and cite sources
 
-- Answer in the user's language. Set `lang` to `en` for English source pages or `ja` for Japanese ones. Use `nameEn` for English station names. Give the station, metric, period, observation time in Japan Standard Time (JST), and value in cm. Cite the response's `url` and, when available, the reading's `sourceUrl` from the Japan Meteorological Agency (JMA).
+- Answer in the user's language. Set `lang` to `en` for English source pages or `ja` for Japanese ones. Use `nameEn` for English station names. Give the station, metric, period, observation time in Japan Standard Time (JST), and value with its unit. Cite the response's `url` and, when available, the reading's `sourceUrl` from the Japan Meteorological Agency (JMA).
 - When `value` is `null`, use `state` to explain whether the reading is missing, no snow phenomenon was observed, or observations were suspended for the season. For a snow depth change with `zeroAssumedAt` set to `start` or `end`, label the change as an estimate and say which missing reading was assumed to be 0 cm. If `observedSpan` is present, also report the measured change and its actual start and end times.
 - For hourly readings, report the observation date and time in JST with each metric. Read the latest values from `observation` and hourly history from each row in `observations`. Within either, use `observedAt` for snow depth and rolling totals and `snowfall1h.observedAt` for 1-hour snowfall.
 - Use the common `observedAt` for rankings, observation searches and comparisons. For statistics, report `lastValidObservedAt` when a valid reading exists. Use each row’s `date` for daily history and the inclusive `seasonSnowfall.endDate` for season totals.

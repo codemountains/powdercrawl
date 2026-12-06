@@ -7,7 +7,8 @@ import {
 import { fetchJma, readBounded } from '../apps/worker/src/ingest/fetch.ts';
 import { openRepositoryDatabase } from './repository-database.mjs';
 
-function sql(value: string | number) {
+function sql(value: string | number | null) {
+  if (value === null) return 'NULL';
   return typeof value === 'number' ? String(value) : "'" + value.replaceAll("'", "''") + "'";
 }
 
@@ -23,7 +24,7 @@ export async function updateStationMaster(directory: string, ame: Uint8Array<Arr
   const { version, stations } = joinStationMasters(ame, snow);
   const { db, migrations } = openRepositoryDatabase(directory);
   try {
-    const previous = new Map<string, StationRecord>(db.prepare('SELECT * FROM stations WHERE active=1 ORDER BY id').all().map(row => [row.id, row]));
+    const previous = new Map<string, StationRecord>(db.prepare('SELECT * FROM stations WHERE is_active=1 ORDER BY id').all().map(row => [row.id, row]));
     const changed: StationRecord[] = [];
     for (const station of stations) {
       const old = previous.get(station.id);
@@ -45,9 +46,9 @@ export async function updateStationMaster(directory: string, ame: Uint8Array<Arr
     // Batches stay within D1's SQL statement size limit even when many stations change together.
     for (let start = 0; start < changed.length; start += 50) {
       const rows = changed.slice(start, start + 50).map(station => `(${Object.values(station).map(sql).join(',')})`);
-      statements.push(`INSERT INTO stations(${columns.join(',')}) VALUES\n${rows.join(',\n')}\nON CONFLICT(id) DO UPDATE SET ${assignments.join(',')},active=1;`);
+      statements.push(`INSERT INTO stations(${columns.join(',')}) VALUES\n${rows.join(',\n')}\nON CONFLICT(id) DO UPDATE SET ${assignments.join(',')},is_active=1;`);
     }
-    if (retired.length) statements.push(`UPDATE stations SET active=0 WHERE id IN (${retired.map(sql).join(',')});`);
+    if (retired.length) statements.push(`UPDATE stations SET is_active=0 WHERE id IN (${retired.map(sql).join(',')});`);
     statements.push(`UPDATE station_master SET digest=${sql(digest)},version=${sql(version)},checked_at=unixepoch()*1000 WHERE id=1;`);
     const migration = statements.join('\n') + '\n';
     db.exec(migration);

@@ -197,6 +197,20 @@ test('llms.txt and both MCP guides link to the same agent skill', async () => {
   }
 })
 
+test('both MCP guides end by pointing to the status page in both formats', async () => {
+  const status = 'https://status.powdercrawl.com/'
+  for (const [guide, heading, label] of [['/docs/mcp', '接続できない場合', 'ステータス'], ['/en/docs/mcp', 'If you cannot connect', 'Status']]) {
+    const html = await (await get(guide)).text()
+    const sections = html.split(/<h2>/)
+    assert.ok(sections.at(-1)!.startsWith(heading + '</h2>'), guide)
+    assert.ok(sections.at(-1)!.includes('<a href="' + status + '">' + label + '</a>'), guide)
+    const markdown = await (await get(guide + '.md')).text()
+    const last = markdown.split(/^## /m).at(-1)!
+    assert.ok(last.startsWith(heading + '\n'), guide + '.md')
+    assert.ok(last.includes('[' + label + '](' + status + ')'), guide + '.md')
+  }
+})
+
 test('methodology attributes official data and service rules to their respective chapters in both formats', async () => {
   for (const prefix of ['', '/en']) {
     const headings = prefix

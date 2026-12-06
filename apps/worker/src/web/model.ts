@@ -20,6 +20,7 @@ export function matchSnowfallRanking(path: string) {
 }
 
 export const rankingOverviewLimit = 10
+export const statusPageUrl = 'https://status.powdercrawl.com/'
 
 export function localPath(path: string, lang: Locale) {
   return lang === 'ja' ? path : path === '/' ? '/en' : '/en' + path

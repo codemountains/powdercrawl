@@ -9,7 +9,7 @@ import {
   defaultSnowfallHours, defaultStatisticsHours, maxNearbyRadiusKm, maxResultLimit,
 } from '@powdercrawl/snow-data/query'
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time'
-import { link, localPath, rankingPath, translator, type Locale, type Page, type Section } from './model'
+import { link, localPath, rankingPath, statusPageUrl, translator, type Locale, type Page, type Section } from './model'
 
 const historyLimitDays = historyLimitHours / 24
 
@@ -100,6 +100,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             ],
           } },
           { heading: t('質問の例', 'Example questions'), paragraphs: [t('白馬の直近3時間の降雪量を1時間ごとに教えて。', 'How much snow fell in each of the last three hours at Hakuba?'), t('白馬と関山の過去6時間の降雪量を比べて。', 'Compare snowfall over the past six hours at Hakuba and Sekiyama.'), t('長野県の標高1,000 m以上の観測所で、過去24時間の降雪量が5 cm以上の地点は？', 'Which stations in Nagano Prefecture at or above 1,000 m recorded at least 5 cm of snowfall over the past 24 hours?')], links: [stations, rankings] },
+          { heading: t('接続できない場合', 'If you cannot connect'), paragraphs: [t('ステータスページで稼働状況を確認してください。', 'Check the status page for service availability.')], links: [link(t('ステータス', 'Status'), statusPageUrl)] },
         ],
       }
     case '/methodology':

@@ -5,7 +5,7 @@ import { renderMarkdown } from './markdown'
 import { linkList, renderSection } from './sections'
 import { renderSiteHeader } from './site-header'
 import { css } from './style'
-import { link, localPath, translator, type Link, type Locale, type Page } from './model'
+import { link, localPath, statusPageUrl, translator, type Link, type Locale, type Page } from './model'
 import { canonicalPageUrl } from './routes'
 
 function renderMain(page: Page, lang: Locale, formats: Link[]) {
@@ -70,7 +70,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     <li>${a(l('利用規約', 'Terms of Use', '/terms'))}</li>
     <li>${a(l('プライバシーポリシー', 'Privacy Policy', '/privacy'))}</li>
     <li>${a(l('お問い合わせ', 'Contact', '/privacy#contact'))}</li>
-    <li>${a(link(t('ステータス', 'Status'), 'https://status.powdercrawl.com/'))}</li>
+    <li>${a(link(t('ステータス', 'Status'), statusPageUrl))}</li>
   </ul>`
   return '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
     title + '</title><meta name="description" content="' + description + '"><link rel="canonical" href="' + escapeHtml(canonical) + '">' + hreflangs + socialMeta +

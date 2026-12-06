@@ -58,6 +58,8 @@ To run a check on demand, open the workflow in **Actions** and select **Run work
 
 Run **Actions → Backfill JMA CSV → Run workflow** on `main`. Choose `environment` (`staging` by default, or `production`) and `dataset` (`hourly`, `daily`, or `season`). The runner connects to that environment's D1 and R2 through remote bindings, using the environment's Cloudflare secrets.
 
+The daily backfill recovers snow maxima. Scheduled precipitation jobs collect daily totals and check corrections independently. The hourly backfill also repairs precipitation from the published raw CSV for reporting hours after collection began.
+
 Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly` and `YYYY-MM-DD` for `daily` and `season`. For a single point, use the same value for both.
 
 | Dataset | Accepted range |

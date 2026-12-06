@@ -29,7 +29,9 @@ If a Powdercrawl plugin or MCP connection is already available, use its tools di
 | How much snow fell each hour at Hakuba over the last three hours? | Call `get_observation_history` with `{"station_id":"48141","hours":3,"lang":"en"}`. Pair each `snowfall1h.value` with its own hour-ending time, `snowfall1h.observedAt`. For daily history, set `interval` to `"daily"` and specify `days`. |
 | Which three stations in Nagano Prefecture recorded the most snowfall in the past 24 hours? | Call `get_rankings` with `{"region":"nagano","period_hours":24,"limit":3,"lang":"en"}`. Use the common `observedAt` and each row's `rank`, `station`, and `reading`. Keep tied ranks. |
 
-For a location given as coordinates, use `find_nearby_stations` to find the closest stations. For a snow-specific search, specify `element: "snow_depth"`. Use `search_observations` to filter by criteria such as elevation and snow depth. Use `compare_stations` to compare several stations at the same observation time. For the minimum, maximum, and mean snow depth and the number of valid observations at one station, use `get_statistics`.
+Use `search_stations` for a place name or region and `find_nearby_stations` for coordinates. Both tools accept an `element` filter. Set it to `"snow_depth"` for snow depth, `"precipitation"` for precipitation, `"temperature"` for air temperature, or `"wind"` for wind direction and speed. For example, `search_stations({"region":"nagano","element":"wind"})` finds stations that measure wind in Nagano Prefecture.
+
+Use `search_observations` to filter by criteria such as elevation and snow depth. Use `compare_stations` to compare several stations at the same observation time. For the minimum, maximum, and mean snow depth and the number of valid observations at one station, use `get_statistics`.
 
 ## Report readings and cite sources
 
@@ -37,7 +39,7 @@ For a location given as coordinates, use `find_nearby_stations` to find the clos
 - When `value` is `null`, use `state` to explain whether the reading is missing, no snow phenomenon was observed, or observations were suspended for the season. For a snow depth change with `zeroAssumedAt` set to `start` or `end`, label the change as an estimate and say which missing reading was assumed to be 0 cm. If `observedSpan` is present, also report the measured change and its actual start and end times.
 - For hourly readings, report the observation date and time in JST with each metric. Read the latest values from `observation` and hourly history from each row in `observations`. Within either, use `observedAt` for snow depth and rolling totals and `snowfall1h.observedAt` for 1-hour snowfall.
 - Use the common `observedAt` for rankings, observation searches and comparisons. For statistics, report `lastValidObservedAt` when a valid reading exists. Use each row’s `date` for daily history and the inclusive `seasonSnowfall.endDate` for season totals.
-- Mark CSV readings with quality code 5 and hourly snowfall readings with AMeDAS quality flag (AQC) 1 as *quasi-normal*. Sum hourly snowfall only when every hour in the requested period has a numeric reading and an AQC of 0 or 1.
+- Mark CSV readings with quality code 5 as *quasi-normal*. For 1-hour snowfall, air temperature, wind direction, and wind speed, check each hourly reading’s AMeDAS quality flag (AQC). Mark each reading with AQC 1 as *quasi-normal*. Sum hourly snowfall only when every hour in the requested period has a numeric reading and an AQC of 0 or 1.
 
 ## Read observations without MCP
 

@@ -31,7 +31,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       const faq = homeFaqContent(lang)
       const titleLines: [string, string] = ['Find your next ', 'powder day.']
       const descriptionLines = lang === 'ja'
-        ? [['新雪は、どこに何cm降った？'], ['AI エージェントに聞けば、', '積雪深と降雪量が', 'すぐわかる。']]
+        ? [['新雪は、どこに何cm降った？'], ['AI エージェントに聞けば、', '滑りたい場所が', 'すぐ見つかる。']]
         : [['Find where fresh snow has fallen across Japan.'], ['Explore hourly snow depth and snowfall from JMA stations.']]
       const agentSkillUrl = origin + agentSkillPath
       const agentUrls = {

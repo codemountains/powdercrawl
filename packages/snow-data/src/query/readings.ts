@@ -40,11 +40,11 @@ type HourlySnowfall = Metric & {
   qualitySystem: 'amedas_aqc'; observedAt: string | null; fetchedAt: string | null; publishedAt: string | null;
 };
 
-export function hourlySnowfall(row: SnowfallRow, hour: number | null): HourlySnowfall {
+export function hourlySnowfall(row: SnowfallRow | undefined, hour: number | null): HourlySnowfall {
   return {
-    value: row.value, quality: row.quality, unit: 'cm', state: row.state ?? 'missing', qualitySystem: 'amedas_aqc',
-    observedAt: stamp(hour), fetchedAt: stamp(row.snowfall_fetched_at), publishedAt: stamp(row.snowfall_published_at),
-    sourceUrl: row.state !== null && hour !== null ? hourlySnowfallSourceUrl(hour) : null,
+    value: row?.value ?? null, quality: row?.quality ?? null, unit: 'cm', state: row?.state ?? 'missing', qualitySystem: 'amedas_aqc',
+    observedAt: stamp(hour), fetchedAt: stamp(row?.snowfall_fetched_at), publishedAt: stamp(row?.snowfall_published_at),
+    sourceUrl: row?.state != null && hour !== null ? hourlySnowfallSourceUrl(hour) : null,
   };
 }
 

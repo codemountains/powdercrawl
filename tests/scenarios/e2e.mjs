@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { verifyReadTools } from "./read-tools.mjs";
 import { verifyOpenAIAppsChallenge } from "./openai-apps-challenge.mjs";
@@ -120,12 +121,18 @@ async function jma(request) {
 }
 
 await verifyOpenAIAppsChallenge();
-const { runtime, db, scheduled } = await localWorker(jma);
+const assetsDirectory = fileURLToPath(new URL("../../apps/worker/public/", import.meta.url));
+const { runtime, db, scheduled } = await localWorker(jma, assetsDirectory);
 const client = new Client({ name: "powdercrawl-acceptance", version: "1.0" });
 try {
   const skill = await readFile(new URL("../../plugins/powdercrawl/skills/powdercrawl/SKILL.md", import.meta.url));
   const webSkill = await readFile(new URL("../../apps/worker/public/agent-onboarding/SKILL.md", import.meta.url));
   assert.deepEqual(webSkill, skill, "The built Web asset contains the bundled plugin skill");
+  const logo = await readFile(new URL("../../plugins/powdercrawl/assets/powdercrawl-logo.png", import.meta.url));
+  const webLogo = await runtime.dispatchFetch(origin + "/brand/powdercrawl-logo.png", { redirect: "manual" });
+  assert.equal(webLogo.status, 200);
+  assert.equal(webLogo.headers.get("content-type"), "image/png");
+  assert.deepEqual(Buffer.from(await webLogo.arrayBuffer()), logo);
   const { results: activeStations } = await db.prepare("SELECT id, region_id,snow_id FROM stations WHERE is_active=1 ORDER BY id").all();
   const count = activeStations.filter(station => station.snow_id !== null).length;
   await db.prepare("UPDATE precipitation_start SET day=?,first_hour=?").bind(today-3*DAY,sevenDaysAgo).run();

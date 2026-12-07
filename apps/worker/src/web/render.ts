@@ -80,9 +80,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const title = escapeHtml(
     page.home ? 'Powdercrawl | ' + page.title.replace(/\.$/, '') : page.title + ' | Powdercrawl',
   );
-  const description = escapeHtml(
-    page.description + t(' 日本の新雪を探すための積雪観測データ。', ' Japanese snow observations for powder hunting.'),
-  );
+  const description = escapeHtml(page.description);
   const imageUrl = escapeHtml(url.origin + '/powdercrawl-og.png');
   const imageAlt = t('雪の結晶のアイコンと「Powdercrawl」の文字', 'Snowflake icon beside the word Powdercrawl');
   const socialMeta = `<meta property="og:type" content="website">

@@ -613,6 +613,10 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
       ['wind', '風', 'wind'],
     ] as const
   ).filter(([element]) => s.elements.includes(element));
+  const metrics = [
+    ...(snow ? [t('積雪深', 'snow depth'), t('過去24時間の降雪量', 'snowfall over the past 24 hours')] : []),
+    ...otherElements.map(([, ja, en]) => t(ja, en)),
+  ];
   const snowTitleEn = ['snow depth', '24-hour snowfall', ...otherElements.map(([, , en]) => en)];
   return {
     title: snow
@@ -635,27 +639,10 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
           stationName + '（' + prefecture + '）の' + dataFormat('ja').observationElements(s),
           stationName + ', ' + prefecture + ' – ' + dataFormat('en').observationElements(s).toLowerCase(),
         ),
-    description: snow
-      ? t(
-          '気象庁の' +
-            stationName +
-            '観測所（' +
-            prefecture +
-            '、標高' +
-            s.elevation +
-            ' m）での積雪深と、過去24時間に降った雪の量です。',
-          'Snow depth and snowfall over the past 24 hours at the JMA station in ' +
-            stationName +
-            ', ' +
-            prefecture +
-            ' (elevation ' +
-            s.elevation +
-            ' m).',
-        )
-      : t(
-          stationName + 'の観測所で記録した最新の観測値と対象日の集計値です。',
-          'Latest observations and reporting-day values at the ' + stationName + ' station.',
-        ),
+    description: t(
+      `${stationName}の観測所（${prefecture}、標高${s.elevation} m）で記録した最新の観測値（${metrics.join('、')}）と対象日の集計値です。`,
+      `Latest observations (${metrics.join(', ')}) and reporting-day aggregates at the ${stationName} station (${prefecture}, elevation ${s.elevation} m).`,
+    ),
     dataset: {
       ...schema(
         snow

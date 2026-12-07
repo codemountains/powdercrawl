@@ -531,12 +531,24 @@ try {
       CF_ACCESS_CLIENT_ID: 'fixture-id',
       CF_ACCESS_CLIENT_SECRET: 'fixture-secret',
     },
-    fetchImpl: (url, init) => {
+    fetchImpl: async (url, init) => {
       assert.equal(url.hostname, host);
       const headers = new Headers(init.headers);
       assert.equal(headers.get('cf-access-client-secret'), 'fixture-secret');
       headers.set('cf-connecting-ip', '192.0.2.3');
-      return runtime.dispatchFetch(url.href, { ...init, headers });
+      const response = await runtime.dispatchFetch(url.href, { ...init, headers });
+      // Model the script added at the edge on the Access-protected domain.
+      if (
+        ['/', '/stations/48141'].includes(url.pathname) &&
+        response.headers.get('content-type')?.startsWith('text/html')
+      ) {
+        const script = '<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v123abc"></script>';
+        return new Response((await response.text()).replace('</head>', script + '</head>'), {
+          headers: response.headers,
+          status: response.status,
+        });
+      }
+      return response;
     },
   });
   console.log(
@@ -547,6 +559,9 @@ try {
     'HTTP requests',
   );
   assert.equal(verification.report.status, 'PASS', 'Inspect ' + verification.outputDir + '/summary.md');
+  for (const id of ['F1', 'F2']) {
+    assert.ok(verification.report.cases[id].evidence.some(({ label }) => label.endsWith(' blocked Cloudflare beacon')));
+  }
 
   const probe = await runReleaseProbe(origin, async (url, init) => {
     // The release probe is a separate client from the acceptance-test browser.

@@ -1,11 +1,11 @@
-2026年11月30日00時（JST）の気象庁全国一括CSVから、ヘッダーと稚内（11016）・新得（20356）・白馬（48141）の3行を抜粋した。積雪深CSVには気象官署の札幌（14163）も含む。文字コードと改行は配信時のShift_JIS・CRLFを保持する。時刻指定URLのタイムスタンプは `202611300000` で、CSV内部の日時は11月29日24時。白馬は正常な0 cm、新得は資料なし。札幌の積雪深は数値空欄・品質8で、気象庁の表記は「現象なし」。
+These fixtures are excerpts of JMA's nationwide CSV files for 00:00 JST on November 30, 2026: the header and the rows for Wakkanai (11016), Shintoku (20356), and Hakuba (48141). The snow depth CSV also includes the Sapporo observatory (14163). The files keep the published Shift_JIS encoding and CRLF line endings. The time-specified URL is stamped `202611300000`, while the date and time inside the CSV are November 29 at 24:00. Hakuba reports a normal 0 cm and Shintoku has no data. Sapporo's snow depth is empty with quality 8, which JMA labels `現象なし` (no phenomenon).
 
-日別の `20261129-mxsnc.csv` と `20261129-sndall.csv` は、同じ4地点の11月29日分。元ファイル名は `mxsnc1129.csv` と `sndall1129.csv`。対象日の年・月・日に続く時・分は空欄で、降雪量の各期間には当日の最大値と品質が入る。
+The daily files `20261129-mxsnc.csv` and `20261129-sndall.csv` cover the same four stations for November 29. Their original names are `mxsnc1129.csv` and `sndall1129.csv`. The hour and minute after the target date are empty, and each snowfall period holds the day's maximum and its quality.
 
-[気象庁のCSVダウンロード仕様](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_readme.html)
+[JMA CSV download specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_readme.html)
 
-`202611300000-amedas.json` は同時刻の[気象庁アメダス全国地図データ](https://www.jma.go.jp/bosai/amedas/data/map/20261130000000.json)から、5地点の積雪深・1時間降雪量・24時間降雪量の項目を抜粋した。1時間降雪量は白馬が正常な0 cm、新得が欠測、宗谷岬（11001）が観測対象外。正時は日本時間のファイル名で識別し、JSON本体に日時は含まれない。
+`202611300000-amedas.json` is an excerpt of the [JMA AMeDAS nationwide map data](https://www.jma.go.jp/bosai/amedas/data/map/20261130000000.json) for the same time, with the snow depth, 1-hour snowfall, and 24-hour snowfall fields of five stations. For 1-hour snowfall, Hakuba reports a normal 0 cm, Shintoku is missing, and Cape Soya (11001) does not observe it. Only the JST file name identifies the hour; the JSON body has no timestamp.
 
-`20261129-smsnd.csv` は2026年11月1日〜29日のシーズン累積降雪量の原本から、ヘッダーと5地点を抜粋した。白馬は68 cm・品質8、大間は0 cm・品質5、根室は数値空欄・品質8で「現象なし」。観測日は2026年11月29日で時・分は空欄、起算日の「日」はゼロ埋めのない `1` として収録されている。[気象庁の累積降雪量CSV仕様](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_smsnd.html)
+`20261129-smsnd.csv` is an excerpt of the original season snowfall totals for November 1–29, 2026: the header and five stations. Hakuba reports 68 cm with quality 8, Oma 0 cm with quality 5, and Nemuro an empty value with quality 8, labeled `現象なし`. The observation date is November 29, 2026, with empty hour and minute fields, and the day of the accumulation start date is recorded as `1`, without zero padding. [JMA season snowfall CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_smsnd.html)
 
-`20261205-predaily.csv` は[気象庁の日降水量CSV](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_predaily.html)の2026年12月5日分から、宗谷岬・札幌・白馬を抜粋した。
+`20261205-predaily.csv` is an excerpt of the [JMA daily precipitation CSV](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_predaily.html) for December 5, 2026, with Cape Soya, Sapporo, and Hakuba.

@@ -1,6 +1,6 @@
-import { dataLabels } from './data-format';
+import { dataLabels } from '../data-format';
+import { type Cell, type Locale, type Reading, stationLink, type Table, translator } from '../model';
 import { escapeHtml, readingPopover, renderCell } from './html';
-import { type Cell, type Locale, type Reading, stationLink, type Table, translator } from './model';
 
 function snowfallDetails(cell: Reading, stationName: string, published: Cell, id: string, lang: Locale, hours: number) {
   const t = translator(lang);

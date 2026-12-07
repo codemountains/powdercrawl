@@ -5,8 +5,8 @@ import {
   type SnowfallHours,
 } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
-import { dataFormat, schema, timestamp } from './data-format';
-import { elementControls, type Locale, link, type Page, type PageContext, type Section } from './model';
+import { dataFormat, schema, timestamp } from '../data-format';
+import { elementControls, type Locale, link, type Page, type PageContext, type Section } from '../model';
 import { elementParam, numericParam, snowfallPeriodParam } from './params';
 
 // Pages whose query parameters define the view. Their canonical URLs keep the query.

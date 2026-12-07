@@ -1,6 +1,6 @@
-import { calendarDate, jstTime } from './data-format';
+import { calendarDate, jstTime } from '../data-format';
+import { type Cell, type Locale, type Table, translator } from '../model';
 import { escapeHtml, readingPopover, renderCell } from './html';
-import { type Cell, type Locale, type Table, translator } from './model';
 
 function shortTime(cell: Cell, lang: Locale) {
   if (typeof cell !== 'object' || !('kind' in cell) || cell.kind !== 'time') return renderCell(cell, lang);

@@ -84,11 +84,11 @@ test('a local draft may reference images that gh --attach will upload', () => {
 });
 
 test('web changes need screenshots unless the notes say users see no difference', () => {
-  assert.deepEqual(check(body(), ['apps/worker/src/web/guide.ts', 'tests/web.test.ts']).errors, [
-    'Web files changed (apps/worker/src/web/guide.ts). Add screenshots, or write “No user-visible change” in Impact and review notes.',
+  assert.deepEqual(check(body(), ['apps/worker/src/web/pages/guide.ts', 'tests/web.test.ts']).errors, [
+    'Web files changed (apps/worker/src/web/pages/guide.ts). Add screenshots, or write “No user-visible change” in Impact and review notes.',
   ]);
   assert.deepEqual(check(body(screenshot), ['apps/worker/public/home.css']).errors, []);
   const notes = `${body()}\n\n## Impact and review notes\n\nNo user-visible change: the renderer only moved.`;
-  assert.deepEqual(check(notes, ['apps/worker/src/web/render.ts']).errors, []);
+  assert.deepEqual(check(notes, ['apps/worker/src/web/render/page.ts']).errors, []);
   assert.deepEqual(check(body(), ['apps/worker/src/ingest/jobs.ts']).errors, []);
 });

@@ -13,7 +13,7 @@ const paths = {
   send: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
 };
 
-export function homeIcon(name: keyof typeof paths) {
+export function icon(name: keyof typeof paths) {
   return (
     '<svg class="icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">' +
     paths[name] +

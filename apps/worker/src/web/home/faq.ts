@@ -1,5 +1,5 @@
-import { anchor, escapeHtml } from './html';
-import { type HomeContent, type Locale, link, localPath, rankingPath, translator } from './model';
+import { type HomeContent, type Locale, link, localPath, rankingPath, translator } from '../model';
+import { anchor, escapeHtml } from '../render/html';
 
 export function homeFaqContent(lang: Locale): HomeContent['faq'] {
   const t = translator(lang);

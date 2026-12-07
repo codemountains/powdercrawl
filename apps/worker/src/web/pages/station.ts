@@ -21,7 +21,7 @@ import {
   qualityLabels,
   schema,
   timestamp,
-} from './data-format';
+} from '../data-format';
 import {
   type Cell,
   elementControls,
@@ -36,7 +36,7 @@ import {
   stationPath,
   translator,
   viewsForStation,
-} from './model';
+} from '../model';
 import { elementParam, integerParam, numericParam } from './params';
 import { stationWeather } from './weather-format';
 

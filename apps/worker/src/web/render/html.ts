@@ -1,4 +1,4 @@
-import { type Cell, type Link, type Locale, stationLink, translator } from './model';
+import { type Cell, type Link, type Locale, stationLink, translator } from '../model';
 
 export function escapeHtml(text: string) {
   return text.replace(

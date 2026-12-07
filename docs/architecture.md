@@ -47,7 +47,7 @@ The code is the source of truth. Look here, not in prose:
 | MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/mcp.ts` |
 | Web URLs, HTML, Markdown, JSON-LD, caching | `apps/worker/src/web/` |
 | `llms.txt`, `robots.txt`, `sitemap.xml` | `apps/worker/src/web/discovery.ts` |
-| Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/guide.ts`, `terms.ts`, `privacy.ts` |
+| Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/pages/` (`guide.ts`, `terms.ts`, `privacy.ts`) |
 | Agent onboarding skill (`/agent-onboarding/SKILL.md`) | `plugins/powdercrawl/skills/powdercrawl/SKILL.md` (copied at build time) |
 | ChatGPT plugin listing and review test cases | `plugins/powdercrawl/plugin.json` |
 | Expected behavior | `tests/` (unit tests, `tests/scenarios/` for end-to-end and browser tests) |

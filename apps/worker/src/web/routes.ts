@@ -6,16 +6,16 @@ import {
   type SnowfallHours,
   snowfallHours,
 } from '@powdercrawl/snow-data/query';
-import { rankingPage, regionPage, regionsPage } from './area-pages';
 import { type Locale, localPath, type Page, type PageContext } from './model';
-import { comparePage, nearbyPage, searchPage } from './query-pages';
+import { rankingPage, regionPage, regionsPage } from './pages/area';
+import { comparePage, nearbyPage, searchPage } from './pages/query';
 import {
   stationDailyPage,
   stationDirectoryPage,
   stationHourlyPage,
   stationLatestPage,
   stationStatisticsPage,
-} from './station-pages';
+} from './pages/station';
 
 interface Route {
   pattern: RegExp;

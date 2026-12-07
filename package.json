@@ -22,10 +22,11 @@
     "build:assets": "node scripts/build-worker-assets.mjs",
     "build:search": "node scripts/build-station-search.mjs",
     "package:chatgpt": "node scripts/package-chatgpt-plugin.mjs",
-    "test:e2e": "node tests/scenarios/e2e.mjs",
+    "test:e2e": "node --import tsx tests/scenarios/e2e.mjs",
     "pretest:browser": "npm run build:search",
     "test:browser": "node --import tsx --test \"tests/scenarios/*-browser.ts\"",
     "test:replay": "node --import tsx tests/scenarios/replay.mjs",
+    "verify:release": "node --import tsx scripts/release/verify-release.mjs",
     "types": "wrangler types --include-runtime=false --strict-vars=false --include-main-module=false"
   },
   "devDependencies": {

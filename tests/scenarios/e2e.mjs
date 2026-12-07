@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { runReleaseProbe } from '../../scripts/release/probe.mjs';
+import { runVerification } from '../../scripts/release/verification.mjs';
+import { releaseChecks } from '../../scripts/release/verify-release.mjs';
 import { localWorker } from '../support/local-worker.mjs';
 import { verifyOpenAIAppsChallenge } from './openai-apps-challenge.mjs';
 import { verifyReadTools } from './read-tools.mjs';
@@ -508,6 +513,40 @@ try {
   await formats(en.url, ['Nagano', 'Hakuba', '23 cm']);
 
   await verifyReadTools(call, runtime, latest);
+
+  // Exercise the release command against this built Worker, its static assets and the
+  // same ingested observations. All browser and SDK traffic stays inside Miniflare.
+  const host = 'fixture.powdercrawl.com';
+  const { versionId } = await (
+    await runtime.dispatchFetch('https://' + host + '/.well-known/powdercrawl-release')
+  ).json();
+  const verification = await runVerification({
+    checks: releaseChecks,
+    outputDir: resolve('.tmp/release-verification-e2e', randomUUID()),
+    env: {
+      WAF_VERIFY_HOSTNAME: host,
+      POWDERCRAWL_URL: 'https://' + host,
+      EXPECTED_RELEASE_SHA: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      EXPECTED_WORKER_VERSION: versionId,
+      CF_ACCESS_CLIENT_ID: 'fixture-id',
+      CF_ACCESS_CLIENT_SECRET: 'fixture-secret',
+    },
+    fetchImpl: (url, init) => {
+      assert.equal(url.hostname, host);
+      const headers = new Headers(init.headers);
+      assert.equal(headers.get('cf-access-client-secret'), 'fixture-secret');
+      headers.set('cf-connecting-ip', '192.0.2.3');
+      return runtime.dispatchFetch(url.href, { ...init, headers });
+    },
+  });
+  console.log(
+    'Local release profile:',
+    verification.report.elapsedMs,
+    'ms,',
+    verification.report.requests.length,
+    'HTTP requests',
+  );
+  assert.equal(verification.report.status, 'PASS', 'Inspect ' + verification.outputDir + '/summary.md');
 
   const probe = await runReleaseProbe(origin, async (url, init) => {
     // The release probe is a separate client from the acceptance-test browser.

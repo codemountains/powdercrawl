@@ -26,6 +26,13 @@ export function createWebApp() {
   });
   // Configured tokens are served by Workers Static Assets before this fallback.
   app.get('/.well-known/openai-apps-challenge', (c) => c.body(null, 404, { 'Cache-Control': 'no-store' }));
+  app.get('/.well-known/powdercrawl-release', (c) => {
+    const headers = { 'Cache-Control': 'no-store' };
+    if (!c.env.NOINDEX) return c.body(null, 404, headers);
+    const versionId = c.env.WORKER_VERSION?.id;
+    if (!versionId) return c.body(null, 503, headers);
+    return c.json({ environment: 'staging', versionId }, 200, headers);
+  });
   app.get('*', async (c) => {
     const url = new URL(c.req.url);
     const en = url.pathname === '/en' || url.pathname.startsWith('/en/');

@@ -1,6 +1,23 @@
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 
+export function blockedRequestDetails(origin, pageUrl, url, method, resourceType) {
+  const sameOrigin = url.origin === origin;
+  if (sameOrigin && method === 'GET') return null;
+  const http = url.protocol === 'http:' || url.protocol === 'https:';
+  const page = new URL(pageUrl);
+  return {
+    pagePath: page.origin === origin ? page.pathname : null,
+    method,
+    resourceType,
+    sameOrigin,
+    protocol: url.protocol,
+    host: url.hostname === new URL(origin).hostname ? '<staging-host>' : url.host || null,
+    // A non-HTTP pathname can contain inline data or an entire nested URL.
+    path: http ? url.pathname : null,
+  };
+}
+
 // Fetch real responses through the same origin/redirect guard as the HTTP and SDK checks.
 // Access credentials and cookies never enter Chrome's network stack or its artifacts.
 async function inspectPage(ctx, name, options, inspect) {
@@ -34,11 +51,19 @@ async function inspectPage(ctx, name, options, inspect) {
     async function serve(route) {
       const request = route.request();
       const url = new URL(request.url());
+      const blocked = blockedRequestDetails(
+        ctx.origin,
+        page?.url() ?? 'about:blank',
+        url,
+        request.method(),
+        request.resourceType(),
+      );
+      if (blocked) {
+        failures.push(blocked);
+        await route.abort().catch(() => {});
+        return;
+      }
       try {
-        if (url.origin !== ctx.origin || request.method() !== 'GET') {
-          failures.push('Unexpected cross-origin or non-GET resource: ' + request.resourceType());
-          return await route.abort();
-        }
         const headers = { accept: request.headers().accept ?? '*/*' };
         const response = await ctx.request(url, { headers }).catch((error) => {
           transportError ??= error;

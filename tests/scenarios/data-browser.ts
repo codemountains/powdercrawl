@@ -359,6 +359,7 @@ for (const { prefix, query, name, width } of [
         ? 'Latest observations (snow depth, snowfall over the past 24 hours, precipitation, temperature, wind) and reporting-day aggregates at the Hakuba station (Nagano, elevation 703 m).'
         : '白馬の観測所（長野県、標高703 m）で記録した最新の観測値（積雪深、過去24時間の降雪量、降水量、気温、風）と対象日の集計値です。',
     );
+    assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), description);
     const facts = page.locator('.data-facts');
     assert.deepEqual(await facts.locator('.reading-value').allTextContents(), ['47 cm', '0 cm', '4.5 mm']);
     assert.match(await facts.innerText(), prefix ? /quasi-normal, caution/ : /準正常値・注意/);
@@ -560,8 +561,10 @@ test('precipitation stations show their own readings and applicable history tabs
   await serveData(page);
   for (const prefix of ['', '/en']) {
     await page.goto(origin + prefix + '/stations/11001');
+    const description = await page.locator('.data-description').textContent();
+    assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), description);
     assert.equal(
-      await page.locator('.data-description').textContent(),
+      description,
       prefix
         ? 'Latest observations (precipitation, temperature, wind) and reporting-day aggregates at the Soyamisaki station (Hokkaido, elevation 26 m).'
         : '宗谷岬の観測所（北海道、標高26 m）で記録した最新の観測値（降水量、気温、風）と対象日の集計値です。',

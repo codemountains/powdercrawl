@@ -618,6 +618,10 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
     ...otherElements.map(([, ja, en]) => t(ja, en)),
   ];
   const snowTitleEn = ['snow depth', '24-hour snowfall', ...otherElements.map(([, , en]) => en)];
+  const description = t(
+    `${stationName}の観測所（${prefecture}、標高${s.elevation} m）で記録した最新の観測値（${metrics.join('、')}）と対象日の集計値です。`,
+    `Latest observations (${metrics.join(', ')}) and reporting-day aggregates at the ${stationName} station (${prefecture}, elevation ${s.elevation} m).`,
+  );
   return {
     title: snow
       ? t(
@@ -639,10 +643,8 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
           stationName + '（' + prefecture + '）の' + dataFormat('ja').observationElements(s),
           stationName + ', ' + prefecture + ' – ' + dataFormat('en').observationElements(s).toLowerCase(),
         ),
-    description: t(
-      `${stationName}の観測所（${prefecture}、標高${s.elevation} m）で記録した最新の観測値（${metrics.join('、')}）と対象日の集計値です。`,
-      `Latest observations (${metrics.join(', ')}) and reporting-day aggregates at the ${stationName} station (${prefecture}, elevation ${s.elevation} m).`,
-    ),
+    description,
+    metaDescription: description,
     dataset: {
       ...schema(
         snow

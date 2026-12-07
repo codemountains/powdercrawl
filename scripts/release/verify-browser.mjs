@@ -1,6 +1,14 @@
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 
+export function isCloudflareBeacon(url, method, resourceType) {
+  return (
+    method === 'GET' &&
+    resourceType === 'script' &&
+    /^https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\/v[0-9a-f]+$/.test(url.href)
+  );
+}
+
 export function blockedRequestDetails(origin, pageUrl, url, method, resourceType) {
   const sameOrigin = url.origin === origin;
   if (sameOrigin && method === 'GET') return null;
@@ -38,6 +46,7 @@ async function inspectPage(ctx, name, options, inspect) {
     });
   }
   const failures = [];
+  const blockedBeacons = new WeakSet();
   const loaded = new Set();
   let context;
   let page;
@@ -59,7 +68,12 @@ async function inspectPage(ctx, name, options, inspect) {
         request.resourceType(),
       );
       if (blocked) {
-        failures.push(blocked);
+        if (isCloudflareBeacon(url, request.method(), request.resourceType())) {
+          blockedBeacons.add(request);
+          ctx.evidence(name + ' blocked Cloudflare beacon', blocked);
+        } else {
+          failures.push(blocked);
+        }
         await route.abort().catch(() => {});
         return;
       }
@@ -102,6 +116,7 @@ async function inspectPage(ctx, name, options, inspect) {
     page = await context.newPage();
     page.on('pageerror', (error) => failures.push(error.name + ': ' + error.message));
     page.on('requestfailed', (request) => {
+      if (blockedBeacons.has(request)) return;
       // An intentional page navigation can cancel an outstanding image or preload.
       const error = request.failure()?.errorText;
       if (error !== 'net::ERR_ABORTED') failures.push(request.resourceType() + ': ' + error);

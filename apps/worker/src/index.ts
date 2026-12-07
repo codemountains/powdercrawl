@@ -4,7 +4,7 @@ import { scheduledDaily, scheduledDailyPrecipitation } from './ingest/daily';
 import { settleAll } from './ingest/failures';
 import { scheduledIngestion } from './ingest/jobs';
 import { scheduledSeason } from './ingest/season';
-import { serveMcp } from './mcp/mcp';
+import { serveMcp } from './mcp';
 import { createWebApp } from './web';
 
 const web = createWebApp();

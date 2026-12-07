@@ -44,7 +44,7 @@ The code is the source of truth. Look here, not in prose:
 | Station master, regions, romanization | `packages/snow-data/src/stations/`, `migrations/`, [station master update workflow](../.github/workflows/propose-station-master-update.yml) |
 | Quality, observation times, rankings, search, statistics | `packages/snow-data/src/query/` |
 | D1 schema | `migrations/` |
-| MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/mcp.ts` |
+| MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/tools.ts`, `schemas.ts` |
 | Web URLs, HTML, Markdown, JSON-LD, caching | `apps/worker/src/web/` |
 | `llms.txt`, `robots.txt`, `sitemap.xml` | `apps/worker/src/web/discovery.ts` |
 | Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/pages/` (`guide.ts`, `terms.ts`, `privacy.ts`) |

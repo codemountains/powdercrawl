@@ -625,15 +625,18 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
       ]
     : [];
   const otherElements = weatherElements(s);
-  const metrics = [
-    ...(snow ? [t('積雪深', 'snow depth'), t('過去24時間の降雪量', 'snowfall over the past 24 hours')] : []),
-    ...otherElements.map(([, ja, en]) => t(ja, en)),
-  ];
+  const metrics = metricList(
+    [
+      ...(snow ? [t('積雪深', 'snow depth'), t('過去24時間の降雪量', 'snowfall over the past 24 hours')] : []),
+      ...otherElements.map(([, ja, en]) => t(ja, en)),
+    ],
+    ctx.lang,
+  );
   const snowTitleEn = ['snow depth', '24-hour snowfall', ...otherElements.map(([, , en]) => en)];
   const site = stationLocation(s);
   const description = t(
-    `${site}で記録した最新の観測値（${metrics.join('、')}）と対象日の集計値です。`,
-    `Latest observations (${metrics.join(', ')}) and reporting-day aggregates at ${site}.`,
+    `${site}で記録した最新の観測値（${metrics}）と対象日の集計値です。`,
+    `Latest observations (${metrics}) and reporting-day aggregates at ${site}.`,
   );
   return {
     title: snow
@@ -763,8 +766,8 @@ export async function stationStatisticsPage({ data, path, url, lang }: PageConte
   return {
     title: name(station) + t('の積雪深の期間統計', ' snow depth statistics'),
     description: t(
-      `${site}における、指定期間の積雪深の最小値・最大値・平均値です。気象庁の品質コードが8または5の毎時観測値から算出しています。`,
-      `Minimum, maximum and mean snow depth at ${site} during the requested period, calculated from hourly readings with JMA quality code 8 or 5.`,
+      `${site}における指定期間の積雪深の最小値・最大値・平均値です。気象庁の品質コードが8または5の毎時観測値から算出しています。`,
+      `Minimum, maximum, and mean snow depth at ${site} during the requested period, calculated from hourly readings with JMA quality code 8 or 5.`,
     ),
     dataset: schema(['Minimum snow depth', 'Maximum snow depth', 'Mean snow depth'], station, coverage(start, end)),
     dataView: {

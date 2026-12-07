@@ -356,7 +356,7 @@ for (const { prefix, query, name, width } of [
     assert.equal(
       description,
       prefix
-        ? 'Latest observations (snow depth, snowfall over the past 24 hours, precipitation, temperature, wind) and reporting-day aggregates at the Hakuba station (Nagano, elevation 703 m).'
+        ? 'Latest observations (snow depth, snowfall over the past 24 hours, precipitation, temperature, and wind) and reporting-day aggregates at the Hakuba station (Nagano, elevation 703 m).'
         : '白馬の観測所（長野県、標高703 m）で記録した最新の観測値（積雪深、過去24時間の降雪量、降水量、気温、風）と対象日の集計値です。',
     );
     assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), description);
@@ -574,8 +574,8 @@ test('station history descriptions identify the site, measured elements and aggr
     ],
     [
       '/48141/statistics',
-      '白馬の観測所（長野県、標高703 m）における、指定期間の積雪深の最小値・最大値・平均値です。気象庁の品質コードが8または5の毎時観測値から算出しています。',
-      'Minimum, maximum and mean snow depth at the Hakuba station (Nagano, elevation 703 m) during the requested period, calculated from hourly readings with JMA quality code 8 or 5.',
+      '白馬の観測所（長野県、標高703 m）における指定期間の積雪深の最小値・最大値・平均値です。気象庁の品質コードが8または5の毎時観測値から算出しています。',
+      'Minimum, maximum, and mean snow depth at the Hakuba station (Nagano, elevation 703 m) during the requested period, calculated from hourly readings with JMA quality code 8 or 5.',
     ],
   ]) {
     for (const [prefix, description] of [
@@ -602,7 +602,7 @@ test('precipitation stations show their own readings and applicable history tabs
     assert.equal(
       description,
       prefix
-        ? 'Latest observations (precipitation, temperature, wind) and reporting-day aggregates at the Soyamisaki station (Hokkaido, elevation 26 m).'
+        ? 'Latest observations (precipitation, temperature, and wind) and reporting-day aggregates at the Soyamisaki station (Hokkaido, elevation 26 m).'
         : '宗谷岬の観測所（北海道、標高26 m）で記録した最新の観測値（降水量、気温、風）と対象日の集計値です。',
     );
     const path = prefix + '/stations/12066';

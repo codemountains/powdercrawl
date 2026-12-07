@@ -165,9 +165,9 @@ test('the footer opens the policies and contact section in both languages and fo
     const contact = links.get(prefix ? 'Contact' : 'お問い合わせ');
     assert.equal(contact, prefix + '/privacy#contact');
     assert.equal(links.get(prefix ? 'Status' : 'ステータス'), 'https://status.powdercrawl.com/');
-    for (const [path, title] of [
-      ['/terms', prefix ? 'Terms of Use' : '利用規約'],
-      ['/privacy', prefix ? 'Privacy Policy' : 'プライバシーポリシー'],
+    for (const [path, title, source] of [
+      ['/terms', prefix ? 'Terms of Use' : '利用規約', 'jma.go.jp'],
+      ['/privacy', prefix ? 'Privacy Policy' : 'プライバシーポリシー', 'cloudflare.com'],
     ]) {
       const href = links.get(title);
       assert.equal(href, prefix + path);
@@ -176,6 +176,15 @@ test('the footer opens the policies and contact section in both languages and fo
         assert.equal(response.status, 200);
         const body = await response.text();
         assert.ok(body.includes(extension ? '# ' + title + '\n' : '<h1>' + title + '</h1>'));
+        // Each policy cites the source it depends on: JMA's terms for the data, Cloudflare for processing.
+        const urls = Array.from(
+          body.matchAll(extension ? /\]\((https:\/\/[^)]+)\)/g : /href="(https:\/\/[^"]+)"/g),
+          ([, url]) => new URL(url).hostname,
+        );
+        assert.ok(
+          urls.some((host) => host === source || host.endsWith('.' + source)),
+          href + extension,
+        );
         if (path === '/privacy') {
           const address = 'contact@powdercrawl.com';
           if (extension) {
@@ -225,7 +234,8 @@ test('both landing pages expose the headline, title, localized station search an
     const home = prefix || '/';
     const html = await (await get(home)).text();
     assert.match(html, /<title>[^<]+<\/title>/);
-    assert.match(html, /<h1\b[^>]*>[\s\S]+?<\/h1>/);
+    // The headline is English on both pages, so screen readers need its language.
+    assert.match(html, /<h1 lang="en">[\s\S]+?<\/h1>/);
     const website = structuredData(html);
     assert.equal(website['@type'], 'WebSite');
     assert.equal(website.name, 'Powdercrawl');
@@ -237,9 +247,13 @@ test('both landing pages expose the headline, title, localized station search an
     assert.ok(popupId, 'connection dropdown on ' + home);
     const options = html.match(/<ul\b[^>]*\bpopover="auto"[^>]*>[\s\S]*?<\/ul>/)?.[0];
     assert.ok(options?.includes('id="' + popupId + '"'));
+    const logos = [...trigger[0].matchAll(/<img\b[^>]*>/g)].map(([img]) => img);
+    assert.ok(logos.length > 0);
+    for (const img of logos) assert.match(img, /\balt="[^"]+"/, img);
     assert.doesNotMatch(options, /<a\b|\bonclick=/);
     const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
     assert.equal(buttons.length, 1);
+    assert.match(buttons[0], /<svg\b[^>]*aria-hidden="true"/);
     assert.doesNotMatch(buttons[0], /\bdisabled\b/);
     const form = html
       .match(/<form\b[^>]*>[\s\S]*?<\/form>/g)
@@ -307,11 +321,12 @@ test('both landing pages publish the same FAQ questions and answers in HTML and 
     assert.ok(faq);
     const disclosures = faq.match(/<details\b[^>]*>[\s\S]*?<\/details>/g) ?? [];
     assert.ok(disclosures.length > 0);
+    const titles = [];
     for (const disclosure of disclosures) {
       const question = disclosure.match(/<summary\b[^>]*>([\s\S]*?)<\/summary>/)?.[1];
       assert.ok(question);
       const title = question.replace(/<[^>]+>/g, '').trim();
-      assert.ok(markdownText.includes('#### ' + title + '\n'), 'Markdown question ' + title);
+      titles.push(title);
       const paragraph = disclosure.match(/<p\b[^>]*>([\s\S]*?)<\/p>/)?.[1];
       assert.ok(paragraph);
       const answer = paragraph
@@ -320,6 +335,13 @@ test('both landing pages publish the same FAQ questions and answers in HTML and 
         .trim();
       assert.ok(answer && markdownText.includes(answer), 'Markdown answer to ' + title);
     }
+    // The Markdown FAQ lists exactly the HTML questions, in the same order.
+    const faqStart = markdownText.indexOf('## FAQ\n');
+    assert.ok(faqStart >= 0);
+    assert.deepEqual(
+      [...markdownText.slice(faqStart).matchAll(/^#### (.+)$/gm)].map(([, heading]) => heading),
+      titles,
+    );
   }
 });
 
@@ -344,6 +366,8 @@ test('the bilingual landing pages show the same illustrative rankings and curren
     const markdownRows = markdownText.split('\n').filter((line) => /^\d+\. /.test(line));
     const expectedRows = [];
     for (const scene of scenes) {
+      // Scenes are readable without JavaScript; the script only animates them.
+      assert.doesNotMatch(scene.slice(0, scene.indexOf('>')), /\bhidden\b/);
       const prompts = [...scene.matchAll(/<span data-chat-prompt>([^<]+)<\/span>/g)];
       const answers = [...scene.matchAll(/<[^>]*\bdata-chat-answer\b[^>]*>\s*<p>(.*?)<\/p>/g)];
       assert.ok(prompts.length > 0 && answers.length > 0);
@@ -354,7 +378,8 @@ test('the bilingual landing pages show the same illustrative rankings and curren
       const rows = [...ranking.matchAll(/<li><span>([^<]+)<\/span><b>(\d+) cm<\/b><\/li>/g)];
       expectedRows.push(...rows.map(([, label, amount], rank) => rank + 1 + '. ' + label + ' — ' + amount + ' cm'));
       for (const [, href] of scene.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/g)) {
-        assert.ok(markdown.includes('](' + origin + href + ')'), href);
+        // Both sides HTML-escaped, so a query with & compares equal.
+        assert.ok(markdownText.includes('](' + origin + href + ')'), href);
       }
     }
     assert.ok(expectedRows.length > 0);

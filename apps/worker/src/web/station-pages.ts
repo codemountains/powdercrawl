@@ -42,6 +42,22 @@ import { stationWeather } from './weather-format';
 
 const hourlySources = [jma, 'https://www.jma.go.jp/bosai/amedas/'];
 
+function weatherElements(s: Station) {
+  return (
+    [
+      ['precipitation', '降水量', 'precipitation'],
+      ['temperature', '気温', 'temperature'],
+      ['wind', '風', 'wind'],
+    ] as const
+  ).filter(([element]) => s.elements.includes(element));
+}
+
+function metricList(labels: string[], lang: Locale) {
+  return lang === 'ja'
+    ? labels.join('、')
+    : new Intl.ListFormat('en').format(labels.map((label) => label.toLowerCase()));
+}
+
 function stationViewLabels(lang: Locale): Record<StationView, string> {
   const t = translator(lang);
   return {
@@ -186,6 +202,7 @@ export async function stationDailyPage(ctx: PageContext, id: string): Promise<Pa
     labels,
     href,
     name,
+    stationLocation,
     reportingDate,
     annotatedMetric,
     navigation,
@@ -202,17 +219,17 @@ export async function stationDailyPage(ctx: PageContext, id: string): Promise<Pa
   const rain = s.elements.includes('precipitation');
   if (!snow && !rain) return null;
   const columns = [
-    ...(snow ? [t('日最深積雪', 'Maximum snow depth'), t('24時間降雪量の日最大値', 'Peak 24h snowfall')] : []),
+    ...(snow ? [t('日最深積雪', 'Maximum snow depth'), t('24時間降雪量の日最大値', 'Peak 24-hour snowfall')] : []),
     ...(rain ? [t('日降水量', 'Daily precipitation')] : []),
   ];
+  const site = stationLocation(s);
+  const metrics = metricList(columns, ctx.lang);
   return {
     title: name(s) + t('の日別観測値', ' daily observations'),
-    description: snow
-      ? t(
-          '前日までの日最深積雪と24時間降雪量の日最大値を示します。降水観測地点では日降水量も掲載します。',
-          'Daily maximum snow depth and peak 24-hour snowfall through yesterday, with daily totals at precipitation stations.',
-        )
-      : t('前日までの各日の降水量です。', 'Total precipitation for each completed day in Japan.'),
+    description: t(
+      `${site}で記録した、前日までの${metrics}です。`,
+      `Daily observations through yesterday at ${site} include ${metrics}.`,
+    ),
     dataset: schema(
       snow ? ['Daily maximum snow depth', 'Daily maximum of rolling 24-hour snowfall'] : [],
       s,
@@ -272,6 +289,7 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
     labels,
     href,
     name,
+    stationLocation,
     observedTime,
     annotatedMetric,
     navigation,
@@ -299,12 +317,11 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
   const keyPeriods = rain ? [1, 24] : [];
   const otherPeriods = rain ? precipitationHours.filter((h) => h !== 1 && h !== 24) : [];
   const snowColumns = snow ? [labels.snowDepth, periodSnowfall(1), periodSnowfall(24)] : [];
+  const site = stationLocation(s);
+  const metrics = metricList([...snowColumns, ...weatherElements(s).map(([, ja, en]) => t(ja, en))], ctx.lang);
   return {
     title: name(s) + t('の毎時観測値', ' hourly observations'),
-    description: t(
-      '気象庁が発表した各正時の観測値を、地点の観測項目ごとに示します。',
-      'JMA observations for each reporting hour and instrument at this station.',
-    ),
+    description: t(`${site}で記録した毎時の${metrics}です。`, `Hourly observations at ${site} include ${metrics}.`),
     dataset: {
       ...schema(
         snow ? ['Snow depth', '1-hour snowfall', '24-hour snowfall'] : [],
@@ -393,6 +410,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
     labels,
     href,
     name,
+    stationLocation,
     observedTime,
     reportingDate,
     value,
@@ -606,21 +624,16 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
         },
       ]
     : [];
-  const otherElements = (
-    [
-      ['precipitation', '降水量', 'precipitation'],
-      ['temperature', '気温', 'temperature'],
-      ['wind', '風', 'wind'],
-    ] as const
-  ).filter(([element]) => s.elements.includes(element));
+  const otherElements = weatherElements(s);
   const metrics = [
     ...(snow ? [t('積雪深', 'snow depth'), t('過去24時間の降雪量', 'snowfall over the past 24 hours')] : []),
     ...otherElements.map(([, ja, en]) => t(ja, en)),
   ];
   const snowTitleEn = ['snow depth', '24-hour snowfall', ...otherElements.map(([, , en]) => en)];
+  const site = stationLocation(s);
   const description = t(
-    `${stationName}の観測所（${prefecture}、標高${s.elevation} m）で記録した最新の観測値（${metrics.join('、')}）と対象日の集計値です。`,
-    `Latest observations (${metrics.join(', ')}) and reporting-day aggregates at the ${stationName} station (${prefecture}, elevation ${s.elevation} m).`,
+    `${site}で記録した最新の観測値（${metrics.join('、')}）と対象日の集計値です。`,
+    `Latest observations (${metrics.join(', ')}) and reporting-day aggregates at ${site}.`,
   );
   return {
     title: snow
@@ -739,18 +752,19 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
 }
 
 export async function stationStatisticsPage({ data, path, url, lang }: PageContext, id: string): Promise<Page | null> {
-  const { t, labels, href, name, stationCell, observedTime } = dataFormat(lang);
+  const { t, labels, href, name, stationLocation, stationCell, observedTime } = dataFormat(lang);
   const result = await data.statistics(id, numericParam(url.searchParams, 'hours'));
   if (!result?.station.elements.includes('snow_depth')) return null;
   const { station, hours, start, end, snowDepth } = result;
+  const site = stationLocation(station);
   const viewLabels = stationViewLabels(lang);
   const amount = (value: number | null): Cell =>
     value === null ? t('算出不可', 'Unavailable') : { kind: 'quantity', unit: 'cm', value };
   return {
     title: name(station) + t('の積雪深の期間統計', ' snow depth statistics'),
     description: t(
-      '指定期間の毎時積雪深のうち、気象庁の品質8・5の観測値から最小・最大・平均を計算しています。',
-      'Minimum, maximum and mean of hourly snow depth readings with JMA quality 8 or 5 during the requested period.',
+      `${site}における、指定期間の積雪深の最小値・最大値・平均値です。気象庁の品質コードが8または5の毎時観測値から算出しています。`,
+      `Minimum, maximum and mean snow depth at ${site} during the requested period, calculated from hourly readings with JMA quality code 8 or 5.`,
     ),
     dataset: schema(['Minimum snow depth', 'Maximum snow depth', 'Mean snow depth'], station, coverage(start, end)),
     dataView: {

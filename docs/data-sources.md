@@ -46,7 +46,7 @@ Fixtures in `tests/fixtures` reproduce these cases from real files. Their README
 - **No mixed times.** Values from different observation times are never treated as simultaneous, and an incomplete total is never shown as complete.
 - **No estimation of observations.** Retries and backfill only fetch data again. Values that never existed upstream stay missing.
 - **The CSV files and AMeDAS JSON are independent.** They are fetched and published separately, so a delay in one does not hold back the other.
-- **Recent data only.** Hourly data is kept for 14 days and daily data for 30 days. These limits follow from the upstream publication window, the Cloudflare free-tier budget, and the *recent data only* principle. Retention constants live in the ingest code.
+- **Recent data only.** Retention limits follow from the upstream publication window, the Cloudflare free-tier budget, and the *recent data only* principle. The limits are constants in the query code that ingestion and the backfill share.
 - **Be gentle with JMA.** Fetch only what is needed, on a fixed schedule.
 
 ## Terms of use

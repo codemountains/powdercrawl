@@ -51,14 +51,3 @@ The code is the source of truth. Look here, not in prose:
 | Agent onboarding skill (`/agent-onboarding/SKILL.md`) | `plugins/powdercrawl/skills/powdercrawl/SKILL.md` (copied at build time) |
 | ChatGPT plugin listing and review test cases | `plugins/powdercrawl/plugin.json` |
 | Expected behavior | `tests/` (unit tests, `tests/scenarios/` for end-to-end and browser tests) |
-
-## Repository layout
-
-| Path | Contents |
-| --- | --- |
-| `apps/worker/` | The Worker: ingestion, web, and MCP |
-| `packages/snow-data/` | JMA parsing, source URLs, station master, and D1 queries, shared by the Worker, the seed script, and the replay test |
-| `migrations/` | D1 schema and station master seed |
-| `plugins/powdercrawl/` | ChatGPT plugin and agent skill |
-| `scripts/` | Asset and search index builds, backfill, plugin packaging, release measurements |
-| `tests/` | Tests, JMA fixtures, and helpers that start a local Worker |

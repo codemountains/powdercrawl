@@ -203,7 +203,7 @@ When upgrading the Grafana provider, run `terraform providers lock -platform=dar
 
 ### Ingestion heartbeat
 
-An external heartbeat monitor confirms that hourly ingestion keeps succeeding. The Worker pings it only after fetched JMA files pass parsing and their rows are committed to D1 ([`heartbeat.ts`](../apps/worker/src/ingest/heartbeat.ts)). This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
+An external heartbeat monitor confirms that hourly ingestion keeps succeeding. The Worker pings it only after fetched JMA files pass parsing and their rows are committed to D1 ([`heartbeat.ts`](../apps/worker/src/ingest/hourly/heartbeat.ts)). This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
 
 The heartbeat is optional and set per environment. Without the secret, the Worker sends nothing.
 

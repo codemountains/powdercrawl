@@ -90,5 +90,5 @@ test('web changes need screenshots unless the notes say users see no difference'
   assert.deepEqual(check(body(screenshot), ['apps/worker/public/home.css']).errors, []);
   const notes = `${body()}\n\n## Impact and review notes\n\nNo user-visible change: the renderer only moved.`;
   assert.deepEqual(check(notes, ['apps/worker/src/web/render/page.ts']).errors, []);
-  assert.deepEqual(check(body(), ['apps/worker/src/ingest/jobs.ts']).errors, []);
+  assert.deepEqual(check(body(), ['apps/worker/src/ingest/hourly/schedule.ts']).errors, []);
 });

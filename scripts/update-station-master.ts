@@ -9,7 +9,7 @@ import {
   maxMasterBytes,
   type StationRecord,
 } from '@powdercrawl/snow-data/stations/master';
-import { fetchJma, readBounded } from '../apps/worker/src/ingest/fetch.ts';
+import { fetchJma, readBounded } from '../apps/worker/src/ingest/shared/fetch.ts';
 import { openRepositoryDatabase } from './repository-database.mjs';
 
 function sql(value: string | number | null) {

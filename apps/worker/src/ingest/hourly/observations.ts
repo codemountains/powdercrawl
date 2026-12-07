@@ -1,10 +1,10 @@
 import { sha256Hex } from '@powdercrawl/snow-data/digest';
 import { observationRows, type ParsedFile, parseCsv } from '@powdercrawl/snow-data/jma/csv';
 import { canBeSuspended, DAY, type Kind, kinds, sourceUrl } from '@powdercrawl/snow-data/jma/source';
-import { fetchJma, isUnpublished, readJmaBody } from './fetch';
-import { precipitationGroups } from './precipitation';
-import { assertRawWrites, type IngestEnv, putRaw, readRaw } from './raw';
-import { emptyUsage, measureD1, type Usage } from './usage';
+import { fetchJma, isUnpublished, readJmaBody } from '../shared/fetch';
+import { precipitationGroups } from '../shared/precipitation';
+import { assertRawWrites, type IngestEnv, putRaw, readRaw } from '../shared/raw';
+import { emptyUsage, measureD1, type Usage } from '../shared/usage';
 import { extremeProducts, isExtremeProduct, weatherExtremeGroups } from './weather-extremes';
 
 interface RawVersion {

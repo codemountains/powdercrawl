@@ -2,10 +2,10 @@ import { appendFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JST, jstDayStart, kinds } from '@powdercrawl/snow-data/jma/source';
 import { ingestDay } from '../../apps/worker/src/ingest/daily.ts';
-import { ingestStationMap } from '../../apps/worker/src/ingest/hourly-snowfall.ts';
+import { ingestHour } from '../../apps/worker/src/ingest/hourly/observations.ts';
+import { ingestStationMap } from '../../apps/worker/src/ingest/hourly/snowfall.ts';
 import { ingestSeason } from '../../apps/worker/src/ingest/season.ts';
-import { ingestHour } from '../../apps/worker/src/ingest/store.ts';
-import { emptyUsage } from '../../apps/worker/src/ingest/usage.ts';
+import { emptyUsage } from '../../apps/worker/src/ingest/shared/usage.ts';
 import { planRange } from './range.ts';
 
 export async function runBackfill(env, dataset, targets, onResult) {

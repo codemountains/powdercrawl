@@ -115,6 +115,9 @@ main {
   display: block;
   text-wrap: balance;
 }
+.headline-line em {
+  font-weight: 700;
+}
 .headline-line em,
 .headline-phrase em {
   color: var(--accent);

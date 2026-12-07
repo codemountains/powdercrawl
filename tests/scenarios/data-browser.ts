@@ -347,7 +347,9 @@ for (const { prefix, query, name, width } of [
     await results.getByRole('link', { name: new RegExp(name) }).click();
     const station = prefix + '/stations/48141';
     assert.equal(new URL(page.url()).pathname, station);
-    const title = prefix ? 'Hakuba, Nagano – snow depth and 24-hour snowfall' : '白馬（長野県）の積雪深・24時間降雪量';
+    const title = prefix
+      ? 'Hakuba, Nagano – snow depth, 24-hour snowfall, precipitation, temperature, and wind'
+      : '白馬（長野県）の積雪深・24時間降雪量、降水量、気温、風';
     assert.equal(await page.title(), title + ' | Powdercrawl');
     assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), title);
     const description = await page.locator('meta[name="description"]').getAttribute('content');

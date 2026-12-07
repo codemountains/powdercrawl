@@ -27,13 +27,13 @@
     "test:browser": "node --import tsx --test \"tests/scenarios/*-browser.ts\"",
     "test:replay": "node --import tsx tests/scenarios/replay.mjs",
     "verify:release": "node --import tsx scripts/release/verify-release.mjs",
-    "types": "wrangler types --include-runtime=false --strict-vars=false --include-main-module=false"
+    "types": "wrangler types --strict-vars=false --include-main-module=false"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "@cloudflare/workers-types": "5.20261129.1",
     "@modelcontextprotocol/client": "2.4.0",
     "@powdercrawl/snow-data": "0.1.0",
+    "@types/node": "24.19.4",
     "fflate": "0.8.3",
     "miniflare": "5.20261127.1-beta",
     "pagefind": "1.6.0",

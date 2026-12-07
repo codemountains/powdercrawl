@@ -644,7 +644,6 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
           stationName + ', ' + prefecture + ' – ' + dataFormat('en').observationElements(s).toLowerCase(),
         ),
     description,
-    metaDescription: description,
     dataset: {
       ...schema(
         snow

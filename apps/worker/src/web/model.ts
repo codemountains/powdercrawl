@@ -175,7 +175,6 @@ export interface PageContext {
 export interface Page {
   title: string;
   description: string;
-  metaDescription?: string;
   sections: Section[];
   dataset?: Record<string, unknown>;
   dataView?: {

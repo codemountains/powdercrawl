@@ -7,6 +7,8 @@ permissions:
   pull-requests: read
 jobs:
   template:
+    # The ruleset requires this check by name.
+    name: PR description
     # Automated pull requests, such as the station master update, write their own bodies.
     if: github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-latest

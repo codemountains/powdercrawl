@@ -352,12 +352,14 @@ for (const { prefix, query, name, width } of [
       : '白馬（長野県）の積雪深・24時間降雪量、降水量、気温、風';
     assert.equal(await page.title(), title + ' | Powdercrawl');
     assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), title);
-    const description = await page.locator('meta[name="description"]').getAttribute('content');
-    assert.ok(
-      description?.includes(
-        prefix ? 'JMA station in Hakuba, Nagano (elevation 703 m)' : '気象庁の白馬観測所（長野県、標高703 m）',
-      ),
+    const description = await page.locator('.data-description').textContent();
+    assert.equal(
+      description,
+      prefix
+        ? 'Latest observations (snow depth, snowfall over the past 24 hours, precipitation, temperature, and wind) and reporting-day aggregates at the Hakuba station (Nagano, elevation 703 m).'
+        : '白馬の観測所（長野県、標高703 m）で記録した最新の観測値（積雪深、過去24時間の降雪量、降水量、気温、風）と対象日の集計値です。',
     );
+    assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), description);
     const facts = page.locator('.data-facts');
     assert.deepEqual(await facts.locator('.reading-value').allTextContents(), ['47 cm', '0 cm', '4.5 mm']);
     assert.match(await facts.innerText(), prefix ? /quasi-normal, caution/ : /準正常値・注意/);
@@ -553,11 +555,56 @@ test('national and regional rankings show real results and retain citation detai
     assert.ok(hakuba.includes(needle), needle);
 });
 
+test('station history descriptions identify the site, measured elements and aggregation in both languages', async () => {
+  for (const [path, ja, en] of [
+    [
+      '/11001/hourly',
+      '宗谷岬の観測所（北海道、標高26 m）で記録した毎時の降水量、気温、風です。',
+      'Hourly observations at the Soyamisaki station (Hokkaido, elevation 26 m) include precipitation, temperature, and wind.',
+    ],
+    [
+      '/11001/daily',
+      '宗谷岬の観測所（北海道、標高26 m）で記録した前日までの日降水量です。',
+      'Daily observations through yesterday at the Soyamisaki station (Hokkaido, elevation 26 m) include daily precipitation.',
+    ],
+    [
+      '/48141/daily',
+      '白馬の観測所（長野県、標高703 m）で記録した前日までの日最深積雪、24時間降雪量の日最大値、日降水量です。',
+      'Daily observations through yesterday at the Hakuba station (Nagano, elevation 703 m) include maximum snow depth, peak 24-hour snowfall, and daily precipitation.',
+    ],
+    [
+      '/48141/statistics',
+      '白馬の観測所（長野県、標高703 m）における指定期間の積雪深の最小値・最大値・平均値です。気象庁の品質コードが8または5の毎時観測値から算出しています。',
+      'Minimum, maximum, and mean snow depth at the Hakuba station (Nagano, elevation 703 m) during the requested period, calculated from hourly readings with JMA quality code 8 or 5.',
+    ],
+  ]) {
+    for (const [prefix, description] of [
+      ['', ja],
+      ['/en', en],
+    ]) {
+      const url = origin + prefix + '/stations' + path;
+      const html = await (await app.request(url, {}, { DB: db })).text();
+      assert.ok(html.includes('<meta name="description" content="' + description + '">'), url);
+      const md = await (await app.request(url + '.md', {}, { DB: db })).text();
+      assert.equal(md.split('\n')[2], description);
+    }
+  }
+});
+
 test('precipitation stations show their own readings and applicable history tabs in HTML and Markdown', async (t) => {
   const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } });
   t.after(() => page.close());
   await serveData(page);
   for (const prefix of ['', '/en']) {
+    await page.goto(origin + prefix + '/stations/11001');
+    const description = await page.locator('.data-description').textContent();
+    assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), description);
+    assert.equal(
+      description,
+      prefix
+        ? 'Latest observations (precipitation, temperature, and wind) and reporting-day aggregates at the Soyamisaki station (Hokkaido, elevation 26 m).'
+        : '宗谷岬の観測所（北海道、標高26 m）で記録した最新の観測値（降水量、気温、風）と対象日の集計値です。',
+    );
     const path = prefix + '/stations/12066';
     for (const [view, expected] of [
       ['', '4.5 mm'],

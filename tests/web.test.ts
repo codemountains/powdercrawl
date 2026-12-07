@@ -298,6 +298,8 @@ test('both landing pages expose the headline, title, localized station search an
         ? 'How many centimeters of fresh snow fell, and where? Ask your AI agent to quickly find a spot you’ll want to ski or ride.'
         : '新雪は、どこに何cm降った？AI エージェントに聞けば、滑りたい場所がすぐ見つかる。',
     );
+    assert.ok(html.includes('<meta name="description" content="' + website.description + '">'));
+    assert.ok(html.includes('<meta property="og:description" content="' + website.description + '">'));
     const trigger = html.match(/<button\b[^>]*\bpopovertarget="([^"]+)"[^>]*>[\s\S]*?<\/button>/);
     const popupId = trigger?.[1];
     assert.ok(popupId, 'connection dropdown on ' + home);

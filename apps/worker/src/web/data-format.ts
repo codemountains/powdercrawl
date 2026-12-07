@@ -124,6 +124,11 @@ export function dataFormat(lang: Locale) {
   const tr = (labels: [string, string]) => t(...labels);
   const href = (target: string) => localPath(target, lang);
   const name = (station: Station) => (lang === 'en' && station.nameEn ? station.nameEn : station.name);
+  const stationLocation = (s: Station) =>
+    t(
+      `${name(s)}の観測所（${s.prefecture}、標高${s.elevation} m）`,
+      `the ${name(s)} station (${s.prefecture}, elevation ${s.elevation} m)`,
+    );
   const stationCell = (s: Station): StationCell => ({ kind: 'station', name: name(s), number: s.id, url: s.url });
   const prefectureLink = (s: Station) =>
     link(areaByName(s.prefectureId)?.[lang] ?? s.prefecture, href('/regions/' + s.prefectureId));
@@ -184,6 +189,7 @@ export function dataFormat(lang: Locale) {
     labels,
     href,
     name,
+    stationLocation,
     observationElements,
     periodPrecipitation,
     stationCell,

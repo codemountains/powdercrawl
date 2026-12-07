@@ -16,8 +16,15 @@ export function templateSections(template) {
   }));
 }
 
+// Blanks fenced code blocks, keeping offsets, so examples inside them are not parsed as Markdown.
+function outsideCode(body) {
+  return body.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gm, (block) =>
+    block.replace(/[^\n]/g, ' '),
+  );
+}
+
 function sections(body) {
-  const headings = [...body.matchAll(/^## (.+)$/gm)];
+  const headings = [...outsideCode(body).matchAll(/^## (.+)$/gm)];
   return {
     preamble: body.slice(0, headings[0]?.index ?? body.length).trim(),
     parts: headings.map((match, index) => ({
@@ -39,7 +46,8 @@ export function checkPullRequestBody(text, template, { changedFiles = [], localI
   const { preamble, parts } = sections(body);
   const errors = [];
 
-  if (body.includes('<!--')) errors.push('Remove the template’s instructional comments.');
+  const prose = outsideCode(body);
+  if (prose.includes('<!--')) errors.push('Remove the template’s instructional comments.');
   if (preamble) errors.push(`Start with the “${known[0]}” section.`);
   for (const { heading } of parts) {
     if (!known.includes(heading)) errors.push(`Replace “${heading}” with a template section: ${known.join(', ')}.`);
@@ -61,7 +69,7 @@ export function checkPullRequestBody(text, template, { changedFiles = [], localI
     errors.push('Put screenshots inside the template’s <details> block, with a blank line after </summary>.');
   }
   if (details && !details[1].match(image)) errors.push('Embed at least one screenshot inside <details>.');
-  for (const [tag, alt, src] of body.matchAll(image)) {
+  for (const [tag, alt, src] of prose.matchAll(image)) {
     const source = src ?? tag.match(/\bsrc="([^"]*)"/)?.[1] ?? '';
     const text = alt ?? tag.match(/\balt="([^"]*)"/)?.[1] ?? '';
     if (!/^https:\/\//.test(source) && !localImage(source)) {
@@ -69,7 +77,7 @@ export function checkPullRequestBody(text, template, { changedFiles = [], localI
     }
     if (!text.trim()) errors.push(`Describe ${source || 'the image'} in its alt text.`);
   }
-  if (body.replace(/<details>[\s\S]*?<\/details>/g, '').match(image)) {
+  if (prose.replace(/<details>[\s\S]*?<\/details>/g, '').match(image)) {
     errors.push('Move images into the Screenshots <details> block.');
   }
 

@@ -71,6 +71,12 @@ test('screenshots are uploaded, described and kept in the collapsed block', () =
   ]);
 });
 
+test('Markdown inside code fences is an example, not part of the body', () => {
+  const example = '```md\n## Installation\n\n<!-- note -->\n![Logo](logo.png)\n```';
+  assert.deepEqual(check(body().replace('passed', `passed\n\n${example}`)).errors, []);
+  assert.deepEqual(check(body().replace('passed', 'passed\n\n~~~\n## Unclosed')).errors, []);
+});
+
 test('a local draft may reference images that gh --attach will upload', () => {
   const draft = body('![Station page](station.png)');
   assert.deepEqual(check(draft, [], (path) => path === 'station.png').errors, []);

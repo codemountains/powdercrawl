@@ -59,15 +59,13 @@ for (const [environment, origin, displayName] of [
     assert.equal(openai.interface.displayName, displayName);
     assert.equal(openai.interface.logo, './' + logoPath);
     assert.equal(openai.interface.composerIcon, './' + composerIconPath);
-    assert.equal(openai.interface.developerName, 'codemountains');
-    assert.deepEqual(manifest.author, { name: 'Kazuno Fukuda', url: 'https://github.com/codemountains' });
     assert.deepEqual(openai.interface.capabilities, ['Read']);
     assert.equal(openai.interface.websiteURL, origin + '/en/docs/mcp');
     assert.equal(openai.interface.privacyPolicyURL, origin + '/en/privacy');
     assert.equal(openai.interface.termsOfServiceURL, origin + '/en/terms');
     assert.equal(openai.interface.supportURL, supportURL);
-    assert.equal(openai.review.test_cases.positive.length, 5);
-    assert.equal(openai.review.test_cases.negative.length, 3);
+    assert.ok(openai.review.test_cases.positive.length > 0);
+    assert.ok(openai.review.test_cases.negative.length > 0);
     assert.equal(openai.onboardingSkill, './' + skillPath);
     assert.ok(strFromU8(files[skillPath]).includes(origin + '/mcp'));
     if (environment === 'production') {

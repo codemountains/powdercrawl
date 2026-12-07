@@ -326,7 +326,7 @@ test('the Japanese search finds a station by municipality and opens the selected
   await station.waitFor();
   assert.match(await station.innerText(), /新潟県妙高市/);
   assert.match(await station.innerText(), /350\s*m/i);
-  assert.match(await station.innerText(), /積雪・降雪、降水量/);
+  assert.match(await station.innerText(), /積雪深・降雪量、降水量/);
   const options = await page.getByRole('option').all();
   for (const option of options) {
     await query.press('ArrowDown');

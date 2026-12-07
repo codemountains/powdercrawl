@@ -10,7 +10,7 @@ export function homeChatContent(lang: Locale): ChatDemo {
     caption: t('会話例の観測値はサンプルです。', 'These conversations use sample snow readings.'),
     scenes: [
       {
-        title: t('中部の新雪ランキングと白馬の積雪', 'Fresh snow in Chubu and snow depth in Hakuba'),
+        title: t('中部の新雪ランキングと白馬の積雪深', 'Fresh snow in Chubu and snow depth in Hakuba'),
         turns: [
           {
             question: t(
@@ -103,7 +103,7 @@ export function homeChatContent(lang: Locale): ChatDemo {
       },
       {
         title: t(
-          '東北の新雪ランキングと八甲田山麓の積雪',
+          '東北の新雪ランキングと八甲田山麓の積雪深',
           'Fresh snow in Tohoku and snow depth near the Hakkoda Mountains',
         ),
         turns: [

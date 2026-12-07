@@ -156,7 +156,7 @@ export async function searchPage({ data, url, lang }: PageContext): Promise<Page
     [t('降雪量の上限', 'Maximum snowfall'), filters.maxSnowfall, 'cm'],
   ] as const;
   return {
-    title: t('積雪・降雪の観測値検索', 'Snow observation search'),
+    title: t('積雪深・降雪量の観測値検索', 'Snow observation search'),
     description: t(
       '最新の共通観測時刻について、指定したすべての条件に一致する観測所を表示します。',
       'Stations matching all requested conditions at the latest common observation time.',

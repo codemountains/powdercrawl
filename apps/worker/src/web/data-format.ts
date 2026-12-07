@@ -176,7 +176,7 @@ export function dataFormat(lang: Locale) {
   };
   const observationElements = (s: Station) =>
     [
-      ...(s.elements.includes('snow_depth') ? [t('積雪・降雪', 'Snow depth and snowfall')] : []),
+      ...(s.elements.includes('snow_depth') ? [t('積雪深・降雪量', 'Snow depth and snowfall')] : []),
       ...(s.elements.includes('precipitation') ? [t('降水量', 'Precipitation')] : []),
       ...(s.elements.includes('temperature') ? [t('気温', 'Temperature')] : []),
       ...(s.elements.includes('wind') ? [t('風', 'Wind')] : []),

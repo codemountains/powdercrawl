@@ -93,7 +93,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       return {
         title: t('Powdercrawlの使い方', 'Using Powdercrawl'),
         description: t(
-          '行き先の近くにある観測所を探し、積雪の推移や周辺の降雪量を調べられます。',
+          '行き先の近くにある観測所を探し、積雪深の推移や周辺の降雪量を調べられます。',
           'Find a station near your destination and check how snow depth and snowfall have changed.',
         ),
         sections: [

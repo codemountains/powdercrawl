@@ -120,6 +120,22 @@ gh workflow run deploy.yml --ref main -f environment=production
 
 The workflow runs the type check, tests, dry runs for both environments, and the local end-to-end test. It then applies pending D1 migrations and deploys the Worker and its Cron triggers. Check the `deploy` job log, and the Worker's **Settings → Domains & Routes** for the URL.
 
+### Verify a staging release
+
+The [Deploy workflow](../.github/workflows/deploy.yml) verifies staging after Wrangler deploys. Open the run summary for the verdict and download its staging verification artifact for the assertions, HTTP status and Ray IDs, observation times, and available browser failure screenshots. The report masks the private hostname and fingerprints the configured origin with SHA-256.
+
+To repeat the check against the same deployment, check out its full Git SHA, install Google Chrome, run `npm ci` and `npm run build:assets`, and load the [Access service token](#waf-verification-access) into `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Export the same optional agent link variables used by that deployment. Use the expected Worker version from the deploy job or its run summary.
+
+```sh
+export WAF_VERIFY_HOSTNAME='<configured staging hostname>'
+export POWDERCRAWL_URL="https://$WAF_VERIFY_HOSTNAME"
+export EXPECTED_RELEASE_SHA='<deployed Git SHA>'
+export EXPECTED_WORKER_VERSION='<deployed Worker version ID>'
+npm run verify:release
+```
+
+Open the printed `summary.md` in `.tmp/release-verification/` and the adjacent `report.json`. A PASS requires both release checks and all [required cases](../scripts/release/verify-release.mjs). For FAIL, inspect the case's expected and actual values. For BLOCKED, check its reason and `executed` flag, then resolve the missing prerequisite or wait for a current observation and rerun the command. A newer deployment needs its own checkout and expected version. Production deployment remains a separate manual operation.
+
 ### Zone WAF
 
 Edit the [WAF rules](../infra/cloudflare/waf.tf) in a pull request. The [WAF workflow](../.github/workflows/waf.yml) previews the proposed rules with a mock provider. The verification and production hosts share a Cloudflare zone and use one Terraform state. Once the verification domain serves the staging Worker, WAF changes can be applied independently of Worker deployments.

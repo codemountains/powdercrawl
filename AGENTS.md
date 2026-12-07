@@ -1,7 +1,7 @@
 # AGENTS.md
 
 - Think, answer, and write plans in Japanese. Technical terms, identifiers, and commands may be in English.
-- Write pull request titles and descriptions in English and use the [pull request template](.github/pull_request_template.md) for the description.
+- Write commit messages, pull request titles, and pull request descriptions in English. Use the [pull request template](.github/pull_request_template.md) for the description.
 - Report results and get the user's approval before merging a pull request. Deploy only when the user asks. After merging, run `git pull --ff-only origin main` on `main`.
 - Read [Product](docs/product.md) for goals and non-goals, and [Architecture](docs/architecture.md#where-things-are-defined) for where each behavior is defined in code.
 

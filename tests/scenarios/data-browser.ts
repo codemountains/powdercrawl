@@ -564,12 +564,12 @@ test('station history descriptions identify the site, measured elements and aggr
     ],
     [
       '/11001/daily',
-      '宗谷岬の観測所（北海道、標高26 m）で記録した、前日までの日降水量です。',
+      '宗谷岬の観測所（北海道、標高26 m）で記録した前日までの日降水量です。',
       'Daily observations through yesterday at the Soyamisaki station (Hokkaido, elevation 26 m) include daily precipitation.',
     ],
     [
       '/48141/daily',
-      '白馬の観測所（長野県、標高703 m）で記録した、前日までの日最深積雪、24時間降雪量の日最大値、日降水量です。',
+      '白馬の観測所（長野県、標高703 m）で記録した前日までの日最深積雪、24時間降雪量の日最大値、日降水量です。',
       'Daily observations through yesterday at the Hakuba station (Nagano, elevation 703 m) include maximum snow depth, peak 24-hour snowfall, and daily precipitation.',
     ],
     [

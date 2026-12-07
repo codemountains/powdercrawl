@@ -227,7 +227,7 @@ export async function stationDailyPage(ctx: PageContext, id: string): Promise<Pa
   return {
     title: name(s) + t('の日別観測値', ' daily observations'),
     description: t(
-      `${site}で記録した、前日までの${metrics}です。`,
+      `${site}で記録した前日までの${metrics}です。`,
       `Daily observations through yesterday at ${site} include ${metrics}.`,
     ),
     dataset: schema(

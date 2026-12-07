@@ -25,7 +25,18 @@ variable "cloudflare_account_id" {
   type = string
   validation {
     condition     = can(regex("^[a-f0-9]{32}$", var.cloudflare_account_id))
-    error_message = "Use the Cloudflare account ID that owns the monitored resources."
+    error_message = "Use the Cloudflare account ID that owns the production resources."
+  }
+}
+
+variable "staging_cloudflare_account_id" {
+  type = string
+  validation {
+    condition = (
+      can(regex("^[a-f0-9]{32}$", var.staging_cloudflare_account_id)) &&
+      var.staging_cloudflare_account_id != var.cloudflare_account_id
+    )
+    error_message = "Supply the staging Cloudflare account ID, distinct from production."
   }
 }
 
@@ -47,7 +58,14 @@ variable "cloudflare_read_token" {
   type        = string
   sensitive   = true
   nullable    = false
-  description = "Cloudflare token with Account Analytics Read and D1 Read for the monitored account."
+  description = "Cloudflare token with Account Analytics Read and D1 Read for the production account."
+}
+
+variable "staging_cloudflare_read_token" {
+  type        = string
+  sensitive   = true
+  nullable    = false
+  description = "Cloudflare token with Account Analytics Read and D1 Read for the staging account."
 }
 
 variable "alert_email" {
@@ -57,9 +75,11 @@ variable "alert_email" {
 }
 
 locals {
-  wrangler = jsondecode(file("${path.module}/../../wrangler.jsonc"))
+  datasources = { for env, ds in grafana_data_source.cloudflare : env => { type = ds.type, uid = ds.uid } }
+  wrangler    = jsondecode(file("${path.module}/../../wrangler.jsonc"))
   environments = {
     for name, id in var.d1_database_ids : name => {
+      account_id  = name == "production" ? var.cloudflare_account_id : var.staging_cloudflare_account_id
       database_id = id
       worker_name = name == "production" ? local.wrangler.env.production.name : local.wrangler.name
       analytics_dataset = one([
@@ -70,16 +90,22 @@ locals {
   }
 }
 
+moved {
+  from = grafana_data_source.cloudflare
+  to   = grafana_data_source.cloudflare["production"]
+}
+
 resource "grafana_data_source" "cloudflare" {
-  type = "yesoreyeram-infinity-datasource"
-  name = "Powdercrawl Cloudflare"
-  uid  = "powdercrawl-cloudflare"
-  url  = "https://api.cloudflare.com/client/v4"
+  for_each = local.environments
+  type     = "yesoreyeram-infinity-datasource"
+  name     = each.key == "production" ? "Powdercrawl Cloudflare" : "Powdercrawl Cloudflare staging"
+  uid      = each.key == "production" ? "powdercrawl-cloudflare" : "powdercrawl-cloudflare-staging"
+  url      = "https://api.cloudflare.com/client/v4"
   json_data_encoded = jsonencode({
     auth_method  = "bearerToken"
     allowedHosts = ["https://api.cloudflare.com"]
   })
-  secure_json_data_encoded = jsonencode({ bearerToken = var.cloudflare_read_token })
+  secure_json_data_encoded = jsonencode({ bearerToken = each.key == "production" ? var.cloudflare_read_token : var.staging_cloudflare_read_token })
 }
 
 resource "grafana_folder" "powdercrawl" {

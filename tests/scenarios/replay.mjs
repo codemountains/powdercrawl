@@ -37,7 +37,7 @@ const { runtime, db, scheduled } = await localWorker(
     return new Response(await readFile(join(directory, timestamp + '-' + kind + '.csv')));
   },
   undefined,
-  latest,
+  { now: latest },
 );
 
 async function verifySnowfall(time, stationCount) {

@@ -77,7 +77,7 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 
 ### First-time setup
 
-1. In the target Cloudflare account, register a `workers.dev` subdomain. Create the D1 database and a private R2 Standard bucket named in `wrangler.jsonc` for that environment.
+1. In the target Cloudflare account (`powdercrawl-dev` for staging), register a `workers.dev` subdomain. Create the D1 database and a private R2 Standard bucket named in [the Wrangler configuration](../wrangler.jsonc) for that environment. Staging can start with an empty database and bucket.
 2. Expire raw files after 14 days (staging shown; use `powdercrawl-production-raw` for production):
 
    ```sh
@@ -93,10 +93,11 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 | `CLOUDFLARE_ACCOUNT_ID` | ID of the Cloudflare account that holds the D1 database and R2 bucket |
 | `CLOUDFLARE_API_TOKEN` | Token for that account that can deploy Workers, edit D1, and read R2 buckets. The first deploy also needs permission to create Workers. See [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/). |
 | `CLOUDFLARE_CUSTOM_DOMAIN` (production only, optional) | Hostname only, with no scheme, path, or wildcard |
+| `STAGING_ACCESS_CLIENT_ID`, `STAGING_ACCESS_CLIENT_SECRET` (staging only) | Access service token for release verification on the staging Worker |
 | `OPENAI_APPS_CHALLENGE` (optional) | ChatGPT domain verification token ([steps](#chatgpt-domain-verification)) |
 | `INGEST_HEARTBEAT_URL` (optional) | Secret URL of the environment's ingestion heartbeat monitor ([steps](#ingestion-heartbeat)) |
 
-Set up the [WAF verification hostname](#waf-verification-access) before deploying staging. It must belong to the same active zone as production. Give the staging deploy token **Zone → Workers Routes → Write** on that zone. Inspect **Settings → Domains & Routes** after changing a hostname and remove any retired mapping. See [Cloudflare's deployment permissions](https://developers.cloudflare.com/workers/authorization/workers/#routes-and-custom-domains).
+In the GitHub `staging` environment, set the variable `STAGING_HOSTNAME` to `powdercrawl-staging.<registered-subdomain>.workers.dev`. Use the subdomain from **Workers & Pages** in `powdercrawl-dev`. In that account, protect this hostname with Cloudflare Access and add a **Service Auth** policy for the staging token before the first deploy. For a public ChatGPT connection, configure an exact public path exception for `/mcp`. Check that anonymous requests to the homepage and release marker require authentication. [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path)
 
 To publish an agent link, open **Settings → Environments** in GitHub, select `staging` or `production`, and add its HTTPS URL under **Environment variables**.
 
@@ -124,11 +125,11 @@ The workflow runs the type check, tests, dry runs for both environments, and the
 
 The [Deploy workflow](../.github/workflows/deploy.yml) verifies staging after Wrangler deploys. Open the run summary for the verdict and download its staging verification artifact for the assertions, HTTP status and Ray IDs, observation times, and available browser failure screenshots. The report masks the private hostname and fingerprints the configured origin with SHA-256.
 
-To repeat the check against the same deployment, check out its full Git SHA, install Google Chrome, run `npm ci` and `npm run build:assets`, and load the [Access service token](#waf-verification-access) into `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Export the same optional agent link variables used by that deployment. Use the expected Worker version from the deploy job or its run summary.
+To repeat the check against the same deployment, check out its full Git SHA, install Google Chrome, run `npm ci` and `npm run build:assets`, and load the staging Access service token into `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Export the same optional agent link variables used by that deployment. Use the expected Worker version from the deploy job or its run summary.
 
 ```sh
-export WAF_VERIFY_HOSTNAME='<configured staging hostname>'
-export POWDERCRAWL_URL="https://$WAF_VERIFY_HOSTNAME"
+export STAGING_HOSTNAME='powdercrawl-staging.<registered-subdomain>.workers.dev'
+export POWDERCRAWL_URL="https://$STAGING_HOSTNAME"
 export EXPECTED_RELEASE_SHA='<deployed Git SHA>'
 export EXPECTED_WORKER_VERSION='<deployed Worker version ID>'
 npm run verify:release
@@ -136,15 +137,18 @@ npm run verify:release
 
 Open the printed `summary.md` in `.tmp/release-verification/` and the adjacent `report.json`. A PASS requires both release checks and all [required cases](../scripts/release/verify-release.mjs). For FAIL, inspect the case's expected and actual values. For BLOCKED, check its reason and `executed` flag, then resolve the missing prerequisite or wait for a current observation and rerun the command. A newer deployment needs its own checkout and expected version. Production deployment remains a separate manual operation.
 
+After the first deploy to an empty D1 database, observation checks may fail until the scheduled jobs collect hourly and daily data. Wait for collection or use the [staging backfill](#backfill-from-github-actions), then repeat the check against the same version.
+
+After the release check passes in `powdercrawl-dev`, confirm a scheduled collection has published fresh observations and point staging clients at the new host. In the old account, detach the WAF verification Custom Domain from the old staging Worker, disable its `workers.dev` route and Cron triggers, and retire that Worker. The [Grafana setup](#grafana-monitoring) needs a data source for the new account to monitor its D1 usage.
+
 ### Zone WAF
 
-Edit the [WAF rules](../infra/cloudflare/waf.tf) in a pull request. The [WAF workflow](../.github/workflows/waf.yml) previews the proposed rules with a mock provider. The verification and production hosts share a Cloudflare zone and use one Terraform state. Once the verification domain serves the staging Worker, WAF changes can be applied independently of Worker deployments.
+Edit the [WAF rules](../infra/cloudflare/waf.tf) in a pull request. The [WAF workflow](../.github/workflows/waf.yml) previews the proposed rules with a mock provider. The WAF verification host belongs to the production zone and uses the same Terraform state as the production host.
 
 #### WAF verification access
 
-1. In Cloudflare Zero Trust, create a dedicated [Access service token](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/). Before attaching the custom domain to the staging Worker, create a [self-hosted Access application](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path) for the exact hostname and all its paths. Add a **Service Auth** policy that includes only the dedicated token. Enable **401 Response for Service Auth policies** so unauthenticated probes get a deterministic denial.
-2. Store the hostname, without a scheme or path, as the GitHub Actions repository secret `WAF_VERIFY_HOSTNAME`. Store the token pair as `WAF_VERIFY_ACCESS_CLIENT_ID` and `WAF_VERIFY_ACCESS_CLIENT_SECRET` in the `staging` environment. To rotate the token, update the secrets and verify the replacement before revoking the previous token.
-3. Deploy the staging Worker and use **Actions → WAF → Run workflow → verify-staging** on `main`. After changing the hostname, run `plan`, confirm the change is limited to the intended host expressions, and run `apply` before verifying WAF enforcement on the new host. Check that the previous hostname no longer serves the Worker.
+1. In the account that owns the production zone, protect the verification hostname and all its paths (including `/mcp`) with a [self-hosted Access application](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path). Add a **Service Auth** policy for a dedicated [WAF service token](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/). Enable **401 Response for Service Auth policies** so anonymous probes receive a deterministic denial.
+2. Keep the bare hostname in the GitHub Actions repository secret `WAF_VERIFY_HOSTNAME`. Create a GitHub environment named `waf-verify`, restrict it to `main`, and set its secrets `WAF_VERIFY_ACCESS_CLIENT_ID` and `WAF_VERIFY_ACCESS_CLIENT_SECRET` from the WAF token. Reuse the hostname, Access policy and credentials between WAF changes. If the hostname changes, review the host expressions in `plan` and run `apply` before verifying the new host.
 
 #### WAF state and credentials
 
@@ -165,13 +169,18 @@ terraform plan
 
 #### First-time zone setup
 
-1. Confirm the staging Worker's verification domain is active under **Settings → Domains & Routes** and Access denies requests without credentials. The `workers.dev` endpoint is outside this zone's WAF.
-2. Before the zone rate limit is first enabled, run `plan` and confirm the intended hosts in the filter expression. Use `prepare-staging` to install the custom rules. In [Cloudflare Rules simulator](https://developers.cloudflare.com/rules/simulator/), verify that a protected path on each participating host does not match the skip rule. Then run `apply` from the same revision.
+Before the zone rate limit is first enabled, run `plan` and confirm the intended hosts in the filter expression. Use `prepare-host-filter` to install the custom rules. In [Cloudflare Rules simulator](https://developers.cloudflare.com/rules/simulator/), verify that a protected path on each participating host does not match the skip rule. Then run `apply` from the same revision.
+
+#### Verify a WAF change
+
+1. Create a temporary Worker in the account that owns the `powdercrawl.com` zone. Serve a homepage with `X-Robots-Tag: noindex`, a successful MCP ping, and HTTP 406 for the unsupported search format used by the [verification probes](../scripts/release/verify-waf.mjs). Leave D1, R2 and Cron unconfigured and disable the Worker's `workers.dev` route and preview URLs.
+2. Under **Settings → Domains & Routes**, attach the hostname in `WAF_VERIFY_HOSTNAME` as a Custom Domain. Once the domain is active and the WAF change has been applied, run **Actions → WAF → Run workflow → verify-zone** on `main`. The probe checks anonymous Access denial, authenticated responses, and rate limiting and recovery at the zone edge.
+3. At the end of the check, including a failed or cancelled run, detach the Custom Domain and delete the temporary Worker. Keep the [verification access settings](#waf-verification-access) and zone rules for the next change.
 
 #### Production rollout and recovery
 
 - For an already active zone rate limit, run `plan` after merge. A hostname-only rollout should update the existing skip expression in place. Compare the threshold with normal MCP sessions and release probes, including clients sharing an outbound IP. Run `apply` to start enforcement on the added host. To roll back production independently, remove its hostname, update the test, then plan and apply the reviewed change.
-- Run `verify-staging` to check Access and live WAF enforcement before releasing Worker changes, then run the [release probe](../scripts/release/probe.mjs) against the production origin after deployment. Check the next scheduled observation.
+- After applying a WAF change, [verify it with a temporary Worker](#verify-a-waf-change). For a production Worker release, run the [release probe](../scripts/release/probe.mjs) against the production origin after deployment and check the next scheduled observation.
 - The two hosts share one Free-plan rate limiting rule and a counter for each source IP at a Cloudflare location. Use the Terraform plan to review proposed rule changes. Live verification exercises the active rule. To test a different threshold before it applies to production, use a separate Cloudflare zone.
 - During rollout, compare Security Events for the rule with Worker invocations, D1 rows read, and MCP success. If legitimate traffic is blocked, raise the threshold or disable the rate limit and apply the change.
 - During an incident, narrow the affected host's emergency rule to the necessary paths, enable it, and apply. Disable it after recovery, then verify public reads and the latest observation time.
@@ -201,7 +210,7 @@ The heartbeat is optional and set per environment. Without the secret, the Worke
 
 ### Staging URL
 
-Find the hostname under the staging Worker's **Settings → Domains & Routes**, then:
+Copy the `workers.dev` hostname from the staging Worker's **Settings → Domains & Routes** in `powdercrawl-dev`. It should match the GitHub staging variable.
 
 ```sh
 export POWDERCRAWL_URL='https://<hostname>'
@@ -213,7 +222,7 @@ export POWDERCRAWL_URL='https://<hostname>'
 
 1. Add `OPENAI_APPS_CHALLENGE` to the environment's secrets. Any dummy value works for staging. For production, use the token from the OpenAI submission portal, with no spaces or line breaks. The value becomes publicly readable.
 2. Redeploy that environment. The token is read at build time, so updates also need a redeploy. Deleting the secret and redeploying makes the URL return 404 again.
-3. Check it: `curl -fsS "$POWDERCRAWL_URL/.well-known/openai-apps-challenge"` for staging, or open <https://powdercrawl.com/.well-known/openai-apps-challenge> for production. Then select **Verify Domain** in the portal. See [OpenAI's domain verification](https://developers.openai.com/plugins/deploy/submission#domain-verification-details).
+3. To check the staging build, request `$POWDERCRAWL_URL/.well-known/openai-apps-challenge` with the staging Access token. For submission, open <https://powdercrawl.com/.well-known/openai-apps-challenge> and select **Verify Domain** in the portal. See [OpenAI's domain verification](https://developers.openai.com/plugins/deploy/submission#domain-verification-details).
 
 ### Production package
 
@@ -230,7 +239,7 @@ To test the production package format against staging, run `npm run package:chat
 
 Use **Powdercrawl (Staging)** to try the staging tools in ChatGPT.
 
-1. In ChatGPT, open **Plugins → Add → Add custom MCP server**. Name it **Powdercrawl Staging MCP**, enter `$POWDERCRAWL_URL/mcp`, set authentication to **None**, review the risks, and create it as a plugin. Skip this step if it already exists.
+1. In ChatGPT, open **Plugins → Add → Add custom MCP server**. Name it **Powdercrawl Staging MCP**, enter `$POWDERCRAWL_URL/mcp`, set authentication to **None**, review the risks, and create it as a plugin. For an existing connection, check that its URL points to the new staging host.
 2. In Plugin Creator, open the **Powdercrawl Staging MCP** source, get its `.app.json`, and read the connection's `id` under `apps`.
 3. Build the personal ZIP. Do not commit the App ID or the ZIP.
 

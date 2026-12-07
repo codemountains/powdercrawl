@@ -15,9 +15,9 @@ on:
         default: plan
         options:
           - plan
-          - prepare-staging
+          - prepare-host-filter
           - apply
-          - verify-staging
+          - verify-zone
 
 permissions:
   contents: read
@@ -49,7 +49,7 @@ jobs:
         run: terraform test -verbose -no-color
 
   zone:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.operation == 'plan' || inputs.operation == 'prepare-staging' || inputs.operation == 'apply')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.operation == 'plan' || inputs.operation == 'prepare-host-filter' || inputs.operation == 'apply')
     needs: check
     runs-on: ubuntu-latest
     environment: production
@@ -85,7 +85,7 @@ jobs:
           terraform init -lockfile=readonly -backend-config="bucket=${WAF_STATE_BUCKET}"
           plan="$RUNNER_TEMP/waf.tfplan"
           plan_args=()
-          if [[ "$WAF_OPERATION" == "prepare-staging" ]]; then
+          if [[ "$WAF_OPERATION" == "prepare-host-filter" ]]; then
             # Install the hostname guard on its own before the first live rate limit.
             plan_args+=(-target=cloudflare_ruleset.custom)
           fi
@@ -109,17 +109,17 @@ jobs:
                   | $desired != null and (.before | host_filter_expression) == $desired
                     and (.actions | index("delete")) == null
                 else true end
-            ' >/dev/null || { echo "Run prepare-staging and verify the hostname guard first."; exit 1; }
+            ' >/dev/null || { echo "Run prepare-host-filter and verify the hostname guard first."; exit 1; }
           fi
           if [[ "$WAF_OPERATION" != "plan" ]]; then
             terraform apply -no-color -lock-timeout=5m "$plan"
           fi
 
-  verify-staging:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'verify-staging'
+  verify-zone:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'verify-zone'
     needs: check
     runs-on: ubuntu-latest
-    environment: staging
+    environment: waf-verify
     concurrency: powdercrawl-production-waf
     timeout-minutes: 5
     defaults:
@@ -132,7 +132,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Verify Access, staging responses, and zone rate limiting
+      - name: Verify Access and rate limiting on the zone verification host
         env:
           WAF_VERIFY_HOSTNAME: ${{ secrets.WAF_VERIFY_HOSTNAME }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.WAF_VERIFY_ACCESS_CLIENT_ID }}

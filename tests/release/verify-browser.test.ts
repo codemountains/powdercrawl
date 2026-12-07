@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { blockedRequestDetails, isCloudflareBeacon } from '../../scripts/release/verify-browser.mjs';
 
-const origin = 'https://fixture.powdercrawl.com';
+const origin = 'https://powdercrawl-staging.test-account.workers.dev';
 const page = origin + '/en/stations/48141/daily?private=page#fragment';
 
 test('only the versioned HTTPS Cloudflare beacon script GET is an expected block', () => {

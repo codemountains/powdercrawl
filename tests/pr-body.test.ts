@@ -29,7 +29,7 @@ test('the template defines required and optional sections', () => {
 });
 
 test('a body that fills the template passes, and the unfilled template does not', () => {
-  assert.deepEqual(check(body()), { errors: [], warnings: [] });
+  assert.deepEqual(check(body()), { errors: [] });
   assert.deepEqual(check(body(screenshot)).errors, []);
   assert.ok(check(template).errors.length > 0);
 });
@@ -77,11 +77,12 @@ test('a local draft may reference images that gh --attach will upload', () => {
   assert.deepEqual(check(draft, [], () => false).errors, ['Upload station.png and reference it by its GitHub URL.']);
 });
 
-test('web changes without screenshots get a warning, not an error', () => {
-  assert.deepEqual(check(body(), ['apps/worker/src/web/guide.ts', 'tests/web.test.ts']), {
-    errors: [],
-    warnings: ['Web files changed (apps/worker/src/web/guide.ts). Add screenshots if users can see the change.'],
-  });
-  assert.deepEqual(check(body(screenshot), ['apps/worker/public/home.css']).warnings, []);
-  assert.deepEqual(check(body(), ['apps/worker/src/ingest/jobs.ts']).warnings, []);
+test('web changes need screenshots unless the notes say users see no difference', () => {
+  assert.deepEqual(check(body(), ['apps/worker/src/web/guide.ts', 'tests/web.test.ts']).errors, [
+    'Web files changed (apps/worker/src/web/guide.ts). Add screenshots, or write “No user-visible change” in Impact and review notes.',
+  ]);
+  assert.deepEqual(check(body(screenshot), ['apps/worker/public/home.css']).errors, []);
+  const notes = `${body()}\n\n## Impact and review notes\n\nNo user-visible change: the renderer only moved.`;
+  assert.deepEqual(check(notes, ['apps/worker/src/web/render.ts']).errors, []);
+  assert.deepEqual(check(body(), ['apps/worker/src/ingest/jobs.ts']).errors, []);
 });

@@ -20,7 +20,7 @@
 
 ## Screenshots
 
-<!-- Required for user-visible web changes, including content and interaction states. Omit this section otherwise. -->
+<!-- Required for user-visible web changes, including content and interaction states. Omit this section otherwise, and if web files changed, write “No user-visible change” in Impact and review notes. -->
 
 <details>
 <summary>Web screenshots</summary>

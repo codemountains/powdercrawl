@@ -3,7 +3,6 @@
 - Think, answer, and write plans in Japanese. Technical terms, identifiers, and commands may be in English.
 - Report results and get the user's approval before merging a pull request. Deploy only when the user asks. After merging, run `git pull --ff-only origin main` on `main`.
 - Read [Product](docs/product.md) for goals and non-goals, and [Architecture](docs/architecture.md#where-things-are-defined) for where each behavior is defined in code.
-- Keep working files in `.tmp/`. Prepare pull requests with the [PR description skill](.agents/skills/github-pr-description/SKILL.md).
 
 ## Documentation
 

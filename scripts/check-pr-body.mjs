@@ -1,7 +1,8 @@
 // Checks a pull request description against .github/pull_request_template.md.
-//   node scripts/check-pr-body.mjs .tmp/pr-body.md        a draft; local images must exist
+//   node scripts/check-pr-body.mjs .tmp/pr-body.md        a draft; local images must exist, changed files come from git
 //   PR_BODY="$body" CHANGED_FILES="$files" node scripts/check-pr-body.mjs   the posted body (CI)
-// Errors exit with 1. Warnings point out web changes that may need screenshots.
+// Errors exit with 1.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -28,6 +29,7 @@ function sections(body) {
 
 const image = /!\[([^\]]*)\]\(([^)\s]+)[^)]*\)|<img\b[^>]*>/g;
 const webPaths = /^apps\/worker\/(src\/web|public)\//;
+const noVisibleChange = /\bno user-visible change\b/i;
 
 // `localImage(path)` tells whether a draft's local image exists; `gh pr create --attach` uploads it.
 export function checkPullRequestBody(text, template, { changedFiles = [], localImage = () => false } = {}) {
@@ -36,7 +38,6 @@ export function checkPullRequestBody(text, template, { changedFiles = [], localI
   const known = expected.map(({ heading }) => heading);
   const { preamble, parts } = sections(body);
   const errors = [];
-  const warnings = [];
 
   if (body.includes('<!--')) errors.push('Remove the template’s instructional comments.');
   if (preamble) errors.push(`Start with the “${known[0]}” section.`);
@@ -72,26 +73,42 @@ export function checkPullRequestBody(text, template, { changedFiles = [], localI
     errors.push('Move images into the Screenshots <details> block.');
   }
 
+  // Web changes need screenshots unless the author states that users see no difference.
   const web = changedFiles.filter((path) => webPaths.test(path));
-  if (web.length && !screenshots) {
+  const notes = parts.find(({ heading }) => heading === 'Impact and review notes')?.content ?? '';
+  if (web.length && !screenshots && !noVisibleChange.test(notes)) {
     const listed = web.slice(0, 3).join(', ') + (web.length > 3 ? ` and ${web.length - 3} more` : '');
-    warnings.push(`Web files changed (${listed}). Add screenshots if users can see the change.`);
+    errors.push(
+      `Web files changed (${listed}). Add screenshots, or write “No user-visible change” in Impact and review notes.`,
+    );
   }
-  return { errors, warnings };
+  return { errors };
+}
+
+// Files a local branch changes, committed or not, against origin/main or else main.
+function branchChanges() {
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  for (const base of ['origin/main', 'main']) {
+    try {
+      return git('diff', '--name-only', git('merge-base', 'HEAD', base).trim())
+        .split('\n')
+        .filter(Boolean);
+    } catch {}
+  }
+  return [];
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const template = readFileSync(new URL('../.github/pull_request_template.md', import.meta.url), 'utf8');
   const draft = process.argv[2];
   const body = draft ? readFileSync(draft, 'utf8') : (process.env.PR_BODY ?? '');
-  const { errors, warnings } = checkPullRequestBody(body, template, {
-    changedFiles: (process.env.CHANGED_FILES ?? '').split('\n').filter(Boolean),
+  const { errors } = checkPullRequestBody(body, template, {
+    changedFiles: process.env.CHANGED_FILES?.split('\n').filter(Boolean) ?? branchChanges(),
     // Like `gh --attach`, resolve from the draft's directory, then the working directory.
     localImage: (path) => Boolean(draft) && [dirname(draft), '.'].some((base) => existsSync(resolve(base, path))),
   });
-  const annotate = (level, message) =>
-    console.log(process.env.GITHUB_ACTIONS ? `::${level} title=PR description::${message}` : `${level}: ${message}`);
-  for (const message of warnings) annotate('warning', message);
-  for (const message of errors) annotate('error', message);
+  for (const message of errors) {
+    console.log(process.env.GITHUB_ACTIONS ? `::error title=PR description::${message}` : `error: ${message}`);
+  }
   if (errors.length) process.exitCode = 1;
 }

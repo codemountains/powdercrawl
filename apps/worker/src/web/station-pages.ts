@@ -606,11 +606,30 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
         },
       ]
     : [];
+  const otherElements = (
+    [
+      ['precipitation', '降水量', 'precipitation'],
+      ['temperature', '気温', 'temperature'],
+      ['wind', '風', 'wind'],
+    ] as const
+  ).filter(([element]) => s.elements.includes(element));
+  const snowTitleEn = ['snow depth', '24-hour snowfall', ...otherElements.map(([, , en]) => en)];
   return {
     title: snow
       ? t(
-          stationName + '（' + prefecture + '）の積雪深・24時間降雪量',
-          stationName + ', ' + prefecture + ' – snow depth and 24-hour snowfall',
+          stationName +
+            '（' +
+            prefecture +
+            '）の' +
+            ['積雪深・24時間降雪量', ...otherElements.map(([, ja]) => ja)].join('、'),
+          stationName +
+            ', ' +
+            prefecture +
+            ' – ' +
+            snowTitleEn.slice(0, -1).join(', ') +
+            (snowTitleEn.length > 2 ? ',' : '') +
+            ' and ' +
+            snowTitleEn[snowTitleEn.length - 1],
         )
       : t(
           stationName + '（' + prefecture + '）の' + dataFormat('ja').observationElements(s),

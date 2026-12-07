@@ -40,7 +40,8 @@ const snowDepths = new Map([
   [recent - 2 * HOUR, 31],
   [recent, 47],
 ]);
-const origin = 'http://localhost';
+const host = 'powdercrawl-staging.test-account.workers.dev';
+const origin = 'https://' + host;
 const observed = new Map();
 let correct = false;
 let correctDaily = false;
@@ -150,7 +151,8 @@ async function jma(request) {
 
 await verifyOpenAIAppsChallenge();
 const assetsDirectory = fileURLToPath(new URL('../../apps/worker/public/', import.meta.url));
-const { runtime, db, scheduled } = await localWorker(jma, assetsDirectory);
+// Have Miniflare use the staging URL for both request.url and the Host header checked by MCP.
+const { runtime, db, scheduled } = await localWorker(jma, assetsDirectory, { upstream: origin });
 const client = new Client({ name: 'powdercrawl-acceptance', version: '1.0' });
 try {
   const skill = await readFile(new URL('../../plugins/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url));
@@ -516,16 +518,13 @@ try {
 
   // Exercise the release command against this built Worker, its static assets and the
   // same ingested observations. All browser and SDK traffic stays inside Miniflare.
-  const host = 'fixture.powdercrawl.com';
-  const { versionId } = await (
-    await runtime.dispatchFetch('https://' + host + '/.well-known/powdercrawl-release')
-  ).json();
+  const { versionId } = await (await runtime.dispatchFetch(origin + '/.well-known/powdercrawl-release')).json();
   const verification = await runVerification({
     checks: releaseChecks,
     outputDir: resolve('.tmp/release-verification-e2e', randomUUID()),
     env: {
-      WAF_VERIFY_HOSTNAME: host,
-      POWDERCRAWL_URL: 'https://' + host,
+      STAGING_HOSTNAME: host,
+      POWDERCRAWL_URL: origin,
       EXPECTED_RELEASE_SHA: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
       EXPECTED_WORKER_VERSION: versionId,
       CF_ACCESS_CLIENT_ID: 'fixture-id',

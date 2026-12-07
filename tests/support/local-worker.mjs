@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { applyMigrations } from './migrations.mjs';
 
-export async function localWorker(outboundService, assetsDirectory, now) {
+export async function localWorker(outboundService, assetsDirectory, { now, upstream } = {}) {
   const root = new URL('../../', import.meta.url);
   const config = JSON.parse(await readFile(new URL('wrangler.jsonc', root), 'utf8'));
   // Keep public HTTP queries in the replay retention window, preserving elapsed-time measurements.
@@ -40,6 +40,7 @@ export async function localWorker(outboundService, assetsDirectory, now) {
       ratelimits: Object.fromEntries(config.ratelimits.map(({ name, ...options }) => [name, options])),
       versionMetadata: 'WORKER_VERSION',
       outboundService,
+      upstream,
       ...(assetsDirectory && { assets: { directory: assetsDirectory, routerConfig: { has_user_worker: true } } }),
     }),
   );

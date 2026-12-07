@@ -37,9 +37,9 @@ async function withinDeadline(work, signal) {
 }
 
 function configuration(env, gitSha) {
-  const host = env.WAF_VERIFY_HOSTNAME;
-  if (!/^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.powdercrawl\.com$/.test(host ?? ''))
-    throw new Blocked('Set WAF_VERIFY_HOSTNAME to the Access-protected staging hostname.');
+  const host = env.STAGING_HOSTNAME;
+  if (!/^powdercrawl-staging\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.workers\.dev$/.test(host ?? ''))
+    throw new Blocked('Set STAGING_HOSTNAME to the workers.dev hostname of the deployed staging Worker.');
   const origin = 'https://' + host;
   if (env.POWDERCRAWL_URL !== origin && env.POWDERCRAWL_URL !== origin + '/')
     throw new Blocked('POWDERCRAWL_URL must match the configured HTTPS staging origin.');
@@ -76,8 +76,8 @@ function summary(report) {
 }
 
 function redact(env, text) {
-  for (const value of [env.CF_ACCESS_CLIENT_SECRET, env.CF_ACCESS_CLIENT_ID, env.WAF_VERIFY_HOSTNAME]) {
-    if (value) text = text.replaceAll(value, value === env.WAF_VERIFY_HOSTNAME ? '<staging-host>' : '[redacted]');
+  for (const value of [env.CF_ACCESS_CLIENT_SECRET, env.CF_ACCESS_CLIENT_ID, env.STAGING_HOSTNAME]) {
+    if (value) text = text.replaceAll(value, value === env.STAGING_HOSTNAME ? '<staging-host>' : '[redacted]');
   }
   return stripVTControlCharacters(text).slice(0, 1800);
 }

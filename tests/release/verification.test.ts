@@ -7,8 +7,8 @@ import { createWebApp } from '../../apps/worker/src/web';
 import { runVerification } from '../../scripts/release/verification.mjs';
 
 const env = {
-  WAF_VERIFY_HOSTNAME: 'fixture.powdercrawl.com',
-  POWDERCRAWL_URL: 'https://fixture.powdercrawl.com',
+  STAGING_HOSTNAME: 'powdercrawl-staging.test-account.workers.dev',
+  POWDERCRAWL_URL: 'https://powdercrawl-staging.test-account.workers.dev',
   CF_ACCESS_CLIENT_ID: 'private-test-client',
   CF_ACCESS_CLIENT_SECRET: 'private-test-secret',
   EXPECTED_RELEASE_SHA: 'a'.repeat(40),
@@ -32,7 +32,7 @@ async function harness(t: TestContext, overrides: Record<string, unknown>) {
   });
   const json = await readFile(join(outputDir, 'report.json'), 'utf8');
   const summary = await readFile(join(outputDir, 'summary.md'), 'utf8');
-  for (const privateValue of [env.CF_ACCESS_CLIENT_SECRET, env.CF_ACCESS_CLIENT_ID, env.WAF_VERIFY_HOSTNAME]) {
+  for (const privateValue of [env.CF_ACCESS_CLIENT_SECRET, env.CF_ACCESS_CLIENT_ID, env.STAGING_HOSTNAME]) {
     assert.ok(!json.includes(privateValue) && !summary.includes(privateValue));
   }
   const saved = JSON.parse(json);
@@ -69,8 +69,14 @@ test('an omitted case, no assertions, failed checks and blocked dependencies can
 test('missing credentials, wrong checkout or unsafe targets block before the first request', async (t) => {
   for (const invalid of [
     { CF_ACCESS_CLIENT_SECRET: '' },
-    { POWDERCRAWL_URL: 'https://powdercrawl.com' },
-    { WAF_VERIFY_HOSTNAME: 'powdercrawl.com', POWDERCRAWL_URL: 'https://powdercrawl.com' },
+    { STAGING_HOSTNAME: '' },
+    { POWDERCRAWL_URL: 'https://powdercrawl-staging.other-account.workers.dev' },
+    ...[
+      'example-waf-probe.powdercrawl.com',
+      'powdercrawl-production.test-account.workers.dev',
+      'preview-powdercrawl-staging.test-account.workers.dev',
+      'powdercrawl-staging.test-account.workers.dev.example.com',
+    ].map((host) => ({ STAGING_HOSTNAME: host, POWDERCRAWL_URL: 'https://' + host })),
     { EXPECTED_RELEASE_SHA: 'b'.repeat(40) },
     { EXPECTED_WORKER_VERSION: '' },
   ]) {

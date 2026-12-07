@@ -69,8 +69,9 @@ resource "cloudflare_ruleset" "custom" {
       enabled     = false
     },
     {
+      # Retain the existing rule reference across updates to the WAF verification host.
       ref         = "powdercrawl_staging_emergency_block"
-      description = "Pause staging MCP, observation search, and hourly history"
+      description = "Pause MCP, observation search, and hourly history on the WAF verification host"
       expression  = "http.host eq ${jsonencode(var.waf_verify_hostname)} and (${local.protected_paths})"
       action      = "block"
       enabled     = false

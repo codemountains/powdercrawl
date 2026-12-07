@@ -94,9 +94,10 @@ test('WAF probe refuses public application responses before sending any token', 
   );
 });
 
-test('WAF probe refuses the production hostname and URL syntax in the hostname setting', async () => {
+test('WAF probe refuses production, workers.dev staging, and hosts outside the verification zone', async () => {
   for (const hostname of [
     'powdercrawl.com',
+    'powdercrawl-staging.example.workers.dev',
     'https://example-waf-probe.powdercrawl.com',
     'example.org',
     'a.b.powdercrawl.com',

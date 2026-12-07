@@ -27,7 +27,7 @@ run "preview_public_rules" {
       toset(cloudflare_ruleset.custom.rules[0].action_parameters.phases) == toset(["http_ratelimit"]) &&
       cloudflare_ruleset.custom.rules[0].expression == "not (http.host in {\"powdercrawl.com\" ${jsonencode(var.waf_verify_hostname)}}) and (${cloudflare_ruleset.rate_limit.rules[0].expression})"
     )
-    error_message = "Only production and staging should reach the rate limiting phase for the selected paths."
+    error_message = "Only production and the WAF verification host should reach the rate limiting phase for the selected paths."
   }
 
   assert {

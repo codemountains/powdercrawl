@@ -1,17 +1,17 @@
 locals {
   alert_target = {
-    refId      = "A"
-    datasource = { type = grafana_data_source.cloudflare.type, uid = grafana_data_source.cloudflare.uid }
-    type       = "json"
-    source     = "url"
-    parser     = "jq-backend"
-    format     = "table"
+    refId  = "A"
+    type   = "json"
+    source = "url"
+    parser = "jq-backend"
+    format = "table"
   }
   json_post = { method = "POST", body_type = "raw", body_content_type = "application/json" }
 
   freshness_targets = {
     for env, config in local.environments : env => merge(local.alert_target, {
-      url = "/accounts/${var.cloudflare_account_id}/d1/database/${config.database_id}/query"
+      datasource = local.datasources[env]
+      url        = "/accounts/${config.account_id}/d1/database/${config.database_id}/query"
       url_options = merge(local.json_post, {
         data = jsonencode({
           sql = <<-SQL
@@ -29,47 +29,50 @@ locals {
     })
   }
 
-  d1_budget_target = merge(local.alert_target, {
-    url = "/graphql"
-    url_options = merge(local.json_post, {
-      data = jsonencode({
-        query     = <<-GQL
-          query DailyQuota($account: string!, $day: Date!) {
-            viewer {
-              accounts(filter: {accountTag: $account}) {
-                d1AnalyticsAdaptiveGroups(limit: 1, filter: {date_geq: $day, date_leq: $day}) {
-                  sum { rowsRead rowsWritten }
+  d1_budget_targets = {
+    for env, config in local.environments : env => merge(local.alert_target, {
+      datasource = local.datasources[env]
+      url        = "/graphql"
+      url_options = merge(local.json_post, {
+        data = jsonencode({
+          query     = <<-GQL
+            query DailyQuota($account: string!, $day: Date!) {
+              viewer {
+                accounts(filter: {accountTag: $account}) {
+                  d1AnalyticsAdaptiveGroups(limit: 1, filter: {date_geq: $day, date_leq: $day}) {
+                    sum { rowsRead rowsWritten }
+                  }
                 }
               }
             }
-          }
-        GQL
-        variables = { account = var.cloudflare_account_id, day = "$${__timeTo:date:YYYY-MM-DD}" }
+          GQL
+          variables = { account = config.account_id, day = "$${__timeTo:date:YYYY-MM-DD}" }
+        })
       })
+      # A valid, empty UTC day has zero consumption. Missing accounts and GraphQL errors
+      # must surface as query errors even when Cloudflare returns HTTP 200.
+      root_selector = <<-JQ
+        if (.errors | length) > 0 or (.data.viewer.accounts | length) != 1 then
+          error("D1 analytics unavailable")
+        else
+          .data.viewer.accounts[0].d1AnalyticsAdaptiveGroups
+          | if type != "array" then error("Missing D1 analytics")
+            elif length == 0 then {rowsRead: 0, rowsWritten: 0}
+            else .[0].sum end
+          | if (.rowsRead | type) != "number" or (.rowsWritten | type) != "number" then
+              error("Missing D1 row counts")
+            else
+              {quota: "reads", used_pct: (.rowsRead * 100 / 5000000)},
+              {quota: "writes", used_pct: (.rowsWritten * 100 / 100000)}
+            end
+        end
+      JQ
+      columns = [
+        { selector = "quota", text = "quota", type = "string" },
+        { selector = "used_pct", text = "used_pct", type = "number" }
+      ]
     })
-    # A valid, empty UTC day has zero consumption. Missing accounts and GraphQL errors
-    # must surface as query errors even when Cloudflare returns HTTP 200.
-    root_selector = <<-JQ
-      if (.errors | length) > 0 or (.data.viewer.accounts | length) != 1 then
-        error("D1 analytics unavailable")
-      else
-        .data.viewer.accounts[0].d1AnalyticsAdaptiveGroups
-        | if type != "array" then error("Missing D1 analytics")
-          elif length == 0 then {rowsRead: 0, rowsWritten: 0}
-          else .[0].sum end
-        | if (.rowsRead | type) != "number" or (.rowsWritten | type) != "number" then
-            error("Missing D1 row counts")
-          else
-            {quota: "reads", used_pct: (.rowsRead * 100 / 5000000)},
-            {quota: "writes", used_pct: (.rowsWritten * 100 / 100000)}
-          end
-      end
-    JQ
-    columns = [
-      { selector = "quota", text = "quota", type = "string" },
-      { selector = "used_pct", text = "used_pct", type = "number" }
-    ]
-  })
+  }
 }
 
 # The replacement App Platform receiver requires Grafana 13.4. The existing
@@ -96,11 +99,11 @@ resource "grafana_rule_group" "operations" {
         expression = "$A > 2"
         no_data    = "Alerting"
       } },
-      { "d1-budget" = {
-        title      = "D1 daily free allowance"
-        summary    = "The Cloudflare account has consumed at least 80% of its daily D1 {{ $labels.quota }} allowance."
-        labels     = { scope = "account" }
-        target     = local.d1_budget_target
+      { for env, target in local.d1_budget_targets : (env == "production" ? "d1-budget" : "d1-budget-${env}") => {
+        title      = "D1 daily free allowance (${env})"
+        summary    = "The ${env} Cloudflare account has consumed at least 80% of its daily D1 {{ $labels.quota }} allowance."
+        labels     = { scope = "account", environment = env }
+        target     = target
         expression = "$A >= 80"
         no_data    = "NoData"
       } }
@@ -117,7 +120,7 @@ resource "grafana_rule_group" "operations" {
 
       data {
         ref_id         = "A"
-        datasource_uid = grafana_data_source.cloudflare.uid
+        datasource_uid = rule.value.target.datasource.uid
         model          = jsonencode(rule.value.target)
         relative_time_range {
           from = 300

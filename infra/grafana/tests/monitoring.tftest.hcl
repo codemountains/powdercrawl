@@ -1,9 +1,11 @@
 mock_provider "grafana" {}
 
 variables {
-  cloudflare_account_id = "0123456789abcdef0123456789abcdef"
-  cloudflare_read_token = "unit-test-only"
-  alert_email           = "test@example.invalid"
+  cloudflare_account_id         = "0123456789abcdef0123456789abcdef"
+  staging_cloudflare_account_id = "fedcba9876543210fedcba9876543210"
+  cloudflare_read_token         = "production-test-token"
+  staging_cloudflare_read_token = "staging-test-token"
+  alert_email                   = "test@example.invalid"
   d1_database_ids = {
     staging    = "00000000-0000-0000-0000-000000000001"
     production = "00000000-0000-0000-0000-000000000002"
@@ -14,10 +16,23 @@ run "monitor_both_environments" {
   command = plan
 
   assert {
+    condition = (
+      grafana_data_source.cloudflare["production"].uid == "powdercrawl-cloudflare" &&
+      grafana_data_source.cloudflare["production"].uid != grafana_data_source.cloudflare["staging"].uid &&
+      alltrue([for env, source in grafana_data_source.cloudflare :
+        jsondecode(source.secure_json_data_encoded).bearerToken == (env == "production" ? var.cloudflare_read_token : var.staging_cloudflare_read_token)
+      ])
+    )
+    error_message = "Preserve the production data source and authenticate each account with its own token."
+  }
+
+  assert {
     condition = alltrue([
       for env, dashboard in grafana_dashboard.operations :
       strcontains(dashboard.config_json, var.d1_database_ids[env]) &&
       !strcontains(dashboard.config_json, var.d1_database_ids[env == "production" ? "staging" : "production"]) &&
+      strcontains(dashboard.config_json, env == "production" ? var.cloudflare_account_id : var.staging_cloudflare_account_id) &&
+      !strcontains(dashboard.config_json, env == "production" ? var.staging_cloudflare_account_id : var.cloudflare_account_id) &&
       strcontains(dashboard.config_json, local.environments[env].analytics_dataset) &&
       strcontains(dashboard.config_json, local.environments[env].worker_name)
     ])
@@ -25,15 +40,55 @@ run "monitor_both_environments" {
   }
 
   assert {
+    condition = alltrue([
+      for env, dashboard in grafana_dashboard.operations : (
+        alltrue([for panel in jsondecode(dashboard.config_json).panels :
+          panel.datasource.uid == grafana_data_source.cloudflare[env].uid &&
+          alltrue([for target in panel.targets : target.datasource.uid == grafana_data_source.cloudflare[env].uid])
+        ]) &&
+        alltrue([for variable in jsondecode(dashboard.config_json).templating.list :
+          variable.datasource.uid == grafana_data_source.cloudflare[env].uid &&
+          variable.query.infinityQuery.datasource.uid == grafana_data_source.cloudflare[env].uid
+        ])
+      )
+    ])
+    error_message = "All panels and the station selector must use the dashboard environment's data source."
+  }
+
+  assert {
     condition = (
       toset([for rule in grafana_rule_group.operations.rule : rule.uid]) ==
-      toset(["powdercrawl-freshness-production", "powdercrawl-freshness-staging", "powdercrawl-d1-budget"]) &&
+      toset(["powdercrawl-freshness-production", "powdercrawl-freshness-staging", "powdercrawl-d1-budget", "powdercrawl-d1-budget-staging"]) &&
       alltrue([for rule in grafana_rule_group.operations.rule :
-        one(rule.notification_settings).contact_point == grafana_contact_point.operations.name
+        one(rule.notification_settings).contact_point == grafana_contact_point.operations.name &&
+        rule.labels.environment == (endswith(rule.uid, "-staging") ? "staging" : "production")
       ])
     )
-    error_message = "Route both environment freshness rules and a single account quota rule to operations."
+    error_message = "Preserve existing rule UIDs and send both accounts' labeled freshness and quota alerts to operations."
   }
+
+  assert {
+    condition = alltrue(flatten([
+      for rule in grafana_rule_group.operations.rule : [
+        for query in rule.data :
+        query.datasource_uid == grafana_data_source.cloudflare[rule.labels.environment].uid &&
+        jsondecode(query.model).datasource.uid == query.datasource_uid && (
+          startswith(rule.uid, "powdercrawl-d1-budget") ?
+          jsondecode(jsondecode(query.model).url_options.data).variables.account == (rule.labels.environment == "production" ? var.cloudflare_account_id : var.staging_cloudflare_account_id) :
+          jsondecode(query.model).url == "/accounts/${rule.labels.environment == "production" ? var.cloudflare_account_id : var.staging_cloudflare_account_id}/d1/database/${var.d1_database_ids[rule.labels.environment]}/query"
+        ) if query.ref_id == "A"
+      ]
+    ]))
+    error_message = "Every alert query must target the Cloudflare account and data source of its labeled environment."
+  }
+}
+
+run "reject_shared_account_id" {
+  command = plan
+  variables {
+    staging_cloudflare_account_id = "0123456789abcdef0123456789abcdef"
+  }
+  expect_failures = [var.staging_cloudflare_account_id]
 }
 
 run "reject_shared_database_id" {

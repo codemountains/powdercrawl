@@ -64,6 +64,8 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
           TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TF_VAR_cloudflare_read_token: ${{ secrets.GRAFANA_CLOUDFLARE_READ_TOKEN }}
+          TF_VAR_staging_cloudflare_account_id: ${{ secrets.GRAFANA_STAGING_CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_staging_cloudflare_read_token: ${{ secrets.GRAFANA_STAGING_CLOUDFLARE_READ_TOKEN }}
           TF_VAR_d1_database_ids: ${{ vars.GRAFANA_D1_DATABASE_IDS }}
           TF_VAR_alert_email: ${{ secrets.GRAFANA_ALERT_EMAIL }}
           GRAFANA_URL: ${{ vars.GRAFANA_URL }}
@@ -72,6 +74,8 @@ jobs:
           : "${STATE_BUCKET:?Set GRAFANA_STATE_BUCKET}"
           : "${TF_VAR_cloudflare_account_id:?Set CLOUDFLARE_ACCOUNT_ID}"
           : "${TF_VAR_cloudflare_read_token:?Set GRAFANA_CLOUDFLARE_READ_TOKEN}"
+          : "${TF_VAR_staging_cloudflare_account_id:?Set GRAFANA_STAGING_CLOUDFLARE_ACCOUNT_ID}"
+          : "${TF_VAR_staging_cloudflare_read_token:?Set GRAFANA_STAGING_CLOUDFLARE_READ_TOKEN}"
           : "${TF_VAR_alert_email:?Set GRAFANA_ALERT_EMAIL}"
           : "${GRAFANA_AUTH:?Set GRAFANA_SERVICE_ACCOUNT_TOKEN}"
           : "${GRAFANA_URL:?Set GRAFANA_URL}"

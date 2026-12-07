@@ -60,7 +60,7 @@ export function elementControls(path: string, query: URLSearchParams, lang: Loca
   const t = translator(lang);
   const elements = [
     ['', t('すべて', 'All')],
-    ['snow_depth', t('積雪・降雪', 'Snow depth and snowfall')],
+    ['snow_depth', t('積雪深・降雪量', 'Snow depth and snowfall')],
     ['precipitation', t('降水量', 'Precipitation')],
     ['temperature', t('気温', 'Temperature')],
     ['wind', t('風', 'Wind')],

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -517,18 +520,17 @@ try {
   const { versionId } = await (
     await runtime.dispatchFetch('https://' + host + '/.well-known/powdercrawl-release')
   ).json();
-  const fixtureSha = '1'.repeat(40);
   const verification = await runVerification({
     checks: releaseChecks,
+    outputDir: resolve('.tmp/release-verification-e2e', randomUUID()),
     env: {
       WAF_VERIFY_HOSTNAME: host,
       POWDERCRAWL_URL: 'https://' + host,
-      EXPECTED_RELEASE_SHA: fixtureSha,
+      EXPECTED_RELEASE_SHA: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
       EXPECTED_WORKER_VERSION: versionId,
       CF_ACCESS_CLIENT_ID: 'fixture-id',
       CF_ACCESS_CLIENT_SECRET: 'fixture-secret',
     },
-    gitSha: () => fixtureSha,
     fetchImpl: (url, init) => {
       assert.equal(url.hostname, host);
       const headers = new Headers(init.headers);

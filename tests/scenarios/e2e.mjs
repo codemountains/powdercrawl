@@ -562,6 +562,32 @@ try {
   assert.equal(following.relativeHumidity.state, 'not_collected');
   assert.equal(following.relativeHumidity.value, null);
 
+  const localDay = new Date(csvDay + 9 * HOUR).toISOString().slice(0, 10);
+  const weatherSearch = {
+    latitude: 43.06,
+    longitude: 141.33,
+    radius_km: 10,
+    lang: 'en',
+    weather_from_jst: localDay + 'T17:00',
+    weather_to_jst: localDay + 'T19:00',
+  };
+  const nearbyWeather = await call('find_nearby_stations', weatherSearch);
+  assert.equal(nearbyWeather.weatherWindow.requestedHours, 3);
+  assert.equal(nearbyWeather.total, 1);
+  assert.equal(nearbyWeather.stations[0].station.id, csvStation.station_id);
+  assert.deepEqual(nearbyWeather.stations[0].weatherMatch, {
+    reportedHours: 1,
+    latest: { value: 12, label: 'Snow', quality: 5, observedAt: stamp(18) },
+  });
+  for (const accept of ['text/html', 'text/markdown']) {
+    const response = await runtime.dispatchFetch(nearbyWeather.url, { headers: { accept } });
+    assert.equal(response.status, 200);
+    const page = await response.text();
+    for (const expected of ['Sapporo', '1 / 3', 'Snow (12)', nearbyWeather.weatherWindow.sourceUrl]) {
+      assert.ok(page.includes(expected), accept + ' ' + expected);
+    }
+  }
+
   // Exercise the release command against this built Worker, its static assets and the
   // same ingested observations. All browser and SDK traffic stays inside Miniflare.
   const { versionId } = await (await runtime.dispatchFetch(origin + '/.well-known/powdercrawl-release')).json();

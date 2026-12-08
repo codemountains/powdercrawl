@@ -89,13 +89,13 @@ The run **Summary** lists, for each point, the rows fetched, seasonal suspension
 
 ### Scheduled historical weather collection
 
-Confirm that each target account has Workers Paid before deploying the [historical weather Cron](../wrangler.jsonc). Roll out to staging first.
+Deploying the Worker in each environment activates its [Cron triggers](../wrangler.jsonc).
 
-1. During migration, leave the GitHub repository variable `OBSDL_GITHUB_ENVIRONMENTS` unset to keep the [GitHub schedule](../.github/workflows/collect-obsdl.yml) available in both environments. After deploying staging, open its Worker logs for the first scheduled collection of a new reporting day. Find the `obsdl` event and check that it published the previous JST day's CSV. On a snow station page, confirm the latest collected date and inspect that day's hourly readings. Check the [heartbeat](#historical-weather-csv-heartbeat) if configured.
-2. After a successful publication, confirm the Worker retry logged `fetches: 0`. Record the CPU time and wall time of both invocations. In GitHub **Settings → Secrets and variables → Actions → Variables**, set `OBSDL_GITHUB_ENVIRONMENTS` to `["production"]` to retire the staging GitHub schedule.
-3. Deploy production and repeat the Worker publication and retry checks. Set the repository variable to `[]` and disable **Actions → Collect JMA hourly weather CSV**. Keep **Backfill JMA CSV** available for manual recovery. To roll back an environment, restore it to the list and enable the GitHub workflow before rolling back its Worker.
+1. Confirm both Cloudflare accounts have Workers Paid. After merging, [deploy](#deploying) staging before its first scheduled collection.
+2. In the Worker logs, find the first `obsdl` event for an unpublished reporting day. Confirm it published the previous JST day's CSV, check that day's hourly readings on a snow station page, and confirm the [heartbeat](#historical-weather-csv-heartbeat) if configured.
+3. After a successful initial publication, confirm the retry logged `fetches: 0`. Record the CPU time and wall time of both invocations. Then deploy production and repeat these checks.
 
-If Grafana reports **Missing JMA hourly weather CSV**, look up that environment's Cron invocations and `obsdl` results for the missing JST reporting date. Run the [manual backfill](#backfill-from-github-actions) for that date and environment. Verify the day's hourly history on a station page and the recovery in Grafana. The [alert query](../infra/grafana/queries/obsdl-freshness.sql) checks publication of the day as a whole.
+If a deployment or rollback misses a reporting date, or Grafana reports **Missing JMA hourly weather CSV**, check the affected environment's Cron invocations. Use [Backfill JMA CSV](#backfill-from-github-actions) with `dataset=obsdl` and set both dates to the missing JST reporting date. Verify the day's hourly history on a station page and the recovery in Grafana. The [alert query](../infra/grafana/queries/obsdl-freshness.sql) checks publication of the day as a whole.
 
 ## Deploy
 

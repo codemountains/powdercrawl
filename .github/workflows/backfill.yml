@@ -10,13 +10,13 @@ on:
         default: staging
         options: [staging, production]
       dataset:
-        description: 毎時・日別・シーズン累積
+        description: "対象データ（obsdl: 天気・相対湿度・日照時間の時別値）"
         type: choice
         required: true
         default: hourly
-        options: [hourly, daily, season]
+        options: [hourly, daily, season, obsdl]
       start:
-        description: "開始（JST） 毎時 YYYY-MM-DDTHH:00、日別・累積 YYYY-MM-DD"
+        description: "開始（JST） hourly は YYYY-MM-DDTHH:00、それ以外は YYYY-MM-DD"
         type: string
         required: true
       end:

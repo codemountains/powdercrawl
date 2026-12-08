@@ -155,3 +155,28 @@ test('manual season range preserves the newest total and leaves older days unreq
   assert.equal((await raw.list()).objects.length, 1);
   assert.equal(await db.prepare('SELECT end_date FROM season_publication').first('end_date'), '2026-11-29');
 });
+
+test('manual obsdl backfill skips a stored day and reports an unavailable day as failed', async (t) => {
+  const { db, requests, run } = await setup(t, () => new Response(null, { status: 503 }));
+  const today = midnight + DAY;
+  t.mock.method(Date, 'now', () => today);
+  await db
+    .prepare('INSERT INTO obsdl_days(day,raw_key,sha256,fetched_at,published_at) VALUES(?,?,?,?,?)')
+    .bind(midnight - DAY, 'raw/obsdl/stored.csv', '0'.repeat(64), today, today)
+    .run();
+
+  const { totals, results } = await run('obsdl', [midnight - DAY, midnight]);
+  assert.deepEqual(totals, { completed: 0, skipped: 1, failed: 1 });
+  assert.deepEqual(
+    results.map(({ stamp, status }) => [stamp, status]),
+    [
+      ['2026-11-29', 'skipped'],
+      ['2026-11-30', 'failed'],
+    ],
+  );
+  assert.deepEqual(
+    requests.map((url) => url.href),
+    ['https://www.data.jma.go.jp/risk/obsdl/show/table'],
+  );
+  assert.match(results[1].detail, /503/);
+});

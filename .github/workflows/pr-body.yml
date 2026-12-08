@@ -5,6 +5,10 @@ on:
 permissions:
   contents: read
   pull-requests: read
+# Run every step in the Nix development shell, with the same tools as local development.
+defaults:
+  run:
+    shell: nix develop --command bash --noprofile --norc -eo pipefail {0}
 jobs:
   template:
     # The ruleset requires this check by name.
@@ -16,9 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Check the description against the pull request template
         env:
           GH_TOKEN: ${{ github.token }}

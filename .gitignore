@@ -11,6 +11,11 @@ apps/worker/public/brand/powdercrawl-logo.png
 apps/worker/public/.well-known/openai-apps-challenge
 .dev.vars*
 .env*
+# Tracked, because it only loads the Nix development shell.
+!/.envrc
+.direnv/
+/result
+/result-*
 /infra/*/.terraform/
 /infra/*/*.tfstate*
 /infra/*/*.tfplan

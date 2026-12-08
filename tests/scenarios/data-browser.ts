@@ -410,7 +410,7 @@ for (const { prefix, query, name, width } of [
       .split('\n')
       .find((line) => line.startsWith('|') && line.includes(dailySourceUrl('mxsnc', day)));
     assert.ok(dayLine);
-    for (const expected of ['55 cm', '12 cm', '9.5 mm', dailySourceUrl('mxsnc', day), '00:01:00 JST', '00:02:00 JST']) {
+    for (const expected of ['55 cm', '12 cm', '9.5 mm', dailySourceUrl('mxsnc', day), '00:01 JST', '00:02 JST']) {
       assert.ok(dayLine.includes(expected), expected);
     }
     await page.goBack();

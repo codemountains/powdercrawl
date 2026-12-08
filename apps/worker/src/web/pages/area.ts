@@ -10,7 +10,7 @@ import {
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { masterSource } from '@powdercrawl/snow-data/stations/master';
 import { orderedRegionLists, prefectures } from '@powdercrawl/snow-data/stations/regions';
-import { dataFormat, schema, timestamp } from '../data-format';
+import { dataFormat, schema } from '../data-format';
 import {
   type Cell,
   link,
@@ -63,7 +63,7 @@ export async function regionsPage({ data, lang }: PageContext): Promise<Page> {
 }
 
 export async function regionPage({ data, path, lang }: PageContext, id: string): Promise<Page | null> {
-  const { t, labels, href, stationCell, observationElements, observedTime, metric } = dataFormat(lang);
+  const { t, labels, href, stationCell, observationElements, timestamp, metric } = dataFormat(lang);
   const result = await data.region(id);
   if (!result) return null;
   const hasSnow = result.stations.some(({ station }) => station.elements.includes('snow_depth'));
@@ -80,7 +80,7 @@ export async function regionPage({ data, path, lang }: PageContext, id: string):
     dataView: {
       facts: [
         { label: t('観測所数', 'Stations'), value: String(result.stations.length) },
-        { label: labels.observed, value: observedTime(result.observedAt) },
+        { label: labels.observed, value: timestamp(result.observedAt) },
       ],
       navigation: [
         { ...link(t('観測所別', 'By station'), href(path)), current: true },
@@ -129,7 +129,7 @@ export async function rankingPage(
   { data, url, lang }: PageContext,
   ranking: { region?: string; hours: SnowfallHours } | null,
 ): Promise<Page | null> {
-  const { t, labels, href, stationCell, observedTime, annotatedMetric, prefectureLink } = dataFormat(lang);
+  const { t, labels, href, stationCell, timestamp, annotatedMetric, prefectureLink } = dataFormat(lang);
   const query = url.searchParams;
   const overview = ranking === null;
   const limit = overview ? rankingOverviewLimit : integerParam(query, 'limit', defaultResultLimit, maxResultLimit);
@@ -147,7 +147,7 @@ export async function rankingPage(
     '気象庁の同じ観測時刻の値を比較します。降雪量が同じ地点は同順位です。',
     'Ranked by snowfall at the same JMA observation time. Equal totals share a rank.',
   );
-  const observed = { label: labels.observed, value: observedTime(result.observedAt) };
+  const observed = { label: labels.observed, value: timestamp(result.observedAt) };
   const ranked: Section = {
     heading: overview
       ? t('全国の上位' + limit + '地点', 'Top ' + limit + ' stations in Japan')

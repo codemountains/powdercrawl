@@ -1,5 +1,5 @@
 import type { DayExtremes, ExtremeReading, Station, WeatherBlock, WeatherReading } from '@powdercrawl/snow-data/query';
-import { amedasQualityLabels, dataFormat, jstTime, qualityLabels } from '../data-format';
+import { amedasQualityLabels, dataFormat, qualityLabels } from '../data-format';
 import { type Cell, type Locale, link, type Reading, type Section } from '../model';
 
 const directions: Record<string, string> = {
@@ -37,7 +37,7 @@ const extremeFields = [
 type WeatherRow = { weather?: WeatherBlock; dayExtremes?: DayExtremes };
 
 export function stationWeather(station: Station, lang: Locale) {
-  const { t, tr, labels, reportingDate, observedTime } = dataFormat(lang);
+  const { t, tr, labels, reportingDate, timeLabel, timestamp } = dataFormat(lang);
   const current = currentFields.filter((field) => station.elements.includes(field.element));
   const extremes = extremeFields.filter((field) => station.elements.includes(field.element));
   const periodLabel = t('極値の対象日・集計時刻', 'Extremes reporting day and reference time');
@@ -55,8 +55,8 @@ export function stationWeather(station: Station, lang: Locale) {
   ): Reading => {
     let value: Reading['value'] = noData;
     if (m) {
-      if (m.state === 'not_observed') value = t('観測なし', 'not observed');
-      else if (m.value == null) value = t('欠測', 'missing');
+      if (m.state === 'not_observed') value = t('観測なし', 'Not observed');
+      else if (m.value == null) value = t('欠測', 'Missing');
       else if (typeof m.value === 'string') value = direction(m.value);
       else if (m.unit === '°C' || m.unit === 'm/s') value = { kind: 'quantity', value: m.value, unit: m.unit };
     }
@@ -67,7 +67,7 @@ export function stationWeather(station: Station, lang: Locale) {
       quality,
       notice: m?.value != null && m.quality !== (aqc ? 0 : 8) ? quality : undefined,
       source: sourceUrl
-        ? link(aqc ? t('気象庁アメダス', 'JMA AMeDAS') : t('気象庁CSV', 'JMA CSV'), sourceUrl)
+        ? link(aqc ? t('気象庁 アメダス', 'JMA AMeDAS') : t('気象庁 最新データCSV', 'JMA latest data CSV'), sourceUrl)
         : undefined,
     };
   };
@@ -75,14 +75,14 @@ export function stationWeather(station: Station, lang: Locale) {
     const quality = qualityText(code, false);
     return quality ? { kind: 'parts', parts: [cell, ' · ', t('品質 ', 'Quality '), quality] } : cell;
   };
-  const occurred = (m?: ExtremeReading) => qualified(observedTime(m?.occurredAt ?? null), m?.timeQuality);
+  const occurred = (m?: ExtremeReading) => qualified(timestamp(m?.occurredAt ?? null), m?.timeQuality);
   const peakDirection = (m?: ExtremeReading) =>
     qualified(m?.direction ? direction(m.direction) : '—', m?.directionQuality);
   const report = (e?: DayExtremes): Cell =>
     e?.reportingDate
       ? {
           kind: 'parts',
-          parts: [reportingDate(e.reportingDate), t(' ／ ', ' / as of '), observedTime(e.asOf)],
+          parts: [reportingDate(e.reportingDate), t(' ／ ', ' / as of '), timestamp(e.asOf)],
         }
       : '—';
   const sections = ({ weather, dayExtremes }: WeatherRow): Section[] => {
@@ -95,7 +95,7 @@ export function stationWeather(station: Station, lang: Locale) {
         table: {
           headers: [
             labels.metric,
-            t('値・品質・出典', 'Value, quality and source'),
+            t('値・品質・データソース', 'Value, quality and source'),
             t('観測・記録時刻', 'Observation or occurrence time'),
             ...(wind ? [t('極値を記録した時の風向', 'Direction at maximum')] : []),
           ],
@@ -105,7 +105,7 @@ export function stationWeather(station: Station, lang: Locale) {
               .map((f) => [
                 t(f.ja, f.en),
                 reading(weather?.[f.key], weather?.sourceUrl, true),
-                observedTime(weather?.observedAt ?? null),
+                timestamp(weather?.observedAt ?? null),
                 ...(wind ? ['—'] : []),
               ]),
             ...extremes
@@ -125,8 +125,12 @@ export function stationWeather(station: Station, lang: Locale) {
           dayExtremes?.reportingDate && dayExtremes.asOf
             ? [
                 t(
-                  dayExtremes.reportingDate + '分の極値（' + jstTime(dayExtremes.asOf) + ' JST 時点）。',
-                  'Extremes for ' + dayExtremes.reportingDate + ', as of ' + jstTime(dayExtremes.asOf) + ' JST.',
+                  timeLabel(dayExtremes.reportingDate) + '分の極値（' + timeLabel(dayExtremes.asOf) + ' 時点）。',
+                  'Extremes for ' +
+                    timeLabel(dayExtremes.reportingDate) +
+                    ', as of ' +
+                    timeLabel(dayExtremes.asOf) +
+                    '.',
                 ),
               ]
             : [],

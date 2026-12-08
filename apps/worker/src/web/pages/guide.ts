@@ -396,7 +396,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             ],
           },
           {
-            heading: t('気象庁CSVの品質コード', 'JMA CSV quality codes'),
+            heading: t('気象庁 最新データCSVの品質コード', 'JMA latest data CSV quality codes'),
             headingLevel: 3,
             table: {
               headers: [t('コード', 'Code'), t('意味', 'Meaning')],
@@ -411,7 +411,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               ],
             },
             links: [
-              link(t('気象庁のCSV品質情報', 'JMA CSV quality definitions'), jma + 'docs/csv_dl_format_remark.html'),
+              link(
+                t('気象庁 最新データCSVの品質情報', 'JMA latest data CSV quality definitions'),
+                jma + 'docs/csv_dl_format_remark.html',
+              ),
             ],
           },
           {
@@ -434,7 +437,12 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'JMA updates the current day’s snowfall CSV hourly. Each update appears after 50 minutes past the hour and contains observations from the start of that hour.',
               ),
             ],
-            links: [link(t('気象庁のCSV更新時間', 'JMA CSV update schedule'), jma + 'docs/csv_dl_readme.html')],
+            links: [
+              link(
+                t('気象庁 最新データCSVの更新時間', 'JMA latest data CSV update schedule'),
+                jma + 'docs/csv_dl_readme.html',
+              ),
+            ],
           },
           { heading: t('Powdercrawlの計算・表示ルール', 'Powdercrawl calculations and display rules') },
           {
@@ -513,7 +521,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             paragraphs: [
               t(
                 '積雪深が数値のゼロとして報告された場合は「0 cm」、観測値が欠けている場合は「欠測」と表示します。観測していない項目は「観測なし」、季節休止中は「季節休止」と表示します。',
-                'A reported snow depth of zero appears as “0 cm”. A missing reading appears as “missing”. Measurements outside a station’s scope and seasonal suspensions each have their own label.',
+                'A reported snow depth of zero appears as “0 cm”. A missing reading appears as “Missing”. Measurements outside a station’s scope and seasonal suspensions each have their own label.',
               ),
               t(
                 'WebページとMarkdownでは時刻を日本標準時（JST、UTC+09:00）で表示します。観測時刻は測定の基準、取得時刻はPowdercrawlがデータを取得した時刻、公開時刻はPowdercrawlで配信可能になった時刻です。毎時履歴は直近' +

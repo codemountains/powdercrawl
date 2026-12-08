@@ -11,7 +11,7 @@ const fields = [
 // Codes 0, 1 and 2 have different meanings in the historical download and the current JMA CSV.
 const historicalQualityLabels: typeof qualityLabels = {
   ...qualityLabels,
-  0: ['観測・統計対象外', 'not observed or calculated'],
+  0: ['観測・統計項目ではない', 'not an observed or statistical element'],
   1: ['欠測', 'missing'],
   2: ['疑問値', 'questionable'],
 };
@@ -40,7 +40,8 @@ export function historicalWeatherFormat(lang: Locale) {
     const quality = metric?.quality;
     const meaning = quality == null ? undefined : tr(historicalQualityLabels[quality]);
     const notes = [];
-    if (meaning) notes.push(quality + ' (' + meaning + ')');
+    // A not-observed cell already states its condition, so its quality code stands alone.
+    if (meaning) notes.push(metric?.state === 'not_observed' ? String(quality) : quality + ' (' + meaning + ')');
     if (metric?.noPhenomenon === 1 && metric.value !== null) notes.push(t('日照なし', 'No sunshine'));
     return {
       kind: 'reading',

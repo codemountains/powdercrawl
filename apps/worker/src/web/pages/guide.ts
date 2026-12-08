@@ -383,8 +383,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'JMA measures sunshine duration with recorders at meteorological observatories and special automated weather stations. At other regional stations, JMA publishes an estimate based on satellite and other data.',
               ),
               t(
-                '時別値CSVの品質は8が正常値、5が準正常値、4が資料不足値、2が疑問値、1が欠測、0が観測・統計対象外です。日照時間の数値0と空欄は区別し、気象庁が「現象なし」と記録した場合は「日照なし」と表示します。',
-                'In this CSV, quality 8 means normal, 5 quasi-normal, 4 insufficient data, 2 questionable, 1 missing and 0 outside observation or statistical coverage. A blank sunshine duration and a reported zero have separate displays. The explicit no-phenomenon flag is shown as “No sunshine”.',
+                '時別値CSVの品質は8が正常値、5が準正常値、4が資料不足値、2が疑問値、1が欠測、0が観測・統計項目ではないことを示します。品質0の項目は「観測なし」と表示します。日照時間の数値0と空欄は区別し、気象庁が「現象なし」と記録した場合は「日照なし」と表示します。',
+                'In this CSV, quality 8 means normal, 5 quasi-normal, 4 insufficient data, 2 questionable, 1 missing and 0 not an observed or statistical element. Readings with quality 0 are shown as “Not observed”. A blank sunshine duration and a reported zero have separate displays. The explicit no-phenomenon flag is shown as “No sunshine”.',
               ),
             ],
             links: [
@@ -401,6 +401,12 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
           {
             heading: t('気象庁 最新データCSVの品質コード', 'JMA latest data CSV quality codes'),
             headingLevel: 3,
+            paragraphs: [
+              t(
+                '気象庁は品質0を観測（統計）対象外の要素としています。品質0の項目は「観測なし」と表示します。',
+                'JMA uses quality 0 for elements outside observation or statistics. Readings with quality 0 are shown as “Not observed”.',
+              ),
+            ],
             table: {
               headers: [t('コード', 'Code'), t('意味', 'Meaning')],
               rows: [
@@ -425,8 +431,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             headingLevel: 3,
             paragraphs: [
               t(
-                'アメダスの1時間降雪量と毎時の気温・風向・風速には、項目ごとに品質フラグ（AQC）が付きます。AQC 0は正常値、1は準正常値、4は資料不足値です。',
-                'AMeDAS assigns a quality flag (AQC) to each hourly snowfall, temperature, wind direction and wind speed reading. AQC 0 means normal, 1 means quasi-normal and 4 means insufficient data.',
+                'アメダスの1時間降雪量と毎時の気温・風向・風速には、項目ごとに品質フラグ（AQC）が付きます。AQC 0は正常値、1は準正常値、4は資料不足値です。AQC 7の項目は「観測なし」と表示します。1時間降雪量は、品質フラグがない場合も「観測なし」です。',
+                'AMeDAS assigns a quality flag (AQC) to each hourly snowfall, temperature, wind direction and wind speed reading. AQC 0 means normal, 1 means quasi-normal and 4 means insufficient data. Readings with AQC 7 are shown as “Not observed”. So is 1-hour snowfall without a quality flag.',
               ),
             ],
             links: [amedas],

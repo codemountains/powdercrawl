@@ -32,8 +32,10 @@ function fixture(t: test.TestContext) {
   };
   const pending: Promise<unknown>[] = [];
   const points: AnalyticsEngineDataPoint[] = [];
+  const version = { id: 'first-build' };
   const env = {
     DB: db,
+    WORKER_VERSION: version,
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
     MCP_USAGE: { writeDataPoint: (point: AnalyticsEngineDataPoint) => points.push(point) },
   } as unknown as Env;
@@ -47,7 +49,7 @@ function fixture(t: test.TestContext) {
     await Promise.all(pending);
     return response;
   };
-  return { store, fetch, queries, revisionReads, points, publish: () => revision++ };
+  return { store, fetch, queries, revisionReads, points, version, publish: () => revision++ };
 }
 
 function callTool(id: number, args: Record<string, unknown>) {
@@ -118,5 +120,59 @@ test('the sitemap is cached at the edge without reading D1 on a hit', async (t) 
   assert.equal(hit.headers.get('cache-control'), 'public, max-age=3600');
   assert.equal(await hit.text(), body);
   assert.equal(queries.mock.callCount(), reads);
+  assert.equal(revisionReads.mock.callCount(), 0);
+});
+
+for (const path of ['/stations', '/regions']) {
+  test(`${path} is cached by build and representation without reading D1 on a hit`, async (t) => {
+    const { fetch, queries, revisionReads, version, publish } = fixture(t);
+    let now = Date.parse('2026-12-08T12:59:00+09:00');
+    t.mock.method(Date, 'now', () => now);
+    const views = [
+      { path, lang: 'ja', accept: 'text/html', type: 'text/html' },
+      { path, lang: 'ja', accept: 'text/markdown', type: 'text/markdown' },
+      { path: '/en' + path, lang: 'en', accept: 'text/html', type: 'text/html' },
+      { path: '/en' + path + '.md', lang: 'en', accept: 'text/html', type: 'text/markdown' },
+    ];
+    const request = (view: (typeof views)[number]) =>
+      fetch(new Request('https://powder.example' + view.path, { headers: { Accept: view.accept } }));
+
+    for (const view of views) {
+      const miss = await request(view);
+      assert.equal(miss.headers.get('x-powdercrawl-cache'), 'miss');
+      assert.equal(miss.headers.get('content-type'), view.type + '; charset=utf-8');
+      assert.equal(miss.headers.get('content-language'), view.lang);
+    }
+    assert.equal(queries.mock.callCount(), views.length);
+    assert.equal(revisionReads.mock.callCount(), 0);
+
+    publish();
+    now += 2 * 60_000;
+    for (const view of views) {
+      const hit = await request(view);
+      assert.equal(hit.headers.get('x-powdercrawl-cache'), 'hit');
+      assert.equal(hit.headers.get('content-type'), view.type + '; charset=utf-8');
+      assert.equal(hit.headers.get('content-language'), view.lang);
+    }
+    assert.equal(queries.mock.callCount(), views.length);
+    assert.equal(revisionReads.mock.callCount(), 0);
+
+    version.id = 'next-build';
+    const rebuilt = await request(views[0]);
+    assert.equal(rebuilt.headers.get('x-powdercrawl-cache'), 'miss');
+    assert.equal(queries.mock.callCount(), views.length + 1);
+    assert.equal(revisionReads.mock.callCount(), 0);
+  });
+}
+
+test('catalog requests with a query bypass the edge cache', async (t) => {
+  const { fetch, store, queries, revisionReads } = fixture(t);
+  for (const path of ['/stations?q=長野', '/regions?q=長野']) {
+    const response = await fetch(new Request('https://powder.example' + path));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-powdercrawl-cache'), null);
+  }
+  assert.equal(store.size, 0);
+  assert.equal(queries.mock.callCount(), 2);
   assert.equal(revisionReads.mock.callCount(), 0);
 });

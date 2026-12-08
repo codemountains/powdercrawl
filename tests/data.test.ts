@@ -416,16 +416,19 @@ test('Web cache keys track ranking eligibility, retention and reporting boundari
     VALUES(?,?,'missing',7,8,'observed','{}',?,?)`);
   await insertObservation.bind(station, observedAt, observedAt, observedAt).run();
   const dataAt = (now: number) => new SnowData(db, origin, 'ja', now);
-  const keyAt = async (path: string, now: number) => {
-    const url = new URL(path, origin);
-    return (await cacheKey({ DB: db } as Env, url, now, pageCacheScope(url, 'html'))).url;
+  const keyAt = async (path: string, now: number, requestPath = path) => {
+    const url = new URL(requestPath, origin);
+    return (await cacheKey({ DB: db } as Env, url, now, pageCacheScope(path, 'html'))).url;
   };
 
   const latestPath = '/stations/' + station;
   const dayStart = Date.parse('2026-11-30T00:00:00+09:00');
   const seasonUpdate = dayStart + 5 * HOUR + 15 * 60_000;
-  for (const path of [latestPath, '/en' + latestPath + '.md']) {
-    assert.notEqual(await keyAt(path, seasonUpdate - 1), await keyAt(path, seasonUpdate));
+  for (const requestPath of [latestPath, '/en' + latestPath + '.md']) {
+    assert.notEqual(
+      await keyAt(latestPath, seasonUpdate - 1, requestPath),
+      await keyAt(latestPath, seasonUpdate, requestPath),
+    );
   }
   assert.notEqual(await keyAt(latestPath + '/daily', dayStart - 1), await keyAt(latestPath + '/daily', dayStart));
   const halfPast = observedAt + 90 * 60_000;

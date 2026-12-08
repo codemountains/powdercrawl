@@ -19,6 +19,7 @@ import {
   depthChange,
   element,
   language,
+  latestHistoricalWeather,
   limit,
   metric,
   observation,
@@ -141,7 +142,7 @@ export function registerTools(registerTool: RegisterTool) {
       description: [
         'Get one station’s latest JMA observations. Use snowDepth for depth, snowfallPeriods for 3/6/12/24/48/72-hour totals at observation.observedAt, and snowfall1h at its own observedAt (cm).',
         'Read precipitationPeriods for rolling totals or precipitationToday for the JST day (mm). Temperature and wind use weather.observedAt. dayExtremes gives highs, lows, peak wind and gusts through asOf.',
-        'At snow stations, observation.historicalWeather gives the latest weather code and label, relative humidity (%) and hourly sunshine duration (h) from completed JST days. Cite each value at its own observedAt. These times can precede the snow reading.',
+        'At snow stations, observation.historicalWeather gives weather code and label, relative humidity (%) and hourly sunshine (h). Cite each value at its own observedAt. Use latestCollectedReportingDate for the newest JST day collected, even when all three values are missing.',
         'For 3- or 7-day depth changes, select snowDepthChanges by hours (72 or 168) and cite the signed change and endpoints. Label the 0 cm assumption at zeroAssumedAt and cite observedSpan with its dates when available. Give seasonSnowfall.endDate for the season total.',
         'Cite url and the relevant JST times. Flag quasi-normal readings (AMeDAS 1, CSV 5). Forecasts and slope snow quality require separate evidence.',
       ].join(' '),
@@ -150,6 +151,7 @@ export function registerTools(registerTool: RegisterTool) {
         station,
         observation: z.union([
           stationObservation.extend({
+            historicalWeather: latestHistoricalWeather,
             snowfallPeriods: z.array(metric.extend({ hours: snowfallPeriod })),
             ...precipitationObservation.shape,
           }),

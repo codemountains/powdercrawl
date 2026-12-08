@@ -20,6 +20,8 @@ Powdercrawl uses JMA observations from weather stations in Japan. A station can 
 
 JMA reports wind direction and speed as averages over the ten minutes ending at the observation time. The temperature and wind extrema in its hourly CSVs cover the JST reporting day through the file’s reference time. The value, occurrence time and wind direction have independent quality flags. See [AMeDAS observations](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) and [JMA’s wind CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_mxwsp.html).
 
+JMA uses sunshine recorders at meteorological observatories and special automated weather stations. Since March 2, 2021, the other regional AMeDAS stations have reported sunshine duration estimated from satellite and other data. [JMA’s AMeDAS measurement methods](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html)
+
 Not collected: climatological normals, ratios to normal, all-time records, past seasons, forecasts, analyzed snow depth or snowfall, and pressure.
 
 ## Upstream behavior

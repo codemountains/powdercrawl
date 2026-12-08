@@ -2,6 +2,7 @@ import type { ObsdlHour, ObsdlReading } from '../jma/obsdl.ts';
 import { HOUR, jstDayStart } from '../jma/source.ts';
 import { obsdlWeatherLabel } from '../jma/weather-codes.ts';
 import type { Language } from '../stations/regions.ts';
+import { jstDate } from './daily.ts';
 import { stamp } from './readings.ts';
 
 export const historicalWeatherSourceUrl = 'https://www.data.jma.go.jp/risk/obsdl/';
@@ -29,6 +30,10 @@ export interface HistoricalWeather {
   weather: HistoricalWeatherReading & { label: string | null };
   relativeHumidity: HistoricalWeatherReading;
   sunshineDuration: HistoricalWeatherReading;
+}
+
+export interface LatestHistoricalWeather extends HistoricalWeather {
+  latestCollectedReportingDate: string | null;
 }
 
 // A CSV reporting day runs from 01:00 through midnight at the start of the next JST date.
@@ -85,11 +90,20 @@ export function historicalWeatherAt(cells: ObsdlHour | undefined, hour: number, 
   return historicalWeather((key, unit) => reading(cells?.[key], hour, unit), lang);
 }
 
-export function latestHistoricalWeather(hours: Map<number, ObsdlHour>, lang: Language): HistoricalWeather {
+export function latestHistoricalWeather(
+  days: HistoricalWeatherDay[],
+  startHour: number,
+  endHour: number,
+  lang: Language,
+): LatestHistoricalWeather {
   // The station-day query and the readings inside each day are both in time order.
-  const samples = Array.from(hours);
-  return historicalWeather((key, unit) => {
-    const last = samples.findLast(([, cells]) => cells[key].value !== null) ?? samples.at(-1);
-    return reading(last?.[1][key], last?.[0] ?? null, unit);
-  }, lang);
+  const latestDay = days.at(-1);
+  const samples = Array.from(historicalWeatherHours(days, startHour, endHour));
+  return {
+    latestCollectedReportingDate: latestDay ? jstDate(latestDay.day) : null,
+    ...historicalWeather((key, unit) => {
+      const last = samples.findLast(([, cells]) => cells[key].value !== null) ?? samples.at(-1);
+      return reading(last?.[1][key], last?.[0] ?? null, unit);
+    }, lang),
+  };
 }

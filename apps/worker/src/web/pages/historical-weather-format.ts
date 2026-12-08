@@ -1,5 +1,5 @@
-import type { HistoricalWeather } from '@powdercrawl/snow-data/query';
-import { dataFormat, qualityLabels } from '../data-format';
+import type { HistoricalWeather, LatestHistoricalWeather } from '@powdercrawl/snow-data/query';
+import { calendarDate, dataFormat, qualityLabels } from '../data-format';
 import { type Locale, link, type Reading, type Section } from '../model';
 
 const fields = [
@@ -59,12 +59,25 @@ export function historicalWeatherFormat(lang: Locale) {
       ...('unit' in field ? { unitText: field.unit } : {}),
     })),
     cells: (data?: HistoricalWeather) => fields.map((field) => reading(field, data)),
-    section: (data?: HistoricalWeather): Section => ({
+    section: (data?: LatestHistoricalWeather): Section => ({
       heading: t('天気・相対湿度・日照時間', 'Weather, relative humidity and sunshine duration'),
       paragraphs: [
+        data?.latestCollectedReportingDate
+          ? t(
+              'この地点で取得済みの最新の時別値CSVは、' +
+                calendarDate(data.latestCollectedReportingDate, lang) +
+                '（JST）分です。',
+              'The latest hourly CSV collected for this station covers ' +
+                calendarDate(data.latestCollectedReportingDate, lang) +
+                ' (JST).',
+            )
+          : t(
+              'この地点の時別値CSVは保存期間内に取得されていません。',
+              'No hourly CSV has been collected for this station in the retained window.',
+            ),
         t(
-          '気象庁の時別値CSVで前日分までに確認できた値です。日照時間は観測時刻までの1時間分です。',
-          'These readings come from JMA’s hourly CSV for completed days. Sunshine duration covers the hour ending at the observation time.',
+          '日照時間は表示時刻までの1時間分です。地点によっては、気象庁が衛星データなどから推計した値です。',
+          'Sunshine duration covers the hour ending at the time shown. At some stations, JMA estimates it using satellite data.',
         ),
       ],
       table: {

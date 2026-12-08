@@ -42,6 +42,7 @@ test('station weather uses each element’s own last value and matches CSV hours
 
   const latest = (await data.latest(id))!.observation.historicalWeather!;
   assert.equal(latest.qualitySystem, 'jma_csv');
+  assert.equal(latest.latestCollectedReportingDate, '2026-12-07');
   assert.deepEqual([latest.weather.value, latest.weather.label, latest.weather.observedAt], [12, '雪', stamp(day)]);
   assert.deepEqual(
     [latest.relativeHumidity.value, latest.relativeHumidity.unit, latest.relativeHumidity.observedAt],
@@ -66,6 +67,7 @@ test('station weather uses each element’s own last value and matches CSV hours
   assert.equal(blank.historicalWeather?.sunshineDuration.value, null);
   assert.equal(blank.historicalWeather?.sunshineDuration.quality, 8);
   assert.equal(closing.snowfall1h.value, 3);
+  assert.ok(!Object.hasOwn(closing.historicalWeather!, 'latestCollectedReportingDate'));
   assert.deepEqual(closing.historicalWeather?.relativeHumidity, latest.relativeHumidity);
   assert.equal(closing.observedAt, latest.relativeHumidity.observedAt);
   assert.equal(closing.historicalWeather?.weather.value, null);
@@ -75,6 +77,10 @@ test('station weather uses each element’s own last value and matches CSV hours
 
   const atMidnight = new SnowData(db, 'https://powder.example', 'ja', midnight + 1000);
   assert.equal((await atMidnight.history(id, 1))?.observations[0].observedAt, stamp(midnight));
+  assert.equal(
+    (await atMidnight.latest(id))?.observation.historicalWeather?.latestCollectedReportingDate,
+    '2026-12-07',
+  );
 
   const expired = new SnowData(db, 'https://powder.example', 'ja', day + 14 * DAY);
   const last = (await expired.latest(id))!.observation.historicalWeather!;
@@ -82,10 +88,24 @@ test('station weather uses each element’s own last value and matches CSV hours
   assert.equal(last.weather.observedAt, null);
   assert.equal(last.weather.state, 'not_observed');
   assert.equal(last.relativeHumidity.value, 86);
+  const afterRetention = new SnowData(db, 'https://powder.example', 'ja', midnight + 14 * DAY);
+  assert.equal((await afterRetention.latest(id))?.observation.historicalWeather?.latestCollectedReportingDate, null);
 
   const uncollected = (await data.latest('14163'))!.observation.historicalWeather!;
+  assert.equal(uncollected.latestCollectedReportingDate, null);
   assert.equal(uncollected.weather.state, 'not_collected');
   assert.equal(uncollected.weather.label, null);
   assert.equal((await data.latest('50066'))?.observation.historicalWeather, undefined);
   assert.equal((await data.history('50066', 1))?.observations[0].historicalWeather, undefined);
+
+  // A backfill can skip a day and still collect a newer CSV in which all the station's readings are blank.
+  const nextDay = day + 2 * DAY;
+  await db.batch([
+    db.prepare('INSERT INTO obsdl_days VALUES (?,?,?,?,?)').bind(nextDay, 'empty.csv', 'test', now, now),
+    db.prepare('INSERT INTO obsdl_station_days VALUES (?,?,?)').bind(id, nextDay, JSON.stringify(emptyDay())),
+  ]);
+  const updated = new SnowData(db, 'https://powder.example', 'ja', nextDay + DAY);
+  const missingDay = (await updated.latest(id))!.observation.historicalWeather!;
+  assert.equal(missingDay.latestCollectedReportingDate, '2026-12-09');
+  assert.equal(missingDay.relativeHumidity.observedAt, latest.relativeHumidity.observedAt);
 });

@@ -376,6 +376,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'JMA’s historical hourly CSV covers completed reporting days. Weather is the condition at the observation time, shown with its CSV code. Relative humidity is a percentage. Sunshine duration is the number of hours of sunshine in the hour ending at the observation time.',
               ),
               t(
+                '気象官署と特別地域気象観測所では日照計で観測し、それ以外の地域気象観測所では気象衛星等のデータから気象庁が推計した日照時間を公表しています。',
+                'JMA measures sunshine duration with recorders at meteorological observatories and special automated weather stations. At other regional stations, JMA publishes an estimate based on satellite and other data.',
+              ),
+              t(
                 '時別値CSVの品質は8が正常値、5が準正常値、4が資料不足値、2が疑問値、1が欠測、0が観測・統計対象外です。日照時間の数値0と空欄は区別し、気象庁が「現象なし」と記録した場合は「日照なし」と表示します。',
                 'In this CSV, quality 8 means normal, 5 quasi-normal, 4 insufficient data, 2 questionable, 1 missing and 0 outside observation or statistical coverage. A blank sunshine duration and a reported zero have separate displays. The explicit no-phenomenon flag is shown as “No sunshine”.',
               ),
@@ -384,6 +388,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               link(
                 t('気象庁 時別値CSVの天気コードと品質情報', 'JMA historical CSV weather codes and quality flags'),
                 'https://www.data.jma.go.jp/risk/obsdl/top/help3.html',
+              ),
+              link(
+                t('気象庁 アメダスの日照時間', 'How JMA obtains AMeDAS sunshine duration'),
+                'https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html',
               ),
             ],
           },

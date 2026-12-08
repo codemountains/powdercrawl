@@ -107,7 +107,9 @@ const historicalWeather = z
           .optional()
           .describe('Original occurrence flag where supplied by JMA.'),
       })
-      .describe('Sunshine duration in hours during the hour ending at observedAt. A reported 0 is distinct from null.'),
+      .describe(
+        'Hours of sunshine in the hour ending at observedAt. JMA uses sunshine recorders at observatories and special automated stations, and satellite-based estimates at other regional stations. A reported 0 is distinct from null.',
+      ),
   })
   .describe(
     'Hourly observations from the JMA historical CSV for completed JST reporting days at snow stations. Each metric has its own observation time and quality.',
@@ -197,6 +199,13 @@ export const stationObservation = observation.extend({
     ),
 });
 const date = z.iso.date().describe('Calendar date in Japan (JST)');
+export const latestHistoricalWeather = historicalWeather.extend({
+  latestCollectedReportingDate: date
+    .nullable()
+    .describe(
+      'Newest retained JST reporting date with an hourly CSV collected for this station, including days with missing values. Null if none. A reporting day ends at 00:00 JST the next day.',
+    ),
+});
 export const dailyRain = z.object({
   date,
   observedAt: time,

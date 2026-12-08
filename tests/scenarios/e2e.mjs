@@ -537,6 +537,7 @@ try {
       .bind(csvStation.station_id, weatherHour, today, today),
   ]);
   const csvLatest = (await call('get_latest_observations', csvStation)).observation.historicalWeather;
+  assert.equal(csvLatest.latestCollectedReportingDate, jstDate(csvDay));
   assert.deepEqual(
     [csvLatest.weather, csvLatest.relativeHumidity, csvLatest.sunshineDuration].map((r) => [
       r.value,

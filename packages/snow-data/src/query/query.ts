@@ -18,6 +18,7 @@ export {
   type HistoricalWeather,
   type HistoricalWeatherReading,
   historicalWeatherSourceUrl,
+  type LatestHistoricalWeather,
 } from './historical-weather.ts';
 export { snowDepthChangeHours } from './latest.ts';
 export { type PrecipitationMetric, precipitationHours } from './precipitation.ts';

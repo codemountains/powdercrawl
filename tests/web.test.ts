@@ -692,6 +692,7 @@ test('latest dates each historical CSV value separately and hourly rows show onl
         ...snow,
         historicalWeather: {
           ...csv,
+          latestCollectedReportingDate: '2026-12-07',
           weather: { ...csv.weather, label: snowName },
         },
       },
@@ -700,7 +701,9 @@ test('latest dates each historical CSV value separately and hourly rows show onl
       const suffix = md ? '.md' : '';
       const rows = (body: string) => (md ? body.split('\n') : (body.match(/<tr\b[^>]*>.*?<\/tr>/gs) ?? []));
       const strip = (line: string) => line.replace(/<[^>]+>/g, '');
-      const latestRows = rows(await (await get(prefix + '/stations/48141' + suffix)).text());
+      const latestText = await (await get(prefix + '/stations/48141' + suffix)).text();
+      assert.ok(latestText.includes(prefix ? 'Dec 7, 2026 (JST)' : '2026年12月7日（JST）'));
+      const latestRows = rows(latestText);
       for (const [index, value] of [snowName, '90 %', '0 h'].entries()) {
         const field = latestRows.find(
           (row) =>

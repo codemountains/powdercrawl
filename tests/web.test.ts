@@ -566,10 +566,16 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
         assert.equal(dataset.spatialCoverage.identifier, station.id);
         assert.equal(dataset.temporalCoverage, observations[0].observedAt + '/' + observations[2].observedAt);
         assert.deepEqual(
-          dataset.variableMeasured.map((v: { name: string }) => v.name),
-          ['Snow depth', '1-hour snowfall', '24-hour snowfall'],
+          dataset.variableMeasured.map((v: { name: string; unitText?: string }) => [v.name, v.unitText]),
+          [
+            ['Snow depth', 'cm'],
+            ['1-hour snowfall', 'cm'],
+            ['24-hour snowfall', 'cm'],
+            ['Weather', undefined],
+            ['Relative humidity', '%'],
+            ['Sunshine duration', 'h'],
+          ],
         );
-        assert.ok(dataset.variableMeasured.every((v: { unitText: string }) => v.unitText === 'cm'));
         assert.ok(dataset.isBasedOn.includes('https://www.jma.go.jp/bosai/amedas/'));
         assert.match(body, /class="quantity-number">0<\/span> <span class="quantity-unit">cm<\/span>/);
         for (const state of [none, missing]) assert.ok(body.includes('class="reading-state">' + state + '</span>'));
@@ -628,6 +634,93 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
         for (const value of values) assert.ok(text.includes(value), value);
       }
     }
+  }
+});
+
+test('latest dates each historical CSV value separately and hourly rows show only matching readings', async (t) => {
+  const { SnowData, historicalWeatherSourceUrl } = await import('@powdercrawl/snow-data/query');
+  const at = (hour: number) => new Date(Date.UTC(2026, 11, 7, hour)).toISOString();
+  const cm = { value: 3, unit: 'cm', state: 'observed', quality: 8, sourceUrl: null };
+  const snow = {
+    snowDepth: cm,
+    snowfall24h: cm,
+    snowfall1h: { ...cm, observedAt: at(16) },
+    snowfallPeriods: [],
+    observedAt: at(16),
+  };
+  const observed = { state: 'observed', quality: 8, homogeneity: 1 };
+  const csv = {
+    weather: { ...observed, value: 12, unit: 'code', observedAt: at(12) },
+    relativeHumidity: { ...observed, value: 90, unit: '%', observedAt: at(15) },
+    sunshineDuration: { ...observed, value: 0, unit: 'h', observedAt: at(14), noPhenomenon: 1 },
+    sourceUrl: historicalWeatherSourceUrl,
+  };
+  const midnight = {
+    ...csv,
+    weather: { ...csv.weather, state: 'not_observed', quality: 0, value: null, observedAt: null },
+    sunshineDuration: {
+      ...csv.sunshineDuration,
+      state: 'missing',
+      quality: 8,
+      value: null,
+      observedAt: null,
+      noPhenomenon: null,
+    },
+  };
+  t.mock.method(SnowData.prototype, 'history', async () => ({
+    station,
+    availableFrom: at(15),
+    availableTo: at(16),
+    observations: [
+      { ...snow, observedAt: at(15), historicalWeather: midnight },
+      { ...snow, observedAt: at(16) },
+    ],
+  }));
+  for (const [prefix, fields, snowName, gaps] of [
+    ['', ['天気', '相対湿度', '日照時間'], '雪', ['観測対象外', '値なし', '未取得', '日照なし']],
+    [
+      '/en',
+      ['Weather', 'Relative humidity', 'Sunshine duration'],
+      'Snow',
+      ['Not observed', 'No value', 'Not collected', 'No sunshine'],
+    ],
+  ] as const) {
+    const latest = t.mock.method(SnowData.prototype, 'latest', async () => ({
+      station,
+      snowDepthChanges: [],
+      observation: {
+        ...snow,
+        historicalWeather: {
+          ...csv,
+          weather: { ...csv.weather, label: snowName },
+        },
+      },
+    }));
+    for (const md of [false, true]) {
+      const suffix = md ? '.md' : '';
+      const rows = (body: string) => (md ? body.split('\n') : (body.match(/<tr\b[^>]*>.*?<\/tr>/gs) ?? []));
+      const strip = (line: string) => line.replace(/<[^>]+>/g, '');
+      const latestRows = rows(await (await get(prefix + '/stations/48141' + suffix)).text());
+      for (const [index, value] of [snowName, '90 %', '0 h'].entries()) {
+        const field = latestRows.find(
+          (row) =>
+            row.includes(fields[index]) && row.includes(historicalWeatherSourceUrl) && strip(row).includes(value),
+        );
+        assert.ok(field, fields[index]);
+        assert.ok(field.includes(['21:00 JST', '00:00 JST', '23:00 JST'][index]), fields[index]);
+        if (index === 0) assert.match(field, /12[）)]/);
+        if (index === 2) assert.ok(field.includes(gaps[3]));
+      }
+      const hourly = rows(await (await get(prefix + '/stations/48141/hourly' + suffix + '?hours=2')).text());
+      const stored = hourly.find((row) => row.includes('00:00 JST') && row.includes(historicalWeatherSourceUrl));
+      assert.ok(stored);
+      for (const value of ['3 cm', gaps[0], '90 %', gaps[1]]) assert.ok(strip(stored).includes(value), value);
+      const next = hourly.find((row) => row.includes('01:00 JST') && row.includes(gaps[2]));
+      assert.ok(next);
+      assert.ok(strip(next).includes('3 cm'));
+      assert.ok(!strip(next).includes('90 %'));
+    }
+    latest.mock.restore();
   }
 });
 

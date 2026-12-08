@@ -14,6 +14,11 @@ export { type SnowfallHours, snowfallHours } from '../jma/snowfall-periods.ts';
 export { dailyHistoryDefaultDays, dailyHistoryLimitDays } from './daily.ts';
 export * from './defaults.ts';
 export type { ObservationFilters } from './discovery.ts';
+export {
+  type HistoricalWeather,
+  type HistoricalWeatherReading,
+  historicalWeatherSourceUrl,
+} from './historical-weather.ts';
 export { snowDepthChangeHours } from './latest.ts';
 export { type PrecipitationMetric, precipitationHours } from './precipitation.ts';
 export { hasReading, type Metric, type Observation, type Station } from './readings.ts';

@@ -4,6 +4,7 @@ import {
   dailyHistoryDefaultDays,
   dailyHistoryLimitDays,
   defaultHistoryHours,
+  historicalWeatherSourceUrl,
   historyHourChoices,
   type Observation,
   precipitationHours,
@@ -37,6 +38,7 @@ import {
   translator,
   viewsForStation,
 } from '../model';
+import { historicalWeatherFormat } from './historical-weather-format';
 import { elementParam, integerParam, numericParam } from './params';
 import { stationWeather } from './weather-format';
 
@@ -310,13 +312,17 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
   const snow = s.elements.includes('snow_depth');
   const rain = s.elements.includes('precipitation');
   const weather = stationWeather(s, ctx.lang);
+  const historical = snow ? historicalWeatherFormat(ctx.lang) : undefined;
   const times = snow
     ? updateTimes(t('気象庁CSV', 'JMA CSV'))
     : (_: string | null, csv: string | null) => timestamp(csv);
-  // Keep 1h and 24h beside snowfall in the table; the row details include every other duration.
+  // The row details include every other precipitation duration.
   const keyPeriods = rain ? [1, 24] : [];
   const otherPeriods = rain ? precipitationHours.filter((h) => h !== 1 && h !== 24) : [];
-  const snowColumns = snow ? [labels.snowDepth, periodSnowfall(1), periodSnowfall(24)] : [];
+  // The first six columns remain visible together on narrow screens.
+  const snowColumns = historical
+    ? [labels.snowDepth, periodSnowfall(1), ...historical.headers, periodSnowfall(24)]
+    : [];
   const site = stationLocation(s);
   const metrics = metricList([...snowColumns, ...weatherElements(s).map(([, ja, en]) => t(ja, en))], ctx.lang);
   return {
@@ -328,9 +334,9 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
         s,
         coverage(result.availableFrom, result.availableTo),
         rain ? [...precipitationHours.map((h) => h + '-hour precipitation'), 'Precipitation on the reporting day'] : [],
-        weather.variables,
+        [...(historical?.variables ?? []), ...weather.variables],
       ),
-      isBasedOn: snow || weather.active ? hourlySources : [jma],
+      isBasedOn: snow ? [...hourlySources, historicalWeatherSourceUrl] : weather.active ? hourlySources : [jma],
     },
     dataView: {
       navigation: navigation(s),
@@ -369,10 +375,11 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
             .toReversed()
             .map((o) => [
               observedTime(o.observedAt),
-              ...(snow
+              ...(historical
                 ? [
                     annotatedMetric(o.snowDepth, 'snowDepth'),
                     annotatedMetric(o.snowfall1h, 'snowfall'),
+                    ...historical.cells(o.historicalWeather),
                     annotatedMetric(o.snowfall24h, 'snowfall'),
                   ]
                 : []),
@@ -433,6 +440,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
   const snow = s.elements.includes('snow_depth');
   const rain = s.elements.includes('precipitation');
   const weather = stationWeather(s, ctx.lang);
+  const historical = historicalWeatherFormat(ctx.lang);
   const depth = labels.snowDepth;
   const hourlySnowfall = periodSnowfall(1);
   const snowfall = periodSnowfall(24);
@@ -512,6 +520,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
             ],
           },
         },
+        historical.section(obs.historicalWeather),
         {
           heading: t('期間別の降雪量', 'Snowfall by period'),
           table: {
@@ -679,9 +688,9 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
               'Precipitation on the reporting day',
             ]
           : [],
-        weather.variables,
+        [...(snow ? historical.variables : []), ...weather.variables],
       ),
-      isBasedOn: snow || weather.active ? hourlySources : [jma],
+      isBasedOn: snow ? [...hourlySources, historicalWeatherSourceUrl] : weather.active ? hourlySources : [jma],
     },
     dataView: {
       navigation: navigation(s),

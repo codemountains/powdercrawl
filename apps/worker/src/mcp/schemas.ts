@@ -11,7 +11,7 @@ import { z } from 'zod';
 export const language = z
   .enum(['ja', 'en'])
   .optional()
-  .describe('Use en for English citation pages or ja for Japanese (default).');
+  .describe('Use en for English labels and citation pages or ja for Japanese (default).');
 export const stationId = z
   .string()
   .regex(/^\d{5}$/)
@@ -73,6 +73,45 @@ export const metric = z.object({
   sourceUrl: z.url().nullable(),
 });
 export const time = z.string().nullable().describe('ISO 8601 timestamp with timezone, when available');
+const historicalReading = z.object({
+  value: z.number().nullable(),
+  observedAt: time.describe(
+    'Observation time of this numeric reading. Null when no value is available. In hourly history, use the row time to locate gaps.',
+  ),
+  state: z
+    .enum(['observed', 'missing', 'not_observed', 'not_collected'])
+    .describe(
+      'not_collected means the hourly CSV has not been ingested. not_observed means JMA did not observe the element at that hour. missing means the CSV has no numeric value.',
+    ),
+  quality: z
+    .int()
+    .nullable()
+    .describe('JMA CSV quality codes include 8 normal, 5 quasi-normal, 4 insufficient and 2 doubtful.'),
+  homogeneity: z.int().nullable().describe('Homogeneity number from the JMA CSV.'),
+});
+const historicalWeather = z
+  .object({
+    qualitySystem: z.literal('jma_csv'),
+    sourceUrl: z.url(),
+    weather: historicalReading.extend({
+      unit: z.literal('code'),
+      label: z.string().nullable().describe('Weather label for the JMA code in the requested language, when known.'),
+    }),
+    relativeHumidity: historicalReading.extend({ unit: z.literal('%') }),
+    sunshineDuration: historicalReading
+      .extend({
+        unit: z.literal('h'),
+        noPhenomenon: z
+          .literal([0, 1])
+          .nullable()
+          .optional()
+          .describe('Original occurrence flag where supplied by JMA.'),
+      })
+      .describe('Sunshine duration in hours during the hour ending at observedAt. A reported 0 is distinct from null.'),
+  })
+  .describe(
+    'Hourly observations from the JMA historical CSV for completed JST reporting days at snow stations. Each metric has its own observation time and quality.',
+  );
 const weatherReading = z.object({
   value: z.number().nullable(),
   unit: z.enum(['°C', 'm/s']),
@@ -137,6 +176,7 @@ export const precipitationObservation = weatherObservation.extend({
 });
 export const snowfallRow = z.object({ station, observation, snowfall: metric });
 export const stationObservation = observation.extend({
+  historicalWeather: historicalWeather.optional(),
   snowfall1h: metric
     .extend({
       observedAt: time.describe('End of the one-hour snowfall period. Cite this time for snowfall1h.'),

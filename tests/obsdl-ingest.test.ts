@@ -17,6 +17,8 @@ test('obsdl publishes a complete day once and resumes a failed D1 publication fr
   const day = Date.parse('2026-12-07T00:00:00+09:00');
   const csv = await readFile(new URL('./fixtures/jma/20261207-obsdl.csv', import.meta.url));
   await applyMigrations(db);
+  const revision = () => db.prepare('SELECT version FROM web_revision WHERE id=1').first<number>('version');
+  const before = (await revision())!;
   await db.prepare("UPDATE stations SET is_active=0 WHERE id NOT IN ('14163','48141')").run();
   const fetchLive = globalThis.fetch;
   let response = new Response(null, { status: 503 });
@@ -44,6 +46,7 @@ test('obsdl publishes a complete day once and resumes a failed D1 publication fr
     .run();
   response = new Response(csv);
   await assert.rejects(ingestObsdlDay(env, day), /failed publication/);
+  assert.equal(await revision(), before);
   assert.equal(await db.prepare('SELECT count(*) AS n FROM obsdl_days').first('n'), 0);
   const objects = (await raw.list()).objects;
   assert.equal(objects.length, 1);
@@ -52,6 +55,7 @@ test('obsdl publishes a complete day once and resumes a failed D1 publication fr
 
   const retry = emptyUsage();
   await ingestObsdlDay(env, day, retry);
+  assert.equal(await revision(), before + 1);
   assert.equal(retry.files, 1);
   assert.equal(retry.fetches, 0);
   assert.equal(requests, 3);
@@ -82,9 +86,11 @@ test('obsdl publishes a complete day once and resumes a failed D1 publication fr
   });
   const skipped = emptyUsage();
   await ingestObsdlDay(env, day, skipped);
+  assert.equal(await revision(), before + 1);
   assert.equal(skipped.r2Gets, 0);
   assert.equal(requests, 3);
   assert.equal(await db.prepare('SELECT count(*) AS n FROM obsdl_station_days').first('n'), 2);
   await db.prepare('DELETE FROM obsdl_days WHERE day=?').bind(day).run();
+  assert.equal(await revision(), before + 2);
   assert.equal(await db.prepare('SELECT count(*) AS n FROM obsdl_station_days').first('n'), 0);
 });

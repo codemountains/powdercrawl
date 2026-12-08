@@ -15,3 +15,11 @@ CREATE TABLE obsdl_station_days (
   PRIMARY KEY (station_id, day)
 ) WITHOUT ROWID;
 CREATE INDEX obsdl_station_days_day ON obsdl_station_days(day);
+
+-- Invalidate cached station pages and MCP results once per reporting day.
+CREATE TRIGGER web_obsdl_added AFTER INSERT ON obsdl_days BEGIN
+  UPDATE web_revision SET version=version+1 WHERE id=1;
+END;
+CREATE TRIGGER web_obsdl_removed AFTER DELETE ON obsdl_days BEGIN
+  UPDATE web_revision SET version=version+1 WHERE id=1;
+END;

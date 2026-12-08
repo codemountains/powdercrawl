@@ -55,6 +55,8 @@ When citing observations, include the target date and the Powdercrawl station pa
 
 Review the migration proposed by the [station master workflow](../.github/workflows/propose-station-master-update.yml), especially newly active or retired stations. If GitHub prompts for approval to run CI on the automated PR, select **Approve workflows to run**. After merging, use the [normal deployment procedure](#deploying) to apply the migration to D1 and publish the search index built from the same station data.
 
+If the migration succeeds but the Worker deployment fails, the previous Worker can still serve cached copies of the unfiltered `/stations` and `/regions` directories for the rest of their 30-minute lifetime. Retry the deployment in the affected environment. The new Worker uses its build ID in the [cache key](../apps/worker/src/web/cache.ts), so the first request for each directory representation rebuilds it from the updated master.
+
 To run a check on demand, open the workflow in **Actions** and select **Run workflow** on `main`. The repository must allow GitHub Actions to create pull requests under **Settings → Actions → General → Workflow permissions**.
 
 ## Backfill from GitHub Actions

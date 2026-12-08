@@ -1,6 +1,6 @@
+import { type Link, type Locale, type Section, type Table, translator } from '../model';
 import { renderHistoryTable } from './history-table';
 import { anchor, escapeHtml, renderCell } from './html';
-import { type Link, type Locale, type Section, type Table, translator } from './model';
 import { renderRankingTable } from './ranking-table';
 
 export function linkList(items: Link[], className = 'pills') {

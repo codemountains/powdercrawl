@@ -1,4 +1,4 @@
-import { type Cell, type Link, type Locale, type Page, stationLink, translator } from './model';
+import { type Cell, type Link, type Locale, type Page, stationLink, translator } from '../model';
 
 function mdText(text: string) {
   return text

@@ -1,5 +1,5 @@
 import { jma } from '@powdercrawl/snow-data/jma/source';
-import { type Locale, link, localPath, type Page, type Section, translator } from './model';
+import { type Locale, link, localPath, type Page, type Section, translator } from '../model';
 
 const license = 'https://github.com/codemountains/powdercrawl/blob/main/LICENSE';
 

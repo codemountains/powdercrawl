@@ -1,9 +1,9 @@
 import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
-import { renderHomeChat } from './home-chat';
-import { renderHomeFaq } from './home-faq';
-import { homeIcon } from './home-icons';
-import { escapeHtml } from './html';
-import { type HomeContent, type Locale, localPath, translator } from './model';
+import { type HomeContent, type Locale, localPath, translator } from '../model';
+import { escapeHtml } from '../render/html';
+import { icon } from '../render/icons';
+import { renderHomeChat } from './chat';
+import { renderHomeFaq } from './faq';
 
 function renderPhrases(phrases: string[]) {
   return phrases.map((phrase) => `<span>${escapeHtml(phrase)}</span>`).join('');
@@ -53,13 +53,13 @@ export function renderHome(home: HomeContent, lang: Locale) {
           <button class="connect-trigger" type="button" popovertarget="connect-options" aria-labelledby="connect-label" aria-describedby="connect-logos">
             <span id="connect-logos" lang="en">${logos}</span>
             <span id="connect-label">${connectLabel}</span>
-            ${homeIcon('chevron')}
+            ${icon('chevron')}
           </button>
           <ul id="connect-options" popover="auto" aria-label="${t('接続先', 'Connection options')}">
             ${clientLinks}
             <li><button id="agent-setup" type="button" popovertarget="agent-instructions" lang="${lang}" aria-live="polite" aria-atomic="true">
-              <span data-copy-ready>${homeIcon('copy')}${t('AI エージェントで接続', 'Connect with your AI agent')}</span>
-              <span data-copy-done lang="en" hidden>${homeIcon('check')}Copied</span>
+              <span data-copy-ready>${icon('copy')}${t('AI エージェントで接続', 'Connect with your AI agent')}</span>
+              <span data-copy-done lang="en" hidden>${icon('check')}Copied</span>
             </button></li>
           </ul>
           <div id="agent-instructions" popover="auto">
@@ -69,10 +69,10 @@ export function renderHome(home: HomeContent, lang: Locale) {
         </div>
       </div>
       <form class="station-search" role="search" method="get" action="${path('/stations')}" data-query-limit="${maxStationQueryLength}">
-        ${homeIcon('search')}
+        ${icon('search')}
         <label class="visually-hidden" for="station-query">${t('観測所名・番号・所在地・地域', 'Station name, number, address or region')}</label>
         <input type="search" id="station-query" name="q" autocomplete="off" required pattern=".*\\S.*" placeholder="${t('観測所名・番号・地名で検索', 'Search by station, number or place')}">
-        <button class="send-query" type="submit" aria-label="${t('検索', 'Search')}">${homeIcon('forward')}</button>
+        <button class="send-query" type="submit" aria-label="${t('検索', 'Search')}">${icon('forward')}</button>
         <div id="station-suggestions" class="station-dropdown" role="listbox" aria-label="${t('観測所の候補', 'Station suggestions')}" hidden></div>
         <p id="station-search-status" class="visually-hidden" role="status"></p>
       </form>
@@ -87,8 +87,8 @@ export function renderHome(home: HomeContent, lang: Locale) {
       <div class="prompt-snippet">
         <pre><code id="getting-started-prompt">${escapeHtml(prompt)}</code></pre>
         <button id="copy-prompt" type="button" aria-live="polite" aria-atomic="true" hidden>
-          <span data-copy-ready>${homeIcon('copy')}<span class="visually-hidden">${t('コピー', 'Copy')}</span></span>
-          <span data-copy-done hidden>${homeIcon('check')}<span class="visually-hidden">${t('コピー済み', 'Copied')}</span></span>
+          <span data-copy-ready>${icon('copy')}<span class="visually-hidden">${t('コピー', 'Copy')}</span></span>
+          <span data-copy-done hidden>${icon('check')}<span class="visually-hidden">${t('コピー済み', 'Copied')}</span></span>
         </button>
       </div>
       <p id="copy-help" role="status" hidden>${t('指示文を選択しました。手動でコピーしてください。', 'The text is selected. Copy it manually.')}</p>

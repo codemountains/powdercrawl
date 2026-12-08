@@ -4,7 +4,6 @@ import { Hono } from 'hono';
 import type { Env } from '../env';
 import { cacheable, cacheKey, edgeCacheControl, pageCacheScope } from './cache';
 import { discovery } from './discovery';
-import { guide } from './guide';
 import { conditional, preferredFormat, representation } from './http';
 import {
   type Locale,
@@ -15,7 +14,8 @@ import {
   snowfallRankingPath,
   translator,
 } from './model';
-import { renderPage } from './render';
+import { guide } from './pages/guide';
+import { renderPage } from './render/page';
 import { canonicalPageUrl, dataPage } from './routes';
 
 export function createWebApp() {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sendHeartbeat } from '../apps/worker/src/ingest/heartbeat';
+import { sendHeartbeat } from '../apps/worker/src/ingest/hourly/heartbeat';
 
 test('an unset heartbeat URL sends nothing', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('OK'));

@@ -1,6 +1,14 @@
-import { homeIcon } from './home-icons';
-import { anchor, escapeHtml } from './html';
-import { type HomeContent, type Locale, link, localPath, type Section, snowfallRankingPath, translator } from './model';
+import {
+  type HomeContent,
+  type Locale,
+  link,
+  localPath,
+  type Section,
+  snowfallRankingPath,
+  translator,
+} from '../model';
+import { anchor, escapeHtml } from '../render/html';
+import { icon } from '../render/icons';
 
 type ChatDemo = HomeContent['chat'];
 
@@ -192,12 +200,12 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
     <div class="chat-window" data-chat-demo>
       <div class="chat-transcript"><div class="chat-scenes" data-nosnippet>${scenes}</div></div>
       <div class="chat-composer" data-chat-composer hidden aria-hidden="true">
-        ${homeIcon('add')}
+        ${icon('add')}
         <div class="chat-draft" data-placeholder="${t('AI に聞く', 'Ask AI')}"><span class="chat-draft-value"><strong data-chat-draft-mention></strong><span data-chat-draft-text></span></span></div>
-        <span class="chat-mic">${homeIcon('mic')}</span>
-        <span class="chat-submit">${homeIcon('voice')}${homeIcon('send')}</span>
+        <span class="chat-mic">${icon('mic')}</span>
+        <span class="chat-submit">${icon('voice')}${icon('send')}</span>
       </div>
-      <button type="button" data-chat-pause hidden data-pause-label="${pause}" data-resume-label="${t('再開', 'Resume')}" aria-label="${pause}" title="${pause}">${homeIcon('pause')}${homeIcon('play')}</button>
+      <button type="button" data-chat-pause hidden data-pause-label="${pause}" data-resume-label="${t('再開', 'Resume')}" aria-label="${pause}" title="${pause}">${icon('pause')}${icon('play')}</button>
     </div>
     <p id="chat-caption">${escapeHtml(chat.caption)}</p>
   </section>`;

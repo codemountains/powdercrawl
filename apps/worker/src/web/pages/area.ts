@@ -10,7 +10,7 @@ import {
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { masterSource } from '@powdercrawl/snow-data/stations/master';
 import { orderedRegionLists, prefectures } from '@powdercrawl/snow-data/stations/regions';
-import { dataFormat, schema, timestamp } from './data-format';
+import { dataFormat, schema, timestamp } from '../data-format';
 import {
   type Cell,
   link,
@@ -21,7 +21,7 @@ import {
   regionRanking,
   type Section,
   snowfallRankingPath,
-} from './model';
+} from '../model';
 import { integerParam } from './params';
 
 export async function regionsPage({ data, lang }: PageContext): Promise<Page> {

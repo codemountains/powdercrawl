@@ -4,11 +4,11 @@ import type { Metric, SnowData } from '@powdercrawl/snow-data/query';
 import { createWebApp } from '../apps/worker/src/web';
 import { cacheable } from '../apps/worker/src/web/cache';
 import { discovery } from '../apps/worker/src/web/discovery';
-import { guidePaths } from '../apps/worker/src/web/guide';
-import { escapeHtml } from '../apps/worker/src/web/html';
 import { preferredFormat } from '../apps/worker/src/web/http';
 import { link } from '../apps/worker/src/web/model';
-import { renderPage } from '../apps/worker/src/web/render';
+import { guidePaths } from '../apps/worker/src/web/pages/guide';
+import { escapeHtml } from '../apps/worker/src/web/render/html';
+import { renderPage } from '../apps/worker/src/web/render/page';
 
 const origin = 'https://powder.example';
 const app = createWebApp();

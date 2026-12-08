@@ -5,8 +5,8 @@ import { observationRows, parseCsv } from '@powdercrawl/snow-data/jma/csv';
 import { canBeSuspended, HOUR, kinds, sourceUrl } from '@powdercrawl/snow-data/jma/source';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { unstable_splitSqlQuery as splitSql } from 'wrangler';
-import { scheduledIngestion } from '../apps/worker/src/ingest/jobs';
-import { ingestHour } from '../apps/worker/src/ingest/store';
+import { ingestHour } from '../apps/worker/src/ingest/hourly/observations';
+import { scheduledIngestion } from '../apps/worker/src/ingest/hourly/schedule';
 
 const midnight = Date.parse('2026-11-30T00:00:00+09:00');
 const hourlyCron = '0,5,10,53,55 * * * *';

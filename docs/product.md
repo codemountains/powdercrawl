@@ -69,7 +69,7 @@ The official name is **Powdercrawl**.
 
 The website, MCP server, and ChatGPT plugin are free. There is no registration, login, paid plan, advertising, personalization, favorites, or notifications. The service covers all of Japan, in Japanese and English. It stores no user information beyond what the [privacy policy](https://powdercrawl.com/en/privacy) describes. Rate limits exist only to prevent abuse.
 
-The published [terms](https://powdercrawl.com/en/terms) and [privacy policy](https://powdercrawl.com/en/privacy) are defined in `apps/worker/src/web/terms.ts` and `privacy.ts`.
+The published [terms](https://powdercrawl.com/en/terms) and [privacy policy](https://powdercrawl.com/en/privacy) are defined in `apps/worker/src/web/pages/terms.ts` and `privacy.ts`.
 
 ## Data use and disclaimers
 

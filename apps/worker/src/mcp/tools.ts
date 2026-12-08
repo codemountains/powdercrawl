@@ -1,211 +1,46 @@
 import {
-  hostHeaderValidationResponse,
-  isLegacyRequest,
-  localhostAllowedHostnames,
-  McpServer,
-  WebStandardStreamableHTTPServerTransport,
-} from '@modelcontextprotocol/server';
-import {
   dailyHistoryDefaultDays,
   dailyHistoryLimitDays,
   defaultHistoryHours,
   defaultNearbyRadiusKm,
-  defaultResultLimit,
   defaultSnowfallHours,
   defaultStatisticsHours,
   maxCompareStations,
   maxNearbyRadiusKm,
-  maxResultLimit,
   minCompareStations,
-  precipitationHours,
-  SnowData,
-  snowDepthChangeHours,
-  snowfallHours,
+  type SnowData,
 } from '@powdercrawl/snow-data/query';
-import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from '@powdercrawl/snow-data/query/filters';
 import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
-import { createMcpHandler } from 'agents/mcp/server';
 import { z } from 'zod';
-import type { Env } from '../env';
-import { cacheKey, edgeCacheControl } from '../web/cache';
+import {
+  citation,
+  dailyObservation,
+  dailyRain,
+  depthChange,
+  element,
+  language,
+  limit,
+  metric,
+  observation,
+  precipitationObservation,
+  region,
+  seasonSnowfall,
+  snowfallPeriod,
+  snowfallRow,
+  station,
+  stationId,
+  stationObservation,
+  stationQuery,
+  time,
+  weatherObservation,
+} from './schemas';
 
-const language = z.enum(['ja', 'en']).optional().describe('Language for citation URLs (default ja)');
-const stationId = z
-  .string()
-  .regex(/^\d{5}$/)
-  .describe('JMA station number from search_stations');
-const element = z
-  .enum(['snow_depth', 'precipitation', 'temperature', 'wind'])
-  .optional()
-  .describe('Only stations equipped for this element. Omit for all stations.');
-const region = z
-  .string()
-  .min(1)
-  .max(maxRegionLength)
-  .optional()
-  .describe('Region or prefecture name or slug. Omit for all Japan.');
-const queryLength = `Up to ${maxStationQueryLength} UTF-16 code units after NFKC normalization and trimming.`;
-const stationQuery = z
-  .string()
-  .refine((input) => normalizeStationQuery(input) !== null, queryLength)
-  .describe(queryLength);
-const limit = z.int().min(1).max(maxResultLimit).default(defaultResultLimit);
-const snowfallPeriod = z.literal(snowfallHours).describe('Number of hours in the JMA rolling snowfall total.');
-const citation = { url: z.url(), source: z.url() };
-const sensorSite = z.object({
-  address: z.string(),
-  latitude: z.number(),
-  longitude: z.number(),
-  elevation: z.number(),
-});
-const station = z.object({
-  sensorSites: z.object({ temperature: sensorSite.optional(), wind: sensorSite.optional() }).optional(),
-  id: stationId,
-  elements: z.array(z.string()),
-  name: z.string(),
-  nameEn: z.string(),
-  kana: z.string(),
-  prefecture: z.string(),
-  prefectureId: z.string(),
-  region: z.string(),
-  regionId: z.string(),
-  address: z.string(),
-  latitude: z.number(),
-  longitude: z.number(),
-  elevation: z.number(),
-  url: z.url(),
-});
-const metric = z.object({
-  value: z.number().nullable(),
-  unit: z.literal('cm'),
-  quality: z
-    .number()
-    .nullable()
-    .describe('JMA quality: 8 normal, 5 quasi-normal (qualify when citing), 4 or below excluded from ranking'),
-  state: z
-    .enum(['observed', 'missing', 'not_observed', 'out_of_season', 'no_phenomenon'])
-    .describe('no_phenomenon is JMA’s observed -- symbol. The numeric value stays null.'),
-  sourceUrl: z.url().nullable(),
-});
-const time = z.string().nullable().describe('ISO 8601 timestamp with timezone, when available');
-const weatherReading = z.object({
-  value: z.number().nullable(),
-  unit: z.enum(['°C', 'm/s']),
-  quality: z.int().nullable(),
-  state: z.enum(['observed', 'missing', 'not_observed']),
-});
-const directionReading = weatherReading.extend({ value: z.string().nullable(), unit: z.literal('compass') });
-const extremeReading = weatherReading.extend({
-  occurredAt: time,
-  timeQuality: z.int().nullable(),
-  sourceUrl: z.url().nullable(),
-  direction: z.string().nullable().optional(),
-  directionQuality: z.int().nullable().optional(),
-});
-const weatherFields = {
-  weather: z
-    .object({
-      observedAt: time,
-      fetchedAt: time,
-      publishedAt: time,
-      sourceUrl: z.url().nullable(),
-      qualitySystem: z.literal('amedas_aqc'),
-      temperature: weatherReading.optional(),
-      windDirection: directionReading.optional(),
-      windSpeed: weatherReading.optional(),
-    })
-    .optional(),
-  dayExtremes: z
-    .object({
-      reportingDate: z.iso.date().nullable(),
-      asOf: time,
-      qualitySystem: z.literal('jma_csv'),
-      temperatureMax: extremeReading.optional(),
-      temperatureMin: extremeReading.optional(),
-      windMax: extremeReading.optional(),
-      gustMax: extremeReading.optional(),
-    })
-    .optional(),
-};
-const weatherObservation = z.object({ observedAt: time, fetchedAt: time, publishedAt: time, ...weatherFields });
-const observation = z.object({
-  observedAt: time,
-  fetchedAt: time,
-  publishedAt: time,
-  snowDepth: metric,
-  snowfall24h: metric,
-});
-const precipitationMetric = metric.extend({ unit: z.literal('mm') });
-const precipitationObservation = weatherObservation.extend({
-  precipitationPeriods: z.array(precipitationMetric.extend({ hours: z.literal(precipitationHours) })),
-  precipitationDate: z.iso
-    .date()
-    .nullable()
-    .describe('JST date of precipitationToday. A midnight observation closes the previous day.'),
-  precipitationToday: precipitationMetric.describe('Precipitation since the start of this JST reporting day, in mm.'),
-});
-const snowfallRow = z.object({ station, observation, snowfall: metric });
-const stationObservation = observation.extend({
-  snowfall1h: metric
-    .extend({
-      observedAt: time.describe('End of the one-hour snowfall period. Cite this time for snowfall1h.'),
-      fetchedAt: time,
-      publishedAt: time,
-      qualitySystem: z.literal('amedas_aqc'),
-      quality: z
-        .number()
-        .nullable()
-        .describe(
-          'AMeDAS AQC flag: 0 normal, 1 quasi-normal (qualify when citing), 4 insufficient data. Other flags have no reportable value.',
-        ),
-    })
-    .describe(
-      'Snowfall reported by JMA in centimetres over the hour ending at this metric’s observedAt. A missing value is unknown.',
-    ),
-});
-const date = z.iso.date().describe('Calendar date in Japan (JST)');
-const dailyRain = z.object({
-  date,
-  observedAt: time,
-  fetchedAt: time,
-  publishedAt: time,
-  precipitationTotal: precipitationMetric.extend({ fetchedAt: time, publishedAt: time }),
-});
-const dailyObservation = dailyRain.extend({
-  date,
-  observedAt: time,
-  fetchedAt: time,
-  publishedAt: time,
-  snowDepthMax: metric,
-  snowfall24hMax: metric.describe('Highest rolling 24-hour snowfall recorded during this JST day (cm).'),
-});
-const seasonSnowfall = metric
-  .extend({
-    startDate: date.nullable(),
-    endDate: date,
-    fetchedAt: z.string(),
-    publishedAt: z.string(),
-  })
-  .nullable()
-  .describe('JMA season snowfall total in cm through endDate, inclusive. Null before collection.');
-const depthEndpoint = z.object({ observedAt: time, snowDepth: metric });
-const depthChange = z.object({
-  hours: z.literal(snowDepthChangeHours),
-  value: z.number().nullable(),
-  unit: z.literal('cm'),
-  start: depthEndpoint,
-  end: depthEndpoint,
-  zeroAssumedAt: z
-    .enum(['start', 'end'])
-    .nullable()
-    .describe('Endpoint treated as 0 cm for this estimate. Its original reading remains missing.'),
-  observedSpan: z
-    .object({ value: z.number(), start: depthEndpoint, end: depthEndpoint })
-    .nullable()
-    .describe(
-      'Net change in cm between the first and last valid readings available within a period with a missing endpoint. Cite their actual times.',
-    ),
-});
+export type RegisterTool = <Input extends { lang?: 'ja' | 'en' }>(
+  name: string,
+  config: { title: string; description: string; inputSchema: z.ZodType<Input>; outputSchema: z.ZodType },
+  read: (data: SnowData, args: Input) => Promise<object | null>,
+) => void;
+
 function nonSnowObservation(row: z.infer<typeof precipitationObservation>, rain: boolean) {
   const {
     observedAt,
@@ -233,72 +68,7 @@ const weatherDescription =
 const resortHint =
   'No matching station measures snow depth. For a ski resort or mountain, resolve its coordinates and call find_nearby_stations with element "snow_depth". Report each station\'s elevation and distance.';
 
-const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-
-function result<T extends object>(data: T | null) {
-  if (data === null) {
-    return {
-      isError: true,
-      content: [{ type: 'text' as const, text: 'Station not found. Use search_stations to look up its JMA number.' }],
-    };
-  }
-  return { structuredContent: { ...data }, content: [{ type: 'text' as const, text: JSON.stringify(data) }] };
-}
-
-function serverFor(env: Env, ctx: ExecutionContext, origin: string, allowQuery: () => Promise<boolean>) {
-  const server = new McpServer({ name: 'Powdercrawl', version: '0.1.0' });
-  function registerTool<Input extends { lang?: 'ja' | 'en' }>(
-    name: string,
-    config: { title: string; description: string; inputSchema: z.ZodType<Input>; outputSchema: z.ZodType },
-    read: (data: SnowData, args: Input) => Promise<object | null>,
-  ) {
-    server.registerTool(name, { ...config, annotations: readOnly }, async (args) => {
-      const started = performance.now();
-      let outcome = 'error';
-      let cacheStatus = 'bypass';
-      try {
-        if (!(await allowQuery())) {
-          outcome = 'rate_limited';
-          return { isError: true, content: [{ type: 'text', text: 'Too many requests. Retry in 60 seconds.' }] };
-        }
-        const now = Date.now();
-        const edge = typeof caches !== 'undefined' ? caches.default : undefined;
-        // Validated arguments, with defaults applied, identify the result. The key follows the
-        // same publication generation and time windows as the Web pages that cite the data.
-        const keyUrl = new URL('/mcp/tools/' + name, origin);
-        keyUrl.searchParams.set('args', JSON.stringify(args));
-        const key = edge ? await cacheKey(env, keyUrl, now, { format: 'mcp', season: true }) : null;
-        const cached = edge && key ? await edge.match(key) : undefined;
-        if (cached) {
-          // Release reports tell an edge answer from a missing query log by this line.
-          console.log(JSON.stringify({ operation: 'mcp.cache_hit', rowsRead: 0, rowsWritten: 0 }));
-          cacheStatus = 'hit';
-          outcome = 'ok';
-          return (await cached.json()) as ReturnType<typeof result>;
-        }
-        const response = result(await read(new SnowData(env.DB, origin, args.lang, now), args));
-        if (!response.isError) {
-          outcome = 'ok';
-          if (edge && key) {
-            cacheStatus = 'miss';
-            ctx.waitUntil(edge.put(key, Response.json(response, { headers: { 'Cache-Control': edgeCacheControl } })));
-          }
-        }
-        return response;
-      } finally {
-        try {
-          env.MCP_USAGE.writeDataPoint({
-            indexes: [name],
-            blobs: [outcome, cacheStatus],
-            doubles: [performance.now() - started],
-          });
-        } catch {
-          // Telemetry must preserve the result of the tool call, including its original error.
-        }
-      }
-    });
-  }
-
+export function registerTools(registerTool: RegisterTool) {
   registerTool(
     'search_stations',
     {
@@ -624,64 +394,4 @@ function serverFor(env: Env, ctx: ExecutionContext, origin: string, allowQuery: 
         limit,
       }),
   );
-  return server;
-}
-
-export async function serveMcp(request: Request, env: Env, ctx: ExecutionContext, rateLimitKey: string) {
-  const origin = new URL(request.url).origin;
-  // The HTTP limiter has already counted one call. Claim it before any batch handler can await.
-  let firstQuery = true;
-  async function allowQuery() {
-    if (firstQuery) {
-      firstQuery = false;
-      return true;
-    }
-    return (await env.REQUEST_LIMIT.limit({ key: rateLimitKey })).success;
-  }
-  const createServer = () => serverFor(env, ctx, origin, allowQuery);
-  if (request.method === 'POST' && (await isLegacyRequest(request))) {
-    // The Agents handler's responseMode only applies to modern requests.
-    const hostname = new URL(origin).hostname;
-    const localHosts = localhostAllowedHostnames();
-    const allowedHosts = localHosts.includes(hostname)
-      ? localHosts
-      : hostname.endsWith('.workers.dev')
-        ? [hostname]
-        : undefined;
-    const rejection = allowedHosts && hostHeaderValidationResponse(request, allowedHosts);
-    const response = rejection ?? (await legacyJsonResponse(request, createServer()));
-    response.headers.set('Access-Control-Allow-Origin', '*');
-    return response;
-  }
-  return createMcpHandler(createServer, {
-    // Only POSTs have already been classified. Let Agents handle preflights and legacy GET/DELETE.
-    legacy: request.method === 'POST' ? 'reject' : 'stateless',
-    // Public read-only data without credentials: a browser Origin grants nothing a plain HTTP client lacks.
-    allowedOriginHostnames: '*',
-  })(request, env, ctx);
-}
-
-async function legacyJsonResponse(request: Request, server: McpServer) {
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    enableJsonResponse: true,
-    sessionIdGenerator: undefined,
-  });
-  let onAbort!: () => void;
-  const aborted = new Promise<Response>((resolve) => {
-    onAbort = () => resolve(new Response(null, { status: 499 }));
-  });
-  try {
-    await server.connect(transport);
-    if (request.signal.aborted) return new Response(null, { status: 499 });
-    request.signal.addEventListener('abort', onAbort, { once: true });
-    return await Promise.race([transport.handleRequest(request), aborted]);
-  } catch {
-    return Response.json(
-      { jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal server error' } },
-      { status: 500 },
-    );
-  } finally {
-    request.signal.removeEventListener('abort', onAbort);
-    await server.close();
-  }
 }

@@ -14,7 +14,7 @@ flowchart LR
   Query --> MCP["MCP: /mcp"]
 ```
 
-1. **Collect.** Cron triggers in `wrangler.jsonc` call `scheduled()` in `apps/worker/src/index.ts`, which dispatches to the jobs in `apps/worker/src/ingest/`. Each job stores the original file in R2, validates it, and publishes the normalized rows to D1 in one batch.
+1. **Collect.** Cron triggers in `wrangler.jsonc` call `scheduled()` in `apps/worker/src/index.ts`, which hands them to `apps/worker/src/ingest/index.ts` to dispatch to the jobs. Each job stores the original file in R2, validates it, and publishes the normalized rows to D1 in one batch.
 2. **Recover.** One observation hour (or one day for daily data) is the unit of work. Failed hours are recorded and retried. Later runs fill gaps within the upstream publication window, oldest first, and reuse raw files already in R2.
 3. **Serve.** `fetch()` applies the per-IP rate limit and routes `/mcp` to the MCP server and everything else to the Hono web app. Both call the same query functions, so every format returns the same numbers.
 
@@ -38,16 +38,16 @@ The code is the source of truth. Look here, not in prose:
 | --- | --- |
 | Cron schedule, bindings, environments | `wrangler.jsonc` |
 | Public traffic limits before the Worker | [Zone WAF rules](../infra/cloudflare/waf.tf) |
-| Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`jobs.ts`, `hourly-snowfall.ts`, `daily.ts`, `season.ts`) |
+| Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`index.ts`, `hourly/`, `daily.ts`, `season.ts`) |
 | JMA file URLs and parsers | `packages/snow-data/src/jma/` |
 | JMA daily and season release times | `packages/snow-data/src/jma/release-slots.ts` |
 | Station master, regions, romanization | `packages/snow-data/src/stations/`, `migrations/`, [station master update workflow](../.github/workflows/propose-station-master-update.yml) |
 | Quality, observation times, rankings, search, statistics | `packages/snow-data/src/query/` |
 | D1 schema | `migrations/` |
-| MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/mcp.ts` |
+| MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/tools.ts`, `schemas.ts` |
 | Web URLs, HTML, Markdown, JSON-LD, caching | `apps/worker/src/web/` |
 | `llms.txt`, `robots.txt`, `sitemap.xml` | `apps/worker/src/web/discovery.ts` |
-| Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/guide.ts`, `terms.ts`, `privacy.ts` |
+| Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/pages/` (`guide.ts`, `terms.ts`, `privacy.ts`) |
 | Agent onboarding skill (`/agent-onboarding/SKILL.md`) | `plugins/powdercrawl/skills/powdercrawl/SKILL.md` (copied at build time) |
 | ChatGPT plugin listing and review test cases | `plugins/powdercrawl/plugin.json` |
 | Expected behavior | `tests/` (unit tests, `tests/scenarios/` for end-to-end and browser tests) |

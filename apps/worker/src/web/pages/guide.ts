@@ -189,12 +189,12 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                       defaultNearbyRadiusKm +
                       ' km、最大' +
                       maxNearbyRadiusKm +
-                      ' km',
+                      ' km。JSTの観測時刻・時間帯を指定すると、天気を記録した積雪地点と記録時刻数が分かる',
                     'Find stations nearest to the supplied coordinates within a radius of ' +
                       defaultNearbyRadiusKm +
                       ' km by default, up to ' +
                       maxNearbyRadiusKm +
-                      ' km',
+                      ' km. Supply a JST hour or range to find snow stations with reported weather and see how many hours each station reported.',
                   ),
                 ],
                 [

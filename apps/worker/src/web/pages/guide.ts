@@ -509,7 +509,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'For periods within the retention window, if one endpoint is missing and the other has a valid reading, an estimate assumes 0 cm at the missing endpoint. The assumption excludes “No snow on the ground”, seasonal suspensions, inapplicable measurements and numeric readings with insufficient quality. If both endpoints are missing, the change for the full period is unavailable.',
               ),
               t(
-                '開始時または終了時が欠測でも、保持期間内の比較で有効な観測値が2時点以上あれば、最初と最後の実測値の差を「観測で確認できた変化」として示します。',
+                '開始時または終了時が欠測でも、保持期間内の比較で有効な観測値が2時点以上あれば、最初と最後の観測値の差を「観測で確認できた変化」として示します。',
                 'When either endpoint is missing, two or more valid readings within the retained comparison period can still show the change between the first and last available observations.',
               ),
             ],

@@ -340,7 +340,7 @@ export async function verifyMcp(ctx) {
     filtered,
     '/observations/search',
     { region: 'nagano', period_hours: 3, min_elevation: 500, min_snow_depth: 0, sort: 'snow_depth', limit: 3 },
-    ['Nagano', 'Minimum elevation: 500 m', 'Minimum snow depth: 0 cm', 'Snowfall period: 3 hours'],
+    ['Nagano', 'Elevation at least: 500 m', 'Snow depth at least: 0 cm', 'Snowfall period: 3 hours'],
   );
   ctx.check('SDK background protocol errors', [], [...sdkErrors]);
 }

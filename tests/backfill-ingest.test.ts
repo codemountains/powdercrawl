@@ -9,6 +9,7 @@ import { runBackfill } from '../scripts/backfill/run.mjs';
 import { applyMigrations } from './support/migrations.mjs';
 
 const midnight = Date.parse('2026-11-30T00:00:00+09:00');
+const heartbeatUrl = 'https://heartbeat.invalid/obsdl-token';
 const fixture = (name: string) => readFile(new URL('./fixtures/jma/' + name, import.meta.url));
 
 async function setup(t: TestContext, respond: (url: URL) => Promise<Response> | Response) {
@@ -26,20 +27,29 @@ async function setup(t: TestContext, respond: (url: URL) => Promise<Response> | 
   await applyMigrations(db);
   const original = fetch;
   const requests: URL[] = [];
+  const heartbeats: string[] = [];
   t.mock.method(globalThis, 'fetch', (input: string | Request, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.hostname === 'heartbeat.invalid') {
+      heartbeats.push(url.href);
+      return new Response(null, { status: 204 });
+    }
     if (url.hostname !== 'www.data.jma.go.jp' && url.hostname !== 'www.jma.go.jp') return original(input, init);
     requests.push(url);
     return respond(url);
   });
-  async function run(dataset: string, targets: number[]) {
+  async function run(dataset: string, targets: number[], obsdlHeartbeatUrl?: string) {
     const results: { stamp: string; status: string; detail: string }[] = [];
-    const totals = await runBackfill({ DB: db, RAW: raw }, dataset, targets, (result: (typeof results)[number]) =>
-      results.push(result),
+    const totals = await runBackfill(
+      { DB: db, RAW: raw },
+      dataset,
+      targets,
+      (result: (typeof results)[number]) => results.push(result),
+      obsdlHeartbeatUrl,
     );
     return { totals, results };
   }
-  return { db, raw, requests, run };
+  return { db, raw, requests, heartbeats, run };
 }
 
 test('manual hourly backfill publishes later targets after a failure and skips a published hour', async (t) => {
@@ -185,15 +195,14 @@ test('manual obsdl backfill skips a stored day and reports an unavailable day as
 
 test('scheduled obsdl retry publishes the previous JST date once and accepts genuine gaps', async (t) => {
   let ready = false;
-  const { db, requests, run } = await setup(t, async () =>
+  const { db, requests, heartbeats, run } = await setup(t, async () =>
     ready ? new Response(await fixture('20261207-obsdl.csv')) : new Response(null, { status: 503 }),
   );
   await db.prepare("UPDATE stations SET is_active=0 WHERE id NOT IN ('14163','48141')").run();
-  // The runner can start or be re-run on a later JST day. Target the date from the original schedule.
-  t.mock.method(Date, 'now', () => Date.parse('2026-12-09T08:00:00+09:00'));
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-08T05:30:00+09:00'));
   async function scheduled(cron: string, createdAt: string) {
     const day = obsdlReportingDate(cron, createdAt);
-    return (await run('obsdl', planRange('obsdl', day, day))).results[0];
+    return (await run('obsdl', planRange('obsdl', day, day), heartbeatUrl)).results[0];
   }
   const workflow = await readFile(new URL('../.github/workflows/collect-obsdl.yml', import.meta.url), 'utf8');
   const schedules = [...workflow.matchAll(/^\s*- cron: ["']([^"']+)["']/gm)].map((match) => match[1]);
@@ -202,9 +211,11 @@ test('scheduled obsdl retry publishes the previous JST date once and accepts gen
   const initial = await scheduled(initialCron, '2026-12-07T18:20:00Z');
   assert.equal(initial.stamp, '2026-12-07');
   assert.equal(initial.status, 'failed');
+  assert.deepEqual(heartbeats, []);
   ready = true;
-  const retry = await scheduled(retryCron, '2026-12-08T15:01:00Z');
+  const retry = await scheduled(retryCron, '2026-12-07T20:20:00Z');
   assert.deepEqual([retry.stamp, retry.status], [initial.stamp, 'completed']);
+  assert.deepEqual(heartbeats, [heartbeatUrl]);
   const row = await db
     .prepare(`SELECT readings->>'$[23].weather.quality' AS quality FROM obsdl_station_days WHERE station_id='48141'`)
     .first();
@@ -212,4 +223,21 @@ test('scheduled obsdl retry publishes the previous JST date once and accepts gen
   const repeated = await scheduled(retryCron, '2026-12-07T20:20:00Z');
   assert.equal(repeated.status, 'skipped');
   assert.equal(requests.length, 2);
+  assert.deepEqual(heartbeats, [heartbeatUrl]);
 });
+
+for (const { name, now, url } of [
+  { name: 'a manual backfill', now: '2026-12-08T05:30:00+09:00', url: undefined },
+  { name: 'a delayed scheduled run', now: '2026-12-09T08:00:00+09:00', url: heartbeatUrl },
+]) {
+  test(`obsdl publication by ${name} sends no heartbeat`, async (t) => {
+    const { db, heartbeats, run } = await setup(t, async () => new Response(await fixture('20261207-obsdl.csv')));
+    await db.prepare("UPDATE stations SET is_active=0 WHERE id NOT IN ('14163','48141')").run();
+    t.mock.method(Date, 'now', () => Date.parse(now));
+    // A runner starting after the next JST midnight still uses the original schedule's reporting date.
+    const day = url ? obsdlReportingDate('20 20 * * *', '2026-12-08T15:01:00Z') : '2026-12-07';
+    const { results } = await run('obsdl', planRange('obsdl', day, day), url);
+    assert.deepEqual([results[0].stamp, results[0].status], ['2026-12-07', 'completed']);
+    assert.deepEqual(heartbeats, []);
+  });
+}

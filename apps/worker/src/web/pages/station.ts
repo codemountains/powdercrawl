@@ -14,15 +14,7 @@ import {
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { comparisonCutoff, comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import { masterSource } from '@powdercrawl/snow-data/stations/master';
-import {
-  coverage,
-  type DisplayMetric,
-  dataFormat,
-  type MetricKind,
-  qualityLabels,
-  schema,
-  timestamp,
-} from '../data-format';
+import { coverage, type DisplayMetric, dataFormat, type MetricKind, qualityLabels, schema } from '../data-format';
 import {
   type Cell,
   elementControls,
@@ -73,7 +65,7 @@ function stationViewLabels(lang: Locale): Record<StationView, string> {
 /** Parts shared by the pages of one station. */
 function stationKit({ path, url, lang }: PageContext, id: string) {
   const f = dataFormat(lang);
-  const { t, labels, href, stationCell, prefectureLink } = f;
+  const { t, labels, href, stationCell, prefectureLink, timeLabel, timestamp } = f;
   const viewLabels = stationViewLabels(lang);
   // The current tab keeps the query that selects its window.
   const navigation = (s: Station): Link[] =>
@@ -129,10 +121,11 @@ function stationKit({ path, url, lang }: PageContext, id: string) {
     },
   });
   // 1-hour snowfall comes from AMeDAS and the other metrics from the CSV; show both times when they differ.
+  // Times are shown to the minute, so a difference of seconds alone does not split the cell.
   const updateTimes =
     (csvMetrics: string) =>
     (hourly: string | null, csv: string | null): Cell =>
-      hourly === csv
+      hourly === csv || (hourly && csv && timeLabel(hourly) === timeLabel(csv))
         ? timestamp(csv)
         : {
             kind: 'parts',
@@ -207,6 +200,7 @@ export async function stationDailyPage(ctx: PageContext, id: string): Promise<Pa
     stationLocation,
     reportingDate,
     annotatedMetric,
+    timestamp,
     navigation,
     stationFacts,
     availablePeriod,
@@ -292,7 +286,7 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
     href,
     stationTitleName,
     stationLocation,
-    observedTime,
+    timestamp,
     annotatedMetric,
     navigation,
     stationFacts,
@@ -314,7 +308,7 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
   const weather = stationWeather(s, ctx.lang);
   const historical = snow ? historicalWeatherFormat(ctx.lang) : undefined;
   const times = snow
-    ? updateTimes(t('気象庁CSV', 'JMA CSV'))
+    ? updateTimes(t('気象庁 最新データCSV', 'JMA latest data CSV'))
     : (_: string | null, csv: string | null) => timestamp(csv);
   // The row details include every other precipitation duration.
   const keyPeriods = rain ? [1, 24] : [];
@@ -373,13 +367,16 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
             ...weather.detailLabels,
             ...(snow || rain ? [fetched, labels.published] : []),
             ...(weather.active
-              ? [t('気温・風の取得時刻', 'Hourly weather fetched'), t('気温・風の公開時刻', 'Hourly weather published')]
+              ? [
+                  t('気温・風の取得時刻', 'Temperature and wind fetched'),
+                  t('気温・風の公開時刻', 'Temperature and wind published'),
+                ]
               : []),
           ],
           rows: result.observations
             .toReversed()
             .map((o) => [
-              observedTime(o.observedAt),
+              timestamp(o.observedAt),
               ...(historical
                 ? [
                     annotatedMetric(o.snowDepth, 'snowDepth'),
@@ -423,7 +420,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
     href,
     stationTitleName,
     stationLocation,
-    observedTime,
+    timestamp,
     reportingDate,
     value,
     quality,
@@ -462,7 +459,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
         : undefined,
   });
   const summaryAt = snow || rain ? obs.observedAt : (obs.weather?.observedAt ?? null);
-  const time = observedTime(summaryAt);
+  const time = timestamp(summaryAt);
   const summaryTime: Cell =
     summaryAt && Date.parse(summaryAt) < comparisonCutoff(ctx.data.now)
       ? {
@@ -476,7 +473,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
   const metricRow = (label: Cell, m: DisplayMetric, kind: MetricKind, observedAt: string | null): Cell[] => [
     label,
     { kind: 'reading', value: value(m, kind) },
-    m.state === 'observed' || m.state === 'no_phenomenon' ? observedTime(observedAt) : '—',
+    m.state === 'observed' || m.state === 'no_phenomenon' ? timestamp(observedAt) : '—',
     quality(m),
     m.sourceUrl ? link(metricSource(m), m.sourceUrl) : '—',
   ];
@@ -736,7 +733,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
             ...(weather.active
               ? [
                   [
-                    t('毎時の気温・風（アメダス）', 'Hourly weather (AMeDAS)'),
+                    t('毎時の気温・風（アメダス）', 'Hourly temperature and wind (AMeDAS)'),
                     timestamp(obs.weather?.observedAt ?? null),
                     timestamp(obs.weather?.fetchedAt ?? null),
                     timestamp(obs.weather?.publishedAt ?? null),
@@ -762,7 +759,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
 }
 
 export async function stationStatisticsPage({ data, path, url, lang }: PageContext, id: string): Promise<Page | null> {
-  const { t, labels, href, stationTitleName, stationLocation, stationCell, observedTime } = dataFormat(lang);
+  const { t, labels, href, stationTitleName, stationLocation, stationCell, timestamp } = dataFormat(lang);
   const result = await data.statistics(id, numericParam(url.searchParams, 'hours'));
   if (!result?.station.elements.includes('snow_depth')) return null;
   const { station, hours, start, end, snowDepth } = result;
@@ -788,7 +785,7 @@ export async function stationStatisticsPage({ data, path, url, lang }: PageConte
         {
           label: t('最後の有効な観測', 'Last valid observation'),
           value: result.lastValidObservedAt
-            ? observedTime(result.lastValidObservedAt)
+            ? timestamp(result.lastValidObservedAt)
             : t('有効な観測なし', 'No valid observations'),
         },
         { label: labels.source, value: link(t('気象庁', 'JMA'), result.source) },

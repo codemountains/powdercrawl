@@ -551,7 +551,7 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
   }));
   for (const [prefix, none, missing, normal, unreported] of [
     ['', '積雪なし', '欠測', '8 (正常値)', '1 (資料なし)'],
-    ['/en', 'No snow on the ground', 'missing', '8 (normal)', '1 (unreported)'],
+    ['/en', 'No snow on the ground', 'Missing', '8 (normal)', '1 (unreported)'],
   ]) {
     for (const accept of ['text/html', 'text/markdown']) {
       const response = await get(prefix + '/stations/48141/hourly?hours=3', { accept });
@@ -626,13 +626,187 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
           }
         } else {
           for (const minute of ['01', '02', '03', '04']) {
-            const time = (9 + i).toString().padStart(2, '0') + ':' + minute + ':00 JST';
+            const time = (9 + i).toString().padStart(2, '0') + ':' + minute + ' JST';
             assert.ok(row.includes(time), time);
           }
         }
         const text = row.replace(/<[^>]+>/g, '');
         for (const value of values) assert.ok(text.includes(value), value);
       }
+    }
+  }
+});
+
+test('station pages name the methodology page, each data source and the temperature and wind times', async (t) => {
+  const { SnowData } = await import('@powdercrawl/snow-data/query');
+  const at = '2026-12-02T14:00:00.000Z';
+  // Both sources were fetched in the same minute, a few seconds apart.
+  const after = (seconds: number) => new Date(Date.parse(at) + 5 * 60_000 + seconds * 1000).toISOString();
+  const csv = { value: 4, state: 'observed', unit: 'cm', quality: 8, sourceUrl: origin + '/csv' } as const;
+  const weatherStation = { ...station, elements: ['snow_depth', 'temperature', 'wind'] };
+  const observation = {
+    observedAt: at,
+    fetchedAt: after(48),
+    publishedAt: after(50),
+    snowDepth: csv,
+    snowfall24h: csv,
+    snowfall1h: {
+      ...csv,
+      quality: 0,
+      qualitySystem: 'amedas_aqc',
+      sourceUrl: origin + '/amedas',
+      observedAt: at,
+      fetchedAt: after(12),
+      publishedAt: after(50),
+    },
+    snowfallPeriods: [],
+  };
+  t.mock.method(SnowData.prototype, 'history', async () => ({
+    station: weatherStation,
+    availableFrom: at,
+    availableTo: at,
+    observations: [observation],
+  }));
+  t.mock.method(SnowData.prototype, 'latest', async () => ({
+    station: weatherStation,
+    observation,
+    snowDepthChanges: [],
+    seasonSnowfall: null,
+  }));
+  for (const [prefix, labels] of [
+    [
+      '',
+      {
+        page: '指標と品質',
+        csv: '気象庁 最新データCSV',
+        amedas: '気象庁 アメダス',
+        source: '値・品質・データソース',
+        fetched: '気温・風の取得時刻',
+        published: '気温・風の公開時刻',
+        updates: '毎時の気温・風（アメダス）',
+        time: '2026年12月2日 23:05 JST',
+        split: '1時間降雪量 ',
+      },
+    ],
+    [
+      '/en',
+      {
+        page: 'Metrics and quality',
+        csv: 'JMA latest data CSV',
+        amedas: 'JMA AMeDAS',
+        source: 'Value, quality and source',
+        fetched: 'Temperature and wind fetched',
+        published: 'Temperature and wind published',
+        updates: 'Hourly temperature and wind (AMeDAS)',
+        time: 'Dec 2, 2026 23:05 JST',
+        split: '1-hour snowfall ',
+      },
+    ],
+  ] as const) {
+    const header = (await (await get(prefix + '/stations/48141')).text()).match(/<header\b[\s\S]*?<\/header>/)?.[0];
+    assert.ok(header?.includes('>' + labels.page + '</a>'), labels.page);
+    assert.ok(!header.includes('Methodology'));
+
+    const latest = await (await get(prefix + '/stations/48141.md')).text();
+    for (const text of [
+      '[' + labels.csv + '](' + origin + '/csv)',
+      '[' + labels.amedas + '](' + origin + '/amedas)',
+      labels.source,
+      labels.updates,
+    ]) {
+      assert.ok(latest.includes(text), text);
+    }
+
+    const hourly = await (await get(prefix + '/stations/48141/hourly.md?hours=24')).text();
+    const header24 = hourly.split('\n').find((line) => line.includes(labels.fetched));
+    assert.ok(header24?.includes(labels.published));
+    const row = hourly.split('\n').find((line) => line.includes(origin + '/amedas'));
+    assert.ok(row?.includes(labels.time), labels.time);
+    // Times that differ only in seconds read the same, so the cell names one time.
+    assert.ok(!row.includes(labels.split + labels.time), 'one fetch time');
+  }
+});
+
+test('not-observed readings show their quality code without a conflicting meaning', async (t) => {
+  const { SnowData, historicalWeatherSourceUrl } = await import('@powdercrawl/snow-data/query');
+  const at = '2026-12-02T14:00:00.000Z';
+  const notObserved = {
+    value: null,
+    state: 'not_observed',
+    unit: 'cm',
+    quality: 0,
+    sourceUrl: origin + '/csv',
+  } as const;
+  const historical = { value: null, state: 'not_observed', quality: 0, homogeneity: 1, observedAt: null } as const;
+  const weatherStation = { ...station, elements: ['snow_depth', 'temperature', 'wind'] };
+  t.mock.method(SnowData.prototype, 'latest', async () => ({
+    station: weatherStation,
+    observation: {
+      observedAt: at,
+      fetchedAt: at,
+      publishedAt: at,
+      snowDepth: notObserved,
+      snowfall24h: notObserved,
+      snowfall1h: {
+        ...notObserved,
+        quality: 7,
+        qualitySystem: 'amedas_aqc',
+        sourceUrl: origin + '/amedas',
+        observedAt: at,
+        fetchedAt: at,
+        publishedAt: at,
+      },
+      snowfallPeriods: [],
+      weather: {
+        observedAt: at,
+        fetchedAt: at,
+        publishedAt: at,
+        sourceUrl: origin + '/amedas-weather',
+        qualitySystem: 'amedas_aqc',
+        temperature: { value: null, unit: '°C', quality: 7, state: 'not_observed' },
+      },
+      dayExtremes: {
+        reportingDate: '2026-12-02',
+        asOf: at,
+        qualitySystem: 'jma_csv',
+        temperatureMax: {
+          value: null,
+          unit: '°C',
+          quality: 0,
+          state: 'not_observed',
+          sourceUrl: origin + '/extremes',
+          occurredAt: null,
+          timeQuality: null,
+        },
+      },
+      historicalWeather: {
+        qualitySystem: 'jma_csv',
+        sourceUrl: historicalWeatherSourceUrl,
+        latestCollectedReportingDate: '2026-12-01',
+        weather: { ...historical, unit: 'code', label: null },
+        relativeHumidity: { ...historical, unit: '%' },
+        sunshineDuration: { ...historical, unit: 'h' },
+      },
+    },
+    snowDepthChanges: [],
+    seasonSnowfall: null,
+  }));
+  for (const [prefix, state, quality, meanings] of [
+    ['', '観測なし', '品質 ', ['統計しない', '観測・統計', '観測対象外']],
+    ['/en', 'Not observed', 'Quality ', ['not calculated', 'not an observed', 'not observed)']],
+  ] as const) {
+    const md = await (await get(prefix + '/stations/48141.md')).text();
+    const lines = md.split('\n');
+    const row = (source: string) => lines.find((line) => line.includes(source) && line.includes(state));
+    // The latest data CSV and AMeDAS snow tables give the code in its own column.
+    assert.match(row(origin + '/csv') ?? '', /\| 0 \|/);
+    assert.match(row(origin + '/amedas)') ?? '', /\| AQC 7 \|/);
+    // Weather and hourly CSV cells put the code after the state.
+    assert.ok(row(origin + '/amedas-weather')?.includes(state + ' · ' + quality + 'AQC 7 · '));
+    assert.ok(row(historicalWeatherSourceUrl)?.includes(state + ' · ' + quality + '0 · '));
+    assert.ok(row(origin + '/extremes')?.includes(state + ' · ' + quality + '0 · '));
+    for (const meaning of meanings) {
+      assert.ok(!lines.some((line) => line.includes(state) && line.includes(meaning)), meaning);
     }
   }
 });
@@ -739,7 +913,7 @@ test('latest dates each historical CSV value separately and hourly rows show onl
       assert.ok(next);
       assert.ok(strip(next).includes('3 cm'));
       assert.ok(!strip(next).includes('90 %'));
-      const due = hourly.find((row) => row.includes('02:00 JST'));
+      const due = hourly.find((row) => row.includes('02:00 JST') && (!md || row.startsWith('|')));
       assert.ok(due);
       assert.equal(strip(due).split(gaps[4]).length - 1, md ? 3 : 6);
       assert.ok(!strip(due).includes(gaps[2]));
@@ -864,7 +1038,7 @@ test('midnight precipitation shows the preceding reporting date on latest and ho
         assert.equal(response.status, 200);
         const plain = (await response.text()).replace(/<[^>]+>/g, '');
         const report = plain.slice(plain.indexOf(metricName));
-        assert.ok(report.includes('2026-11-29 JST'));
+        assert.ok(report.includes(prefix ? 'Nov 29, 2026 JST' : '2026年11月29日 JST'));
         assert.ok(report.includes('9.5 mm'));
         assert.ok(plain.includes(prefix ? 'Nov 30, 2026 00:00 JST' : '2026年11月30日 00:00 JST'));
       }
@@ -919,10 +1093,18 @@ test('station details show signed changes, exact JST comparison times, source li
   async function check(values: string[], ja: string[], en: string[], absent: string[] = []) {
     const textAndLinks = (markup: string) =>
       markup.replace(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/g, ' $1 ').replace(/<[^>]+>/g, '');
-    for (const [prefix, labels] of [
+    for (const [prefix, localized] of [
       ['', ja],
       ['/en', en],
     ] as const) {
+      // Expected times are written as YYYY-MM-DD HH:MM JST and rendered in each language's calendar format.
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const localTime = (text: string) =>
+        text.replace(/(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}) JST/g, (_, y, m, d, hm) =>
+          prefix ? `${months[m - 1]} ${Number(d)}, ${y} ${hm} JST` : `${y}年${Number(m)}月${Number(d)}日 ${hm} JST`,
+        );
+      const labels = localized.map(localTime);
+      const expectedValues = values.map(localTime);
       for (const accept of ['text/html', 'text/markdown']) {
         const response = await get(prefix + '/stations/48141', { accept });
         assert.equal(response.status, 200);
@@ -938,7 +1120,7 @@ test('station details show signed changes, exact JST comparison times, source li
           accept === 'text/html'
             ? (tables.match(/<(?:td|th)\b[^>]*>[\s\S]*?<\/(?:td|th)>/g) ?? []).map(textAndLinks)
             : tables.split('|');
-        for (const expected of [...values, ...labels]) {
+        for (const expected of [...expectedValues, ...labels]) {
           const parts = expected.split(' · ');
           if (parts.length === 1) assert.ok(text.includes(expected), expected);
           else
@@ -968,7 +1150,8 @@ test('station details show signed changes, exact JST comparison times, source li
         ])
           assert.ok(details.includes(text), text);
         assert.ok(
-          body.slice(end).includes('2026-11-30 01:10:00 JST') && body.slice(end).includes('2026-11-30 01:11:00 JST'),
+          body.slice(end).includes(localTime('2026-11-30 01:10 JST')) &&
+            body.slice(end).includes(localTime('2026-11-30 01:11 JST')),
         );
         assert.ok(details.includes(prefix ? '8 (normal)' : '8 (正常値)'));
         if (latest.observation.snowDepth.quality === 1)
@@ -980,9 +1163,9 @@ test('station details show signed changes, exact JST comparison times, source li
     [
       '+12 cm',
       '-9 cm',
-      '2026-11-27 00:00:00 JST',
-      '2026-11-23 00:00:00 JST',
-      '2026-11-30 00:00:00 JST',
+      '2026-11-27 00:00 JST',
+      '2026-11-23 00:00 JST',
+      '2026-11-30 00:00 JST',
       origin + '/sources/26',
       origin + '/sources/22',
       origin + '/sources/29',
@@ -1014,20 +1197,20 @@ test('station details show signed changes, exact JST comparison times, source li
     { ...sevenDays, value: 28, start: endpoint(22, 0, 8) },
   ];
   await check(
-    ['+9 cm', '2026-11-28 00:00:00 JST', origin + '/sources/27'],
+    ['+9 cm', '2026-11-28 00:00 JST', origin + '/sources/27'],
     [
       '+28 cm（参考値）',
-      '2026-11-27 00:00:00 JST · 欠測',
+      '2026-11-27 00:00 JST · 欠測',
       '観測で確認できた変化',
       '19 cm · 準正常値・注意',
-      '2026-11-23 00:00:00 JST · 0 cm',
+      '2026-11-23 00:00 JST · 0 cm',
     ],
     [
       '+28 cm (estimate)',
-      '2026-11-27 00:00:00 JST · missing',
+      '2026-11-27 00:00 JST · Missing',
       'Change between available observations',
       '19 cm · quasi-normal, caution',
-      '2026-11-23 00:00:00 JST · 0 cm',
+      '2026-11-23 00:00 JST · 0 cm',
     ],
   );
 
@@ -1050,8 +1233,8 @@ test('station details show signed changes, exact JST comparison times, source li
     },
   ];
   await check(
-    ['+3 cm', '-11 cm', '2026-11-24 00:00:00 JST', '2026-11-28 00:00:00 JST'],
-    ['-16 cm（参考値）', '2026-11-30 00:00:00 JST · 欠測', '算出不可'],
-    ['-16 cm (estimate)', '2026-11-30 00:00:00 JST · missing', 'Unavailable'],
+    ['+3 cm', '-11 cm', '2026-11-24 00:00 JST', '2026-11-28 00:00 JST'],
+    ['-16 cm（参考値）', '2026-11-30 00:00 JST · 欠測', '算出不可'],
+    ['-16 cm (estimate)', '2026-11-30 00:00 JST · Missing', 'Unavailable'],
   );
 });

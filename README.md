@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://powdercrawl.com/en">Website</a> ·
   <a href="https://powdercrawl.com/en/docs/mcp">MCP guide</a> ·
-  <a href="https://powdercrawl.com/en/methodology">Methodology</a> ·
+  <a href="https://powdercrawl.com/en/methodology">Metrics and quality</a> ·
   <a href="docs/product.md">Docs</a>
 </p>
 
@@ -87,7 +87,7 @@ Omit `/en` for Japanese. An overview for AI crawlers is at [`/llms.txt`](https:/
 > [!WARNING]
 > Stations are often far below the summit or the upper slopes. Powdercrawl says nothing about avalanche risk, snow quality, lift operations, or whether a slope is safe to ride. Always check local conditions and avalanche forecasts before heading out.
 
-See [Methodology](https://powdercrawl.com/en/methodology) for how to interpret observation times and quality codes.
+See [Metrics and quality](https://powdercrawl.com/en/methodology) for how to interpret observation times and quality codes.
 
 ## Development
 

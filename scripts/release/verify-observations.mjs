@@ -12,9 +12,9 @@ const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const states = {
   'No snow on the ground': 'no_phenomenon',
   'No snow phenomenon': 'no_phenomenon',
-  'out of season': 'out_of_season',
-  'not observed': 'not_observed',
-  missing: 'missing',
+  'Out of season': 'out_of_season',
+  'Not observed': 'not_observed',
+  Missing: 'missing',
 };
 
 function reading(label, quality) {

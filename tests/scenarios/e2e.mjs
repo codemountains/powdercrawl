@@ -713,8 +713,8 @@ try {
   );
   await formats(
     enLatest.url,
-    ['+47 cm (estimate)', 'missing', 'Change between available observations', ...observedChange],
-    ['missing (assumed 0 cm)', '1 (unreported)'],
+    ['+47 cm (estimate)', 'Missing', 'Change between available observations', ...observedChange],
+    ['Missing (assumed 0 cm)', '1 (unreported)'],
   );
   assert.equal(await db.prepare('SELECT count(*) AS n FROM observations').first('n'), snowDepths.size * count);
   console.log(

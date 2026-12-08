@@ -9,13 +9,17 @@ permissions:
 
 jobs:
   date:
-    if: github.ref == 'refs/heads/main'
+    # Keep collecting for environments awaiting their Worker Cron rollout.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (vars.OBSDL_GITHUB_ENVIRONMENTS == '' || join(fromJSON(vars.OBSDL_GITHUB_ENVIRONMENTS), ',') != '')
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
     outputs:
       day: ${{ steps.target.outputs.day }}
+      environments: ${{ vars.OBSDL_GITHUB_ENVIRONMENTS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [staging, production]
+        environment: ${{ fromJSON(needs.date.outputs.environments || '["staging","production"]') }}
     uses: ./.github/workflows/backfill.yml
     secrets: inherit
     with:

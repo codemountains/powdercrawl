@@ -727,6 +727,90 @@ test('station pages name the methodology page, each data source and the temperat
   }
 });
 
+test('not-observed readings show their quality code without a conflicting meaning', async (t) => {
+  const { SnowData, historicalWeatherSourceUrl } = await import('@powdercrawl/snow-data/query');
+  const at = '2026-12-02T14:00:00.000Z';
+  const notObserved = {
+    value: null,
+    state: 'not_observed',
+    unit: 'cm',
+    quality: 0,
+    sourceUrl: origin + '/csv',
+  } as const;
+  const historical = { value: null, state: 'not_observed', quality: 0, homogeneity: 1, observedAt: null } as const;
+  const weatherStation = { ...station, elements: ['snow_depth', 'temperature', 'wind'] };
+  t.mock.method(SnowData.prototype, 'latest', async () => ({
+    station: weatherStation,
+    observation: {
+      observedAt: at,
+      fetchedAt: at,
+      publishedAt: at,
+      snowDepth: notObserved,
+      snowfall24h: notObserved,
+      snowfall1h: {
+        ...notObserved,
+        quality: 7,
+        qualitySystem: 'amedas_aqc',
+        sourceUrl: origin + '/amedas',
+        observedAt: at,
+        fetchedAt: at,
+        publishedAt: at,
+      },
+      snowfallPeriods: [],
+      weather: {
+        observedAt: at,
+        fetchedAt: at,
+        publishedAt: at,
+        sourceUrl: origin + '/amedas-weather',
+        qualitySystem: 'amedas_aqc',
+        temperature: { value: null, unit: '°C', quality: 7, state: 'not_observed' },
+      },
+      dayExtremes: {
+        reportingDate: '2026-12-02',
+        asOf: at,
+        qualitySystem: 'jma_csv',
+        temperatureMax: {
+          value: null,
+          unit: '°C',
+          quality: 0,
+          state: 'not_observed',
+          sourceUrl: origin + '/extremes',
+          occurredAt: null,
+          timeQuality: null,
+        },
+      },
+      historicalWeather: {
+        qualitySystem: 'jma_csv',
+        sourceUrl: historicalWeatherSourceUrl,
+        latestCollectedReportingDate: '2026-12-01',
+        weather: { ...historical, unit: 'code', label: null },
+        relativeHumidity: { ...historical, unit: '%' },
+        sunshineDuration: { ...historical, unit: 'h' },
+      },
+    },
+    snowDepthChanges: [],
+    seasonSnowfall: null,
+  }));
+  for (const [prefix, state, quality, meanings] of [
+    ['', '観測なし', '品質 ', ['統計しない', '観測・統計', '観測対象外']],
+    ['/en', 'Not observed', 'Quality ', ['not calculated', 'not an observed', 'not observed)']],
+  ] as const) {
+    const md = await (await get(prefix + '/stations/48141.md')).text();
+    const lines = md.split('\n');
+    const row = (source: string) => lines.find((line) => line.includes(source) && line.includes(state));
+    // The latest data CSV and AMeDAS snow tables give the code in its own column.
+    assert.match(row(origin + '/csv') ?? '', /\| 0 \|/);
+    assert.match(row(origin + '/amedas)') ?? '', /\| AQC 7 \|/);
+    // Weather and hourly CSV cells put the code after the state.
+    assert.ok(row(origin + '/amedas-weather')?.includes(state + ' · ' + quality + 'AQC 7 · '));
+    assert.ok(row(historicalWeatherSourceUrl)?.includes(state + ' · ' + quality + '0 · '));
+    assert.ok(row(origin + '/extremes')?.includes(state + ' · ' + quality + '0 · '));
+    for (const meaning of meanings) {
+      assert.ok(!lines.some((line) => line.includes(state) && line.includes(meaning)), meaning);
+    }
+  }
+});
+
 test('latest dates each historical CSV value separately and hourly rows show only matching readings', async (t) => {
   const { SnowData, historicalWeatherSourceUrl } = await import('@powdercrawl/snow-data/query');
   const at = (hour: number) => new Date(Date.UTC(2026, 11, 7, hour)).toISOString();

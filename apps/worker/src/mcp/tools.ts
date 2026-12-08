@@ -10,7 +10,7 @@ import {
   minCompareStations,
   type SnowData,
 } from '@powdercrawl/snow-data/query';
-import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
+import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import { z } from 'zod';
 import {
   citation,
@@ -62,8 +62,8 @@ function nonSnowObservation(row: z.infer<typeof precipitationObservation>, rain:
   };
 }
 
-const weatherDescription =
-  ' When available, weather reports temperature (°C) on the hour. Wind speed (m/s) and wind direction (where the wind comes from) are averages over the 10 minutes ending at weather.observedAt. dayExtremes contains JMA’s highest/lowest temperature, maximum 10-minute mean wind speed and maximum gust so far on reportingDate (JST), through asOf. Cite occurredAt and the direction at each wind extreme. Keep AMeDAS AQC separate from CSV quality. Midnight CSVs close the previous day.';
+const selectedSnowfall =
+  'For period_hours read rows[].snowfall.value. The adjacent observation.snowfall24h always covers 24 hours.';
 
 const resortHint =
   'No matching station measures snow depth. For a ski resort or mountain, resolve its coordinates and call find_nearby_stations with element "snow_depth". Report each station\'s elevation and distance.';
@@ -73,8 +73,10 @@ export function registerTools(registerTool: RegisterTool) {
     'search_stations',
     {
       title: 'Search observation stations',
-      description:
-        'Find Japanese snow, precipitation, temperature and wind observation stations by number, name, region or Japanese address for powder skiing and snowboarding. Use the station number for subsequent observations. For a ski resort or mountain name, resolve its coordinates and call find_nearby_stations with element "snow_depth".',
+      description: [
+        'Find a JMA station by name, number or Japanese address. Narrow by region and choose element="snow_depth" for depth or snowfall. For precipitation, temperature or wind, select the corresponding element.',
+        'Check the name and prefecture, then pass stations[].id to the observation tool. For conditions near a resort or mountain, resolve its coordinates and use find_nearby_stations.',
+      ].join(' '),
       inputSchema: z.object({
         query: stationQuery.optional(),
         region,
@@ -87,7 +89,10 @@ export function registerTools(registerTool: RegisterTool) {
         stations: z.array(station),
         total: z.number(),
         ...citation,
-        hint: z.string().optional().describe('Next step when no matching station measures snow depth'),
+        hint: z
+          .string()
+          .optional()
+          .describe('Guidance for snow questions when this unfiltered page has no snow station.'),
       }),
     },
     async (data, filters) => {
@@ -107,8 +112,10 @@ export function registerTools(registerTool: RegisterTool) {
     'find_nearby_stations',
     {
       title: 'Find nearby observation stations',
-      description:
-        'Find active snow and precipitation observation stations within a radius of a known latitude and longitude, nearest first. Distance is measured from the supplied coordinates to each station. Use station elevation and distance when discussing conditions near a resort or mountain.',
+      description: [
+        'Find the nearest stations measuring the requested element within radius_km of supplied coordinates. Resolve a resort or mountain to coordinates first. Use element="snow_depth" for snowfall or depth. For precipitation, temperature or wind, select the corresponding element.',
+        'Use stations[].station.id for observations. Report distanceKm and elevation as context for the nearby site. For wind or temperature, distance is to station.sensorSites[element] when present, so use its elevation. Otherwise use station.elevation.',
+      ].join(' '),
       inputSchema: z.object({
         latitude: z.number().min(-90).max(90),
         longitude: z.number().min(-180).max(180),
@@ -131,9 +138,12 @@ export function registerTools(registerTool: RegisterTool) {
     'get_latest_observations',
     {
       title: 'Get latest station observations',
-      description:
-        'Report snowfall first (cm), followed by precipitation (mm). precipitationPeriods contains official rolling totals, and precipitationToday the JST reporting-day total. Precipitation-only stations return these precipitation fields. At snow stations, read the latest station snow depth, snowfall over 1, 3, 6, 12, 24, 48 and 72 hours, season snowfall total with its accumulation dates, and 3-day and 7-day snow depth changes. Report observation times in JST. Use observation.observedAt for snow depth and rolling totals. Cite 1-hour snowfall with observation.snowfall1h.observedAt and its AMeDAS quality. When zeroAssumedAt is set, label the change as an estimate using 0 cm for the missing endpoint. Use observedSpan and its dates to describe a change confirmed by observations. Cite the Web page and quality for hourly readings. Give the reporting end date for season totals. Flag quasi-normal values.' +
-        weatherDescription,
+      description: [
+        'Get the latest JMA observations for one station. For snow on the ground use observation.snowDepth. For the last 3, 6, 12, 24, 48 or 72 hours of snowfall, select observation.snowfallPeriods by hours at observation.observedAt. For 1 hour use snowfall1h and its own observedAt. Snow is in cm.',
+        'Read precipitationPeriods for rolling totals or precipitationToday for the JST reporting day (mm). Read temperature and wind at weather.observedAt. dayExtremes gives highs, lows, peak wind and gusts through asOf. Forecasts and slope snow quality require separate evidence.',
+        'For a 3- or 7-day change in depth select snowDepthChanges by hours (72 or 168). Give the signed change and both endpoints. If zeroAssumedAt is set, label the 0 cm assumption and cite observedSpan with its actual dates when available. For the season total give seasonSnowfall.endDate.',
+        'Cite the returned url and relevant times in JST. Flag quasi-normal readings (AMeDAS 1, CSV 5).',
+      ].join(' '),
       inputSchema: z.object({ station_id: stationId, lang: language }),
       outputSchema: z.object({
         station,
@@ -166,9 +176,13 @@ export function registerTools(registerTool: RegisterTool) {
     'get_observation_history',
     {
       title: 'Get station observation history',
-      description:
-        `Report snowfall first (cm), followed by precipitation (mm). Each hourly row has the rolling precipitation totals and reporting-day total. Each daily row has precipitationTotal for the completed JST date. Snow stations also report hourly snow depth and 1-hour and 24-hour snowfall for the last 1–${historyLimitHours} hours (default ${defaultHistoryHours}). Use get_latest_observations for rolling snowfall totals reported by JMA. For hourly readings, report observedAt in JST. Use snowfall1h’s own observation time for 1-hour snowfall. Sum only consecutive hours with numeric AMeDAS readings of quality 0 or 1. Flag quality 1 and report gaps. For daily history, set interval to daily and request 1–${dailyHistoryLimitDays} completed JST days (default ${dailyHistoryDefaultDays}). Daily rows give maximum snow depth and the maximum rolling 24-hour snowfall during each day.` +
-        weatherDescription,
+      description: [
+        'Read hourly station history for snowfall between any two whole hours in JST, or track depth, precipitation, temperature and wind after snow.',
+        'Count hours back from the latest history row. At 15:00, use hours=18 for yesterday 21:00 to today 06:00. Sum snowfall1h.value (cm) for start < snowfall1h.observedAt ≤ end (22:00 through 06:00 here).',
+        'Keep explicit endpoints. For “overnight” without times, start yesterday at 21:00 JST. For an open end, use the latest snowfall1h.observedAt with non-null snowfall1h.publishedAt, even if the value is missing.',
+        'Give a calculated total only if every expected hour is numeric with AMeDAS quality 0 or 1. Flag 1 as quasi-normal. Report gaps and usable/expected hours for incomplete coverage. Cite both endpoints in JST and url.',
+        'For completed JST days use interval="daily" and days. Read precipitationTotal and snowDepthMax where measured. Each snowfall24hMax is a peak rolling total and adjacent days can overlap. Use hourly rows for temperature and wind.',
+      ].join(' '),
       inputSchema: z
         .object({
           station_id: stationId,
@@ -178,13 +192,17 @@ export function registerTools(registerTool: RegisterTool) {
             .min(1)
             .max(historyLimitHours)
             .optional()
-            .describe(`For hourly history only. Defaults to ${defaultHistoryHours}.`),
+            .describe(
+              `Hourly rows back from the latest history hour. Defaults to ${defaultHistoryHours}. Include the hours since a past interval ended.`,
+            ),
           days: z
             .int()
             .min(1)
             .max(dailyHistoryLimitDays)
             .optional()
-            .describe(`For daily history only. Defaults to ${dailyHistoryDefaultDays}.`),
+            .describe(
+              `Completed JST days back from yesterday. Set interval to daily. Defaults to ${dailyHistoryDefaultDays}.`,
+            ),
           lang: language,
         })
         .refine(
@@ -203,7 +221,7 @@ export function registerTools(registerTool: RegisterTool) {
           ]),
         ),
         availableFrom: z.string().nullable(),
-        availableTo: z.string().nullable(),
+        availableTo: z.string().nullable().describe('Last hour or date with data from any source for this station.'),
         interval: z.literal('daily').optional(),
         hours: z.int().optional(),
         days: z.int().optional(),
@@ -243,7 +261,10 @@ export function registerTools(registerTool: RegisterTool) {
     'get_rankings',
     {
       title: 'Rank stations by snowfall',
-      description: `Rank stations by rolling snowfall across Japan, one region or prefecture. Use period_hours for 3, 6, 12, 24, 48 or 72 hours (default ${defaultSnowfallHours}). Each row's reading is the selected period's snowfall at the common observedAt. Report that time in JST. Equal totals share a rank. Qualify readings with CSV quality 5.`,
+      description: [
+        'Find where the most snow fell across Japan or within a region or prefecture. Set period_hours for the JMA rolling snowfall total and limit for the number of stations. Use search_observations for depth or elevation filters.',
+        `Cite rows[].rank and rows[].reading.value (cm) at the common observedAt in JST, with url. Keep tied ranks and flag CSV quality 5. eligible and excluded count stations before limit. An empty ranking means no qualifying readings. The reference hour must be within the last ${comparisonWindowHours} hours.`,
+      ].join(' '),
       inputSchema: z.object({
         region,
         period_hours: snowfallPeriod.default(defaultSnowfallHours),
@@ -267,14 +288,18 @@ export function registerTools(registerTool: RegisterTool) {
     'compare_stations',
     {
       title: 'Compare snow observations across stations',
-      description:
-        'Compare snow depth and rolling snowfall at selected stations at a common observation time. Look up their JMA numbers with search_stations or find_nearby_stations. Report the common observedAt in JST, and each station’s readings and quality.',
+      description: [
+        `Compare snow depth and JMA rolling snowfall at ${minCompareStations}–${maxCompareStations} distinct snow stations at a common hour. Resolve station_ids with element="snow_depth" using search_stations or find_nearby_stations. If both places resolve to the same ID, use get_latest_observations once.`,
+        selectedSnowfall,
+        'Cite each station, value (cm), quality, common observedAt in JST and url. missingStationIds lists IDs outside the active snow network. A returned station can have a null reading.',
+      ].join(' '),
       inputSchema: z.object({
         station_ids: z
           .array(stationId)
           .min(minCompareStations)
           .max(maxCompareStations)
-          .refine((ids) => new Set(ids).size === ids.length, 'Use distinct station numbers.'),
+          .refine((ids) => new Set(ids).size === ids.length, 'Use distinct station numbers.')
+          .describe('Distinct IDs of active stations that measure snow depth.'),
         period_hours: snowfallPeriod.default(defaultSnowfallHours),
         lang: language,
       }),
@@ -293,7 +318,10 @@ export function registerTools(registerTool: RegisterTool) {
     'get_statistics',
     {
       title: 'Get snow depth statistics',
-      description: `Summarize hourly snow depth at one station over the last 1–${historyLimitHours} hours (default ${defaultStatisticsHours}). Minimum, maximum and mean use numeric observations with CSV quality 8 or 5. Cite the time span, valid and expected counts, coverage and any quasi-normal observations. Report lastValidObservedAt in JST for the last valid reading.`,
+      description: [
+        'Get minimum, maximum and mean hourly snow depth (cm) at one snow station. For a 24-hour average, set hours=24. Use get_observation_history for a snowfall total between chosen times.',
+        'Read snowDepth.min, max and mean. Only numeric depths with CSV quality 8 or 5 qualify. Cite start and end in JST, validCount/expectedCount, coverage and url. Flag quasiNormalCount when positive. lastValidObservedAt is the time of the last usable depth. A null mean means no usable hours.',
+      ].join(' '),
       inputSchema: z.object({
         station_id: stationId,
         hours: z.int().min(1).max(historyLimitHours).default(defaultStatisticsHours),
@@ -326,8 +354,11 @@ export function registerTools(registerTool: RegisterTool) {
     'search_observations',
     {
       title: 'Filter stations by snow depth and snowfall',
-      description:
-        'Find stations matching all supplied bounds on elevation (m), snow depth (cm) and rolling snowfall (cm) at the latest common observation time. Bounds are inclusive. Choose the snowfall period and sort metric. Report the common observedAt in JST, and cite the station and quality for each result.',
+      description: [
+        'Find stations meeting all supplied bounds on elevation (m), depth (cm) and rolling snowfall (cm), inclusive. For the deepest snow at or above 1,000 m, set min_elevation=1000, sort="snow_depth", limit=1. For fresh snowfall use sort="snowfall" and period_hours. Each filtered or sorted metric needs a usable reading.',
+        selectedSnowfall,
+        `Read depth from rows[].observation.snowDepth.value. Cite quality, common observedAt in JST and url. An empty result means no qualifying stations. The reference hour must be within the last ${comparisonWindowHours} hours. A positive snowfall total shows snow fell sometime during the period.`,
+      ].join(' '),
       inputSchema: z
         .object({
           region,

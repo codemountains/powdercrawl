@@ -1,4 +1,4 @@
--- From 05:50 JST (30 minutes after the retry), yesterday's complete CSV must be present.
+-- From 05:50 JST, yesterday's complete CSV must be present.
 -- Before that deadline the previous reporting day remains due, including across JST midnight.
 SELECT NOT EXISTS (
   SELECT 1 FROM obsdl_days

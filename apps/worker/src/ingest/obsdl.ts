@@ -1,9 +1,11 @@
 import { sha256Hex } from '@powdercrawl/snow-data/digest';
 import { type ObsdlStation, obsdlRequest, parseObsdl } from '@powdercrawl/snow-data/jma/obsdl';
+import { DAY, jstDayStart } from '@powdercrawl/snow-data/jma/source';
 import { obsdlStations } from '@powdercrawl/snow-data/stations/obsdl';
 import { fetchJma, readJmaBody } from './shared/fetch';
+import { sendHeartbeat } from './shared/heartbeat';
 import { activeStations, assertRawWrites, type IngestEnv, putRaw, readRaw } from './shared/raw';
-import { emptyUsage, measureD1, type Usage } from './shared/usage';
+import { emptyUsage, measureCron, measureD1, type Usage } from './shared/usage';
 
 const stationById = new Map<string, ObsdlStation>(obsdlStations.map((station) => [station.id, station]));
 
@@ -20,7 +22,7 @@ async function loadDay(env: IngestEnv, day: number, stations: ObsdlStation[], us
 
   const request = obsdlRequest(day, stations);
   usage.fetches++;
-  const response = await fetchJma(request, { redirect: 'error' });
+  const response = await fetchJma(request, { redirect: 'manual' });
   if (!response.ok) {
     await response.body?.cancel();
     throw new Error(`obsdl: JMA HTTP ${response.status}`);
@@ -74,4 +76,14 @@ export async function ingestObsdlDay(env: IngestEnv, day: number, usage = emptyU
   }
   const [publication] = await measureD1(usage, env.DB.batch(statements));
   if (publication.meta.changes) usage.published = true;
+}
+
+export function scheduledObsdlDay(scheduledTime: number, env: IngestEnv) {
+  return measureCron('obsdl', async (usage) => {
+    const day = jstDayStart(scheduledTime) - DAY;
+    usage.target = day;
+    await ingestObsdlDay(env, day, usage);
+    // A delayed event may fill an older gap after the next JST midnight.
+    if (usage.published && day === jstDayStart(Date.now()) - DAY) await sendHeartbeat(env.OBSDL_HEARTBEAT_URL);
+  });
 }

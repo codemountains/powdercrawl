@@ -42,6 +42,13 @@ async function serveHome(page: Page, siteOrigin = origin) {
   });
 }
 
+// Chat playback stays suspended until IntersectionObserver reports the demo on screen. That report waits
+// for a rendered frame, which the fake clock does not drive, so advance the clock only while it plays.
+async function runChatFor(page: Page, ms: number) {
+  await page.locator('[data-chat-demo]:not([data-chat-suspended])').waitFor({ timeout: 10_000 });
+  await page.clock.runFor(ms);
+}
+
 const setupLabels = {
   ja: 'AI エージェントで接続',
   en: 'Connect with your AI agent',
@@ -525,7 +532,7 @@ for (const width of [320, 1308]) {
     const openingPosition = await composerPosition();
     assert.ok(openingPosition > 0 && openingPosition < 0.35, 'the first input starts near the top');
     await demo.getByRole('button', { name: '再開' }).click();
-    await page.clock.runFor(3000);
+    await runChatFor(page, 3000);
     const turns = activeScene.locator('[data-chat-turn]');
     assert.equal(
       await turns.first().locator('[data-chat-answer]').getAttribute('data-chat-concealed'),
@@ -537,7 +544,7 @@ for (const width of [320, 1308]) {
     assert.ok(sentPosition > 0.65 && sentPosition < 1, 'the composer returns to the bottom after sending');
     assert.deepEqual(await layout(), paused);
     for (let tick = 0; tick < 30 && (await turns.last().getAttribute('data-chat-concealed')) !== null; tick++) {
-      await page.clock.runFor(250);
+      await runChatFor(page, 250);
     }
     assert.equal(await turns.last().getAttribute('data-chat-concealed'), null);
     assert.equal(
@@ -568,7 +575,7 @@ test('playback makes each conversation’s data link available in turn before lo
     '/stations/48141',
   ];
   for (let tick = 0; tick < 120 && visited.length < expected.length; tick++) {
-    await page.clock.runFor(750);
+    await runChatFor(page, 750);
     const opening = demo.locator('[data-chat-scene]:not([data-chat-concealed]) a');
     if ((await demo.getAttribute('data-chat-typing')) !== null) {
       const href = await opening.getAttribute('href');

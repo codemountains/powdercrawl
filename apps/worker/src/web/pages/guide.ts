@@ -69,7 +69,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 ['AI エージェントに', '貼り付けてください。'],
               ]
             : [['Copy the text below and paste it into your AI agent.']],
-        prompt: t(`${agentSkillUrl} を読み、記載の手順に従ってください。`, `Read and follow ${agentSkillUrl}`),
+        prompt:
+          t('次の手順書を読み、記載の手順に従ってください。', 'Read the guide below and follow its instructions.') +
+          '\n' +
+          agentSkillUrl,
       };
       return {
         home: { titleLines, descriptionLines, agentUrls, chat, gettingStarted, faq },

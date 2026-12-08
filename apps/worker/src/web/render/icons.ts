@@ -4,6 +4,7 @@ const paths = {
   globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m15.5 15.5 5 5"/>',
   forward: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+  external: '<path d="M7 17 17 7M8 7h9v9"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   pause: '<path d="M8 5v14m8-14v14" stroke-width="2.5"/>',
   play: '<path d="m8 5 10 7-10 7z"/>',

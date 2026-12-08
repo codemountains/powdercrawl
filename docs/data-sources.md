@@ -15,11 +15,14 @@ Powdercrawl uses JMA observations from weather stations in Japan. A station can 
 | Daily precipitation CSV | Precipitation total for a completed reporting day | [Column definitions](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_predaily.html) |
 | Season total CSV (`smsnd_smMMDD.csv`) | Season snowfall total and its accumulation period | [Column definitions](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_smsnd.html) |
 | AMeDAS map JSON (`/bosai/amedas/data/map/YYYYMMDDHH0000.json`) | Hourly temperature, wind direction and speed, and 1-hour snowfall, each with its AQC flag | [AMeDAS](https://www.jma.go.jp/bosai/amedas/) |
+| Historical weather download, hourly CSV | Weather code, relative humidity, and sunshine duration in the preceding hour at snow stations | [JMA historical weather downloads](https://www.data.jma.go.jp/risk/obsdl/), [CSV format and quality flags](https://www.data.jma.go.jp/risk/obsdl/top/help3.html) |
 | Station lists (regional stations and snow stations) | Station master: names, readings, location, coordinates, elevation | [AMeDAS station lists](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) |
 
 JMA reports wind direction and speed as averages over the ten minutes ending at the observation time. The temperature and wind extrema in its hourly CSVs cover the JST reporting day through the file’s reference time. The value, occurrence time and wind direction have independent quality flags. See [AMeDAS observations](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) and [JMA’s wind CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_mxwsp.html).
 
-Not collected: climatological normals, ratios to normal, all-time records, past seasons, forecasts, analyzed snow depth or snowfall, humidity, pressure, and sunshine duration.
+JMA uses sunshine recorders at meteorological observatories and special automated weather stations. Since March 2, 2021, the other regional AMeDAS stations have reported sunshine duration estimated from satellite and other data. [JMA’s AMeDAS measurement methods](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html)
+
+Not collected: climatological normals, ratios to normal, all-time records, past seasons, forecasts, analyzed snow depth or snowfall, and pressure.
 
 ## Upstream behavior
 

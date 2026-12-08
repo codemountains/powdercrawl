@@ -29,6 +29,8 @@ async function expire(env: IngestEnv, now: number, usage: Usage) {
     env.DB.prepare('DELETE FROM hourly_weather_ingests WHERE observed_at <= ?').bind(retainedAfter(now)),
     env.DB.prepare('DELETE FROM hourly_weather_extremes WHERE observed_at <= ?').bind(retainedAfter(now)),
     env.DB.prepare('DELETE FROM hourly_precipitation WHERE observed_at <= ?').bind(retainedAfter(now)),
+    // A historical CSV day ends at the following JST midnight. Its station rows expire with it.
+    env.DB.prepare('DELETE FROM obsdl_days WHERE day <= ?').bind(retainedAfter(now) - DAY),
     env.DB.prepare('DELETE FROM daily_precipitation WHERE day < ?').bind(
       jstDayStart(now) - dailyHistoryLimitDays * DAY,
     ),

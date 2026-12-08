@@ -34,7 +34,6 @@ export const amedasQualityLabels: Record<number, [string, string]> = {
   4: ['資料不足値', 'insufficient data'],
   5: ['休止中', 'suspended'],
   6: ['欠測', 'missing'],
-  7: ['観測対象外', 'not observed'],
 };
 
 // Use JST throughout the page, independent of the Worker's default timezone.
@@ -156,7 +155,8 @@ export function dataFormat(lang: Locale) {
     m.quality === null ? undefined : (isAmedas(m) ? amedasQualityLabels : qualityLabels)[m.quality];
   const quality = (m: DisplayMetric) => {
     if (m.quality === null) return '—';
-    const label = qualityMeaning(m);
+    // A not-observed cell already states its condition, so its quality code stands alone.
+    const label = m.state === 'not_observed' ? undefined : qualityMeaning(m);
     return (isAmedas(m) ? 'AQC ' : '') + m.quality + (label ? ' (' + tr(label) + ')' : '');
   };
   const metricSource = (m: DisplayMetric) =>

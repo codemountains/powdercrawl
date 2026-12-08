@@ -470,7 +470,7 @@ try {
     assert.equal(last.snowfall24hMax.value, 32);
     assert.equal(daily.observations[0].snowDepthMax.value, null);
     await formats(daily.url, [
-      lang === 'ja' ? '日最深積雪' : 'Maximum snow depth',
+      lang === 'ja' ? '日最深積雪' : 'Daily maximum snow depth',
       displayDate(last.date, lang) + (lang === 'ja' ? '分' : ''),
       '41 cm',
       '32 cm',

@@ -10,7 +10,7 @@ export function renderSiteHeader(lang: Locale, alternate: string) {
     { label: t('地域', 'Regions'), href: path('/regions') },
     { label: t('ランキング', 'Rankings'), href: path('/rankings') },
     { label: t('使い方', 'Guide'), href: path('/docs') },
-    { label: t('指標と品質', 'Methodology'), href: path('/methodology') },
+    { label: t('指標と品質', 'Metrics and quality'), href: path('/methodology') },
   ]
     .map(anchor)
     .join('');

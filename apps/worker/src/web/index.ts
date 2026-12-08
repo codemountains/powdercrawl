@@ -73,7 +73,7 @@ export function createWebApp() {
       return c.redirect(url.href, 308);
     }
     const edge = typeof caches !== 'undefined' && cacheable(path, url) ? caches.default : undefined;
-    const key = edge ? await cacheKey(c.env, url, now, pageCacheScope(url, format)) : null;
+    const key = edge ? await cacheKey(c.env, url, now, pageCacheScope(path, format)) : null;
     if (edge && key) {
       const cached = await edge.match(key);
       if (cached) {

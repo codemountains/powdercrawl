@@ -100,14 +100,13 @@ async function showSuggestions(query, request, openingKey) {
 }
 
 function stationQuery(value) {
-  const query = value.normalize('NFKC').trim();
-  return query.length <= queryLimit ? query : '';
+  return value.normalize('NFKC').trim();
 }
 
 function scheduleSuggestions(openingKey) {
   closeSuggestions();
   const query = stationQuery(input.value);
-  if (composing || document.activeElement !== input || !query) return;
+  if (composing || document.activeElement !== input || !query || query.length > queryLimit) return;
   timer = setTimeout(showSuggestions, 100, query, revision, openingKey);
 }
 
@@ -158,6 +157,55 @@ input.addEventListener('keydown', (event) => {
   }
 });
 
+async function searchStationDirectory(args, { signal } = {}) {
+  if (typeof args?.q !== 'string' || Object.keys(args).length !== 1) {
+    return { error: 'invalid_query', message: 'Pass only q, a string containing a station name, number or place.' };
+  }
+  const query = stationQuery(args.q);
+  if (!query) {
+    return { error: 'invalid_query', message: 'The search term is blank. Enter a station name, number or place.' };
+  }
+  if (query.length > queryLimit) {
+    return {
+      error: 'invalid_query',
+      message: 'The search term is too long. Shorten q to at most ' + queryLimit + ' characters.',
+    };
+  }
+  const url = new URL(input.form.action);
+  url.pathname += '.md';
+  url.searchParams.set('q', query);
+  try {
+    const response = await fetch(url, { mode: 'same-origin', signal });
+    if (response.status === 429) {
+      const retryAfter = response.headers.get('Retry-After');
+      let action = 'Wait before retrying.';
+      if (retryAfter && /^\d+$/.test(retryAfter)) action = 'Wait ' + retryAfter + ' seconds before retrying.';
+      else if (retryAfter && new Date(retryAfter).toUTCString() === retryAfter)
+        action = 'Retry at or after ' + retryAfter + '.';
+      return { error: 'rate_limited', message: 'Too many station searches (HTTP 429). ' + action };
+    }
+    if (!response.ok) {
+      return {
+        error: 'directory_unavailable',
+        message: 'Station search failed (HTTP ' + response.status + '). Try again later.',
+      };
+    }
+    if (response.headers.get('Content-Type')?.split(';')[0] !== 'text/markdown') {
+      return {
+        error: 'directory_unavailable',
+        message: 'The station directory did not return Markdown. Try again later.',
+      };
+    }
+    return await response.text();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return {
+      error: 'directory_unavailable',
+      message: 'Could not read the station directory. Check the connection and retry.',
+    };
+  }
+}
+
 if (typeof document.modelContext?.registerTool === 'function') {
   try {
     await document.modelContext.registerTool({
@@ -172,19 +220,7 @@ if (typeof document.modelContext?.registerTool === 'function') {
         additionalProperties: false,
       },
       annotations: { readOnlyHint: true, untrustedContentHint: true },
-      async execute({ q }, { signal } = {}) {
-        const query = typeof q === 'string' && stationQuery(q);
-        if (!query) throw new Error('Enter a station search term of up to ' + queryLimit + ' characters.');
-        const url = new URL(input.form.action);
-        url.pathname += '.md';
-        url.searchParams.set('q', query);
-        const response = await fetch(url, { mode: 'same-origin', signal });
-        if (!response.ok) throw new Error('Station search failed (HTTP ' + response.status + ').');
-        if (response.headers.get('Content-Type')?.split(';')[0] !== 'text/markdown') {
-          throw new Error('The station directory did not return Markdown.');
-        }
-        return response.text();
-      },
+      execute: searchStationDirectory,
     });
   } catch (error) {
     console.warn('Could not register the WebMCP station search tool.', error);

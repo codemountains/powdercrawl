@@ -104,6 +104,7 @@ test('WebMCP returns the localized station directory Markdown without navigating
   await serveData(page);
   for (const [prefix, input, query, expectedText] of [
     ['', '白馬', '白馬', '/stations/48141'],
+    ['', '北海道', '北海道', '/stations/11016'],
     ['/en', ' '.repeat(maxStationQueryLength) + 'Ｈａｋｕｂａ', 'Hakuba', '/en/stations/48141'],
     ['/en', 'NoMatchingStation', 'NoMatchingStation', 'No stations match this query.'],
   ]) {
@@ -119,28 +120,45 @@ test('WebMCP returns the localized station directory Markdown without navigating
   }
 });
 
-test('WebMCP rejects invalid station searches and failed directory responses', async (t) => {
+test('WebMCP tells the caller how to correct a station search or retry a failed request', async (t) => {
   const page = await browser.newPage();
   t.after(() => page.close());
   await serveData(page);
-  await page.goto(origin);
-  const requests: string[] = [];
+  await page.goto(origin + '/en');
+  let requests = 0;
   page.on('request', (req) => {
-    if (new URL(req.url()).pathname === '/stations.md') requests.push(req.url());
+    if (new URL(req.url()).pathname === '/en/stations.md') requests++;
   });
-  for (const query of [' 　', 'a'.repeat(maxStationQueryLength + 1)]) {
-    await assert.rejects(page.webmcp.callTool(stationDirectoryTool, { q: query }));
+  for (const [input, guidance] of [
+    [{ q: ' 　' }, /enter a station (name|number)/i],
+    [{ q: 'a'.repeat(maxStationQueryLength + 1) }, new RegExp('shorten.*' + maxStationQueryLength, 'i')],
+    [{ q: 'Hakuba', region: 'nagano' }, /only q/i],
+  ] as const) {
+    const result = await page.webmcp.callTool(stationDirectoryTool, input);
+    assert.equal(result.error, 'invalid_query');
+    assert.match(result.message, guidance);
   }
-  assert.equal(requests.length, 0);
-  for (const response of [
-    { status: 503, contentType: 'text/markdown', body: 'Unavailable' },
-    { status: 200, contentType: 'text/html', body: '<p>Unexpected HTML</p>' },
-  ]) {
+  assert.equal(requests, 0);
+  const retryDate = 'Mon, 01 Jan 2029 00:00:00 GMT';
+  const failures = [
+    [{ status: 429, headers: { 'Retry-After': '60' } }, 'rate_limited', /wait 60 seconds.*retry/i],
+    [{ status: 429, headers: { 'Retry-After': retryDate } }, 'rate_limited', new RegExp('retry.*' + retryDate, 'i')],
+    [{ status: 429 }, 'rate_limited', /wait.*retry/i],
+    [{ status: 503, body: 'Unavailable' }, 'directory_unavailable', /503.*try again/i],
+    [{ status: 200, contentType: 'text/html', body: '<p>Unexpected HTML</p>' }, 'directory_unavailable', /try again/i],
+  ] as const;
+  for (const [response, error, guidance] of failures) {
     await page.route('**/stations.md?*', (route) => route.fulfill(response), { times: 1 });
-    await assert.rejects(page.webmcp.callTool(stationDirectoryTool, { q: 'Hakuba' }));
+    const result = await page.webmcp.callTool(stationDirectoryTool, { q: 'Hakuba' });
+    assert.equal(result.error, error);
+    assert.match(result.message, guidance);
   }
-  assert.equal(requests.length, 2);
-  assert.equal(page.url(), origin + '/');
+  assert.equal(requests, failures.length);
+  await page.route('**/stations.md?*', (route) => route.abort(), { times: 1 });
+  const offline = await page.webmcp.callTool(stationDirectoryTool, { q: 'Hakuba' });
+  assert.equal(offline.error, 'directory_unavailable');
+  assert.match(offline.message, /connection.*retry/i);
+  assert.equal(page.url(), origin + '/en');
 });
 
 // Narrow screens list the header links in a disclosure menu.

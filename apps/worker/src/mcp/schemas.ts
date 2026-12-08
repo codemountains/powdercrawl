@@ -8,11 +8,14 @@ import {
 import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from '@powdercrawl/snow-data/query/filters';
 import { z } from 'zod';
 
-export const language = z.enum(['ja', 'en']).optional().describe('Language for citation URLs (default ja)');
+export const language = z
+  .enum(['ja', 'en'])
+  .optional()
+  .describe('Use en for English citation pages or ja for Japanese (default).');
 export const stationId = z
   .string()
   .regex(/^\d{5}$/)
-  .describe('JMA station number from search_stations');
+  .describe('Five-digit JMA station ID from search_stations or find_nearby_stations.');
 export const element = z
   .enum(['snow_depth', 'precipitation', 'temperature', 'wind'])
   .optional()
@@ -27,10 +30,13 @@ const queryLength = `Up to ${maxStationQueryLength} UTF-16 code units after NFKC
 export const stationQuery = z
   .string()
   .refine((input) => normalizeStationQuery(input) !== null, queryLength)
-  .describe(queryLength);
+  .describe(`Station name, number or Japanese address. ${queryLength}`);
 export const limit = z.int().min(1).max(maxResultLimit).default(defaultResultLimit);
 export const snowfallPeriod = z.literal(snowfallHours).describe('Number of hours in the JMA rolling snowfall total.');
-export const citation = { url: z.url(), source: z.url() };
+export const citation = {
+  url: z.url().describe('Cite this Powdercrawl page for the result.'),
+  source: z.url().describe('JMA source. Individual readings may also provide a sourceUrl.'),
+};
 const sensorSite = z.object({
   address: z.string(),
   latitude: z.number(),
@@ -93,7 +99,10 @@ const weatherFields = {
       windDirection: directionReading.optional(),
       windSpeed: weatherReading.optional(),
     })
-    .optional(),
+    .optional()
+    .describe(
+      'Hourly temperature (°C) and 10-minute mean wind (m/s, direction from) ending at weather.observedAt. AMeDAS quality 1 is quasi-normal and 4 indicates insufficient data.',
+    ),
   dayExtremes: z
     .object({
       reportingDate: z.iso.date().nullable(),
@@ -104,7 +113,10 @@ const weatherFields = {
       windMax: extremeReading.optional(),
       gustMax: extremeReading.optional(),
     })
-    .optional(),
+    .optional()
+    .describe(
+      'Temperature highs/lows, maximum 10-minute mean wind and peak gust for reportingDate through asOf. Midnight closes the previous JST day. Cite occurredAt and wind direction when available. Check each value, time and direction separately for CSV quality 5 (quasi-normal) or 4 (insufficient data).',
+    ),
 };
 export const weatherObservation = z.object({ observedAt: time, fetchedAt: time, publishedAt: time, ...weatherFields });
 export const observation = z.object({
@@ -129,7 +141,9 @@ export const stationObservation = observation.extend({
     .extend({
       observedAt: time.describe('End of the one-hour snowfall period. Cite this time for snowfall1h.'),
       fetchedAt: time,
-      publishedAt: time,
+      publishedAt: time.describe(
+        'Publication timestamp for this station’s snowfall row. Null for an unpublished hour.',
+      ),
       qualitySystem: z.literal('amedas_aqc'),
       quality: z
         .number()

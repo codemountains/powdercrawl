@@ -43,9 +43,10 @@ export function stationWeather(station: Station, lang: Locale) {
   const periodLabel = t('極値の対象日・集計時刻', 'Extremes reporting day and reference time');
   const noData = t('未取得', 'Not collected');
   const direction = (code: string) => (lang === 'ja' ? (directions[code] ?? code) : code);
-  const qualityText = (code: number | null | undefined, aqc: boolean) => {
+  const qualityText = (code: number | null | undefined, aqc: boolean, notObserved = false) => {
     if (code == null) return undefined;
-    const meaning = (aqc ? amedasQualityLabels : qualityLabels)[code];
+    // A not-observed cell already states its condition, so its quality code stands alone.
+    const meaning = notObserved ? undefined : (aqc ? amedasQualityLabels : qualityLabels)[code];
     return (aqc ? 'AQC ' : '') + code + (meaning ? ' (' + tr(meaning) + ')' : '');
   };
   const reading = (
@@ -60,7 +61,7 @@ export function stationWeather(station: Station, lang: Locale) {
       else if (typeof m.value === 'string') value = direction(m.value);
       else if (m.unit === '°C' || m.unit === 'm/s') value = { kind: 'quantity', value: m.value, unit: m.unit };
     }
-    const quality = qualityText(m?.quality, aqc);
+    const quality = qualityText(m?.quality, aqc, m?.state === 'not_observed');
     return {
       kind: 'reading',
       value,

@@ -52,6 +52,12 @@ function metricList(labels: string[], lang: Locale) {
     : new Intl.ListFormat('en').format(labels.map((label) => label.toLowerCase()));
 }
 
+/** The hourly table and the period statistics offer the same windows, so both label them alike. */
+function historyPeriodLabel(hours: number, lang: Locale) {
+  if (lang === 'ja') return hours === 24 ? '24時間' : hours / 24 + '日間';
+  return hours === 24 ? '24 hours' : hours / 24 + ' days';
+}
+
 function stationViewLabels(lang: Locale): Record<StationView, string> {
   const t = translator(lang);
   return {
@@ -168,7 +174,7 @@ export async function stationDirectoryPage({ data, url, lang }: PageContext): Pr
     dataset: { isBasedOn: masterSource },
     dataView: {
       schemaType: 'CollectionPage',
-      navigation: [link(t('地域から探す', 'Browse by region'), href('/regions'))],
+      navigation: [link(t('地域から探す', 'Browse by area'), href('/regions'))],
       facts: [
         { label: labels.area, value: area[lang] },
         ...(term ? [{ label: t('検索語', 'Search term'), value: term }] : []),
@@ -215,7 +221,9 @@ export async function stationDailyPage(ctx: PageContext, id: string): Promise<Pa
   const rain = s.elements.includes('precipitation');
   if (!snow && !rain) return null;
   const columns = [
-    ...(snow ? [t('日最深積雪', 'Maximum snow depth'), t('24時間降雪量の日最大値', 'Peak 24-hour snowfall')] : []),
+    ...(snow
+      ? [t('日最深積雪', 'Daily maximum snow depth'), t('24時間降雪量の日最大値', 'Peak 24-hour snowfall')]
+      : []),
     ...(rain ? [t('日降水量', 'Daily precipitation')] : []),
   ];
   const site = stationLocation(s);
@@ -355,7 +363,7 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
       {
         heading: t('時間ごとの観測値', 'Hourly observations'),
         controls: historyHourChoices.map((h) => ({
-          ...link(h === 24 ? t('24時間', '24 hours') : h / 24 + t('日間', ' days'), href(ctx.path) + '?hours=' + h),
+          ...link(historyPeriodLabel(h, ctx.lang), href(ctx.path) + '?hours=' + h),
           current: h === hours,
         })),
         table: {
@@ -601,9 +609,9 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
                 table: {
                   headers: [
                     t('対象期間', 'Period'),
-                    t('実測値の差', 'Observed change'),
-                    t('最初の実測', 'First reading'),
-                    t('最後の実測', 'Last reading'),
+                    t('観測値の差', 'Observed change'),
+                    t('最初の観測値', 'First reading'),
+                    t('最後の観測値', 'Last reading'),
                   ],
                   rows: observedRows,
                 },
@@ -748,7 +756,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
         links: snow
           ? [
               link(
-                t('地域の24時間降雪量ランキング', 'Regional 24-hour snowfall ranking'),
+                t('地域の24時間降雪量ランキング', 'Area 24-hour snowfall ranking'),
                 href(regionRanking(s.prefectureId)),
               ),
             ]
@@ -783,10 +791,10 @@ export async function stationStatisticsPage({ data, path, url, lang }: PageConte
         },
         { label: labels.period, value: hours + t('時間', ' hours') },
         {
-          label: t('最後の有効な観測', 'Last valid observation'),
+          label: t('最後の有効な観測値', 'Last valid reading'),
           value: result.lastValidObservedAt
             ? timestamp(result.lastValidObservedAt)
-            : t('有効な観測なし', 'No valid observations'),
+            : t('有効な観測値なし', 'No valid readings'),
         },
         { label: labels.source, value: link(t('気象庁', 'JMA'), result.source) },
       ],
@@ -800,9 +808,9 @@ export async function stationStatisticsPage({ data, path, url, lang }: PageConte
     },
     sections: [
       {
-        heading: t('有効な実測値による集計', 'Statistics from valid readings'),
+        heading: t('有効な観測値による集計', 'Statistics from valid readings'),
         controls: historyHourChoices.map((n) => ({
-          ...link(n + t('時間', ' h'), href(path) + '?hours=' + n),
+          ...link(historyPeriodLabel(n, lang), href(path) + '?hours=' + n),
           current: n === hours,
         })),
         table: {
@@ -817,7 +825,7 @@ export async function stationStatisticsPage({ data, path, url, lang }: PageConte
             ],
             [
               t('充足率', 'Coverage'),
-              (snowDepth.coverage * 100).toLocaleString(lang, { maximumFractionDigits: 2 }) + '%',
+              { kind: 'quantity', value: Math.round(snowDepth.coverage * 10000) / 100, unit: '%' },
             ],
             [t('準正常値（品質5）の観測数', 'Quasi-normal readings (quality 5)'), String(snowDepth.quasiNormalCount)],
           ],

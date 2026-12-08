@@ -32,7 +32,7 @@ export async function regionsPage({ data, lang }: PageContext): Promise<Page> {
   const areaSection = (heading: string, nameColumn: string, areas: typeof regions): Section => ({
     heading,
     table: {
-      headers: [nameColumn, t('観測所数', 'Stations'), t('ランキング', 'Ranking')],
+      headers: [nameColumn, t('観測所数', 'Station count'), t('ランキング', 'Ranking')],
       rows: areas.map((area) => [
         link(area.name, href('/regions/' + area.id)),
         String(area.count),
@@ -41,7 +41,7 @@ export async function regionsPage({ data, lang }: PageContext): Promise<Page> {
     },
   });
   return {
-    title: t('地域別の観測所', 'Observation stations by region'),
+    title: t('地域別の観測所', 'Observation stations by area'),
     description: t(
       '地方ごとの観測所数は、都道府県別の観測所数の合計です。',
       'Each regional count is the sum of its prefectural station counts.',
@@ -79,7 +79,7 @@ export async function regionPage({ data, path, lang }: PageContext, id: string):
     ),
     dataView: {
       facts: [
-        { label: t('観測所数', 'Stations'), value: String(result.stations.length) },
+        { label: t('観測所数', 'Station count'), value: String(result.stations.length) },
         { label: labels.observed, value: timestamp(result.observedAt) },
       ],
       navigation: [

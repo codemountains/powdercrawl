@@ -10,6 +10,7 @@ import { runReleaseProbe } from '../../scripts/release/probe.mjs';
 import { runVerification } from '../../scripts/release/verification.mjs';
 import { releaseChecks } from '../../scripts/release/verify-release.mjs';
 import { localWorker } from '../support/local-worker.mjs';
+import { verifyHistoricalWeatherCron } from './historical-weather-cron.mjs';
 import { verifyOpenAIAppsChallenge } from './openai-apps-challenge.mjs';
 import { verifyReadTools } from './read-tools.mjs';
 
@@ -152,6 +153,7 @@ async function jma(request) {
 await verifyOpenAIAppsChallenge();
 const assetsDirectory = fileURLToPath(new URL('../../apps/worker/public/', import.meta.url));
 // Have Miniflare use the staging URL for both request.url and the Host header checked by MCP.
+await verifyHistoricalWeatherCron();
 const { runtime, db, scheduled } = await localWorker(jma, assetsDirectory, { upstream: origin });
 const client = new Client({ name: 'powdercrawl-acceptance', version: '1.0' });
 try {

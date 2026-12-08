@@ -3,7 +3,6 @@ import { readFile } from 'node:fs/promises';
 import test, { type TestContext } from 'node:test';
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { obsdlReportingDate } from '../scripts/backfill/obsdl-reporting-date.mjs';
 import { planRange } from '../scripts/backfill/range.ts';
 import { runBackfill } from '../scripts/backfill/run.mjs';
 import { applyMigrations } from './support/migrations.mjs';
@@ -38,14 +37,13 @@ async function setup(t: TestContext, respond: (url: URL) => Promise<Response> | 
     requests.push(url);
     return respond(url);
   });
-  async function run(dataset: string, targets: number[], obsdlHeartbeatUrl?: string) {
+  async function run(dataset: string, targets: number[]) {
     const results: { stamp: string; status: string; detail: string }[] = [];
     const totals = await runBackfill(
-      { DB: db, RAW: raw },
+      { DB: db, RAW: raw, OBSDL_HEARTBEAT_URL: heartbeatUrl },
       dataset,
       targets,
       (result: (typeof results)[number]) => results.push(result),
-      obsdlHeartbeatUrl,
     );
     return { totals, results };
   }
@@ -193,51 +191,22 @@ test('manual obsdl backfill skips a stored day and reports an unavailable day as
   assert.match(results[1].detail, /503/);
 });
 
-test('scheduled obsdl retry publishes the previous JST date once and accepts genuine gaps', async (t) => {
-  let ready = false;
-  const { db, requests, heartbeats, run } = await setup(t, async () =>
-    ready ? new Response(await fixture('20261207-obsdl.csv')) : new Response(null, { status: 503 }),
+test('manual obsdl backfill publishes a requested day once without pinging the scheduled heartbeat', async (t) => {
+  const { db, requests, heartbeats, run } = await setup(
+    t,
+    async () => new Response(await fixture('20261207-obsdl.csv')),
   );
   await db.prepare("UPDATE stations SET is_active=0 WHERE id NOT IN ('14163','48141')").run();
   t.mock.method(Date, 'now', () => Date.parse('2026-12-08T05:30:00+09:00'));
-  async function scheduled(cron: string, createdAt: string) {
-    const day = obsdlReportingDate(cron, createdAt);
-    return (await run('obsdl', planRange('obsdl', day, day), heartbeatUrl)).results[0];
-  }
-  const workflow = await readFile(new URL('../.github/workflows/collect-obsdl.yml', import.meta.url), 'utf8');
-  const schedules = [...workflow.matchAll(/^\s*- cron: ["']([^"']+)["']/gm)].map((match) => match[1]);
-  assert.deepEqual(schedules, ['20 18 * * *', '20 20 * * *']);
-  const [initialCron, retryCron] = schedules;
-  const initial = await scheduled(initialCron, '2026-12-07T18:20:00Z');
-  assert.equal(initial.stamp, '2026-12-07');
-  assert.equal(initial.status, 'failed');
-  assert.deepEqual(heartbeats, []);
-  ready = true;
-  const retry = await scheduled(retryCron, '2026-12-07T20:20:00Z');
-  assert.deepEqual([retry.stamp, retry.status], [initial.stamp, 'completed']);
-  assert.deepEqual(heartbeats, [heartbeatUrl]);
+
+  const targets = planRange('obsdl', '2026-12-07', '2026-12-07');
+  const { results } = await run('obsdl', targets);
+  assert.deepEqual([results[0].stamp, results[0].status], ['2026-12-07', 'completed']);
   const row = await db
     .prepare(`SELECT readings->>'$[23].weather.quality' AS quality FROM obsdl_station_days WHERE station_id='48141'`)
     .first();
   assert.deepEqual(row, { quality: 0 });
-  const repeated = await scheduled(retryCron, '2026-12-07T20:20:00Z');
-  assert.equal(repeated.status, 'skipped');
-  assert.equal(requests.length, 2);
-  assert.deepEqual(heartbeats, [heartbeatUrl]);
+  assert.equal((await run('obsdl', targets)).results[0].status, 'skipped');
+  assert.equal(requests.length, 1);
+  assert.deepEqual(heartbeats, []);
 });
-
-for (const { name, now, url } of [
-  { name: 'a manual backfill', now: '2026-12-08T05:30:00+09:00', url: undefined },
-  { name: 'a delayed scheduled run', now: '2026-12-09T08:00:00+09:00', url: heartbeatUrl },
-]) {
-  test(`obsdl publication by ${name} sends no heartbeat`, async (t) => {
-    const { db, heartbeats, run } = await setup(t, async () => new Response(await fixture('20261207-obsdl.csv')));
-    await db.prepare("UPDATE stations SET is_active=0 WHERE id NOT IN ('14163','48141')").run();
-    t.mock.method(Date, 'now', () => Date.parse(now));
-    // A runner starting after the next JST midnight still uses the original schedule's reporting date.
-    const day = url ? obsdlReportingDate('20 20 * * *', '2026-12-08T15:01:00Z') : '2026-12-07';
-    const { results } = await run('obsdl', planRange('obsdl', day, day), url);
-    assert.deepEqual([results[0].stamp, results[0].status], ['2026-12-07', 'completed']);
-    assert.deepEqual(heartbeats, []);
-  });
-}

@@ -18,9 +18,12 @@ for (const [env, worker, namespace] of [
   });
 }
 
-test('production inherits the staging Cron triggers', () => {
+test('both environments share the ingestion triggers and stagger the historical CSV collection', () => {
   const staging = readConfig({ config: 'wrangler.jsonc', env: '' });
   const production = readConfig({ config: 'wrangler.jsonc', env: 'production' });
-  assert.ok(staging.triggers.crons.length > 0);
-  assert.deepEqual(production.triggers.crons, staging.triggers.crons);
+  assert.ok(staging.triggers.crons.includes('3 18,20 * * *'));
+  assert.deepEqual(
+    production.triggers.crons,
+    staging.triggers.crons.map((cron) => (cron === '3 18,20 * * *' ? '13 18,20 * * *' : cron)),
+  );
 });

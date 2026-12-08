@@ -106,7 +106,7 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
       ...hourlyPrecipitation(csv?.cells ?? rain?.cells, hour),
       ...(weather && { weather }),
       ...(extremes && { dayExtremes: extremes }),
-      ...(header.snow_id !== null && { historicalWeather: historicalWeatherAt(historical, hour, q.lang) }),
+      ...(header.snow_id !== null && { historicalWeather: historicalWeatherAt(historical, hour, q.lang, q.now) }),
     });
     if (csv || snowfall || rain || hourly || extrema || historical) {
       firstAvailable ??= hour;

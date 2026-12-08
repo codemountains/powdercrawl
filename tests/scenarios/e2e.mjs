@@ -559,7 +559,8 @@ try {
   assert.equal(sameHour.historicalWeather.weather.label, 'Snow');
   assert.equal(sameHour.historicalWeather.sunshineDuration.value, null);
   const following = csvHistory.find((row) => row.observedAt === stamp(25)).historicalWeather;
-  assert.equal(following.relativeHumidity.state, 'not_collected');
+  // Yesterday's CSV stays due until 05:50 JST today.
+  assert.equal(following.relativeHumidity.state, now < today + 5 * HOUR + 50 * 60_000 ? 'pending' : 'not_collected');
   assert.equal(following.relativeHumidity.value, null);
 
   const localDay = new Date(csvDay + 9 * HOUR).toISOString().slice(0, 10);

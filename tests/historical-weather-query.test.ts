@@ -71,9 +71,18 @@ test('station weather uses each element’s own last value and matches CSV hours
   assert.deepEqual(closing.historicalWeather?.relativeHumidity, latest.relativeHumidity);
   assert.equal(closing.observedAt, latest.relativeHumidity.observedAt);
   assert.equal(closing.historicalWeather?.weather.value, null);
-  assert.equal(today.historicalWeather?.relativeHumidity.state, 'not_collected');
+  assert.equal(today.historicalWeather?.relativeHumidity.state, 'pending');
   assert.equal(today.historicalWeather?.relativeHumidity.observedAt, null);
   assert.deepEqual([history.availableFrom, history.availableTo], [sun.observedAt, closing.observedAt]);
+
+  // The retry deadline for the reporting day ending at the next midnight is 05:50 JST the day after.
+  const dueAt = midnight + DAY + 5 * HOUR + 50 * 60_000;
+  const states = async (time: number) =>
+    (await new SnowData(db, 'https://powder.example', 'ja', time).history(id, 48))!.observations
+      .filter((row) => row.observedAt === stamp(midnight + HOUR))
+      .map((row) => row.historicalWeather?.weather.state);
+  assert.deepEqual(await states(dueAt - 1), ['pending']);
+  assert.deepEqual(await states(dueAt), ['not_collected']);
 
   const atMidnight = new SnowData(db, 'https://powder.example', 'ja', midnight + 1000);
   assert.equal((await atMidnight.history(id, 1))?.observations[0].observedAt, stamp(midnight));

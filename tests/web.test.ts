@@ -667,22 +667,30 @@ test('latest dates each historical CSV value separately and hourly rows show onl
       noPhenomenon: null,
     },
   };
+  const pendingReading = { state: 'pending', quality: null, homogeneity: null, value: null, observedAt: null };
+  const pending = {
+    ...csv,
+    weather: { ...pendingReading, unit: 'code', label: null },
+    relativeHumidity: { ...pendingReading, unit: '%' },
+    sunshineDuration: { ...pendingReading, unit: 'h' },
+  };
   t.mock.method(SnowData.prototype, 'history', async () => ({
     station,
     availableFrom: at(15),
-    availableTo: at(16),
+    availableTo: at(17),
     observations: [
       { ...snow, observedAt: at(15), historicalWeather: midnight },
       { ...snow, observedAt: at(16) },
+      { ...snow, observedAt: at(17), historicalWeather: pending },
     ],
   }));
   for (const [prefix, fields, snowName, gaps] of [
-    ['', ['天気', '相対湿度', '日照時間'], '雪', ['観測対象外', '値なし', '未取得', '日照なし']],
+    ['', ['天気', '相対湿度', '日照時間'], '雪', ['観測なし', '値なし', '未取得', '日照なし', '翌朝反映']],
     [
       '/en',
       ['Weather', 'Relative humidity', 'Sunshine duration'],
       'Snow',
-      ['Not observed', 'No value', 'Not collected', 'No sunshine'],
+      ['Not observed', 'No value', 'Not collected', 'No sunshine', 'Due next morning'],
     ],
   ] as const) {
     const latest = t.mock.method(SnowData.prototype, 'latest', async () => ({
@@ -731,6 +739,11 @@ test('latest dates each historical CSV value separately and hourly rows show onl
       assert.ok(next);
       assert.ok(strip(next).includes('3 cm'));
       assert.ok(!strip(next).includes('90 %'));
+      const due = hourly.find((row) => row.includes('02:00 JST'));
+      assert.ok(due);
+      assert.equal(strip(due).split(gaps[4]).length - 1, md ? 3 : 6);
+      assert.ok(!strip(due).includes(gaps[2]));
+      assert.ok(!due.includes(historicalWeatherSourceUrl));
     }
     latest.mock.restore();
   }

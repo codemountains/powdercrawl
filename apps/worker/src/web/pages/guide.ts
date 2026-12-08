@@ -450,8 +450,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'In MCP responses, use the observation record’s observedAt for snow depth and rolling snowfall totals. Use snowfall1h.observedAt for 1-hour snowfall. For period statistics, lastValidObservedAt gives the time of the last valid snow depth reading used in the calculation.',
               ),
               t(
-                '積雪地点の「最新」は、保存期間内に天気・相対湿度・日照時間の値を最後に確認できた時刻を項目ごとに示します。「1時間ごと」は降雪量と同じ観測時刻の値だけを示します。その時刻のCSVをまだ取得していない場合は「未取得」です。前日24時の値は当日0時の行に表示します。',
-                'At snow stations, Latest shows the last reported value and time for each of weather, relative humidity and sunshine duration within the retained window. Hourly pairs snowfall only with readings for the same hour. “Not collected” means the CSV for that hour has yet to be collected. The row at 00:00 includes the preceding reporting day’s 24:00 readings.',
+                '積雪地点の「最新」は、保存期間内に天気・相対湿度・日照時間の値を最後に確認できた時刻を項目ごとに示します。「1時間ごと」は降雪量と同じ観測時刻の値だけを示します。時別値CSVは対象日の翌朝5時50分までに1日分をまとめて取得するため、それまでは「翌朝反映」と表示します。この時刻を過ぎても取得できていない場合は「未取得」です。前日24時の値は当日0時の行に表示します。',
+                'At snow stations, Latest shows the last reported value and time for each of weather, relative humidity and sunshine duration within the retained window. Hourly pairs snowfall only with readings for the same hour. Powdercrawl collects each day’s hourly CSV by 05:50 JST on the next morning, so those cells show “Due next morning” until then. “Not collected” means the CSV is still missing after that time. The row at 00:00 includes the preceding reporting day’s 24:00 readings.',
               ),
             ],
           },
@@ -488,7 +488,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Powdercrawl compares snow depth at the latest reference time with snow depth exactly 72 or 168 hours earlier at the same station. The change is the ending depth minus the starting depth in centimetres. Readings with JMA quality code 8 or 5 qualify. Quality 5 carries a caution.',
               ),
               t(
-                '保持期間内で開始時と終了時の一方が欠測で、もう一方に有効な観測値がある場合は、欠測側を0 cmと仮定した参考値を示します。「積雪なし」、季節休止、観測対象外、品質不足の数値はこの仮定の対象外です。両時点とも欠測なら期間全体の変化量は算出不可です。',
+                '保持期間内で開始時と終了時の一方が欠測で、もう一方に有効な観測値がある場合は、欠測側を0 cmと仮定した参考値を示します。「積雪なし」、季節休止、観測なし、品質不足の数値はこの仮定の対象外です。両時点とも欠測なら期間全体の変化量は算出不可です。',
                 'For periods within the retention window, if one endpoint is missing and the other has a valid reading, an estimate assumes 0 cm at the missing endpoint. The assumption excludes “No snow on the ground”, seasonal suspensions, inapplicable measurements and numeric readings with insufficient quality. If both endpoints are missing, the change for the full period is unavailable.',
               ),
               t(
@@ -512,7 +512,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             headingLevel: 3,
             paragraphs: [
               t(
-                '積雪深が数値のゼロとして報告された場合は「0 cm」、観測値が欠けている場合は「欠測」と表示します。観測対象外・季節休止は、それぞれの状態を表示します。',
+                '積雪深が数値のゼロとして報告された場合は「0 cm」、観測値が欠けている場合は「欠測」と表示します。観測していない項目は「観測なし」、季節休止中は「季節休止」と表示します。',
                 'A reported snow depth of zero appears as “0 cm”. A missing reading appears as “missing”. Measurements outside a station’s scope and seasonal suspensions each have their own label.',
               ),
               t(

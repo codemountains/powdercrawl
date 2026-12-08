@@ -14,7 +14,7 @@ import {
 const unavailableLabels = {
   missing: ['欠測', 'missing'],
   out_of_season: ['季節休止', 'out of season'],
-  not_observed: ['観測対象外', 'not observed'],
+  not_observed: ['観測なし', 'not observed'],
 } satisfies Record<string, [string, string]>;
 
 export const qualityLabels: Record<number, [string, string]> = {

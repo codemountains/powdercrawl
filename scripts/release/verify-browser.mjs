@@ -317,17 +317,17 @@ export async function verifyNavigation(ctx) {
     await navigate(
       page.locator('.data-views').getByRole('link', { name: '1時間ごと' }),
       station + '/hourly',
-      /白馬の毎時観測値/,
+      /白馬（長野県）の毎時観測値/,
     );
     await navigate(
       page.locator('.data-views').getByRole('link', { name: '日ごと' }),
       station + '/daily',
-      /白馬の日別観測値/,
+      /白馬（長野県）の日別観測値/,
     );
     await navigate(
       page.locator('header a[hreflang="en"]:visible'),
       '/en' + station + '/daily',
-      /Hakuba daily observations/,
+      /Hakuba, Nagano – daily observations/,
     );
   });
 }

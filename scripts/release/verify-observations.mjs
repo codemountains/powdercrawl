@@ -80,7 +80,7 @@ function markdownHistory(ctx, body, url) {
   ctx.check(
     'Markdown identifies station, requested window and HTML citation',
     true,
-    body.startsWith('# Hakuba hourly observations\n') &&
+    body.startsWith('# Hakuba, Nagano – hourly observations\n') &&
       body.includes('- Station number: ' + station + '\n') &&
       body.includes('- Requested window: 24 hours\n') &&
       body.includes('[HTML for this view](' + url.href + ')'),

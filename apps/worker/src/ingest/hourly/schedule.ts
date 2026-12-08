@@ -2,9 +2,9 @@ import { DAY, HOUR, jstDayStart } from '@powdercrawl/snow-data/jma/source';
 import { dailyHistoryLimitDays } from '@powdercrawl/snow-data/query';
 import { retainedAfter } from '@powdercrawl/snow-data/query/hourly-time';
 import { recordingFailure } from '../shared/failures';
+import { sendHeartbeat } from '../shared/heartbeat';
 import type { IngestEnv } from '../shared/raw';
 import { type CronUsage, measureCron, measureD1, type Usage } from '../shared/usage';
-import { sendHeartbeat } from './heartbeat';
 import { ingestHour } from './observations';
 import { scheduledHourlySnowfall } from './snowfall';
 

@@ -71,6 +71,7 @@ jobs:
           BACKFILL_DATASET: ${{ inputs.dataset }}
           BACKFILL_START: ${{ inputs.start }}
           BACKFILL_END: ${{ inputs.end }}
+          OBSDL_HEARTBEAT_URL: ${{ github.event_name == 'schedule' && inputs.dataset == 'obsdl' && secrets.OBSDL_HEARTBEAT_URL || '' }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCESS_CLIENT_ID: ${{ inputs.environment == 'staging' && secrets.STAGING_ACCESS_CLIENT_ID || '' }}

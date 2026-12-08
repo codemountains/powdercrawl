@@ -34,6 +34,52 @@
           ) systems
         );
 
+      # HashiCorp's release binary rather than nixpkgs' source build, so that the infra shell
+      # starts quickly and local runs and CI use the same version. The checksums are from the
+      # release's SHA256SUMS file.
+      terraform =
+        pkgs:
+        let
+          version = "1.17.3";
+          release =
+            {
+              aarch64-darwin = {
+                platform = "darwin_arm64";
+                sha256 = "1ec818694f4905a016f34daf131ea6e8a058d1c8fb031eca3b63a19d1f22d184";
+              };
+              aarch64-linux = {
+                platform = "linux_arm64";
+                sha256 = "f776c79bfd8ab9c2ddef36a2a2c27b8b44f9cd0ab56f7e6ce1e39e5884a985db";
+              };
+              x86_64-linux = {
+                platform = "linux_amd64";
+                sha256 = "c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510";
+              };
+            }
+            .${pkgs.stdenv.hostPlatform.system};
+        in
+        pkgs.stdenvNoCC.mkDerivation {
+          pname = "terraform";
+          inherit version;
+          src = pkgs.fetchurl {
+            url = "https://releases.hashicorp.com/terraform/${version}/terraform_${version}_${release.platform}.zip";
+            inherit (release) sha256;
+          };
+          nativeBuildInputs = [ pkgs.unzip ];
+          sourceRoot = ".";
+          # Stripping would invalidate the macOS code signature.
+          dontFixup = true;
+          installPhase = ''
+            runHook preInstall
+            install -Dm755 terraform "$out/bin/terraform"
+            runHook postInstall
+          '';
+          meta = {
+            license = pkgs.lib.licenses.bsl11;
+            mainProgram = "terraform";
+          };
+        };
+
       # Node.js must satisfy `engines` in package.json, and its bundled npm `devEngines`.
       # npm installs everything else, including Wrangler and Biome.
       developmentTools =
@@ -60,11 +106,10 @@
         {
           inherit default;
 
-          # A separate shell, because the binary cache has no unfree packages and Nix builds
-          # Terraform from source.
+          # A separate shell, so that only the infra/ procedures and workflows download Terraform.
           infra = pkgs.mkShellNoCC {
             inputsFrom = [ default ];
-            packages = [ pkgs.terraform ];
+            packages = [ (terraform pkgs) ];
           };
         }
       );

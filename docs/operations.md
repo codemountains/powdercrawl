@@ -46,11 +46,11 @@ JS
 
 On Apple silicon Macs and Linux, the [flake](../flake.nix) provides Node.js, npm, and most of the command line tools that these procedures use. npm still installs the project's dependencies, such as Wrangler and Biome. On NixOS, the prebuilt `workerd` binary that npm installs also needs [nix-ld](https://github.com/nix-community/nix-ld).
 
-With [direnv](https://direnv.net/), run `direnv allow` once. The shell then loads whenever you enter the repository and reloads when the flake changes. The `.envrc` file is tracked, so put local secrets such as Cloudflare tokens in `.envrc.local`, which Git ignores and direnv loads. Without direnv, run `nix develop`. If flakes are not enabled in your Nix configuration, add `--extra-experimental-features 'nix-command flakes'` to each `nix` command.
+With [direnv](https://direnv.net/), run `direnv allow` once. The shell then loads whenever you enter the repository and reloads when the flake changes. With [nix-direnv](https://github.com/nix-community/nix-direnv) installed, direnv caches the shell instead of evaluating the flake on every entry. The `.envrc` file is tracked, so put local secrets such as Cloudflare tokens in `.envrc.local`, which Git ignores and direnv loads. Without direnv, run `nix develop`. If flakes are not enabled in your Nix configuration, add `--extra-experimental-features 'nix-command flakes'` to each `nix` command.
 
-For Terraform in `infra/`, run `nix develop .#infra`. The binary cache has no unfree packages, so the first run builds Terraform from source, which takes a few minutes. The browser tests need an installed Google Chrome, which the shell does not provide.
+For Terraform in `infra/`, run `nix develop .#infra`. It provides HashiCorp's release binary at the version pinned in the flake. To change the version, update it together with the checksums from that release's `SHA256SUMS` file. The browser tests need an installed Google Chrome, which the shell does not provide.
 
-Dependabot proposes `flake.lock` updates, and the [Nix workflow](../.github/workflows/nix.yml) checks them. To update manually, run `nix flake update`, then run `nix flake check` and the tests in the new shell.
+The workflows run their steps in the same shells: Node.js jobs in the default shell and Terraform jobs in the infra shell, so CI uses the versions from `flake.lock` and the flake. Dependabot proposes `flake.lock` updates, and the [Nix workflow](../.github/workflows/nix.yml) checks the flake and runs the tests on the other systems. To update manually, run `nix flake update`, then run `nix flake check` and the tests in the new shell.
 
 ## Recovery and data controls
 

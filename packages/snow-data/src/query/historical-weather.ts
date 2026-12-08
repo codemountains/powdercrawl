@@ -1,5 +1,5 @@
 import type { ObsdlHour, ObsdlReading } from '../jma/obsdl.ts';
-import { HOUR, jstDayStart } from '../jma/source.ts';
+import { DAY, HOUR, jstDayStart } from '../jma/source.ts';
 import { obsdlWeatherLabel } from '../jma/weather-codes.ts';
 import type { Language } from '../stations/regions.ts';
 import { jstDate } from './daily.ts';
@@ -18,7 +18,7 @@ export interface HistoricalWeatherReading {
   value: number | null;
   observedAt: string | null;
   quality: number | null;
-  state: 'observed' | 'missing' | 'not_observed' | 'not_collected';
+  state: 'observed' | 'missing' | 'not_observed' | 'pending' | 'not_collected';
   unit: 'code' | '%' | 'h';
   homogeneity: number | null;
   noPhenomenon?: 0 | 1 | null;
@@ -41,6 +41,12 @@ export function historicalWeatherDayRange(startHour: number, endHour: number) {
   return [jstDayStart(startHour - 1), jstDayStart(endHour - 1)] as const;
 }
 
+// The scheduled run and its retry collect a reporting day by 05:50 JST on the next date.
+// The Grafana freshness alert uses the same deadline.
+export function historicalWeatherDue(hour: number) {
+  return jstDayStart(hour - 1) + DAY + 5 * HOUR + 50 * 60_000;
+}
+
 export function historicalWeatherHours(rows: HistoricalWeatherDay[], startHour: number, endHour: number) {
   const hours = new Map<number, ObsdlHour>();
   for (const row of rows) {
@@ -57,10 +63,13 @@ function reading(
   cell: ObsdlReading | undefined,
   hour: number | null,
   unit: HistoricalWeatherReading['unit'],
+  now?: number,
 ): HistoricalWeatherReading {
   const value = cell?.value ?? null;
   const quality = cell?.quality ?? null;
-  const state = !cell ? 'not_collected' : value !== null ? 'observed' : quality === 0 ? 'not_observed' : 'missing';
+  const uncollected =
+    hour !== null && now !== undefined && now < historicalWeatherDue(hour) ? 'pending' : 'not_collected';
+  const state = !cell ? uncollected : value !== null ? 'observed' : quality === 0 ? 'not_observed' : 'missing';
   return {
     value,
     observedAt: value === null ? null : stamp(hour),
@@ -86,8 +95,13 @@ function historicalWeather(
   };
 }
 
-export function historicalWeatherAt(cells: ObsdlHour | undefined, hour: number, lang: Language): HistoricalWeather {
-  return historicalWeather((key, unit) => reading(cells?.[key], hour, unit), lang);
+export function historicalWeatherAt(
+  cells: ObsdlHour | undefined,
+  hour: number,
+  lang: Language,
+  now: number,
+): HistoricalWeather {
+  return historicalWeather((key, unit) => reading(cells?.[key], hour, unit, now), lang);
 }
 
 export function latestHistoricalWeather(

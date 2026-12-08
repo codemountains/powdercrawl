@@ -17,6 +17,7 @@ export type { ObservationFilters } from './discovery.ts';
 export {
   type HistoricalWeather,
   type HistoricalWeatherReading,
+  historicalWeatherDue,
   historicalWeatherSourceUrl,
   type LatestHistoricalWeather,
 } from './historical-weather.ts';

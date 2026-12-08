@@ -450,8 +450,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'In MCP responses, use the observation record’s observedAt for snow depth and rolling snowfall totals. Use snowfall1h.observedAt for 1-hour snowfall. For period statistics, lastValidObservedAt gives the time of the last valid snow depth reading used in the calculation.',
               ),
               t(
-                '積雪地点の「最新」は、保存期間内に天気・相対湿度・日照時間の値を最後に確認できた時刻を項目ごとに示します。「1時間ごと」は降雪量と同じ観測時刻の値だけを示します。その時刻のCSVをまだ取得していない場合は「未取得」です。前日24時の値は当日0時の行に表示します。',
-                'At snow stations, Latest shows the last reported value and time for each of weather, relative humidity and sunshine duration within the retained window. Hourly pairs snowfall only with readings for the same hour. “Not collected” means the CSV for that hour has yet to be collected. The row at 00:00 includes the preceding reporting day’s 24:00 readings.',
+                '積雪地点の「最新」は、保存期間内に天気・相対湿度・日照時間の値を最後に確認できた時刻を項目ごとに示します。「1時間ごと」は降雪量と同じ観測時刻の値だけを示します。時別値CSVは対象日の翌朝5時50分までに1日分をまとめて取得するため、それまでは「翌朝反映」と表示します。この時刻を過ぎても取得できていない場合は「未取得」です。前日24時の値は当日0時の行に表示します。',
+                'At snow stations, Latest shows the last reported value and time for each of weather, relative humidity and sunshine duration within the retained window. Hourly pairs snowfall only with readings for the same hour. Powdercrawl collects each day’s hourly CSV by 05:50 JST on the next morning, so those cells show “Due next morning” until then. “Not collected” means the CSV is still missing after that time. The row at 00:00 includes the preceding reporting day’s 24:00 readings.',
               ),
             ],
           },

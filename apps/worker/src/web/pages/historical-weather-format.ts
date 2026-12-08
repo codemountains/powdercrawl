@@ -21,8 +21,10 @@ export function historicalWeatherFormat(lang: Locale) {
   const headers = fields.map((field) => t(field.ja, field.en));
   const reading = (field: (typeof fields)[number], data?: HistoricalWeather): Reading => {
     const metric = data?.[field.key];
-    let value: Reading['value'] = t('未取得', 'Not collected');
-    if (metric && metric.state !== 'not_collected') {
+    const collected = metric && metric.state !== 'pending' && metric.state !== 'not_collected';
+    let value: Reading['value'] =
+      metric?.state === 'pending' ? t('翌朝反映', 'Due next morning') : t('未取得', 'Not collected');
+    if (collected) {
       if (metric.value !== null) {
         if (field.key === 'weather') {
           const code = String(metric.value);
@@ -45,10 +47,7 @@ export function historicalWeatherFormat(lang: Locale) {
       value,
       quality: notes.join(' · ') || undefined,
       notice: metric?.value != null && quality !== 8 && meaning ? meaning : undefined,
-      source:
-        data && metric?.state !== 'not_collected'
-          ? link(t('気象庁 時別値CSV', 'JMA hourly CSV'), data.sourceUrl)
-          : undefined,
+      source: data && collected ? link(t('気象庁 時別値CSV', 'JMA hourly CSV'), data.sourceUrl) : undefined,
     };
   };
   return {

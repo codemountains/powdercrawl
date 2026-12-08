@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { historicalWeatherDue } from '@powdercrawl/snow-data/query';
 import { database } from './support/database.ts';
 
 test('Grafana coverage counts eligible stations and station history preserves gaps', (t) => {
@@ -95,4 +96,6 @@ test('the obsdl alert requires the exact published JST date after the retry grac
   publish('2026-12-31');
   assert.equal(overdue('2027-01-01T05:50:00+09:00'), 0);
   assert.equal(overdue('2027-01-02T00:00:00+09:00'), 0);
+  // Pages stop showing the reporting day as due when the alert starts.
+  assert.equal(historicalWeatherDue(Date.parse('2027-01-01T00:00:00+09:00')), Date.parse('2027-01-01T05:50:00+09:00'));
 });

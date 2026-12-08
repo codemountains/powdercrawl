@@ -41,7 +41,7 @@ export function stationWeather(station: Station, lang: Locale) {
   const current = currentFields.filter((field) => station.elements.includes(field.element));
   const extremes = extremeFields.filter((field) => station.elements.includes(field.element));
   const periodLabel = t('極値の対象日・集計時刻', 'Extremes reporting day and reference time');
-  const noData = t('未収集', 'Not collected');
+  const noData = t('未取得', 'Not collected');
   const direction = (code: string) => (lang === 'ja' ? (directions[code] ?? code) : code);
   const qualityText = (code: number | null | undefined, aqc: boolean) => {
     if (code == null) return undefined;

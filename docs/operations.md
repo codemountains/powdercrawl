@@ -117,7 +117,8 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 | `CLOUDFLARE_CUSTOM_DOMAIN` (production only, optional) | Hostname only, with no scheme, path, or wildcard |
 | `STAGING_ACCESS_CLIENT_ID`, `STAGING_ACCESS_CLIENT_SECRET` (staging only) | Access service token for release verification on the staging Worker |
 | `OPENAI_APPS_CHALLENGE` (optional) | ChatGPT domain verification token ([steps](#chatgpt-domain-verification)) |
-| `INGEST_HEARTBEAT_URL` (optional) | Secret URL of the environment's ingestion heartbeat monitor ([steps](#ingestion-heartbeat)) |
+| `INGEST_HEARTBEAT_URL` (optional) | Secret URL of the environment's hourly Worker ingestion monitor ([steps](#ingestion-heartbeat)) |
+| `OBSDL_HEARTBEAT_URL` (optional) | Secret URL of the environment's daily historical weather CSV monitor ([steps](#historical-weather-csv-heartbeat)) |
 
 In the GitHub `staging` environment, set the variable `STAGING_HOSTNAME` to `powdercrawl-staging.<registered-subdomain>.workers.dev`. Use the subdomain from **Workers & Pages** in `powdercrawl-dev`. In that account, protect this hostname with Cloudflare Access and add a **Service Auth** policy for the staging token before the first deploy. For a public ChatGPT connection, configure an exact public path exception for `/mcp`. Check that anonymous requests to the homepage and release marker require authentication. [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path)
 
@@ -225,13 +226,21 @@ When upgrading the Grafana provider, run `terraform providers lock -platform=dar
 
 ### Ingestion heartbeat
 
-An external heartbeat monitor confirms that hourly ingestion keeps succeeding. The Worker pings it only after fetched JMA files pass parsing and their rows are committed to D1 ([`heartbeat.ts`](../apps/worker/src/ingest/hourly/heartbeat.ts)). This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
+An external heartbeat monitor confirms that hourly ingestion keeps succeeding. The Worker pings it only after fetched JMA files pass parsing and their rows are committed to D1 ([`heartbeat.ts`](../apps/worker/src/ingest/shared/heartbeat.ts)). This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
 
 The heartbeat is optional and set per environment. Without the secret, the Worker sends nothing.
 
 1. In Better Stack, create a [heartbeat monitor](https://betterstack.com/docs/uptime/cron-and-heartbeat-monitor/) for each environment you want to watch. Expect a heartbeat every hour, and allow a grace period of about one hour so the incident aligns with the Grafana alert.
 2. Store the monitor's secret URL as the `INGEST_HEARTBEAT_URL` environment secret in GitHub, then redeploy that environment. The deploy workflow uploads it as a Worker secret, so GitHub stays the source of truth. A value set directly with `wrangler secret put` is overwritten by the next deploy.
 3. After the next hourly publication, confirm that the monitor leaves **Pending**. To stop sending, delete the GitHub secret and redeploy. To rotate a leaked URL, reset it in Better Stack, update the secret and redeploy.
+
+### Historical weather CSV heartbeat
+
+1. Create a separate Better Stack heartbeat for each environment's [scheduled historical weather collection](#scheduled-historical-weather-collection). Set its expected interval to 24 hours. Allow a grace period that covers the scheduled retry and GitHub Actions delays, for example three hours.
+2. In GitHub **Settings → Environments**, store that monitor's URL as `OBSDL_HEARTBEAT_URL` in the matching environment. The next scheduled workflow reads the secret directly.
+3. After a scheduled run first publishes the previous JST day's CSV to D1, confirm that Better Stack received a ping for that environment. Manual backfills and retries that find the day already stored send no ping.
+
+If a ping is missing, open **Actions → Collect JMA hourly weather CSV** and check the environment's run summary for the target date. The Grafana **Missing JMA hourly weather CSV** alert checks whether that date was published in D1.
 
 ### Staging URL
 

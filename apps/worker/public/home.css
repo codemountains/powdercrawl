@@ -266,7 +266,7 @@ main {
 }
 #connect-options a {
   display: grid;
-  grid-template-columns: 20px 1fr;
+  grid-template-columns: 20px 1fr auto;
   gap: 0.6rem;
   padding-block: 0;
   text-align: start;
@@ -274,6 +274,11 @@ main {
 }
 #connect-options a img {
   justify-self: center;
+}
+#connect-options a > .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: #656565;
 }
 #agent-setup span:not([hidden]) {
   display: inline-flex;

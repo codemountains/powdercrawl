@@ -79,9 +79,9 @@ const historicalReading = z.object({
     'Observation time of this numeric reading. Null when no value is available. In hourly history, use the row time to locate gaps.',
   ),
   state: z
-    .enum(['observed', 'missing', 'not_observed', 'not_collected'])
+    .enum(['observed', 'missing', 'not_observed', 'pending', 'not_collected'])
     .describe(
-      'not_collected means the hourly CSV has not been ingested. not_observed means JMA did not observe the element at that hour. missing means the CSV has no numeric value.',
+      'pending means the hourly CSV for that JST reporting date is collected by 05:50 JST on the next date. not_collected means the hourly CSV has not been ingested after that time. not_observed means JMA did not observe the element at that hour. missing means the CSV has no numeric value.',
     ),
   quality: z
     .int()

@@ -2,7 +2,7 @@
 
 This document covers facts about Japan Meteorological Agency (JMA) data that the code cannot tell you, along with the reasons behind Powdercrawl's data rules.
 
-The rules themselves are defined in code and published on the [Metrics and quality](https://powdercrawl.com/en/methodology) page (`apps/worker/src/web/guide.ts`). That page covers metric definitions, quality codes, observation times, ranking eligibility, snow depth changes, and hourly totals. Do not restate them here.
+The rules themselves are defined in code and published on the [Metrics and quality](https://powdercrawl.com/en/methodology) page (`apps/worker/src/web/pages/guide.ts`). That page covers metric definitions, quality codes, observation times, ranking eligibility, snow depth changes, and hourly totals. Do not restate them here.
 
 ## Sources
 

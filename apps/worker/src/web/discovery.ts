@@ -1,8 +1,6 @@
 import { jma } from '@powdercrawl/snow-data/jma/source';
 import { dailyHistoryLimitDays, type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
-import { agentSkillPath, guidePaths } from './guide';
-import { escapeHtml } from './html';
 import {
   localPath,
   rankingOverviewLimit,
@@ -11,6 +9,8 @@ import {
   stationPath,
   viewsForStation,
 } from './model';
+import { agentSkillPath, guidePaths } from './pages/guide';
+import { escapeHtml } from './render/html';
 
 export async function discovery(path: string, origin: string, data: SnowData) {
   if (path === '/robots.txt') {

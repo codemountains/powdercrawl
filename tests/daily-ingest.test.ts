@@ -5,7 +5,7 @@ import { DAY, dailySourceUrl, HOUR, JST, jstDayStart } from '@powdercrawl/snow-d
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { unstable_splitSqlQuery as splitSql } from 'wrangler';
 import { scheduledDaily, scheduledDailyPrecipitation } from '../apps/worker/src/ingest/daily';
-import { scheduledIngestion } from '../apps/worker/src/ingest/jobs';
+import { scheduledIngestion } from '../apps/worker/src/ingest/hourly/schedule';
 
 import { applyMigrations } from './support/migrations.mjs';
 

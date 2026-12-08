@@ -1,6 +1,6 @@
 import type { DayExtremes, ExtremeReading, Station, WeatherBlock, WeatherReading } from '@powdercrawl/snow-data/query';
-import { amedasQualityLabels, dataFormat, jstTime, qualityLabels } from './data-format';
-import { type Cell, type Locale, link, type Reading, type Section } from './model';
+import { amedasQualityLabels, dataFormat, jstTime, qualityLabels } from '../data-format';
+import { type Cell, type Locale, link, type Reading, type Section } from '../model';
 
 const directions: Record<string, string> = {
   N: '北',

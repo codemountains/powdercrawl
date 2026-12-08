@@ -6,9 +6,9 @@ import {
   weatherFromMap,
 } from '@powdercrawl/snow-data/jma/hourly-snowfall';
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
-import { recordingFailure } from './failures';
-import { fetchJma, readJmaBody } from './fetch';
-import { measureCron, measureD1, type Usage } from './usage';
+import { recordingFailure } from '../shared/failures';
+import { fetchJma, readJmaBody } from '../shared/fetch';
+import { measureCron, measureD1, type Usage } from '../shared/usage';
 
 // A slower fetch must not overwrite a correction published after its initial read.
 const sameRevision = '(SELECT digest FROM hourly_snowfall_ingests WHERE observed_at=?1) IS ?2';

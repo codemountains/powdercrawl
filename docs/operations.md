@@ -14,6 +14,8 @@ npm run dev        # http://localhost:8787
 
 `db:local` and `dev` use the staging configuration with local D1 and R2. Open `/` for Japanese, `/en` for English, and connect an MCP client to `/mcp`.
 
+`dev` regenerates `worker-configuration.d.ts` when it is out of date with `wrangler.jsonc`, the compatibility date, or the installed Wrangler. Commit the regenerated file with the change that caused it. Without starting `dev`, run `npm run types`.
+
 To ingest the previous hour of real JMA data (hourly CSV files and AMeDAS 1-hour snowfall), trigger the scheduled handler through Wrangler's test URL:
 
 ```sh
@@ -203,7 +205,7 @@ When upgrading the Grafana provider, run `terraform providers lock -platform=dar
 
 ### Ingestion heartbeat
 
-An external heartbeat monitor confirms that hourly ingestion keeps succeeding. The Worker pings it only after fetched JMA files pass parsing and their rows are committed to D1 ([`heartbeat.ts`](../apps/worker/src/ingest/heartbeat.ts)). This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
+An external heartbeat monitor confirms that hourly ingestion keeps succeeding. The Worker pings it only after fetched JMA files pass parsing and their rows are committed to D1 ([`heartbeat.ts`](../apps/worker/src/ingest/hourly/heartbeat.ts)). This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
 
 The heartbeat is optional and set per environment. Without the secret, the Worker sends nothing.
 

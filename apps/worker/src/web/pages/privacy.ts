@@ -1,4 +1,4 @@
-import { type Locale, link, type Page, translator } from './model';
+import { type Locale, link, type Page, translator } from '../model';
 
 export function privacyPage(lang: Locale): Page {
   const t = translator(lang);

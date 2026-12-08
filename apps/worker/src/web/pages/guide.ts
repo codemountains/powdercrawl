@@ -11,10 +11,19 @@ import {
   maxResultLimit,
 } from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
-import type { Env } from '../env';
-import { homeChatContent, homeChatSections } from './home-chat';
-import { homeFaqContent } from './home-faq';
-import { type Locale, link, localPath, type Page, rankingPath, type Section, statusPageUrl, translator } from './model';
+import type { Env } from '../../env';
+import { homeChatContent, homeChatSections } from '../home/chat';
+import { homeFaqContent } from '../home/faq';
+import {
+  type Locale,
+  link,
+  localPath,
+  type Page,
+  rankingPath,
+  type Section,
+  statusPageUrl,
+  translator,
+} from '../model';
 import { privacyPage } from './privacy';
 import { termsPage } from './terms';
 

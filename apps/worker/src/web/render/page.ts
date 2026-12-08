@@ -1,9 +1,9 @@
 import { jma } from '@powdercrawl/snow-data/jma/source';
-import { renderHome } from './home';
+import { renderHome } from '../home/render';
+import { type Link, type Locale, link, localPath, type Page, statusPageUrl, translator } from '../model';
+import { canonicalPageUrl } from '../routes';
 import { anchor as a, escapeHtml, renderCell } from './html';
 import { renderMarkdown } from './markdown';
-import { type Link, type Locale, link, localPath, type Page, statusPageUrl, translator } from './model';
-import { canonicalPageUrl } from './routes';
 import { linkList, renderSection } from './sections';
 import { renderSiteHeader } from './site-header';
 import { css } from './style';

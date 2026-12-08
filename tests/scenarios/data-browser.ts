@@ -657,7 +657,7 @@ test('station history titles and descriptions identify the site, measured elemen
       '白馬（長野県）の日別観測値',
       'Hakuba, Nagano – daily observations',
       '白馬の観測所（長野県、標高703 m）で記録した前日までの日最深積雪、24時間降雪量の日最大値、日降水量です。',
-      'Daily observations through yesterday at the Hakuba station (Nagano, elevation 703 m) include maximum snow depth, peak 24-hour snowfall, and daily precipitation.',
+      'Daily observations through yesterday at the Hakuba station (Nagano, elevation 703 m) include daily maximum snow depth, peak 24-hour snowfall, and daily precipitation.',
     ],
     [
       '/48141/statistics',

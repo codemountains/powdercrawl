@@ -1,0 +1,29 @@
+name: Nix
+on:
+  pull_request:
+    paths:
+      - flake.nix
+      - flake.lock
+      # `engines` and `devEngines` must stay within the shell's Node.js and npm.
+      - package.json
+      - .github/workflows/nix.yml
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - run: nix flake check --all-systems
+      # The development shell must install and run the project with its own Node.js and npm.
+      - run: nix develop --command npm ci
+      - run: nix develop --command npm test

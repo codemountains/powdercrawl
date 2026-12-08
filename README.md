@@ -105,7 +105,7 @@ Powdercrawl runs on Cloudflare Workers with D1 and R2. The repository is an npm 
 
 ### Run locally
 
-Requires Node.js 24 or later.
+Requires Node.js 24 or later, which the [Nix development shell](docs/operations.md#nix-development-shell) also provides.
 
 ```sh
 npm ci

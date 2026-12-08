@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test, { type TestContext } from 'node:test';
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { obsdlReportingDate } from '../scripts/backfill/obsdl-reporting-date.mjs';
+import { planRange } from '../scripts/backfill/range.ts';
 import { runBackfill } from '../scripts/backfill/run.mjs';
 import { applyMigrations } from './support/migrations.mjs';
 
@@ -154,4 +156,60 @@ test('manual season range preserves the newest total and leaves older days unreq
   assert.equal(requests.length, 1);
   assert.equal((await raw.list()).objects.length, 1);
   assert.equal(await db.prepare('SELECT end_date FROM season_publication').first('end_date'), '2026-11-29');
+});
+
+test('manual obsdl backfill skips a stored day and reports an unavailable day as failed', async (t) => {
+  const { db, requests, run } = await setup(t, () => new Response(null, { status: 503 }));
+  const today = midnight + DAY;
+  t.mock.method(Date, 'now', () => today);
+  await db
+    .prepare('INSERT INTO obsdl_days(day,raw_key,sha256,fetched_at,published_at) VALUES(?,?,?,?,?)')
+    .bind(midnight - DAY, 'raw/obsdl/stored.csv', '0'.repeat(64), today, today)
+    .run();
+
+  const { totals, results } = await run('obsdl', [midnight - DAY, midnight]);
+  assert.deepEqual(totals, { completed: 0, skipped: 1, failed: 1 });
+  assert.deepEqual(
+    results.map(({ stamp, status }) => [stamp, status]),
+    [
+      ['2026-11-29', 'skipped'],
+      ['2026-11-30', 'failed'],
+    ],
+  );
+  assert.deepEqual(
+    requests.map((url) => url.href),
+    ['https://www.data.jma.go.jp/risk/obsdl/show/table'],
+  );
+  assert.match(results[1].detail, /503/);
+});
+
+test('scheduled obsdl retry publishes the previous JST date once and accepts genuine gaps', async (t) => {
+  let ready = false;
+  const { db, requests, run } = await setup(t, async () =>
+    ready ? new Response(await fixture('20261207-obsdl.csv')) : new Response(null, { status: 503 }),
+  );
+  await db.prepare("UPDATE stations SET is_active=0 WHERE id NOT IN ('14163','48141')").run();
+  // The runner can start or be re-run on a later JST day. Target the date from the original schedule.
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-09T08:00:00+09:00'));
+  async function scheduled(cron: string, createdAt: string) {
+    const day = obsdlReportingDate(cron, createdAt);
+    return (await run('obsdl', planRange('obsdl', day, day))).results[0];
+  }
+  const workflow = await readFile(new URL('../.github/workflows/collect-obsdl.yml', import.meta.url), 'utf8');
+  const schedules = [...workflow.matchAll(/^\s*- cron: ["']([^"']+)["']/gm)].map((match) => match[1]);
+  assert.deepEqual(schedules, ['20 18 * * *', '20 20 * * *']);
+  const [initialCron, retryCron] = schedules;
+  const initial = await scheduled(initialCron, '2026-12-07T18:20:00Z');
+  assert.equal(initial.stamp, '2026-12-07');
+  assert.equal(initial.status, 'failed');
+  ready = true;
+  const retry = await scheduled(retryCron, '2026-12-08T15:01:00Z');
+  assert.deepEqual([retry.stamp, retry.status], [initial.stamp, 'completed']);
+  const row = await db
+    .prepare(`SELECT readings->>'$[23].weather.quality' AS quality FROM obsdl_station_days WHERE station_id='48141'`)
+    .first();
+  assert.deepEqual(row, { quality: 0 });
+  const repeated = await scheduled(retryCron, '2026-12-07T20:20:00Z');
+  assert.equal(repeated.status, 'skipped');
+  assert.equal(requests.length, 2);
 });

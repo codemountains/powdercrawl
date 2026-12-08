@@ -5,6 +5,8 @@ import { areaFilter, areaId, integer, type QueryContext } from './context.ts';
 import { defaultNearbyRadiusKm, defaultResultLimit, maxNearbyRadiusKm, maxResultLimit } from './defaults.ts';
 import { citationUrl, distanceKm, within } from './discovery.ts';
 import { normalizeStationQuery } from './filters.ts';
+import { historicalWeatherSourceUrl } from './historical-weather.ts';
+import { nearbyWeatherMatches, nearbyWeatherWindow } from './nearby-weather.ts';
 
 function queryKana(input: string) {
   return input.replace(/[ぁ-ゖ]/g, (letter) => String.fromCharCode(letter.charCodeAt(0) + 0x60));
@@ -104,12 +106,16 @@ export async function nearby(
     latitude,
     longitude,
     element,
+    weatherFromJst,
+    weatherToJst,
     radiusKm = defaultNearbyRadiusKm,
     limit = defaultResultLimit,
   }: {
     latitude: number;
     longitude: number;
     element?: StationElement;
+    weatherFromJst?: string;
+    weatherToJst?: string;
     radiusKm?: number;
     limit?: number;
   },
@@ -117,6 +123,10 @@ export async function nearby(
   if (!within(latitude, -90, 90) || !within(longitude, -180, 180)) throw new RangeError('Invalid coordinates');
   if (!within(radiusKm, 0, maxNearbyRadiusKm) || radiusKm === 0) throw new RangeError('Invalid radius');
   integer(limit, 1, maxResultLimit, 'limit');
+  const window = nearbyWeatherWindow(weatherFromJst, weatherToJst, q.now);
+  if (window && element !== undefined && element !== 'snow_depth') {
+    throw new RangeError('For historical weather, omit element or select snow_depth.');
+  }
   // Any meridional degree exceeds 110 km; this range includes every station in the circle.
   const latitudeSpan = radiusKm / 110;
   const sensor = element === 'temperature' || element === 'wind' ? element : undefined;
@@ -126,7 +136,7 @@ export async function nearby(
   const rows = await q.read<StationRecord>(
     'nearby',
     `SELECT s.* FROM stations s WHERE s.is_active=1 AND ${sensorLatitude} BETWEEN ?1 AND ?2` +
-      elementCondition(element),
+      elementCondition(window ? 'snow_depth' : element),
     [latitude - latitudeSpan, latitude + latitudeSpan],
   );
   const nearby = rows
@@ -137,19 +147,38 @@ export async function nearby(
     })
     .filter((item) => item.distanceKm <= radiusKm)
     .sort((a, b) => a.distanceKm - b.distanceKm || a.station.id.localeCompare(b.station.id));
+  const weather =
+    window &&
+    (await nearbyWeatherMatches(
+      q,
+      nearby.map(({ station }) => station.id),
+      window,
+    ));
+  const matched = weather ? nearby.filter(({ station }) => weather.has(station.id)) : nearby;
   const url = citationUrl(q.base + '/stations/nearby', {
     latitude,
     longitude,
     element,
+    weather_from_jst: weatherFromJst,
+    weather_to_jst: weatherToJst,
     radius_km: radiusKm === defaultNearbyRadiusKm ? undefined : radiusKm,
     limit: limit === defaultResultLimit ? undefined : limit,
   });
   return {
-    stations: nearby.slice(0, limit).map((item) => ({
+    stations: matched.slice(0, limit).map((item) => ({
       station: item.station,
       distanceKm: Math.round(item.distanceKm * 1000) / 1000,
+      ...(weather && { weatherMatch: weather.get(item.station.id)! }),
     })),
-    total: nearby.length,
+    total: matched.length,
+    ...(window && {
+      weatherWindow: {
+        from: new Date(window.start).toISOString(),
+        to: new Date(window.end).toISOString(),
+        requestedHours: window.requestedHours,
+        sourceUrl: historicalWeatherSourceUrl,
+      },
+    }),
     source: masterSource,
     url,
   };

@@ -19,6 +19,7 @@ import {
   depthChange,
   element,
   language,
+  latestHistoricalWeather,
   limit,
   metric,
   observation,
@@ -74,7 +75,7 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Search observation stations',
       description: [
-        'Find a JMA station by name, number or Japanese address. Narrow by region and choose element="snow_depth" for depth or snowfall. For precipitation, temperature or wind, select the corresponding element.',
+        'Find a JMA station by name, number or Japanese address. Narrow by region and choose element="snow_depth" for depth, snowfall or stations covered by the historical weather CSV. For precipitation, temperature or wind, select the corresponding element.',
         'Check the name and prefecture, then pass stations[].id to the observation tool. For conditions near a resort or mountain, resolve its coordinates and use find_nearby_stations.',
       ].join(' '),
       inputSchema: z.object({
@@ -113,7 +114,8 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Find nearby observation stations',
       description: [
-        'Find the nearest stations measuring the requested element within radius_km of supplied coordinates. Resolve a resort or mountain to coordinates first. Use element="snow_depth" for snowfall or depth. For precipitation, temperature or wind, select the corresponding element.',
+        'Find stations within radius_km of coordinates, nearest first. Use element="snow_depth" for snow or choose precipitation, temperature or wind. Resolve a resort or mountain to coordinates first.',
+        'To find nearby observed weather, pass weather_from_jst for one hour or add weather_to_jst for an inclusive range. A snow station qualifies if its JMA CSV has a numeric weather code for any requested hour. Compare weatherMatch.reportedHours with weatherWindow.requestedHours. Cite weatherWindow.sourceUrl for the weather, with the reporting station, distance, latest code, quality and time. Use get_observation_history for earlier hours. A gap at the original site remains unknown. Zero matches means no published code was found in this radius and period. A wider radius may find other stations.',
         'Use stations[].station.id for observations. Report distanceKm and elevation as context for the nearby site. For wind or temperature, distance is to station.sensorSites[element] when present, so use its elevation. Otherwise use station.elevation.',
       ].join(' '),
       inputSchema: z.object({
@@ -121,17 +123,62 @@ export function registerTools(registerTool: RegisterTool) {
         longitude: z.number().min(-180).max(180),
         radius_km: z.number().positive().max(maxNearbyRadiusKm).default(defaultNearbyRadiusKm),
         element,
+        weather_from_jst: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:00$/)
+          .optional()
+          .describe(
+            `First weather observation hour in JST (YYYY-MM-DDTHH:00, e.g. 2026-12-07T21:00). Use a retained hour within the past ${historyLimitHours} hours. Omit element or use snow_depth.`,
+          ),
+        weather_to_jst: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:00$/)
+          .optional()
+          .describe('Last observation hour in JST, inclusive. Requires weather_from_jst. Omit for an exact hour.'),
         limit,
         lang: language,
       }),
       outputSchema: z.object({
-        stations: z.array(z.object({ station, distanceKm: z.number().nonnegative() })),
+        stations: z.array(
+          z.object({
+            station,
+            distanceKm: z.number().nonnegative(),
+            weatherMatch: z
+              .object({
+                reportedHours: z.int().positive(),
+                latest: z.object({
+                  observedAt: z.iso.datetime(),
+                  value: z.int(),
+                  label: z.string().nullable(),
+                  quality: z.int().describe('JMA CSV quality code, e.g. 8 normal, 5 quasi-normal, 4 insufficient.'),
+                }),
+              })
+              .optional(),
+          }),
+        ),
+        weatherWindow: z
+          .object({
+            from: z.iso.datetime(),
+            to: z.iso.datetime(),
+            requestedHours: z.int().positive(),
+            sourceUrl: z.url(),
+          })
+          .optional()
+          .describe('Inclusive weather search bounds and JMA historical CSV source, including for empty results.'),
         total: z.int(),
         ...citation,
       }),
     },
-    (data, { latitude, longitude, radius_km, element, limit }) =>
-      data.nearby({ latitude, longitude, radiusKm: radius_km, element, limit }),
+    (data, { latitude, longitude, radius_km, element, weather_from_jst, weather_to_jst, limit }) =>
+      data.nearby({
+        latitude,
+        longitude,
+        radiusKm: radius_km,
+        element,
+        weatherFromJst: weather_from_jst,
+        weatherToJst: weather_to_jst,
+        limit,
+      }),
   );
 
   registerTool(
@@ -139,16 +186,18 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Get latest station observations',
       description: [
-        'Get the latest JMA observations for one station. For snow on the ground use observation.snowDepth. For the last 3, 6, 12, 24, 48 or 72 hours of snowfall, select observation.snowfallPeriods by hours at observation.observedAt. For 1 hour use snowfall1h and its own observedAt. Snow is in cm.',
-        'Read precipitationPeriods for rolling totals or precipitationToday for the JST reporting day (mm). Read temperature and wind at weather.observedAt. dayExtremes gives highs, lows, peak wind and gusts through asOf. Forecasts and slope snow quality require separate evidence.',
-        'For a 3- or 7-day change in depth select snowDepthChanges by hours (72 or 168). Give the signed change and both endpoints. If zeroAssumedAt is set, label the 0 cm assumption and cite observedSpan with its actual dates when available. For the season total give seasonSnowfall.endDate.',
-        'Cite the returned url and relevant times in JST. Flag quasi-normal readings (AMeDAS 1, CSV 5).',
+        'Get one station’s latest JMA observations. Use snowDepth for depth, snowfallPeriods for 3/6/12/24/48/72-hour totals at observation.observedAt, and snowfall1h at its own observedAt (cm).',
+        'Read precipitationPeriods for rolling totals or precipitationToday for the JST day (mm). Temperature and wind use weather.observedAt. dayExtremes gives highs, lows, peak wind and gusts through asOf.',
+        'At snow stations, observation.historicalWeather gives weather code and label, relative humidity (%) and hourly sunshine (h). Cite each value at its own observedAt. Use latestCollectedReportingDate for the newest JST day collected, even when all three values are missing.',
+        'For 3- or 7-day depth changes, select snowDepthChanges by hours (72 or 168) and cite the signed change and endpoints. Label the 0 cm assumption at zeroAssumedAt and cite observedSpan with its dates when available. Give seasonSnowfall.endDate for the season total.',
+        'Cite url and the relevant JST times. Flag quasi-normal readings (AMeDAS 1, CSV 5). Forecasts and slope snow quality require separate evidence.',
       ].join(' '),
       inputSchema: z.object({ station_id: stationId, lang: language }),
       outputSchema: z.object({
         station,
         observation: z.union([
           stationObservation.extend({
+            historicalWeather: latestHistoricalWeather,
             snowfallPeriods: z.array(metric.extend({ hours: snowfallPeriod })),
             ...precipitationObservation.shape,
           }),
@@ -177,11 +226,11 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Get station observation history',
       description: [
-        'Read hourly station history for snowfall between any two whole hours in JST, or track depth, precipitation, temperature and wind after snow.',
-        'Count hours back from the latest history row. At 15:00, use hours=18 for yesterday 21:00 to today 06:00. Sum snowfall1h.value (cm) for start < snowfall1h.observedAt ≤ end (22:00 through 06:00 here).',
-        'Keep explicit endpoints. For “overnight” without times, start yesterday at 21:00 JST. For an open end, use the latest snowfall1h.observedAt with non-null snowfall1h.publishedAt, even if the value is missing.',
-        'Give a calculated total only if every expected hour is numeric with AMeDAS quality 0 or 1. Flag 1 as quasi-normal. Report gaps and usable/expected hours for incomplete coverage. Cite both endpoints in JST and url.',
-        'For completed JST days use interval="daily" and days. Read precipitationTotal and snowDepthMax where measured. Each snowfall24hMax is a peak rolling total and adjacent days can overlap. Use hourly rows for temperature and wind.',
+        'Read hourly station history between any whole hours in JST. Count hours back from the latest row. At 15:00, use hours=18 for yesterday 21:00 to today 06:00. Sum snowfall1h.value (cm) for start < snowfall1h.observedAt ≤ end (22:00–06:00 here).',
+        'Keep explicit endpoints. For “overnight” without times, start yesterday at 21:00 JST. For an open end use the latest snowfall1h.observedAt with non-null snowfall1h.publishedAt, even if its value is missing.',
+        'Total only when all expected hours are numeric with AMeDAS quality 0 or 1. Flag 1 as quasi-normal. Report gaps and usable/expected hours. Cite endpoints and url.',
+        'For rain after snowfall, humidity or sunshine, compare historicalWeather with snowfall1h on the same row. This CSV covers completed JST days at snow stations. Null means unknown. For nearby weather use find_nearby_stations with weather_from_jst and optionally weather_to_jst, and name the reporting station.',
+        'For completed days use interval="daily" and days. Read precipitationTotal and snowDepthMax. Each snowfall24hMax is a peak rolling total and adjacent days can overlap. Use hourly rows for temperature and wind.',
       ].join(' '),
       inputSchema: z
         .object({

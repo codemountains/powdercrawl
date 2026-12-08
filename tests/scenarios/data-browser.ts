@@ -418,6 +418,11 @@ for (const { prefix, query, name, width } of [
     await main.locator('a[href$="?hours=24"]').first().click();
     const history = await checkDataTable(page, '47');
     assert.equal(new URL(page.url()).searchParams.get('hours'), '24');
+    for (const name of prefix
+      ? ['1-hour snowfall', 'Weather', 'Relative humidity', 'Sunshine duration']
+      : ['1時間降雪量', '天気', '相対湿度', '日照時間']) {
+      assert.ok(await history.getByRole('columnheader', { name, exact: true }).isVisible(), name);
+    }
     await checkHistory(page, history, {
       count: 24,
       time: new Date(hour).toISOString(),

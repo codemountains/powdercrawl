@@ -189,25 +189,25 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                       defaultNearbyRadiusKm +
                       ' km、最大' +
                       maxNearbyRadiusKm +
-                      ' km',
+                      ' km。JSTの観測時刻・時間帯を指定すると、天気を記録した積雪地点と記録時刻数が分かる',
                     'Find stations nearest to the supplied coordinates within a radius of ' +
                       defaultNearbyRadiusKm +
                       ' km by default, up to ' +
                       maxNearbyRadiusKm +
-                      ' km',
+                      ' km. Supply a JST hour or range to find snow stations with reported weather and see how many hours each station reported.',
                   ),
                 ],
                 [
                   'get_latest_observations',
                   t(
-                    '積雪深と3日前・7日前からの変化、直近1・3・6・12・24・48・72時間の降雪量、シーズン累積降雪量、期間降水量と当日累計、気温・風の毎時値と当日の極値を確認する',
-                    'Read snow depth, its 3-day and 7-day changes, snowfall for 1, 3, 6, 12, 24, 48 and 72 hours, the season snowfall total, rolling and daily precipitation, hourly temperature and wind, and reporting-day extremes',
+                    '積雪深と3日前・7日前からの変化、期間別・シーズン累積の降雪量、降水量、気温・風と当日の極値を確認する。積雪地点では天気・相対湿度・日照時間をそれぞれの最終観測時刻とともに取得できる',
+                    'Read snow depth and its 3-day and 7-day changes, rolling and season snowfall, precipitation, temperature, wind and reporting-day extremes. At snow stations, get weather, relative humidity and sunshine duration with the last observation time for each.',
                   ),
                 ],
                 [
                   'get_observation_history',
                   t(
-                    '各時刻の降雪量・降水量・気温・風向・風速と、その時点までの気温・風の極値を取得する（既定' +
+                    '各時刻の降雪量・降水量・気温・風とその時点までの極値を取得する。積雪地点では同時刻の天気・相対湿度・日照時間も確認できる（既定' +
                       defaultHistoryHours +
                       '時間、最大' +
                       historyLimitHours +
@@ -216,7 +216,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                       '日・最大' +
                       dailyHistoryLimitDays +
                       '日',
-                    'Get hourly snow, precipitation, temperature and wind, with reporting-day extremes as of each hour (default ' +
+                    'Get hourly snow, precipitation, temperature, wind and reporting-day extremes. At snow stations, compare snowfall with weather, relative humidity and sunshine duration for the same hour (default ' +
                       defaultHistoryHours +
                       ' hours, maximum ' +
                       historyLimitHours +
@@ -368,6 +368,34 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             ],
           },
           {
+            heading: t('天気・相対湿度・日照時間の時別値', 'Hourly weather, relative humidity and sunshine duration'),
+            headingLevel: 3,
+            paragraphs: [
+              t(
+                '気象庁「過去の気象データ・ダウンロード」の時別値CSVには、前日分までのデータが収録されます。天気は観測時の天気名とCSVのコード、相対湿度は%、日照時間はその観測時刻までの1時間に日が照った時間（h）です。',
+                'JMA’s historical hourly CSV covers completed reporting days. Weather is the condition at the observation time, shown with its CSV code. Relative humidity is a percentage. Sunshine duration is the number of hours of sunshine in the hour ending at the observation time.',
+              ),
+              t(
+                '気象官署と特別地域気象観測所では日照計で観測し、それ以外の地域気象観測所では気象衛星等のデータから気象庁が推計した日照時間を公表しています。',
+                'JMA measures sunshine duration with recorders at meteorological observatories and special automated weather stations. At other regional stations, JMA publishes an estimate based on satellite and other data.',
+              ),
+              t(
+                '時別値CSVの品質は8が正常値、5が準正常値、4が資料不足値、2が疑問値、1が欠測、0が観測・統計対象外です。日照時間の数値0と空欄は区別し、気象庁が「現象なし」と記録した場合は「日照なし」と表示します。',
+                'In this CSV, quality 8 means normal, 5 quasi-normal, 4 insufficient data, 2 questionable, 1 missing and 0 outside observation or statistical coverage. A blank sunshine duration and a reported zero have separate displays. The explicit no-phenomenon flag is shown as “No sunshine”.',
+              ),
+            ],
+            links: [
+              link(
+                t('気象庁 時別値CSVの天気コードと品質情報', 'JMA historical CSV weather codes and quality flags'),
+                'https://www.data.jma.go.jp/risk/obsdl/top/help3.html',
+              ),
+              link(
+                t('気象庁 アメダスの日照時間', 'How JMA obtains AMeDAS sunshine duration'),
+                'https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html',
+              ),
+            ],
+          },
+          {
             heading: t('気象庁CSVの品質コード', 'JMA CSV quality codes'),
             headingLevel: 3,
             table: {
@@ -420,6 +448,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               t(
                 'MCPで積雪深と期間降雪量の観測時刻を確認するには、観測レコードの observedAt を参照します。1時間降雪量には専用の snowfall1h.observedAt があります。期間統計の lastValidObservedAt は、集計に使えた最後の積雪深の観測時刻です。',
                 'In MCP responses, use the observation record’s observedAt for snow depth and rolling snowfall totals. Use snowfall1h.observedAt for 1-hour snowfall. For period statistics, lastValidObservedAt gives the time of the last valid snow depth reading used in the calculation.',
+              ),
+              t(
+                '積雪地点の「最新」は、保存期間内に天気・相対湿度・日照時間の値を最後に確認できた時刻を項目ごとに示します。「1時間ごと」は降雪量と同じ観測時刻の値だけを示します。その時刻のCSVをまだ取得していない場合は「未取得」です。前日24時の値は当日0時の行に表示します。',
+                'At snow stations, Latest shows the last reported value and time for each of weather, relative humidity and sunshine duration within the retained window. Hourly pairs snowfall only with readings for the same hour. “Not collected” means the CSV for that hour has yet to be collected. The row at 00:00 includes the preceding reporting day’s 24:00 readings.',
               ),
             ],
           },

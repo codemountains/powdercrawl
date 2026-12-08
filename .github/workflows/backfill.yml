@@ -1,6 +1,20 @@
 name: Backfill JMA CSV
 run-name: Backfill ${{ inputs.dataset }} CSV in ${{ inputs.environment }}
 on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      dataset:
+        required: true
+        type: string
+      start:
+        required: true
+        type: string
+      end:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       environment:
@@ -10,13 +24,13 @@ on:
         default: staging
         options: [staging, production]
       dataset:
-        description: 毎時・日別・シーズン累積
+        description: "対象データ（obsdl: 天気・相対湿度・日照時間の時別値）"
         type: choice
         required: true
         default: hourly
-        options: [hourly, daily, season]
+        options: [hourly, daily, season, obsdl]
       start:
-        description: "開始（JST） 毎時 YYYY-MM-DDTHH:00、日別・累積 YYYY-MM-DD"
+        description: "開始（JST） hourly は YYYY-MM-DDTHH:00、それ以外は YYYY-MM-DD"
         type: string
         required: true
       end:
@@ -37,7 +51,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && (inputs.environment == 'staging' || inputs.environment == 'production')
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
-    concurrency: backfill-${{ inputs.environment }}
+    concurrency:
+      group: backfill-${{ inputs.environment }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

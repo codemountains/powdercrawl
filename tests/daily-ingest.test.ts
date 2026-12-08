@@ -52,6 +52,7 @@ test('published midnight migration, daily sources, retries, corrections and rete
   await migration('0007_hourly_snowfall.sql');
   await migration('0012_precipitation.sql');
   await migration('0014_weather.sql');
+  await migration('0015_obsdl.sql');
   assert.deepEqual(
     (
       await db

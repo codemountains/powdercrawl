@@ -516,6 +516,78 @@ try {
 
   await verifyReadTools(call, runtime, latest);
 
+  // Backfill a completed day after the latest tool has already cached this station.
+  const csvDay = today - 2 * DAY;
+  const csvStation = { station_id: '14163' };
+  const weatherHour = csvDay + 18 * HOUR;
+  const stamp = (hour) => new Date(csvDay + hour * HOUR).toISOString();
+  const reading = (value, quality = 8) => ({ value, quality, homogeneity: 1 });
+  const csvHours = Array.from({ length: 24 }, (_, i) => ({
+    weather: i === 17 ? reading(12, 5) : reading(null, 1),
+    relativeHumidity: reading(87),
+    sunshineDuration: i === 11 ? reading(0) : reading(null),
+  }));
+  await db.batch([
+    db.prepare('INSERT INTO obsdl_days VALUES (?,?,?,?,?)').bind(csvDay, 'fixture.csv', 'fixture', today, today),
+    db
+      .prepare('INSERT INTO obsdl_station_days VALUES (?,?,?)')
+      .bind(csvStation.station_id, csvDay, JSON.stringify(csvHours)),
+    db
+      .prepare("INSERT INTO hourly_snowfall VALUES (?,?,3,0,'observed',?,?)")
+      .bind(csvStation.station_id, weatherHour, today, today),
+  ]);
+  const csvLatest = (await call('get_latest_observations', csvStation)).observation.historicalWeather;
+  assert.equal(csvLatest.latestCollectedReportingDate, jstDate(csvDay));
+  assert.deepEqual(
+    [csvLatest.weather, csvLatest.relativeHumidity, csvLatest.sunshineDuration].map((r) => [
+      r.value,
+      r.unit,
+      r.observedAt,
+    ]),
+    [
+      [12, 'code', stamp(18)],
+      [87, '%', stamp(24)],
+      [0, 'h', stamp(12)],
+    ],
+  );
+  assert.equal(csvLatest.weather.label, '雪');
+  assert.equal(csvLatest.weather.quality, 5);
+  const csvHistory = (await call('get_observation_history', { ...csvStation, hours: 72, lang: 'en' })).observations;
+  const sameHour = csvHistory.find((row) => row.observedAt === stamp(18));
+  assert.equal(sameHour.snowfall1h.value, 3);
+  assert.equal(sameHour.snowfall1h.observedAt, sameHour.historicalWeather.weather.observedAt);
+  assert.equal(sameHour.historicalWeather.weather.label, 'Snow');
+  assert.equal(sameHour.historicalWeather.sunshineDuration.value, null);
+  const following = csvHistory.find((row) => row.observedAt === stamp(25)).historicalWeather;
+  assert.equal(following.relativeHumidity.state, 'not_collected');
+  assert.equal(following.relativeHumidity.value, null);
+
+  const localDay = new Date(csvDay + 9 * HOUR).toISOString().slice(0, 10);
+  const weatherSearch = {
+    latitude: 43.06,
+    longitude: 141.33,
+    radius_km: 10,
+    lang: 'en',
+    weather_from_jst: localDay + 'T17:00',
+    weather_to_jst: localDay + 'T19:00',
+  };
+  const nearbyWeather = await call('find_nearby_stations', weatherSearch);
+  assert.equal(nearbyWeather.weatherWindow.requestedHours, 3);
+  assert.equal(nearbyWeather.total, 1);
+  assert.equal(nearbyWeather.stations[0].station.id, csvStation.station_id);
+  assert.deepEqual(nearbyWeather.stations[0].weatherMatch, {
+    reportedHours: 1,
+    latest: { value: 12, label: 'Snow', quality: 5, observedAt: stamp(18) },
+  });
+  for (const accept of ['text/html', 'text/markdown']) {
+    const response = await runtime.dispatchFetch(nearbyWeather.url, { headers: { accept } });
+    assert.equal(response.status, 200);
+    const page = await response.text();
+    for (const expected of ['Sapporo', '1 / 3', 'Snow (12)', nearbyWeather.weatherWindow.sourceUrl]) {
+      assert.ok(page.includes(expected), accept + ' ' + expected);
+    }
+  }
+
   // Exercise the release command against this built Worker, its static assets and the
   // same ingested observations. All browser and SDK traffic stays inside Miniflare.
   const { versionId } = await (await runtime.dispatchFetch(origin + '/.well-known/powdercrawl-release')).json();

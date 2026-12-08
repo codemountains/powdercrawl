@@ -6,12 +6,13 @@ const limits = new Map([
   ['hourly', historyLimitHours],
   ['daily', dailyHistoryLimitDays],
   ['season', 7],
+  ['obsdl', Math.ceil((historyLimitHours * HOUR) / DAY)],
 ]);
 
 export function planRange(dataset: string, start: string, end: string, now = Date.now()): number[] {
   const limit = limits.get(dataset);
   if (limit === undefined) {
-    throw new RangeError(`Unknown dataset ${JSON.stringify(dataset)}. Choose hourly, daily or season.`);
+    throw new RangeError(`Unknown dataset ${JSON.stringify(dataset)}. Choose hourly, daily, season or obsdl.`);
   }
   const hourly = dataset === 'hourly';
   const step = hourly ? HOUR : DAY;

@@ -71,16 +71,18 @@ To run a check on demand, open the workflow in **Actions** and select **Run work
 
 ## Backfill from GitHub Actions
 
-Run **Actions → Backfill JMA CSV → Run workflow** on `main`. Choose `environment` (`staging` by default, or `production`) and `dataset` (`hourly`, `daily`, or `season`). The runner connects to that environment's D1 and R2 through remote bindings, using the environment's Cloudflare secrets.
+Run **Actions → Backfill JMA CSV → Run workflow** on `main`. Choose `environment` (`staging` by default, or `production`) and `dataset` (`hourly`, `daily`, `season`, or `obsdl`). The runner connects to that environment's D1 and R2 through remote bindings, using the environment's Cloudflare secrets.
 
 The daily backfill recovers snow maxima. Scheduled precipitation jobs collect daily totals and check corrections independently. The hourly backfill repairs precipitation and weather extremes from the published raw CSVs and fetches missing AMeDAS weather maps for hours after the corresponding series began. If JMA has already removed the map, the run reports the failed hour.
 
-Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly` and `YYYY-MM-DD` for `daily` and `season`. For a single point, use the same value for both. A range outside the [backfill window](../scripts/backfill/range.ts) fails and reports the supported range. A season backfill replaces a stored total only with a newer accumulation end date.
+Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly` and `YYYY-MM-DD` for the other datasets. For a single point, use the same value for both. A range outside the [backfill window](../scripts/backfill/range.ts) fails and reports the supported range. A season backfill replaces a stored total only with a newer accumulation end date.
+
+For the initial weather, relative humidity, and sunshine history, choose `obsdl` and select completed JST dates. Apply the [historical weather migration](../migrations/0015_obsdl.sql) in the target environment before the first run. The job requests all active snow stations together for each day. When the station master changes, check the [historical download IDs and CSV labels](../packages/snow-data/src/stations/obsdl.ts) against JMA's station selector.
 
 ```sh
-day=2026-11-30
+day=2026-12-07
 gh workflow run backfill.yml --ref main -f environment=staging \
-  -f dataset=daily -f start="$day" -f end="$day"
+  -f dataset=obsdl -f start="$day" -f end="$day"
 ```
 
 The run **Summary** lists, for each point, the rows fetched, seasonal suspensions, points skipped because they were already stored, and failure reasons. A single failure fails the job, but successful points are kept. Re-running the same range skips stored points.

@@ -4,12 +4,13 @@ import { JST, jstDayStart, kinds } from '@powdercrawl/snow-data/jma/source';
 import { ingestDay } from '../../apps/worker/src/ingest/daily.ts';
 import { ingestHour } from '../../apps/worker/src/ingest/hourly/observations.ts';
 import { ingestStationMap } from '../../apps/worker/src/ingest/hourly/snowfall.ts';
+import { ingestObsdlDay } from '../../apps/worker/src/ingest/obsdl.ts';
 import { ingestSeason } from '../../apps/worker/src/ingest/season.ts';
 import { emptyUsage } from '../../apps/worker/src/ingest/shared/usage.ts';
 import { planRange } from './range.ts';
 
 export async function runBackfill(env, dataset, targets, onResult) {
-  const expectedFiles = { hourly: kinds.length, daily: 2, season: 1 }[dataset];
+  const expectedFiles = { hourly: kinds.length, daily: 2, season: 1, obsdl: 1 }[dataset];
   const totals = { completed: 0, skipped: 0, failed: 0 };
   // Only the most recent season total is served. Try the newest date first.
   for (const target of dataset === 'season' ? targets.toReversed() : targets) {
@@ -26,6 +27,7 @@ export async function runBackfill(env, dataset, targets, onResult) {
         await ingestHour(env, target, { usage });
         await ingestStationMap(env.DB, target, now, mapUsage, true);
       } else if (dataset === 'daily') await ingestDay(env, target, { checkedFor: jstDayStart(now), usage });
+      else if (dataset === 'obsdl') await ingestObsdlDay(env, target, usage);
       else await ingestSeason(env, stamp, { usage });
 
       if (usage.fetches === 0 && usage.r2Gets === 0) {

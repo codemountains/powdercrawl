@@ -113,6 +113,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     '0009_hourly_checks.sql',
     '0012_precipitation.sql',
     '0014_weather.sql',
+    '0015_obsdl.sql',
   ]) {
     const migration = await readFile(new URL('migrations/' + file, root), 'utf8');
     await db.batch(splitSql(migration).map((sql) => db.prepare(sql)));
@@ -501,7 +502,15 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     await db.prepare('SELECT 1 FROM hourly_precipitation WHERE observed_at<? LIMIT 1').bind(midnight).first(),
     null,
   );
+  const weatherDays = [midnight - 24 * HOUR, midnight];
+  for (const day of weatherDays) {
+    await db
+      .prepare('INSERT INTO obsdl_days VALUES(?,?,?,?,?)')
+      .bind(day, 'raw/obsdl/test.csv', 'test', day, day)
+      .run();
+  }
   await scheduledIngestion('17 18 * * *', midnight + 14 * 24 * HOUR, env);
+  assert.deepEqual((await db.prepare('SELECT day FROM obsdl_days').all()).results, [{ day: midnight }]);
   assert.equal(
     await db.prepare("SELECT 1 FROM observations WHERE station_id='48141' AND observed_at=?").bind(midnight).first(),
     null,

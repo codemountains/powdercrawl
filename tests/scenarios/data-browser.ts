@@ -418,11 +418,39 @@ for (const { prefix, query, name, width } of [
     await main.locator('a[href$="?hours=24"]').first().click();
     const history = await checkDataTable(page, '47');
     assert.equal(new URL(page.url()).searchParams.get('hours'), '24');
-    for (const name of prefix
-      ? ['1-hour snowfall', 'Weather', 'Relative humidity', 'Sunshine duration']
-      : ['1時間降雪量', '天気', '相対湿度', '日照時間']) {
-      assert.ok(await history.getByRole('columnheader', { name, exact: true }).isVisible(), name);
-    }
+    const hourlyHeaders = prefix
+      ? [
+          'Time (JST)',
+          'Snow depth',
+          '1-hour snowfall',
+          '24-hour snowfall',
+          '1-hour precipitation',
+          '24-hour precipitation',
+          'Air temperature',
+          'Wind direction',
+          'Wind speed',
+          'Weather',
+          'Relative humidity',
+          'Sunshine duration',
+        ]
+      : [
+          '日時（JST）',
+          '積雪深',
+          '1時間降雪量',
+          '24時間降雪量',
+          '1時間降水量',
+          '24時間降水量',
+          '気温',
+          '風向',
+          '風速',
+          '天気',
+          '相対湿度',
+          '日照時間',
+        ];
+    assert.deepEqual(await history.locator('thead th').allTextContents(), hourlyHeaders);
+    assert.deepEqual(await history.getByRole('columnheader').allTextContents(), hourlyHeaders.slice(0, 6));
+    const detailLabels = await history.locator('tbody tr').first().locator('dt').allTextContents();
+    assert.deepEqual(detailLabels.slice(0, 11), hourlyHeaders.slice(1));
     await checkHistory(page, history, {
       count: 24,
       time: new Date(hour).toISOString(),

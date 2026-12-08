@@ -320,11 +320,19 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
   const keyPeriods = rain ? [1, 24] : [];
   const otherPeriods = rain ? precipitationHours.filter((h) => h !== 1 && h !== 24) : [];
   // The first six columns remain visible together on narrow screens.
-  const snowColumns = historical
-    ? [labels.snowDepth, periodSnowfall(1), ...historical.headers, periodSnowfall(24)]
-    : [];
+  const snowColumns = snow ? [labels.snowDepth, periodSnowfall(1), periodSnowfall(24)] : [];
+  const mainColumns = [
+    labels.observed,
+    ...snowColumns,
+    ...keyPeriods.map(periodPrecipitation),
+    ...weather.currentLabels,
+    ...(historical?.headers ?? []),
+  ];
   const site = stationLocation(s);
-  const metrics = metricList([...snowColumns, ...weatherElements(s).map(([, ja, en]) => t(ja, en))], ctx.lang);
+  const metrics = metricList(
+    [...snowColumns, ...weatherElements(s).map(([, ja, en]) => t(ja, en)), ...(historical?.headers ?? [])],
+    ctx.lang,
+  );
   return {
     title: stationTitleName(s) + t('の毎時観測値', ' – hourly observations'),
     description: t(`${site}で記録した毎時の${metrics}です。`, `Hourly observations at ${site} include ${metrics}.`),
@@ -358,12 +366,9 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
         })),
         table: {
           presentation: 'hourly',
-          visibleColumns: 1 + snowColumns.length + keyPeriods.length + weather.currentLabels.length,
+          visibleColumns: mainColumns.length,
           headers: [
-            labels.observed,
-            ...snowColumns,
-            ...keyPeriods.map(periodPrecipitation),
-            ...weather.currentLabels,
+            ...mainColumns,
             ...(rain ? [...otherPeriods.map(periodPrecipitation), accumulation] : []),
             ...weather.detailLabels,
             ...(snow || rain ? [fetched, labels.published] : []),
@@ -379,7 +384,6 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
                 ? [
                     annotatedMetric(o.snowDepth, 'snowDepth'),
                     annotatedMetric(o.snowfall1h, 'snowfall'),
-                    ...historical.cells(o.historicalWeather),
                     annotatedMetric(o.snowfall24h, 'snowfall'),
                   ]
                 : []),
@@ -387,6 +391,7 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
                 annotatedMetric(o.precipitationPeriods.find((p) => p.hours === hours)!, 'precipitation'),
               ),
               ...weather.currentCells(o.weather),
+              ...(historical?.cells(o.historicalWeather) ?? []),
               ...(rain
                 ? [
                     ...otherPeriods.map((hours) =>

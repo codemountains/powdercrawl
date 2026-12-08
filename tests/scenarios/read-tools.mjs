@@ -90,7 +90,7 @@ export async function verifyReadTools(call, runtime, latest) {
     assert.equal(comparison.observedAt, ranking.observedAt);
     assert.deepEqual(comparison.rows[0].snowfall, winner.reading);
     assert.equal(comparison.rows[1].observation.snowDepth.value, null);
-    await citation(comparison.url, [name, '11016', '11 cm', lang === 'ja' ? '欠測' : 'missing'], lang);
+    await citation(comparison.url, [name, '11016', '11 cm', lang === 'ja' ? '欠測' : 'Missing'], lang);
 
     const stats = await call('get_statistics', { station_id: id, hours: 3, lang });
     const { min, max, mean, validCount, expectedCount, coverage } = stats.snowDepth;

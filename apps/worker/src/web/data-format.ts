@@ -12,9 +12,9 @@ import {
 } from './model';
 
 const unavailableLabels = {
-  missing: ['欠測', 'missing'],
-  out_of_season: ['季節休止', 'out of season'],
-  not_observed: ['観測なし', 'not observed'],
+  missing: ['欠測', 'Missing'],
+  out_of_season: ['季節休止', 'Out of season'],
+  not_observed: ['観測なし', 'Not observed'],
 } satisfies Record<string, [string, string]>;
 
 export const qualityLabels: Record<number, [string, string]> = {
@@ -42,11 +42,6 @@ export function jstTime(iso: string) {
   return iso.length === 10
     ? iso
     : new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
-}
-
-export function timestamp(iso: string | null): TimeCell | string {
-  if (!iso) return '—';
-  return { kind: 'time', iso, label: jstTime(iso) + (iso.length === 10 ? '' : ' JST') };
 }
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -134,11 +129,14 @@ export function dataFormat(lang: Locale) {
   const stationCell = (s: Station): StationCell => ({ kind: 'station', name: name(s), number: s.id, url: s.url });
   const prefectureLink = (s: Station) =>
     link(areaByName(s.prefectureId)?.[lang] ?? s.prefecture, href('/regions/' + s.prefectureId));
-  const observedTime = (iso: string | null): TimeCell | string => {
-    if (!iso) return '—';
+  // Every date and time on a page uses the same calendar format, to the minute.
+  const timeLabel = (iso: string) => {
+    if (iso.length === 10) return calendarDate(iso, lang);
     const jst = jstTime(iso);
-    return { kind: 'time', iso, label: calendarDate(jst, lang) + ' ' + jst.slice(11, 16) + ' JST' };
+    return calendarDate(jst, lang) + ' ' + jst.slice(11, 16) + ' JST';
   };
+  const timestamp = (iso: string | null): TimeCell | string =>
+    iso ? { kind: 'time', iso, label: timeLabel(iso) } : '—';
   const reportingDate = (day: string, through = false): TimeCell => ({
     kind: 'time',
     iso: day,
@@ -162,7 +160,7 @@ export function dataFormat(lang: Locale) {
     return (isAmedas(m) ? 'AQC ' : '') + m.quality + (label ? ' (' + tr(label) + ')' : '');
   };
   const metricSource = (m: DisplayMetric) =>
-    isAmedas(m) ? t('気象庁アメダス', 'JMA AMeDAS') : t('気象庁CSV', 'JMA CSV');
+    isAmedas(m) ? t('気象庁 アメダス', 'JMA AMeDAS') : t('気象庁 最新データCSV', 'JMA latest data CSV');
   const metric = (m: DisplayMetric, kind: MetricKind, notes: 'compact' | 'visible' = 'compact'): Reading => ({
     kind: 'reading',
     value: value(m, kind),
@@ -197,7 +195,8 @@ export function dataFormat(lang: Locale) {
     periodPrecipitation,
     stationCell,
     prefectureLink,
-    observedTime,
+    timeLabel,
+    timestamp,
     reportingDate,
     value,
     quality,

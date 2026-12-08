@@ -685,7 +685,7 @@ test('latest dates each historical CSV value separately and hourly rows show onl
     ],
   }));
   for (const [prefix, fields, snowName, gaps] of [
-    ['', ['天気', '相対湿度', '日照時間'], '雪', ['観測対象外', '値なし', '未取得', '日照なし', '翌朝反映']],
+    ['', ['天気', '相対湿度', '日照時間'], '雪', ['観測なし', '値なし', '未取得', '日照なし', '翌朝反映']],
     [
       '/en',
       ['Weather', 'Relative humidity', 'Sunshine duration'],

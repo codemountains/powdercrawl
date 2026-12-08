@@ -55,7 +55,7 @@ export function stationWeather(station: Station, lang: Locale) {
   ): Reading => {
     let value: Reading['value'] = noData;
     if (m) {
-      if (m.state === 'not_observed') value = t('観測対象外', 'not observed');
+      if (m.state === 'not_observed') value = t('観測なし', 'not observed');
       else if (m.value == null) value = t('欠測', 'missing');
       else if (typeof m.value === 'string') value = direction(m.value);
       else if (m.unit === '°C' || m.unit === 'm/s') value = { kind: 'quantity', value: m.value, unit: m.unit };

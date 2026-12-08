@@ -33,7 +33,7 @@ export function historicalWeatherFormat(lang: Locale) {
         } else {
           value = { kind: 'quantity', value: metric.value, unit: field.unit };
         }
-      } else if (metric.state === 'not_observed') value = t('観測対象外', 'Not observed');
+      } else if (metric.state === 'not_observed') value = t('観測なし', 'Not observed');
       else if (metric.noPhenomenon === 1) value = t('日照なし', 'No sunshine');
       else value = metric.quality === 1 ? t('欠測', 'Missing') : t('値なし', 'No value');
     }

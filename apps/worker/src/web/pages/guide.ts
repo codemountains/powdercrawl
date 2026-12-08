@@ -488,7 +488,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Powdercrawl compares snow depth at the latest reference time with snow depth exactly 72 or 168 hours earlier at the same station. The change is the ending depth minus the starting depth in centimetres. Readings with JMA quality code 8 or 5 qualify. Quality 5 carries a caution.',
               ),
               t(
-                '保持期間内で開始時と終了時の一方が欠測で、もう一方に有効な観測値がある場合は、欠測側を0 cmと仮定した参考値を示します。「積雪なし」、季節休止、観測対象外、品質不足の数値はこの仮定の対象外です。両時点とも欠測なら期間全体の変化量は算出不可です。',
+                '保持期間内で開始時と終了時の一方が欠測で、もう一方に有効な観測値がある場合は、欠測側を0 cmと仮定した参考値を示します。「積雪なし」、季節休止、観測なし、品質不足の数値はこの仮定の対象外です。両時点とも欠測なら期間全体の変化量は算出不可です。',
                 'For periods within the retention window, if one endpoint is missing and the other has a valid reading, an estimate assumes 0 cm at the missing endpoint. The assumption excludes “No snow on the ground”, seasonal suspensions, inapplicable measurements and numeric readings with insufficient quality. If both endpoints are missing, the change for the full period is unavailable.',
               ),
               t(
@@ -512,7 +512,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             headingLevel: 3,
             paragraphs: [
               t(
-                '積雪深が数値のゼロとして報告された場合は「0 cm」、観測値が欠けている場合は「欠測」と表示します。観測対象外・季節休止は、それぞれの状態を表示します。',
+                '積雪深が数値のゼロとして報告された場合は「0 cm」、観測値が欠けている場合は「欠測」と表示します。観測していない項目は「観測なし」、季節休止中は「季節休止」と表示します。',
                 'A reported snow depth of zero appears as “0 cm”. A missing reading appears as “missing”. Measurements outside a station’s scope and seasonal suspensions each have their own label.',
               ),
               t(

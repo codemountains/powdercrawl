@@ -36,7 +36,8 @@ The code is the source of truth. Look here, not in prose:
 
 | Topic | Source of truth |
 | --- | --- |
-| Cron schedule, bindings, environments | `wrangler.jsonc` |
+| Worker Cron schedules, bindings, environments | `wrangler.jsonc` |
+| Historical hourly weather CSV schedule | [GitHub Actions collection workflow](../.github/workflows/collect-obsdl.yml), which runs the nationwide CSV download and parsing on a Node runner |
 | Public traffic limits before the Worker | [Zone WAF rules](../infra/cloudflare/waf.tf) |
 | Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`index.ts`, `hourly/`, `daily.ts`, `season.ts`) |
 | JMA file URLs and parsers | `packages/snow-data/src/jma/` |

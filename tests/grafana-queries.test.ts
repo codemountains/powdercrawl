@@ -76,3 +76,23 @@ test('Grafana coverage reads stay bounded as older observation hours accumulate'
     `Adding older hours increased reads from ${baseline.meta.rows_read} to ${withHistory.meta.rows_read}`,
   );
 });
+
+test('the obsdl alert requires the exact published JST date after the retry grace period', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec('CREATE TABLE obsdl_days (day INTEGER PRIMARY KEY)');
+  const sql = readFileSync(new URL('../infra/grafana/queries/obsdl-freshness.sql', import.meta.url), 'utf8');
+  const alert = db.prepare(sql.replace("'now'", '?1'));
+  const overdue = (at: string) => alert.get(at)?.overdue;
+  const publish = (date: string) =>
+    db.prepare('INSERT INTO obsdl_days VALUES (?)').run(Date.parse(date + 'T00:00:00+09:00'));
+
+  assert.equal(overdue('2027-01-01T05:49:59+09:00'), 1);
+  publish('2026-12-30');
+  assert.equal(overdue('2027-01-01T05:49:59+09:00'), 0);
+  publish('2027-01-01');
+  assert.equal(overdue('2027-01-01T05:50:00+09:00'), 1);
+  publish('2026-12-31');
+  assert.equal(overdue('2027-01-01T05:50:00+09:00'), 0);
+  assert.equal(overdue('2027-01-02T00:00:00+09:00'), 0);
+});

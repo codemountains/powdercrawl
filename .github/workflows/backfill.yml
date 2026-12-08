@@ -1,6 +1,20 @@
 name: Backfill JMA CSV
 run-name: Backfill ${{ inputs.dataset }} CSV in ${{ inputs.environment }}
 on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      dataset:
+        required: true
+        type: string
+      start:
+        required: true
+        type: string
+      end:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       environment:
@@ -37,7 +51,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && (inputs.environment == 'staging' || inputs.environment == 'production')
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
-    concurrency: backfill-${{ inputs.environment }}
+    concurrency:
+      group: backfill-${{ inputs.environment }}
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

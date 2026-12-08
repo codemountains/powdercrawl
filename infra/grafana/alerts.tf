@@ -29,6 +29,15 @@ locals {
     })
   }
 
+  obsdl_freshness_targets = {
+    for env, target in local.freshness_targets : env => merge(target, {
+      url_options = merge(local.json_post, {
+        data = jsonencode({ sql = file("${path.module}/queries/obsdl-freshness.sql") })
+      })
+      columns = [{ selector = "overdue", text = "overdue", type = "number" }]
+    })
+  }
+
   d1_budget_targets = {
     for env, config in local.environments : env => merge(local.alert_target, {
       datasource = local.datasources[env]
@@ -97,6 +106,14 @@ resource "grafana_rule_group" "operations" {
         labels     = { environment = env }
         target     = target
         expression = "$A > 2"
+        no_data    = "Alerting"
+      } },
+      { for env, target in local.obsdl_freshness_targets : "obsdl-freshness-${env}" => {
+        title      = "Missing JMA hourly weather CSV (${env})"
+        summary    = "Check the scheduled hourly weather CSV in ${env}. Backfill the missing JST reporting date with dataset=obsdl."
+        labels     = { environment = env }
+        target     = target
+        expression = "$A > 0"
         no_data    = "Alerting"
       } },
       { for env, target in local.d1_budget_targets : (env == "production" ? "d1-budget" : "d1-budget-${env}") => {

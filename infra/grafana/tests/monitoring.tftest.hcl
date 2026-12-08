@@ -58,7 +58,11 @@ run "monitor_both_environments" {
   assert {
     condition = (
       toset([for rule in grafana_rule_group.operations.rule : rule.uid]) ==
-      toset(["powdercrawl-freshness-production", "powdercrawl-freshness-staging", "powdercrawl-d1-budget", "powdercrawl-d1-budget-staging"]) &&
+      toset([
+        "powdercrawl-freshness-production", "powdercrawl-freshness-staging",
+        "powdercrawl-obsdl-freshness-production", "powdercrawl-obsdl-freshness-staging",
+        "powdercrawl-d1-budget", "powdercrawl-d1-budget-staging"
+      ]) &&
       alltrue([for rule in grafana_rule_group.operations.rule :
         one(rule.notification_settings).contact_point == grafana_contact_point.operations.name &&
         rule.labels.environment == (endswith(rule.uid, "-staging") ? "staging" : "production")

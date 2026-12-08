@@ -29,7 +29,7 @@ export function renderHome(home: HomeContent, lang: Locale) {
     .map(({ name, asset, size, url }) => {
       const href = url?.trim();
       if (!href || !/^https:\/\//i.test(href) || !URL.canParse(href)) return '';
-      return `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener" lang="en">${clientLogo(asset, size)}${name}</a></li>`;
+      return `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener" lang="en">${clientLogo(asset, size)}${name}${icon('external')}</a></li>`;
     })
     .join('');
   const description = home.descriptionLines.map(renderPhrases).join('<br>');

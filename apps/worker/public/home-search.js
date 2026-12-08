@@ -99,10 +99,15 @@ async function showSuggestions(query, request, openingKey) {
   }
 }
 
+function stationQuery(value) {
+  const query = value.normalize('NFKC').trim();
+  return query.length <= queryLimit ? query : '';
+}
+
 function scheduleSuggestions(openingKey) {
   closeSuggestions();
-  const query = input.value.normalize('NFKC').trim();
-  if (composing || document.activeElement !== input || !query || query.length > queryLimit) return;
+  const query = stationQuery(input.value);
+  if (composing || document.activeElement !== input || !query) return;
   timer = setTimeout(showSuggestions, 100, query, revision, openingKey);
 }
 
@@ -152,3 +157,36 @@ input.addEventListener('keydown', (event) => {
     else selectOption(selected?.previousElementSibling ?? list.lastElementChild);
   }
 });
+
+if (typeof document.modelContext?.registerTool === 'function') {
+  try {
+    await document.modelContext.registerTool({
+      name: 'search_station_directory',
+      description: japanese
+        ? '気象庁の観測所を検索し、観測所ページへのリンクを含む一覧を Markdown で返します。'
+        : 'Search the JMA station directory and return matching stations and their page links as Markdown.',
+      inputSchema: {
+        type: 'object',
+        properties: { q: { type: 'string', description: input.labels[0].textContent } },
+        required: ['q'],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, untrustedContentHint: true },
+      async execute({ q }, { signal } = {}) {
+        const query = typeof q === 'string' && stationQuery(q);
+        if (!query) throw new Error('Enter a station search term of up to ' + queryLimit + ' characters.');
+        const url = new URL(input.form.action);
+        url.pathname += '.md';
+        url.searchParams.set('q', query);
+        const response = await fetch(url, { mode: 'same-origin', signal });
+        if (!response.ok) throw new Error('Station search failed (HTTP ' + response.status + ').');
+        if (response.headers.get('Content-Type')?.split(';')[0] !== 'text/markdown') {
+          throw new Error('The station directory did not return Markdown.');
+        }
+        return response.text();
+      },
+    });
+  } catch (error) {
+    console.warn('Could not register the WebMCP station search tool.', error);
+  }
+}

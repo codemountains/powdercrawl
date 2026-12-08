@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DAY, dailySourceUrl, HOUR, JST, jstDayStart, sourceUrl } from '@powdercrawl/snow-data/jma/source';
+import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
 import { createWebApp } from '../../apps/worker/src/web';
@@ -18,7 +19,7 @@ let db: D1Database;
 let browser: Browser;
 
 before(async () => {
-  browser = await chromium.launch({ channel: 'chrome' });
+  browser = await chromium.launch({ channel: 'chrome', args: ['--enable-features=WebMCP'] });
   runtime = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -83,7 +84,7 @@ after(async () => {
 async function serveData(page: Page, site = origin) {
   await page.route(site + '/**', async (route) => {
     const url = new URL(route.request().url());
-    if (route.request().isNavigationRequest()) {
+    if (route.request().isNavigationRequest() || url.pathname.endsWith('.md')) {
       const response = await app.request(url.href, {}, { DB: db });
       return route.fulfill({
         status: response.status,
@@ -94,6 +95,53 @@ async function serveData(page: Page, site = origin) {
     return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) });
   });
 }
+
+const stationDirectoryTool = 'search_station_directory';
+
+test('WebMCP returns the localized station directory Markdown without navigating', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await serveData(page);
+  for (const [prefix, input, query, expectedText] of [
+    ['', '白馬', '白馬', '/stations/48141'],
+    ['/en', ' '.repeat(maxStationQueryLength) + 'Ｈａｋｕｂａ', 'Hakuba', '/en/stations/48141'],
+    ['/en', 'NoMatchingStation', 'NoMatchingStation', 'No stations match this query.'],
+  ]) {
+    const home = origin + (prefix || '/');
+    await page.goto(home);
+    const tool = (await page.webmcp.tools()).find(({ name }) => name === stationDirectoryTool);
+    assert.equal(tool?.annotations?.readOnly, true);
+    const url = origin + prefix + '/stations.md?' + new URLSearchParams({ q: query });
+    const markdown = await (await app.request(url, {}, { DB: db })).text();
+    assert.ok(markdown.includes(expectedText));
+    assert.equal(await page.webmcp.callTool(stationDirectoryTool, { q: input }), markdown);
+    assert.equal(page.url(), home);
+  }
+});
+
+test('WebMCP rejects invalid station searches and failed directory responses', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await serveData(page);
+  await page.goto(origin);
+  const requests: string[] = [];
+  page.on('request', (req) => {
+    if (new URL(req.url()).pathname === '/stations.md') requests.push(req.url());
+  });
+  for (const query of [' 　', 'a'.repeat(maxStationQueryLength + 1)]) {
+    await assert.rejects(page.webmcp.callTool(stationDirectoryTool, { q: query }));
+  }
+  assert.equal(requests.length, 0);
+  for (const response of [
+    { status: 503, contentType: 'text/markdown', body: 'Unavailable' },
+    { status: 200, contentType: 'text/html', body: '<p>Unexpected HTML</p>' },
+  ]) {
+    await page.route('**/stations.md?*', (route) => route.fulfill(response), { times: 1 });
+    await assert.rejects(page.webmcp.callTool(stationDirectoryTool, { q: 'Hakuba' }));
+  }
+  assert.equal(requests.length, 2);
+  assert.equal(page.url(), origin + '/');
+});
 
 // Narrow screens list the header links in a disclosure menu.
 async function clickHeaderLink(page: Page, selector: string) {

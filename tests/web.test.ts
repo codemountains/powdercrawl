@@ -512,6 +512,80 @@ test('indexes describe collections and reproduce station search conditions in bo
   }
 });
 
+test('pages use the same words for periods, readings, station counts, areas and percentages', async (t) => {
+  const { SnowData } = await import('@powdercrawl/snow-data/query');
+  t.mock.method(SnowData.prototype, 'statistics', async () => ({
+    station,
+    hours: 168,
+    start: '2026-12-01T00:00:00.000Z',
+    end: '2026-12-07T23:00:00.000Z',
+    unit: 'cm',
+    snowDepth: {
+      min: 10,
+      max: 30,
+      mean: 20,
+      validCount: 155,
+      expectedCount: 168,
+      coverage: 155 / 168,
+      quasiNormalCount: 0,
+    },
+    lastValidObservedAt: null,
+    source: origin + '/csv',
+    url: station.url + '/statistics',
+    historyUrl: station.url + '/hourly?hours=168',
+  }));
+  t.mock.method(SnowData.prototype, 'regions', async () => [
+    { id: 'chubu', name: '中部地方', count: 1, snowCount: 1 },
+    { id: 'nagano', name: '長野県', count: 1, snowCount: 1 },
+  ]);
+  t.mock.method(SnowData.prototype, 'searchObservations', async () => ({
+    observedAt: null,
+    total: 0,
+    rows: [],
+    source: origin + '/csv',
+  }));
+  const strip = (html: string) => html.replace(/<[^>]+>/g, '');
+  for (const [prefix, expected] of [
+    [
+      '',
+      {
+        statistics: ['24時間', '3日間', '7日間', '14日間', '最後の有効な観測値', '有効な観測値なし', '92.26 %'],
+        regions: ['観測所数'],
+        search: ['標高の下限', '積雪深の上限'],
+      },
+    ],
+    [
+      '/en',
+      {
+        statistics: ['24 hours', '3 days', '7 days', '14 days', 'Last valid reading', 'No valid readings', '92.26 %'],
+        regions: ['Station count', 'Observation stations by area'],
+        search: ['Elevation at least', 'Snow depth at most'],
+      },
+    ],
+  ] as const) {
+    const header = (await (await get(prefix + '/regions')).text()).match(/<header\b[\s\S]*?<\/header>/)?.[0];
+    assert.ok(header?.includes('>' + (prefix ? 'Areas' : '地域') + '<'), 'navigation');
+    const pages = {
+      statistics: '/stations/48141/statistics',
+      regions: '/regions',
+      search: '/observations/search?region=nagano&min_elevation=500&max_snow_depth=80',
+    };
+    for (const [name, path] of Object.entries(pages) as [keyof typeof pages, string][]) {
+      const [base, query = ''] = path.split('?');
+      const main = (await (await get(prefix + path)).text()).match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
+      assert.ok(main);
+      const html = strip(main);
+      const md = await (await get(prefix + base + '.md' + (query && '?' + query))).text();
+      for (const text of [html, md]) {
+        for (const value of expected[name]) assert.ok(text.includes(value), name + ': ' + value);
+        assert.ok(!text.includes('実測'), name);
+        assert.ok(!/\d%/.test(text), name + ' percent spacing');
+        assert.ok(!/\b\d+ h\b/.test(text), name + ' period label');
+      }
+    }
+  }
+});
+
 test('station history distinguishes no snow phenomenon, zero and missing in both formats and languages', async (t) => {
   const { SnowData } = await import('@powdercrawl/snow-data/query');
   const observed = { state: 'observed', value: 0, unit: 'cm', quality: 8, sourceUrl: origin + '/csv-source' } as const;

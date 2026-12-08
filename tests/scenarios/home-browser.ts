@@ -54,7 +54,13 @@ const setupLabels = {
   en: 'Connect with your AI agent',
 };
 
-const japaneseAgentPrompt = `${origin}/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。`;
+function expectedAgentPrompt(lang: 'ja' | 'en', siteOrigin: string) {
+  const instruction =
+    lang === 'ja'
+      ? '次の手順書を読み、記載の手順に従ってください。'
+      : 'Read the guide below and follow its instructions.';
+  return `${instruction}\n${siteOrigin}/agent-onboarding/SKILL.md`;
+}
 
 test('the Japanese hero wraps after 降雪量が when the first two phrases fit', async (t) => {
   const page = await browser.newPage();
@@ -99,7 +105,7 @@ test('both Japanese prompt instructions wrap between steps when only one fits', 
 
 test('GETTING STARTED copies the displayed prompt for the AI agent', async (t) => {
   const siteOrigin = 'https://powdercrawl.com';
-  const expected = 'https://powdercrawl.com/agent-onboarding/SKILL.md を読み、記載の手順に従ってください。';
+  const expected = expectedAgentPrompt('ja', siteOrigin);
   const page = await browser.newPage({
     viewport: { width: 320, height: 568 },
     permissions: ['clipboard-read', 'clipboard-write'],
@@ -272,7 +278,7 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     await copied.waitFor();
     assert.ok(await copied.getByText('Copied', { exact: true }).evaluate((label) => label.matches(':lang(en)')));
     assert.ok(await page.locator('#agent-instructions').isHidden());
-    const expected = lang === 'ja' ? japaneseAgentPrompt : `Read and follow ${siteOrigin}/agent-onboarding/SKILL.md`;
+    const expected = expectedAgentPrompt(lang, siteOrigin);
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected);
     await page.clock.fastForward(2000);
     await page.evaluate(() => navigator.clipboard.writeText(''));
@@ -318,7 +324,7 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
     const prompt = page.locator('#agent-prompt');
     await prompt.waitFor();
     assert.equal(await page.locator('#agent-setup').innerText(), setupLabels.ja);
-    assert.equal(await prompt.inputValue(), japaneseAgentPrompt);
+    assert.equal(await prompt.inputValue(), expectedAgentPrompt('ja', origin));
   });
 }
 

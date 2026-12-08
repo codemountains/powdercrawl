@@ -192,12 +192,12 @@ export async function searchPage({ data, url, lang }: PageContext): Promise<Page
   const result = await data.searchObservations({ region, hours, ...filters, sort, order, limit });
   const area = resolveRegionFilter(region)![lang];
   const bounds = [
-    [t('最低標高', 'Minimum elevation'), filters.minElevation, 'm'],
-    [t('最高標高', 'Maximum elevation'), filters.maxElevation, 'm'],
-    [t('積雪深の下限', 'Minimum snow depth'), filters.minSnowDepth, 'cm'],
-    [t('積雪深の上限', 'Maximum snow depth'), filters.maxSnowDepth, 'cm'],
-    [t('降雪量の下限', 'Minimum snowfall'), filters.minSnowfall, 'cm'],
-    [t('降雪量の上限', 'Maximum snowfall'), filters.maxSnowfall, 'cm'],
+    [t('標高の下限', 'Elevation at least'), filters.minElevation, 'm'],
+    [t('標高の上限', 'Elevation at most'), filters.maxElevation, 'm'],
+    [t('積雪深の下限', 'Snow depth at least'), filters.minSnowDepth, 'cm'],
+    [t('積雪深の上限', 'Snow depth at most'), filters.maxSnowDepth, 'cm'],
+    [t('降雪量の下限', 'Snowfall at least'), filters.minSnowfall, 'cm'],
+    [t('降雪量の上限', 'Snowfall at most'), filters.maxSnowfall, 'cm'],
   ] as const;
   return {
     title: t('積雪深・降雪量の観測値検索', 'Snow observation search'),

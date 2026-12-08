@@ -715,6 +715,15 @@ test('latest dates each historical CSV value separately and hourly rows show onl
         if (index === 2) assert.ok(field.includes(gaps[3]));
       }
       const hourly = rows(await (await get(prefix + '/stations/48141/hourly' + suffix + '?hours=2')).text());
+      const snowHeaders = prefix
+        ? ['Snow depth', '1-hour snowfall', '24-hour snowfall']
+        : ['積雪深', '1時間降雪量', '24時間降雪量'];
+      const metricHeaders = [...snowHeaders, ...fields];
+      const header = hourly.find(
+        (row) => row.includes(metricHeaders[0]!) && (md ? row.startsWith('|') : row.includes('<th scope="col">')),
+      );
+      assert.ok(header);
+      assert.ok(header.includes(md ? metricHeaders.join(' | ') : metricHeaders.join('</th><th scope="col">')));
       const stored = hourly.find((row) => row.includes('00:00 JST') && row.includes(historicalWeatherSourceUrl));
       assert.ok(stored);
       for (const value of ['3 cm', gaps[0], '90 %', gaps[1]]) assert.ok(strip(stored).includes(value), value);

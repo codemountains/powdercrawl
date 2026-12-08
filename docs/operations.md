@@ -87,6 +87,12 @@ gh workflow run backfill.yml --ref main -f environment=staging \
 
 The run **Summary** lists, for each point, the rows fetched, seasonal suspensions, points skipped because they were already stored, and failure reasons. A single failure fails the job, but successful points are kept. Re-running the same range skips stored points.
 
+### Scheduled historical weather collection
+
+The [scheduled workflow](../.github/workflows/collect-obsdl.yml) calls the same backfill in staging and production. Each environment checks its completed-day marker before requesting JMA. Apply the historical weather migration in both environments before merging the scheduled workflow into `main`. The runner uses the original workflow run's date for delayed jobs and reruns. Open **Actions → Collect JMA hourly weather CSV** and select the environment's backfill summary to see the JST reporting date and outcome.
+
+If the Grafana **Missing JMA hourly weather CSV** alert fires, check whether the retry completed in that environment. Use the manual backfill above for the missing date. The [alert query](../infra/grafana/queries/obsdl-freshness.sql) looks for the day's publication after the retry grace period. A station's missing readings can appear in a successfully published file. Apply the [Grafana configuration](#grafana-monitoring) to activate the rule in each environment.
+
 ## Deploy
 
 Wrangler deploys to staging by default. For production, the workflow sets `CLOUDFLARE_ENV=production`. Both environments run the same code and schedule. Resource names are in `wrangler.jsonc`.

@@ -5,7 +5,7 @@ import {
   type SnowfallHours,
 } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
-import { dataFormat, jstTime, schema, timestamp } from '../data-format';
+import { dataFormat, schema } from '../data-format';
 import { elementControls, type Locale, link, type Page, type PageContext, type Section } from '../model';
 import { elementParam, numericParam, snowfallPeriodParam } from './params';
 
@@ -14,7 +14,7 @@ import { elementParam, numericParam, snowfallPeriodParam } from './params';
 type SnapshotRows = Awaited<ReturnType<SnowData['compare']>>['rows'];
 
 function snapshotTable(lang: Locale, hours: SnowfallHours, rows: SnapshotRows): Section['table'] {
-  const { t, labels, stationCell, metric } = dataFormat(lang);
+  const { t, labels, stationCell, metric, timestamp } = dataFormat(lang);
   return {
     headers: [
       labels.station,
@@ -34,7 +34,7 @@ function snapshotTable(lang: Locale, hours: SnowfallHours, rows: SnapshotRows): 
 }
 
 export async function nearbyPage({ data, url, lang }: PageContext): Promise<Page> {
-  const { t, labels, href, stationCell, observationElements } = dataFormat(lang);
+  const { t, labels, href, stationCell, observationElements, timeLabel, timestamp } = dataFormat(lang);
   const q = url.searchParams;
   const latitude = numericParam(q, 'latitude');
   const longitude = numericParam(q, 'longitude');
@@ -69,10 +69,10 @@ export async function nearbyPage({ data, url, lang }: PageContext): Promise<Page
           ? [
               {
                 label: t('天気の対象時間（JST、両端を含む）', 'Weather observation hours (JST, inclusive)'),
-                value: jstTime(window.from) + (window.from === window.to ? '' : ' – ' + jstTime(window.to)),
+                value: timeLabel(window.from) + (window.from === window.to ? '' : ' – ' + timeLabel(window.to)),
               },
               {
-                label: t('天気の出典', 'Weather source'),
+                label: t('天気のデータソース', 'Weather source'),
                 value: link(t('気象庁 時別値CSV', 'JMA hourly CSV'), window.sourceUrl),
               },
             ]
@@ -131,7 +131,7 @@ export async function nearbyPage({ data, url, lang }: PageContext): Promise<Page
 }
 
 export async function comparePage({ data, url, lang }: PageContext): Promise<Page> {
-  const { t, labels, name, observedTime } = dataFormat(lang);
+  const { t, labels, name, timestamp } = dataFormat(lang);
   const q = url.searchParams;
   const hours = snowfallPeriodParam(q);
   const ids = q.get('station_ids')?.split(',') ?? [];
@@ -150,7 +150,7 @@ export async function comparePage({ data, url, lang }: PageContext): Promise<Pag
     dataView: {
       facts: [
         { label: t('指定した観測所番号', 'Requested station numbers'), value: ids.join(', ') },
-        { label: labels.observed, value: observedTime(result.observedAt) },
+        { label: labels.observed, value: timestamp(result.observedAt) },
         { label: t('降雪量の集計期間', 'Snowfall period'), value: hours + t('時間', ' hours') },
         { label: labels.source, value: link(t('気象庁', 'JMA'), result.source) },
       ],
@@ -171,7 +171,7 @@ export async function comparePage({ data, url, lang }: PageContext): Promise<Pag
 }
 
 export async function searchPage({ data, url, lang }: PageContext): Promise<Page> {
-  const { t, labels, observedTime } = dataFormat(lang);
+  const { t, labels, timestamp } = dataFormat(lang);
   const q = url.searchParams;
   const hours = snowfallPeriodParam(q);
   const snowfall = t(hours + '時間降雪量', hours + '-hour snowfall');
@@ -209,7 +209,7 @@ export async function searchPage({ data, url, lang }: PageContext): Promise<Page
     dataView: {
       facts: [
         { label: labels.area, value: area },
-        { label: labels.observed, value: observedTime(result.observedAt) },
+        { label: labels.observed, value: timestamp(result.observedAt) },
         { label: t('降雪量の集計期間', 'Snowfall period'), value: hours + t('時間', ' hours') },
         ...bounds.flatMap(([label, value, unit]) =>
           value === undefined ? [] : [{ label, value: value + ' ' + unit }],

@@ -68,7 +68,7 @@ export async function nearbyPage({ data, url, lang }: PageContext): Promise<Page
         ...(window
           ? [
               {
-                label: t('天気の対象時間（JST、両端を含む）', 'Weather observation hours (JST, inclusive)'),
+                label: t('天気の対象時間（両端を含む）', 'Weather observation hours (inclusive)'),
                 value: timeLabel(window.from) + (window.from === window.to ? '' : ' – ' + timeLabel(window.to)),
               },
               {

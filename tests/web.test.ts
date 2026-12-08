@@ -637,6 +637,96 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
   }
 });
 
+test('station pages name the methodology page, each data source and the temperature and wind times', async (t) => {
+  const { SnowData } = await import('@powdercrawl/snow-data/query');
+  const at = '2026-12-02T14:00:00.000Z';
+  // Both sources were fetched in the same minute, a few seconds apart.
+  const after = (seconds: number) => new Date(Date.parse(at) + 5 * 60_000 + seconds * 1000).toISOString();
+  const csv = { value: 4, state: 'observed', unit: 'cm', quality: 8, sourceUrl: origin + '/csv' } as const;
+  const weatherStation = { ...station, elements: ['snow_depth', 'temperature', 'wind'] };
+  const observation = {
+    observedAt: at,
+    fetchedAt: after(48),
+    publishedAt: after(50),
+    snowDepth: csv,
+    snowfall24h: csv,
+    snowfall1h: {
+      ...csv,
+      quality: 0,
+      qualitySystem: 'amedas_aqc',
+      sourceUrl: origin + '/amedas',
+      observedAt: at,
+      fetchedAt: after(12),
+      publishedAt: after(50),
+    },
+    snowfallPeriods: [],
+  };
+  t.mock.method(SnowData.prototype, 'history', async () => ({
+    station: weatherStation,
+    availableFrom: at,
+    availableTo: at,
+    observations: [observation],
+  }));
+  t.mock.method(SnowData.prototype, 'latest', async () => ({
+    station: weatherStation,
+    observation,
+    snowDepthChanges: [],
+    seasonSnowfall: null,
+  }));
+  for (const [prefix, labels] of [
+    [
+      '',
+      {
+        page: '指標と品質',
+        csv: '気象庁 最新データCSV',
+        amedas: '気象庁 アメダス',
+        source: '値・品質・データソース',
+        fetched: '気温・風の取得時刻',
+        published: '気温・風の公開時刻',
+        updates: '毎時の気温・風（アメダス）',
+        time: '2026年12月2日 23:05 JST',
+        split: '1時間降雪量 ',
+      },
+    ],
+    [
+      '/en',
+      {
+        page: 'Metrics and quality',
+        csv: 'JMA latest data CSV',
+        amedas: 'JMA AMeDAS',
+        source: 'Value, quality and source',
+        fetched: 'Temperature and wind fetched',
+        published: 'Temperature and wind published',
+        updates: 'Hourly temperature and wind (AMeDAS)',
+        time: 'Dec 2, 2026 23:05 JST',
+        split: '1-hour snowfall ',
+      },
+    ],
+  ] as const) {
+    const header = (await (await get(prefix + '/stations/48141')).text()).match(/<header\b[\s\S]*?<\/header>/)?.[0];
+    assert.ok(header?.includes('>' + labels.page + '</a>'), labels.page);
+    assert.ok(!header.includes('Methodology'));
+
+    const latest = await (await get(prefix + '/stations/48141.md')).text();
+    for (const text of [
+      '[' + labels.csv + '](' + origin + '/csv)',
+      '[' + labels.amedas + '](' + origin + '/amedas)',
+      labels.source,
+      labels.updates,
+    ]) {
+      assert.ok(latest.includes(text), text);
+    }
+
+    const hourly = await (await get(prefix + '/stations/48141/hourly.md?hours=24')).text();
+    const header24 = hourly.split('\n').find((line) => line.includes(labels.fetched));
+    assert.ok(header24?.includes(labels.published));
+    const row = hourly.split('\n').find((line) => line.includes(origin + '/amedas'));
+    assert.ok(row?.includes(labels.time), labels.time);
+    // Times that differ only in seconds read the same, so the cell names one time.
+    assert.ok(!row.includes(labels.split + labels.time), 'one fetch time');
+  }
+});
+
 test('latest dates each historical CSV value separately and hourly rows show only matching readings', async (t) => {
   const { SnowData, historicalWeatherSourceUrl } = await import('@powdercrawl/snow-data/query');
   const at = (hour: number) => new Date(Date.UTC(2026, 11, 7, hour)).toISOString();

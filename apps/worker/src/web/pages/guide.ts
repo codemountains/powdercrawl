@@ -411,7 +411,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               ],
             },
             links: [
-              link(t('気象庁のCSV品質情報', 'JMA CSV quality definitions'), jma + 'docs/csv_dl_format_remark.html'),
+              link(
+                t('気象庁 最新データCSVの品質情報', 'JMA latest data CSV quality definitions'),
+                jma + 'docs/csv_dl_format_remark.html',
+              ),
             ],
           },
           {
@@ -434,7 +437,12 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'JMA updates the current day’s snowfall CSV hourly. Each update appears after 50 minutes past the hour and contains observations from the start of that hour.',
               ),
             ],
-            links: [link(t('気象庁のCSV更新時間', 'JMA CSV update schedule'), jma + 'docs/csv_dl_readme.html')],
+            links: [
+              link(
+                t('気象庁 最新データCSVの更新時間', 'JMA latest data CSV update schedule'),
+                jma + 'docs/csv_dl_readme.html',
+              ),
+            ],
           },
           { heading: t('Powdercrawlの計算・表示ルール', 'Powdercrawl calculations and display rules') },
           {

@@ -65,7 +65,7 @@ function stationViewLabels(lang: Locale): Record<StationView, string> {
 /** Parts shared by the pages of one station. */
 function stationKit({ path, url, lang }: PageContext, id: string) {
   const f = dataFormat(lang);
-  const { t, labels, href, stationCell, prefectureLink, timestamp } = f;
+  const { t, labels, href, stationCell, prefectureLink, timeLabel, timestamp } = f;
   const viewLabels = stationViewLabels(lang);
   // The current tab keeps the query that selects its window.
   const navigation = (s: Station): Link[] =>
@@ -121,10 +121,11 @@ function stationKit({ path, url, lang }: PageContext, id: string) {
     },
   });
   // 1-hour snowfall comes from AMeDAS and the other metrics from the CSV; show both times when they differ.
+  // Times are shown to the minute, so a difference of seconds alone does not split the cell.
   const updateTimes =
     (csvMetrics: string) =>
     (hourly: string | null, csv: string | null): Cell =>
-      hourly === csv
+      hourly === csv || (hourly && csv && timeLabel(hourly) === timeLabel(csv))
         ? timestamp(csv)
         : {
             kind: 'parts',

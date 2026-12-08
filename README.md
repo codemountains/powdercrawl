@@ -41,7 +41,8 @@ Add the endpoint as a custom MCP server in any client that supports remote MCP s
 If your agent can read URLs, you can also tell it:
 
 ```text
-Read and follow https://powdercrawl.com/agent-onboarding/SKILL.md
+Read the guide below and follow its instructions.
+https://powdercrawl.com/agent-onboarding/SKILL.md
 ```
 
 ### Tools

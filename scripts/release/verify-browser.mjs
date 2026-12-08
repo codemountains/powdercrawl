@@ -204,7 +204,10 @@ export async function verifyHome(ctx) {
         logos,
       );
       const skill = ctx.origin + '/agent-onboarding/SKILL.md';
-      const expected = ja ? skill + ' を読み、記載の手順に従ってください。' : 'Read and follow ' + skill;
+      const instruction = ja
+        ? '次の手順書を読み、記載の手順に従ってください。'
+        : 'Read the guide below and follow its instructions.';
+      const expected = instruction + '\n' + skill;
       const snippet = page.locator('#getting-started-prompt');
       ctx.check(label + ' Getting Started prompt visible', true, await snippet.isVisible());
       const prompt = await snippet.textContent();

@@ -560,37 +560,47 @@ test('national and regional rankings show real results and retain citation detai
     assert.ok(hakuba.includes(needle), needle);
 });
 
-test('station history descriptions identify the site, measured elements and aggregation in both languages', async () => {
-  for (const [path, ja, en] of [
+test('station history titles and descriptions identify the site, measured elements and aggregation in both languages', async () => {
+  for (const [path, jaTitle, enTitle, ja, en] of [
     [
       '/11001/hourly',
+      '宗谷岬（北海道）の毎時観測値',
+      'Soyamisaki, Hokkaido – hourly observations',
       '宗谷岬の観測所（北海道、標高26 m）で記録した毎時の降水量、気温、風です。',
       'Hourly observations at the Soyamisaki station (Hokkaido, elevation 26 m) include precipitation, temperature, and wind.',
     ],
     [
       '/11001/daily',
+      '宗谷岬（北海道）の日別観測値',
+      'Soyamisaki, Hokkaido – daily observations',
       '宗谷岬の観測所（北海道、標高26 m）で記録した前日までの日降水量です。',
       'Daily observations through yesterday at the Soyamisaki station (Hokkaido, elevation 26 m) include daily precipitation.',
     ],
     [
       '/48141/daily',
+      '白馬（長野県）の日別観測値',
+      'Hakuba, Nagano – daily observations',
       '白馬の観測所（長野県、標高703 m）で記録した前日までの日最深積雪、24時間降雪量の日最大値、日降水量です。',
       'Daily observations through yesterday at the Hakuba station (Nagano, elevation 703 m) include maximum snow depth, peak 24-hour snowfall, and daily precipitation.',
     ],
     [
       '/48141/statistics',
+      '白馬（長野県）の積雪深の期間統計',
+      'Hakuba, Nagano – snow depth statistics',
       '白馬の観測所（長野県、標高703 m）における指定期間の積雪深の最小値・最大値・平均値です。気象庁の品質コードが8または5の毎時観測値から算出しています。',
       'Minimum, maximum, and mean snow depth at the Hakuba station (Nagano, elevation 703 m) during the requested period, calculated from hourly readings with JMA quality code 8 or 5.',
     ],
   ]) {
-    for (const [prefix, description] of [
-      ['', ja],
-      ['/en', en],
+    for (const [prefix, title, description] of [
+      ['', jaTitle, ja],
+      ['/en', enTitle, en],
     ]) {
       const url = origin + prefix + '/stations' + path;
       const html = await (await app.request(url, {}, { DB: db })).text();
+      assert.ok(html.includes('<title>' + title + ' | Powdercrawl</title>'), url);
       assert.ok(html.includes('<meta name="description" content="' + description + '">'), url);
       const md = await (await app.request(url + '.md', {}, { DB: db })).text();
+      assert.equal(md.split('\n')[0], '# ' + title);
       assert.equal(md.split('\n')[2], description);
     }
   }

@@ -203,7 +203,7 @@ export async function stationDailyPage(ctx: PageContext, id: string): Promise<Pa
     t,
     labels,
     href,
-    name,
+    stationTitleName,
     stationLocation,
     reportingDate,
     annotatedMetric,
@@ -227,7 +227,7 @@ export async function stationDailyPage(ctx: PageContext, id: string): Promise<Pa
   const site = stationLocation(s);
   const metrics = metricList(columns, ctx.lang);
   return {
-    title: name(s) + t('の日別観測値', ' daily observations'),
+    title: stationTitleName(s) + t('の日別観測値', ' – daily observations'),
     description: t(
       `${site}で記録した前日までの${metrics}です。`,
       `Daily observations through yesterday at ${site} include ${metrics}.`,
@@ -290,7 +290,7 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
     t,
     labels,
     href,
-    name,
+    stationTitleName,
     stationLocation,
     observedTime,
     annotatedMetric,
@@ -326,7 +326,7 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
   const site = stationLocation(s);
   const metrics = metricList([...snowColumns, ...weatherElements(s).map(([, ja, en]) => t(ja, en))], ctx.lang);
   return {
-    title: name(s) + t('の毎時観測値', ' hourly observations'),
+    title: stationTitleName(s) + t('の毎時観測値', ' – hourly observations'),
     description: t(`${site}で記録した毎時の${metrics}です。`, `Hourly observations at ${site} include ${metrics}.`),
     dataset: {
       ...schema(
@@ -416,7 +416,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
     tr,
     labels,
     href,
-    name,
+    stationTitleName,
     stationLocation,
     observedTime,
     reportingDate,
@@ -447,8 +447,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
   const csvMetrics = snow
     ? t('積雪深・3〜72時間の降雪量', 'Depth and 3–72-hour snowfall') + (rain ? t('・降水量', ' and precipitation') : '')
     : t('降水量', 'Precipitation');
-  const stationName = name(s);
-  const { prefecture } = s;
+  const stationName = stationTitleName(s);
   const summaryReading = (m: DisplayMetric, kind: MetricKind): Cell => ({
     kind: 'reading',
     value: value(m, kind),
@@ -650,14 +649,8 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
   return {
     title: snow
       ? t(
+          stationName + 'の' + ['積雪深・24時間降雪量', ...otherElements.map(([, ja]) => ja)].join('、'),
           stationName +
-            '（' +
-            prefecture +
-            '）の' +
-            ['積雪深・24時間降雪量', ...otherElements.map(([, ja]) => ja)].join('、'),
-          stationName +
-            ', ' +
-            prefecture +
             ' – ' +
             snowTitleEn.slice(0, -1).join(', ') +
             (snowTitleEn.length > 2 ? ',' : '') +
@@ -665,8 +658,8 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
             snowTitleEn[snowTitleEn.length - 1],
         )
       : t(
-          stationName + '（' + prefecture + '）の' + dataFormat('ja').observationElements(s),
-          stationName + ', ' + prefecture + ' – ' + dataFormat('en').observationElements(s).toLowerCase(),
+          stationName + 'の' + dataFormat('ja').observationElements(s),
+          stationName + ' – ' + dataFormat('en').observationElements(s).toLowerCase(),
         ),
     description,
     dataset: {
@@ -764,7 +757,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
 }
 
 export async function stationStatisticsPage({ data, path, url, lang }: PageContext, id: string): Promise<Page | null> {
-  const { t, labels, href, name, stationLocation, stationCell, observedTime } = dataFormat(lang);
+  const { t, labels, href, stationTitleName, stationLocation, stationCell, observedTime } = dataFormat(lang);
   const result = await data.statistics(id, numericParam(url.searchParams, 'hours'));
   if (!result?.station.elements.includes('snow_depth')) return null;
   const { station, hours, start, end, snowDepth } = result;
@@ -773,7 +766,7 @@ export async function stationStatisticsPage({ data, path, url, lang }: PageConte
   const amount = (value: number | null): Cell =>
     value === null ? t('算出不可', 'Unavailable') : { kind: 'quantity', unit: 'cm', value };
   return {
-    title: name(station) + t('の積雪深の期間統計', ' snow depth statistics'),
+    title: stationTitleName(station) + t('の積雪深の期間統計', ' – snow depth statistics'),
     description: t(
       `${site}における指定期間の積雪深の最小値・最大値・平均値です。気象庁の品質コードが8または5の毎時観測値から算出しています。`,
       `Minimum, maximum, and mean snow depth at ${site} during the requested period, calculated from hourly readings with JMA quality code 8 or 5.`,

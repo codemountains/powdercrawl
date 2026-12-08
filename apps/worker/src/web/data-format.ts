@@ -124,6 +124,8 @@ export function dataFormat(lang: Locale) {
   const tr = (labels: [string, string]) => t(...labels);
   const href = (target: string) => localPath(target, lang);
   const name = (station: Station) => (lang === 'en' && station.nameEn ? station.nameEn : station.name);
+  // Page titles name the prefecture so that stations with similar names stay distinct.
+  const stationTitleName = (s: Station) => t(`${name(s)}（${s.prefecture}）`, `${name(s)}, ${s.prefecture}`);
   const stationLocation = (s: Station) =>
     t(
       `${name(s)}の観測所（${s.prefecture}、標高${s.elevation} m）`,
@@ -189,6 +191,7 @@ export function dataFormat(lang: Locale) {
     labels,
     href,
     name,
+    stationTitleName,
     stationLocation,
     observationElements,
     periodPrecipitation,

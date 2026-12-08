@@ -252,9 +252,14 @@ test('both landing pages expose the headline, title, localized station search an
     for (const img of logos) assert.match(img, /\balt="[^"]+"/, img);
     assert.doesNotMatch(options, /<a\b|\bonclick=/);
     const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
-    assert.equal(buttons.length, 1);
-    assert.match(buttons[0], /<svg\b[^>]*aria-hidden="true"/);
-    assert.doesNotMatch(buttons[0], /\bdisabled\b/);
+    assert.deepEqual(
+      buttons.map((button) => button.match(/\bid="([^"]+)"/)?.[1]),
+      ['agent-setup', 'webmcp-setup'],
+    );
+    for (const button of buttons) {
+      assert.match(button, /<svg\b[^>]*aria-hidden="true"/);
+      assert.doesNotMatch(button, /\bdisabled\b/);
+    }
     const form = html
       .match(/<form\b[^>]*>[\s\S]*?<\/form>/g)
       ?.find((markup) => markup.slice(0, markup.indexOf('>')).includes('action="' + prefix + '/stations"'));

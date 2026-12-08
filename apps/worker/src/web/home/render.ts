@@ -41,6 +41,31 @@ export function renderHome(home: HomeContent, lang: Locale) {
   } = home.gettingStarted;
   const steps = instructionSteps.map((phrases) => `<span>${renderPhrases(phrases)}</span>`).join('');
   const instructions = `<p class="wrap-phrases">${steps}</p>`;
+  const connectionPrompts = [
+    { id: 'agent', label: t('AI エージェントで接続', 'Connect with your AI agent'), instructions, prompt },
+    {
+      id: 'webmcp',
+      label: t('WebMCP で接続', 'Connect with WebMCP'),
+      instructions: `<p>${t('次の指示文をコピーして、WebMCP 対応のブラウザエージェントに貼り付けてください。', 'Copy this prompt and paste it into a browser agent that supports WebMCP.')}</p>`,
+      prompt: home.webMcpPrompt,
+    },
+  ];
+  const promptButtons = connectionPrompts
+    .map(({ id, label }) => {
+      return `<li><button id="${id}-setup" type="button" popovertarget="${id}-instructions" lang="${lang}" aria-live="polite" aria-atomic="true">
+      <span data-copy-ready>${icon('copy')}${label}</span>
+      <span data-copy-done lang="en" hidden>${icon('check')}Copied</span>
+    </button></li>`;
+    })
+    .join('');
+  const promptDialogs = connectionPrompts
+    .map(({ id, instructions, prompt }) => {
+      return `<div id="${id}-instructions" class="connection-instructions" popover="auto">
+      ${instructions}
+      <textarea id="${id}-prompt" aria-label="${t('エージェントへの指示文', 'Agent instructions')}" readonly rows="3" spellcheck="false">${escapeHtml(prompt)}</textarea>
+    </div>`;
+    })
+    .join('');
   return `<div class="home-frame">
     <div class="landing-hero">
       <div class="hero-copy">
@@ -57,15 +82,9 @@ export function renderHome(home: HomeContent, lang: Locale) {
           </button>
           <ul id="connect-options" popover="auto" aria-label="${t('接続先', 'Connection options')}">
             ${clientLinks}
-            <li><button id="agent-setup" type="button" popovertarget="agent-instructions" lang="${lang}" aria-live="polite" aria-atomic="true">
-              <span data-copy-ready>${icon('copy')}${t('AI エージェントで接続', 'Connect with your AI agent')}</span>
-              <span data-copy-done lang="en" hidden>${icon('check')}Copied</span>
-            </button></li>
+            ${promptButtons}
           </ul>
-          <div id="agent-instructions" popover="auto">
-            ${instructions}
-            <textarea id="agent-prompt" aria-label="${t('エージェントへの指示文', 'Agent instructions')}" readonly rows="3" spellcheck="false">${escapeHtml(prompt)}</textarea>
-          </div>
+          ${promptDialogs}
         </div>
       </div>
       <form class="station-search" role="search" method="get" action="${path('/stations')}" data-query-limit="${maxStationQueryLength}">

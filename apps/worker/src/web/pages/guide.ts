@@ -74,8 +74,16 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
           '\n' +
           agentSkillUrl,
       };
+      const webMcpPrompt =
+        t(
+          '次のページを WebMCP 対応ブラウザで開き、観測所検索ツール search_station_directory が使えるか確認してください。使える場合は、検索したい観測所名や地名を聞いてください。',
+          'Open the page below in a WebMCP-enabled browser and check whether the search_station_directory tool is available. If it is, ask me which station or place to search for.',
+        ) +
+        '\n' +
+        origin +
+        localPath('/', lang);
       return {
-        home: { titleLines, descriptionLines, agentUrls, chat, gettingStarted, faq },
+        home: { titleLines, descriptionLines, agentUrls, webMcpPrompt, chat, gettingStarted, faq },
         title: titleLines.join(''),
         description: descriptionLines.map((line) => line.join('')).join(t('', ' ')),
         sections: [
@@ -141,11 +149,19 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             heading: t('AIで読む', 'Read with AI'),
             paragraphs: [
               t(
-                'データページのURLに .md を付けるか、Accept: text/markdown を指定するとMarkdownで取得できます。引用には観測所名、観測時刻、単位、データソースとページのURLを添えてください。',
-                'Append .md to a data page URL or send Accept: text/markdown. Cite the station, observation time, unit, source and page URL.',
+                '観測所を探すには、ホームの「Powdercrawl に接続」で「WebMCP で接続」を選びます。コピーした指示文を、ChatGPT デスクトップの内蔵ブラウザなど、WebMCP が使える環境のチャットに貼り付けてください。ホームを開いたまま「白馬の観測所を探して」と頼むと、候補と観測所ページへのリンクが返ります。',
+                'To find a station, choose “Connect Powdercrawl” on the home page, then “Connect with WebMCP”. Paste the prompt into a chat with WebMCP access, such as one using the built-in browser in ChatGPT Desktop. Keep the home page open and ask “Find stations in Hakuba” for a list of matches and links to their pages.',
+              ),
+              t(
+                'AIクライアントから最新の観測値や履歴を調べたり、降雪量を比較したりするには、PowdercrawlのリモートMCPサーバーに接続してください。',
+                'Connect your AI client to the Powdercrawl remote MCP server to look up current observations, explore station history or compare snowfall.',
+              ),
+              t(
+                '特定のデータページをAIに渡すには、「Markdownで読む」のリンクを使います。URLのパスに .md を付けるか、Accept: text/markdown を指定しても取得できます。観測値を引用するときは、観測所名、観測時刻または対象日、値と単位、出典、該当ページのURLを添えてください。',
+                'To share a specific data page with an AI, use its “Read as Markdown” link. You can also append .md to the URL path or send Accept: text/markdown. When citing a reading, include the station, observation time or reporting date, value and unit, source and page URL.',
               ),
             ],
-            links: [mcp],
+            links: [l('ホームで観測所を探す', 'Find a station on the home page', '/'), mcp],
           },
         ],
       };

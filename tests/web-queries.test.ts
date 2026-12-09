@@ -33,15 +33,36 @@ test('nearby empty results retain the coordinates in HTML, Markdown, and languag
   }));
   const html = await get('/en' + path + query);
   assert.equal(html.status, 200);
-  assert.equal(html.headers.get('link'), '<' + origin + '/en' + path + query + '>; rel="canonical"');
+  assert.equal(
+    html.headers.get('link'),
+    '<' +
+      origin +
+      '/en' +
+      path +
+      query +
+      '>; rel="canonical", <' +
+      origin +
+      '/en' +
+      path +
+      '.md' +
+      query +
+      '>; rel="alternate"; type="text/markdown"',
+  );
   assert.equal(html.headers.get('x-robots-tag'), 'noindex, follow');
   const body = await html.text();
   assert.ok(body.includes('There are no stations within this radius.'));
   assert.ok(body.includes('href="' + path + query.replaceAll('&', '&amp;') + '"'));
   assert.ok(body.includes('href="/en' + path + '.md' + query.replaceAll('&', '&amp;') + '"'));
-  const md = await (await get('/en' + path + '.md' + query)).text();
+  const mdResponse = await get('/en' + path + '.md' + query);
+  // The Markdown response points back to the HTML view it represents.
+  assert.ok(
+    mdResponse.headers
+      .get('link')
+      ?.endsWith(', <' + origin + '/en' + path + query + '>; rel="alternate"; type="text/html"'),
+  );
+  const md = await mdResponse.text();
   for (const expected of [
-    'HTML for this view](' + origin + '/en' + path + query + ')',
+    'Page URL: [Nearby observation stations](' + origin + '/en' + path + query + ')',
     'Center latitude, longitude: 0, 0',
     'Radius: 1 km',
     source,

@@ -1,18 +1,20 @@
 import { jma } from '@powdercrawl/snow-data/jma/source';
 import { renderHome } from '../home/render';
-import { type Link, type Locale, link, localPath, type Page, statusPageUrl, translator } from '../model';
-import { canonicalPageUrl } from '../routes';
+import { type Closing, type Locale, link, localPath, type Page, statusPageUrl, translator } from '../model';
+import { canonicalPageUrl, markdownPath } from '../routes';
 import { anchor as a, escapeHtml, renderCell } from './html';
 import { renderMarkdown } from './markdown';
 import { linkList, renderSection } from './sections';
 import { renderSiteHeader } from './site-header';
 import { css } from './style';
 
-function renderMain(page: Page, lang: Locale, formats: Link[]) {
+function renderMain(page: Page, lang: Locale, closing: Closing) {
   if (page.home) return renderHome(page.home, lang);
+  const t = translator(lang);
   const sections = page.sections.map((section) => renderSection(section, page.title, lang)).join('');
   const { facts, navigation } = page.dataView ?? {};
-  const references = linkList(formats, 'data-references');
+  // Every page keeps its heading for the content and closes with its other representation.
+  const handoff = '<p class="data-format">' + escapeHtml(closing.lead) + a(closing.link) + '</p>';
   const context = facts?.length
     ? '<dl class="data-facts">' +
       facts
@@ -24,7 +26,7 @@ function renderMain(page: Page, lang: Locale, formats: Link[]) {
     : '';
   const views = navigation?.length
     ? '<nav class="data-views" aria-label="' +
-      translator(lang)('関連するデータ', 'Related data') +
+      t('関連するデータ', 'Related data') +
       '">' +
       linkList(navigation, 'data-controls') +
       '</nav>'
@@ -33,18 +35,18 @@ function renderMain(page: Page, lang: Locale, formats: Link[]) {
   return (
     '<div class="' +
     pageClass +
-    '"><div class="data-heading"><h1>' +
+    '"><h1>' +
     escapeHtml(page.title) +
-    '</h1>' +
-    references +
-    '</div><p class="data-description">' +
+    '</h1><p class="data-description">' +
     escapeHtml(page.description) +
     '</p>' +
     context +
     views +
     '<div class="data-sections">' +
     sections +
-    '</div></div>'
+    '</div>' +
+    handoff +
+    '</div>'
   );
 }
 
@@ -53,17 +55,32 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const here = localPath(path, lang);
   // Even an unrecognized pathname beginning with // belongs to the current site.
   const viewHref = (pathname: string) => (pathname.startsWith('//') ? url.origin + pathname : pathname) + url.search;
-  const mdPath = viewHref(path === '/' ? (lang === 'ja' ? '/.md' : '/en/.md') : here + '.md');
+  const mdPath = viewHref(markdownPath(path, lang));
   const canonical = canonicalPageUrl(path, url, lang);
   const otherLang = lang === 'ja' ? 'en' : 'ja';
   const alternate = viewHref(localPath(path, otherLang));
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang));
   const method = l('指標と品質', 'Metrics and quality', '/methodology');
-  const formatLink = markdown
-    ? link(page.dataView ? t('この条件のHTML', 'HTML for this view') : 'HTML', viewHref(here))
-    : link(page.home ? 'Markdown' : t('Markdownで読む', 'Read as Markdown'), mdPath);
-  const formats = page.dataView ? [formatLink, method] : [formatLink];
-  if (markdown) return renderMarkdown(page, url, lang, formats);
+  // Stated as facts rather than instructions, so they read the same to a person and to an AI reading the page.
+  // Markdown names the page URL to cite; HTML names the Markdown version by the page's title.
+  const name = page.home ? 'Powdercrawl' : page.title;
+  const closing: Closing = markdown
+    ? { lead: t('このページのURL：', 'Page URL: '), link: link(name, viewHref(here)) }
+    : {
+        lead: t('このページの Markdown 版：', 'Markdown version of this page: '),
+        link: link(name + t('（Markdown）', ' (Markdown)'), mdPath),
+      };
+  // The methodology link closes the facts, so the page explains its figures before showing them.
+  const shown: Page = page.dataView
+    ? {
+        ...page,
+        dataView: {
+          ...page.dataView,
+          facts: [...(page.dataView.facts ?? []), { label: t('指標の見方', 'Reading the figures'), value: method }],
+        },
+      }
+    : page;
+  if (markdown) return renderMarkdown(shown, url, lang, closing);
 
   const schemaType = page.dataView?.schemaType ?? (page.dataset ? 'Dataset' : page.home ? 'WebSite' : 'WebPage');
   const jsonLd = {
@@ -159,7 +176,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '</a>' +
     renderSiteHeader(lang, alternate) +
     '<main id="main">' +
-    renderMain(page, lang, formats) +
+    renderMain(shown, lang, closing) +
     '</main><footer><div class="foot"><b>Powdercrawl</b>' +
     footer +
     '</div></footer></body></html>'

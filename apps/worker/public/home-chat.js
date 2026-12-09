@@ -5,9 +5,10 @@ function initChatDemo(demo) {
   const draftText = composer.querySelector('[data-chat-draft-text]');
   const scenes = [...demo.querySelectorAll('[data-chat-scene]')].map((element) => {
     const turns = [...element.querySelectorAll('[data-chat-turn]')].map((turn) => {
+      // A scheduled turn has no question: the AI speaks first.
       const question = turn.querySelector('[data-chat-question]');
-      const mention = question.querySelector('strong')?.textContent ?? '';
-      const prompt = question.querySelector('[data-chat-prompt]').textContent;
+      const mention = question?.querySelector('strong')?.textContent ?? '';
+      const prompt = question?.querySelector('[data-chat-prompt]').textContent ?? '';
       return {
         element: turn,
         question,
@@ -70,7 +71,7 @@ function initChatDemo(demo) {
       scene.turns.forEach((turn, i) => {
         const current = !staticView && index === selected && i === turnIndex;
         turn.element.toggleAttribute('data-chat-concealed', !staticView && i > turnIndex);
-        turn.question.toggleAttribute('data-chat-concealed', current && phase === 'typing');
+        turn.question?.toggleAttribute('data-chat-concealed', current && phase === 'typing');
         turn.pending.hidden = !current || phase !== 'pending';
         turn.answer.toggleAttribute('data-chat-concealed', current && phase !== 'answer');
       });
@@ -79,10 +80,12 @@ function initChatDemo(demo) {
     });
 
     const scene = scenes[selected];
-    const rankedAnswer = scene.turns[turnIndex].answer.querySelector('.chat-ranking');
+    const turn = scene.turns[turnIndex];
+    const rankedAnswer = turn.answer.querySelector('.chat-ranking');
     let answerDuration = rankedAnswer ? 3500 : 1500;
     if (turnIndex === scene.turns.length - 1) answerDuration = rankedAnswer ? 5000 : 3750;
-    const durations = { typing: 150, question: 250, pending: 400, answer: answerDuration };
+    // Without a question to read, the query waits longer so the schedule notice can be read first.
+    const durations = { typing: 150, question: 250, pending: turn.question ? 400 : 1200, answer: answerDuration };
     remaining = durations[phase];
     syncPlayback();
   }
@@ -105,6 +108,11 @@ function initChatDemo(demo) {
     schedule();
   }
 
+  // A turn opens by typing its question, or, when the AI speaks first, by querying.
+  function openingPhase() {
+    return scenes[selected].turns[turnIndex].question ? 'typing' : 'pending';
+  }
+
   function advance() {
     timer = null;
     if (phase === 'typing') typeCharacter();
@@ -116,7 +124,7 @@ function initChatDemo(demo) {
         selected = (selected + 1) % scenes.length;
         turnIndex = 0;
       }
-      showPhase('typing');
+      showPhase(openingPhase());
     }
   }
 
@@ -125,7 +133,7 @@ function initChatDemo(demo) {
     timer = null;
     selected = 0;
     turnIndex = 0;
-    showPhase('typing');
+    showPhase(openingPhase());
   }
 
   pause.addEventListener('click', () => {

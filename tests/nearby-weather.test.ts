@@ -9,6 +9,12 @@ test('nearby weather matches reported AMeDAS codes before applying the result li
   const day = Date.parse('2026-12-07T00:00:00+09:00');
   const data = new SnowData(db, 'https://powder.example', 'ja', day + DAY + HOUR);
   const location = { latitude: 36.698, longitude: 137.862, radiusKm: 50, limit: 1 };
+  for (const element of [undefined, 'temperature', 'wind'] as const) {
+    const before = data.rowsRead;
+    assert.ok((await data.nearby({ ...location, element })).total > 0);
+    const reads = data.rowsRead - before;
+    assert.ok(reads < 500, `nearby ${element ?? 'stations'} scanned ${reads} rows`);
+  }
   // Weather code and AQC by station: Hakuba (48141), Nagano (48156). Otari (48097) reports no weather.
   const codes: Record<string, Record<string, [number | null, number]>> = {
     '2026-12-07T00:00': { '48156': [4, 0] },

@@ -400,6 +400,9 @@ main {
   color: var(--muted);
   text-wrap: balance;
 }
+.getting-started h2 + p {
+  color: var(--ink);
+}
 .prompt-snippet {
   display: flex;
   align-items: center;

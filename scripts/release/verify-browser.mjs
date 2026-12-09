@@ -30,9 +30,11 @@ export function blockedRequestDetails(origin, pageUrl, url, method, resourceType
 // Access credentials and cookies never enter Chrome's network stack or its artifacts.
 async function inspectPage(ctx, name, options, inspect) {
   if (!ctx.shared.browser?.isConnected()) {
-    const browser = await chromium.launch({ channel: 'chrome', timeout: 30_000 }).catch((error) => {
-      ctx.blocked('Could not launch installed Google Chrome (' + error.name + ').');
-    });
+    const browser = await chromium
+      .launch({ channel: 'chrome', args: ['--enable-features=WebMCP'], timeout: 30_000 })
+      .catch((error) => {
+        ctx.blocked('Could not launch installed Google Chrome (' + error.name + ').');
+      });
     if (ctx.signal.aborted) {
       await browser.close();
       ctx.signal.throwIfAborted();
@@ -237,6 +239,14 @@ export async function verifyHome(ctx) {
       await checkCopy(ctx, page, label + ' menu', page.locator('#agent-setup'), prompt);
       await page.keyboard.press('Escape');
       const term = ja ? '白馬' : 'Hakuba';
+      if (ja) {
+        const result = await page.webmcp.callTool('search_station_directory', { q: term });
+        const response = await ctx.request('/stations.md?' + new URLSearchParams({ q: term }));
+        ctx.check('F1 WebMCP station directory HTTP status', 200, response.status);
+        const markdown = await response.text();
+        ctx.check('F1 directory links to Hakuba', true, markdown.includes('](' + ctx.origin + '/stations/48141)'));
+        ctx.check('F1 WebMCP returns the full station directory Markdown', true, result === markdown);
+      }
       await search.fill(term);
       const option = page
         .getByRole('option', { name: ja ? /白馬/ : /Hakuba/ })

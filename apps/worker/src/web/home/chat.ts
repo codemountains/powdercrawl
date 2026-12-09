@@ -78,10 +78,14 @@ export function homeChatContent(lang: Locale): ChatDemo {
             ],
           },
           {
-            question: t('札幌の近くで、まだ降っているところは？', 'Is it still snowing anywhere near Sapporo?'),
+            // A positive rolling total shows that snow fell during the period, not that it is still falling.
+            question: t(
+              '札幌の近くで、直近6時間に降ったところは？',
+              'Where near Sapporo has it snowed in the last six hours?',
+            ),
             answer: t(
-              '小金湯（札幌市南区・標高230m）です。直近6時間で4cm降り、積雪深は41cmです。',
-              'Yes, at Koganeyu in Sapporo’s Minami Ward (230 m). It got 4 cm in the last six hours, and the snow is 41 cm deep.',
+              '小金湯（札幌市南区・標高230m）で4cm降りました。積雪深は41cmです。',
+              'Koganeyu in Sapporo’s Minami Ward (230 m) got 4 cm, and the snow is 41 cm deep.',
             ),
           },
         ],

@@ -294,6 +294,30 @@ test('both landing pages expose the headline, title, localized station search an
     assert.match(form, /method="get"/i);
     assert.match(form, /<input\b[^>]*\bname="q"/);
     assert.match(form, /<button\b[^>]*\btype="submit"/);
+    // Connecting an agent comes first: the search has its own section after GETTING STARTED, not in the hero.
+    const sectionStart = (className: string) => html.search(new RegExp('<section\\b[^>]*class="' + className + '"'));
+    const sections = ['chat-stage', 'getting-started', 'station-finder', 'home-faq'].map(sectionStart);
+    assert.ok(
+      sections[0] >= 0 && sections.every((start, i) => i === 0 || sections[i - 1] < start),
+      'section order on ' + home,
+    );
+    const [, , stationFinder, faq] = sections;
+    const formStart = html.indexOf(form);
+    assert.ok(stationFinder < formStart && formStart < faq, 'the station search sits in its own section');
+    // Each section below the hero is named by a labelled heading.
+    for (const id of ['chat-heading', 'getting-started-heading', 'station-finder-heading']) {
+      assert.match(html, new RegExp('<section\\b[^>]*aria-labelledby="' + id + '"'));
+      assert.match(html, new RegExp('<h2 id="' + id + '" class="section-heading" lang="en">'));
+    }
+    const markdown = await (await get(prefix + '/.md')).text();
+    const headings = ['USE CASES', 'GETTING STARTED', 'STATION SEARCH', 'FAQ'].map((heading) =>
+      markdown.indexOf('\n## ' + heading + '\n'),
+    );
+    assert.ok(
+      headings[0] >= 0 && headings.every((start, i) => i === 0 || headings[i - 1] < start),
+      'Markdown section order',
+    );
+    assert.ok(markdown.slice(headings[2], headings[3]).includes('](' + origin + prefix + '/stations)'));
 
     for (const path of ['/stations', '/regions']) assert.ok(html.includes('href="' + prefix + path + '"'));
   }
@@ -397,13 +421,22 @@ test('the bilingual landing pages show the same illustrative rankings and curren
     const markdownText = escapeHtml(markdown);
     const markdownRows = markdownText.split('\n').filter((line) => /^\d+\. /.test(line));
     const expectedRows = [];
+    let scheduledScenes = 0;
     for (const scene of scenes) {
       // Scenes are readable without JavaScript; the script only animates them.
       assert.doesNotMatch(scene.slice(0, scene.indexOf('>')), /\bhidden\b/);
       const prompts = [...scene.matchAll(/<span data-chat-prompt>([^<]+)<\/span>/g)];
       const answers = [...scene.matchAll(/<[^>]*\bdata-chat-answer\b[^>]*>\s*<p>(.*?)<\/p>/g)];
+      // A scheduled task can start a conversation; its notice stands in for the opening question.
+      const schedules = [
+        ...scene.matchAll(/<p class="chat-schedule" data-chat-schedule><svg\b[\s\S]*?<\/svg>([^<]+)<\/p>/g),
+      ];
+      const opener = scene.match(
+        /<div class="chat-turn" data-chat-turn>\s*<p class="(chat-question|chat-schedule)"/,
+      )?.[1];
+      if (opener === 'chat-schedule') scheduledScenes += 1;
       assert.ok(prompts.length > 0 && answers.length > 0);
-      for (const [, message] of [...prompts, ...answers]) {
+      for (const [, message] of [...prompts, ...answers, ...schedules]) {
         assert.ok(markdownText.includes(message.replace(/<[^>]+>/g, '')), message);
       }
       const ranking = scene.match(/<ol\b[^>]*>([\s\S]*?)<\/ol>/)?.[1] ?? '';
@@ -416,6 +449,7 @@ test('the bilingual landing pages show the same illustrative rankings and curren
     }
     assert.ok(expectedRows.length > 0);
     assert.deepEqual(markdownRows, expectedRows);
+    assert.ok(scheduledScenes > 0, 'a conversation started by a scheduled task');
   }
 });
 

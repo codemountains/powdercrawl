@@ -9,12 +9,24 @@ import {
 } from '../model';
 import { anchor, escapeHtml } from '../render/html';
 import { icon } from '../render/icons';
+import { renderSectionHeading } from './heading';
 
 type ChatDemo = HomeContent['chat'];
 
 export function homeChatContent(lang: Locale): ChatDemo {
   const t = translator(lang);
   return {
+    label: 'USE CASES',
+    headline: ['Ask your AI agent,', 'or let it', 'tell you first.'],
+    descriptionPhrases:
+      lang === 'ja'
+        ? [
+            '聞けばすぐに答え、',
+            'スケジュール実行を設定すれば、',
+            'AI エージェントのほうから',
+            '新雪を教えてくれます。',
+          ]
+        : ['Ask anytime, or schedule a task and your AI agent will tell you about fresh snow first.'],
     caption: t('会話例の観測値はサンプルです。', 'These conversations use sample snow readings.'),
     scenes: [
       {
@@ -22,8 +34,8 @@ export function homeChatContent(lang: Locale): ChatDemo {
         turns: [
           {
             question: t(
-              '今朝はパウダーを狙いたい。中部エリアで新雪がいちばん多かったのはどこ？',
-              'Looking for powder this morning. Where in Chubu got the most fresh snow?',
+              '今日はパウダーを狙いたい。中部エリアで新雪がいちばん多かったのはどこ？',
+              'Looking for powder today. Where in Chubu got the most fresh snow?',
             ),
             answer: t(
               '白馬です。朝7時までの24時間で65cm降りました。中部の上位5地点はこちらです。',
@@ -48,6 +60,34 @@ export function homeChatContent(lang: Locale): ChatDemo {
         link: link(
           t('白馬の最新の積雪深・降雪量', 'Latest snow depth and snowfall in Hakuba'),
           localPath('/stations/48141', lang),
+        ),
+      },
+      {
+        title: t('毎朝の全国新雪レポート', 'Daily nationwide snow report'),
+        turns: [
+          {
+            schedule: t('スケジュール実行 · 毎朝 6:00', 'Scheduled task · 6:00 am daily'),
+            answer: t(
+              '全国新雪レポートです。朝6時までの24時間で、北海道の北部を中心に10cmを超える雪が降りました。上位3地点はこちらです。',
+              'Here is your nationwide snow report. In the 24 hours to 6 am JST, over 10 cm fell, mostly in northern Hokkaido. Here are the top three stations.',
+            ),
+            ranking: [
+              { label: t('声問', 'Koetoi'), cm: 23 },
+              { label: t('浜鬼志別', 'Hamaonishibetsu'), cm: 18 },
+              { label: t('石狩沼田', 'Ishikarinumata'), cm: 15 },
+            ],
+          },
+          {
+            question: t('札幌の近くで、まだ降っているところは？', 'Is it still snowing anywhere near Sapporo?'),
+            answer: t(
+              '小金湯（札幌市南区・標高230m）です。直近6時間で4cm降り、積雪深は41cmです。',
+              'Yes, at Koganeyu in Sapporo’s Minami Ward (230 m). It got 4 cm in the last six hours, and the snow is 41 cm deep.',
+            ),
+          },
+        ],
+        link: link(
+          t('小金湯の最新の積雪深・降雪量', 'Latest snow depth and snowfall at Koganeyu'),
+          localPath('/stations/14191', lang),
         ),
       },
       {
@@ -151,12 +191,15 @@ export function homeChatSections(chat: ChatDemo, lang: Locale): Section[] {
   const t = translator(lang);
   const user = t('あなた', 'You');
   return [
-    { heading: t('ChatGPTでの会話例', 'Example ChatGPT conversations'), paragraphs: [chat.caption] },
+    {
+      heading: chat.label,
+      paragraphs: [chat.headline.join(' '), chat.descriptionPhrases.join(''), chat.caption],
+    },
     ...chat.scenes.map((scene) => ({
       heading: scene.title,
       headingLevel: 3 as const,
       paragraphs: scene.turns.flatMap((turn, i) => [
-        user + ' · ' + (i === 0 ? '@Powdercrawl ' : '') + turn.question,
+        'question' in turn ? user + ' · ' + (i === 0 ? '@Powdercrawl ' : '') + turn.question : turn.schedule,
         'AI · ' + turn.answer,
         ...(turn.ranking ?? []).map((row, rank) => rank + 1 + '. ' + row.label + ' — ' + row.cm + ' cm'),
       ]),
@@ -173,7 +216,11 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
       const turns = scene.turns
         .map(
           (turn, i) => `<div class="chat-turn" data-chat-turn>
-      <p class="chat-question" data-chat-question><span class="visually-hidden">${t('あなた', 'You')} · </span>${i === 0 ? '<strong>@Powdercrawl</strong> ' : ''}<span data-chat-prompt>${escapeHtml(turn.question)}</span></p>
+      ${
+        'question' in turn
+          ? `<p class="chat-question" data-chat-question><span class="visually-hidden">${t('あなた', 'You')} · </span>${i === 0 ? '<strong>@Powdercrawl</strong> ' : ''}<span data-chat-prompt>${escapeHtml(turn.question)}</span></p>`
+          : `<p class="chat-schedule" data-chat-schedule>${icon('clock')}${escapeHtml(turn.schedule)}</p>`
+      }
       <div class="chat-reply">
         <div class="chat-pending" data-chat-pending hidden aria-hidden="true"><img src="/powdercrawl-icon.png" alt="" width="22" height="22">${t('Powdercrawl に問い合わせ中...', 'Checking with Powdercrawl...')}</div>
         <div class="chat-answer" data-chat-answer>
@@ -196,7 +243,9 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
       return `<article data-chat-scene aria-label="${escapeHtml(scene.title)}">${turns}</article>`;
     })
     .join('');
-  return `<section class="chat-stage" id="chat-title" aria-label="${t('Powdercrawlでの会話例', 'Powdercrawl conversation examples')}" aria-describedby="chat-caption">
+  return `<section class="chat-stage" id="chat-title" aria-labelledby="chat-heading" aria-describedby="chat-caption">
+    ${renderSectionHeading('chat-heading', chat)}
+    <p class="wrap-phrases">${chat.descriptionPhrases.map((phrase) => `<span>${escapeHtml(phrase)}</span>`).join('')}</p>
     <div class="chat-window" data-chat-demo>
       <div class="chat-transcript"><div class="chat-scenes" data-nosnippet>${scenes}</div></div>
       <div class="chat-composer" data-chat-composer hidden aria-hidden="true">

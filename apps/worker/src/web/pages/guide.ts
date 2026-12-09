@@ -81,8 +81,18 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         ) +
         '\n' +
         agentSkillUrl;
+      const stationSearch = {
+        label: 'STATION SEARCH',
+        headline: ['Look up snow data', 'for any', 'station.'] as const,
+        descriptionPhrases:
+          lang === 'ja'
+            ? ['観測所名・番号・地名で', '検索すると、', '積雪深と降雪量の', '最新値や推移を', '確認できます。']
+            : [
+                'Search by station name, number or place to see its latest snow depth and snowfall, plus hourly and daily history.',
+              ],
+      };
       return {
-        home: { titleLines, descriptionLines, agentUrls, webMcpPrompt, chat, gettingStarted, faq },
+        home: { titleLines, descriptionLines, agentUrls, webMcpPrompt, chat, gettingStarted, stationSearch, faq },
         title: titleLines.join(''),
         description: descriptionLines.map((line) => line.join('')).join(t('', ' ')),
         sections: [
@@ -94,6 +104,11 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               gettingStarted.instructionSteps.flat().join(''),
               gettingStarted.prompt,
             ],
+          },
+          {
+            heading: stationSearch.label,
+            paragraphs: [stationSearch.headline.join(' '), stationSearch.descriptionPhrases.join('')],
+            links: [stations],
           },
           { heading: faq.heading },
           ...faq.groups.flatMap<Section>((group) => [

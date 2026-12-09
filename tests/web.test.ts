@@ -173,11 +173,16 @@ test('the footer opens the policies and contact section in both languages and fo
     const footer = home.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1];
     assert.ok(footer);
     const links = new Map(
-      Array.from(footer.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>([^<]+)<\/a>/g), ([, href, label]) => [label, href]),
+      Array.from(footer.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g), ([, href, label]) => [
+        label!.replace(/<[^>]*>/g, ''),
+        href,
+      ]),
     );
     const contact = links.get(prefix ? 'Contact' : 'お問い合わせ');
     assert.equal(contact, prefix + '/privacy#contact');
     assert.equal(links.get(prefix ? 'Status' : 'ステータス'), 'https://status.powdercrawl.com/');
+    // The status page lives on another site, so it opens in a new tab.
+    assert.ok(footer.includes('<a href="https://status.powdercrawl.com/" target="_blank" rel="noopener">'));
     for (const [path, title, source] of [
       ['/terms', prefix ? 'Terms of Use' : '利用規約', 'jma.go.jp'],
       ['/privacy', prefix ? 'Privacy Policy' : 'プライバシーポリシー', 'cloudflare.com'],

@@ -239,6 +239,13 @@ test('every page shares the home header and footer, but only the home page draws
       const expected = await measure(home);
       const [frameLine, joint, footLine] = expected.grid;
       assert.ok(frameLine !== transparent && joint !== 'none' && footLine !== transparent, 'grid on ' + home);
+      // Footer links stay easy to tap: at least the 24px target size of WCAG 2.5.8.
+      const footerLinks = (await boxes('footer a')).map(([label, , , , height]) => [label, Number(height) >= 24]);
+      assert.deepEqual(
+        footerLinks,
+        footerLinks.map(([label]) => [label, true]),
+        home + ' at ' + width + 'px',
+      );
       for (const path of paths) {
         const actual = await measure(path);
         assert.deepEqual(actual.header, expected.header, path + ' at ' + width + 'px');

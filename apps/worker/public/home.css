@@ -348,13 +348,12 @@ main {
   z-index: -1;
   inset: 0 0 0 calc(-1 * var(--isotherm-tile));
   pointer-events: none;
-  background: 0 50% / var(--isotherm-tile) 440px repeat-x;
+  /* Align the two tiles vertically so their contours interleave without crossing. */
+  background: left 0 bottom -4.5rem / var(--isotherm-tile) 440px repeat-x;
 }
 .getting-started::before {
   --isotherm-drift: 90s;
   background-image: url("/isotherms-far.svg");
-  /* Keep the dashed contour below the prompt as the card wraps. */
-  background-position: left 0 bottom -4.5rem;
 }
 .getting-started::after {
   --isotherm-drift: 60s;

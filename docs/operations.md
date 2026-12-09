@@ -136,6 +136,12 @@ gh workflow run deploy.yml --ref main -f environment=production
 
 The workflow runs the type check, tests, dry runs for both environments, and the local end-to-end test. It then applies pending D1 migrations and deploys the Worker and its Cron triggers. Check the `deploy` job log, and the Worker's **Settings → Domains & Routes** for the URL.
 
+### Configure Slack deploy notifications
+
+Create a [Slack incoming webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/) for each target channel. In GitHub **Settings → Secrets and variables → Actions**, save the webhook URLs as **Repository secrets** named `SLACK_DEPLOY_WEBHOOK_STAGING` and `SLACK_DEPLOY_WEBHOOK_PRODUCTION`. To change a destination, replace the corresponding secret with a webhook URL for the new channel.
+
+The [notification workflow](../.github/workflows/notify-deploy.yml) posts the result after `Deploy` ends. Configure either destination independently. Remove its secret to stop notifications for that environment. If a message is missing, check the **Notify deploy result** run in GitHub Actions.
+
 ### Verify a staging release
 
 The [Deploy workflow](../.github/workflows/deploy.yml) verifies staging after Wrangler deploys. Open the run summary for the verdict and download its staging verification artifact for the assertions, HTTP status and Ray IDs, observation times, and available browser failure screenshots. The report masks the private hostname and fingerprints the configured origin with SHA-256.

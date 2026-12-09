@@ -1,0 +1,36 @@
+name: Notify deploy result
+
+on:
+  workflow_run:
+    workflows: [Deploy]
+    branches: [main]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  slack:
+    # The Deploy run name carries the environment selected by workflow_dispatch.
+    if: >-
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      (github.event.workflow_run.display_title == 'Deploy to staging' ||
+       github.event.workflow_run.display_title == 'Deploy to production') &&
+      contains(fromJSON('["success", "failure", "cancelled"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post the deploy result to Slack
+        shell: bash
+        env:
+          DEPLOY_ENVIRONMENT: ${{ github.event.workflow_run.display_title == 'Deploy to staging' && 'staging' || 'production' }}
+          DEPLOY_RESULT: ${{ github.event.workflow_run.conclusion }}
+          DEPLOY_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SLACK_WEBHOOK_URL: ${{ secrets[github.event.workflow_run.display_title == 'Deploy to staging' && 'SLACK_DEPLOY_WEBHOOK_STAGING' || 'SLACK_DEPLOY_WEBHOOK_PRODUCTION'] }}
+        run: |
+          if [[ -z "$SLACK_WEBHOOK_URL" ]]; then
+            echo "Slack notification skipped: no webhook is configured for $DEPLOY_ENVIRONMENT."
+            exit 0
+          fi
+
+          jq -n --arg text "Powdercrawl deploy · $DEPLOY_ENVIRONMENT · $DEPLOY_RESULT · <$DEPLOY_RUN_URL|GitHub Actions run>" '{text: $text}' |
+            curl --fail --silent --show-error --max-time 15 --output /dev/null \
+              --header 'Content-Type: application/json' --data-binary @- -- "$SLACK_WEBHOOK_URL"

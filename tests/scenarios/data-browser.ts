@@ -139,11 +139,7 @@ test('WebMCP tells the caller how to correct a station search or retry a failed 
     assert.match(result.message, guidance);
   }
   assert.equal(requests, 0);
-  const retryDate = 'Mon, 01 Jan 2029 00:00:00 GMT';
   const failures = [
-    [{ status: 429, headers: { 'Retry-After': '60' } }, 'rate_limited', /wait 60 seconds.*retry/i],
-    [{ status: 429, headers: { 'Retry-After': retryDate } }, 'rate_limited', new RegExp('retry.*' + retryDate, 'i')],
-    [{ status: 429 }, 'rate_limited', /wait.*retry/i],
     [{ status: 503, body: 'Unavailable' }, 'directory_unavailable', /503.*try again/i],
     [{ status: 200, contentType: 'text/html', body: '<p>Unexpected HTML</p>' }, 'directory_unavailable', /try again/i],
   ] as const;
@@ -159,6 +155,36 @@ test('WebMCP tells the caller how to correct a station search or retry a failed 
   assert.equal(offline.error, 'directory_unavailable');
   assert.match(offline.message, /connection.*retry/i);
   assert.equal(page.url(), origin + '/en');
+});
+
+test('WebMCP reports Retry-After seconds and all three HTTP-date formats in UTC', async (t) => {
+  const page = await browser.newPage({ timezoneId: 'Asia/Tokyo' });
+  t.after(() => page.close());
+  await page.clock.setFixedTime(new Date('2026-07-01T12:34:56Z'));
+  await serveData(page);
+  await page.goto(origin + '/en');
+  const retryAt = 'Retry at or after Mon, 01 Jan 2029 00:00:00 GMT.';
+  const generic = 'Wait before retrying.';
+  for (const [header, advice] of [
+    ['60', 'Wait 60 seconds before retrying.'],
+    ['Mon, 01 Jan 2029 00:00:00 GMT', retryAt],
+    ['Monday, 01-Jan-29 00:00:00 GMT', retryAt],
+    ['Mon Jan  1 00:00:00 2029', retryAt],
+    ['Saturday, 31-Dec-16 23:59:60 GMT', 'Retry at or after Sat, 31 Dec 2016 23:59:60 GMT.'],
+    // Exactly 50 years ahead stays in 2076. One second beyond the boundary resolves to 1976.
+    ['Wednesday, 01-Jul-76 12:34:56 GMT', 'Retry at or after Wed, 01 Jul 2076 12:34:56 GMT.'],
+    ['Thursday, 01-Jul-76 12:34:57 GMT', 'Retry at or after Thu, 01 Jul 1976 12:34:57 GMT.'],
+    [undefined, generic],
+    ['Invalid Date', generic],
+    ['xyz 2029', generic],
+    ['Sunday, 31-Feb-29 00:00:00 GMT', generic],
+  ] as const) {
+    const headers = header === undefined ? undefined : { 'Retry-After': header };
+    await page.route('**/stations.md?*', (route) => route.fulfill({ status: 429, headers }), { times: 1 });
+    const result = await page.webmcp.callTool(stationDirectoryTool, { q: 'Hakuba' });
+    assert.equal(result.error, 'rate_limited');
+    assert.equal(result.message, 'Too many station searches (HTTP 429). ' + advice, header ?? 'missing Retry-After');
+  }
 });
 
 // Narrow screens list the header links in a disclosure menu.

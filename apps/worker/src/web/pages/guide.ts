@@ -149,8 +149,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             heading: t('AIで読む', 'Read with AI'),
             paragraphs: [
               t(
-                '観測所を探すには、ホームの「Powdercrawl に接続」で「WebMCP で接続」を選びます。コピーした指示文を、ChatGPT デスクトップの内蔵ブラウザなど、WebMCP が使える環境のチャットに貼り付けてください。ホームを開いたまま「白馬の観測所を探して」と頼むと、候補と観測所ページへのリンクが返ります。',
-                'To find a station, choose “Connect Powdercrawl” on the home page, then “Connect with WebMCP”. Paste the prompt into a chat with WebMCP access, such as one using the built-in browser in ChatGPT Desktop. Keep the home page open and ask “Find stations in Hakuba” for a list of matches and links to their pages.',
+                '観測所を探すには、ホームの「Powdercrawl に接続」で「WebMCP で接続」を選びます。コピーした指示文を WebMCP 対応のブラウザエージェントに貼り付けてください。ホームを開いたまま「白馬の観測所を探して」と頼むと、候補と観測所ページへのリンクが返ります。',
+                'To find a station, choose “Connect Powdercrawl” on the home page, then “Connect with WebMCP”. Paste the prompt into a browser agent that supports WebMCP. Keep the home page open and ask “Find stations in Hakuba” for a list of matches and links to their pages.',
               ),
               t(
                 'AIクライアントから最新の観測値や履歴を調べたり、降雪量を比較したりするには、PowdercrawlのリモートMCPサーバーに接続してください。',
@@ -161,7 +161,17 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'To share a specific data page with an AI, use its “Read as Markdown” link. You can also append .md to the URL path or send Accept: text/markdown. When citing a reading, include the station, observation time or reporting date, value and unit, source and page URL.',
               ),
             ],
-            links: [l('ホームで観測所を探す', 'Find a station on the home page', '/'), mcp],
+            links: [
+              l('ホームで観測所を探す', 'Find a station on the home page', '/'),
+              mcp,
+              link(
+                t(
+                  'ChatGPT デスクトップで Site tools を使う（OpenAI）',
+                  'Use site tools in the ChatGPT desktop app (OpenAI)',
+                ),
+                'https://learn.chatgpt.com/docs/webmcp',
+              ),
+            ],
           },
         ],
       };

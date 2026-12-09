@@ -199,6 +199,20 @@ test('the footer opens the policies and contact section in both languages and fo
   }
 });
 
+test('both usage guides link to the WebMCP instructions in HTML and Markdown', async () => {
+  const instructions = 'https://learn.chatgpt.com/docs/webmcp';
+  for (const [path, menuOption] of [
+    ['/docs', 'WebMCP で接続'],
+    ['/en/docs', 'Connect with WebMCP'],
+  ]) {
+    const html = await (await get(path)).text();
+    const markdown = await (await get(path + '.md')).text();
+    assert.ok(html.includes(menuOption) && markdown.includes(menuOption));
+    assert.ok(html.includes('href="' + instructions + '"'));
+    assert.ok(markdown.includes('](' + instructions + ')'));
+  }
+});
+
 test('llms.txt and both MCP guides link to the same agent skill', async () => {
   const path = '/agent-onboarding/SKILL.md';
   const markdownTarget = '](' + origin + path + ')';

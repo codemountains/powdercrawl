@@ -353,19 +353,26 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
       });
     }
     await serveHome(page);
-    for (const [id, label] of [
-      ['agent', setupLabels.ja],
-      ['webmcp', webmcpLabels.ja],
-    ]) {
-      await page.goto(origin);
-      await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click();
-      await page.getByRole('button', { name: label, exact: true }).click();
-      const prompt = page.locator('#' + id + '-prompt');
-      await prompt.waitFor();
-      assert.equal(await page.locator('#' + id + '-setup').innerText(), label);
-      const text = await prompt.inputValue();
-      if (id === 'agent') assert.equal(text, expectedAgentPrompt('ja', origin));
-      else checkWebMcpPrompt(text, origin + '/');
+    for (const [lang, path, connect, agentName, webmcpName] of [
+      ['ja', '/', 'Powdercrawl に接続', 'AI エージェント接続用の指示文', 'WebMCP 観測所検索用の指示文'],
+      ['en', '/en', 'Connect Powdercrawl', 'AI agent connection prompt', 'WebMCP station search prompt'],
+    ] as const) {
+      const home = origin + path;
+      for (const [label, name] of [
+        [setupLabels[lang], agentName],
+        [webmcpLabels[lang], webmcpName],
+      ]) {
+        await page.goto(home);
+        await page.getByRole('button', { name: connect, exact: true }).click();
+        const setup = page.getByRole('button', { name: label, exact: true });
+        await setup.click();
+        const prompt = page.getByRole('textbox', { name, exact: true });
+        await prompt.waitFor();
+        assert.ok(await setup.isVisible());
+        const text = await prompt.inputValue();
+        if (name === agentName) assert.equal(text, expectedAgentPrompt(lang, origin));
+        else checkWebMcpPrompt(text, home);
+      }
     }
   });
 }

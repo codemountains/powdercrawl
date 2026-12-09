@@ -42,10 +42,17 @@ export function renderHome(home: HomeContent, lang: Locale) {
   const steps = instructionSteps.map((phrases) => `<span>${renderPhrases(phrases)}</span>`).join('');
   const instructions = `<p class="wrap-phrases">${steps}</p>`;
   const connectionPrompts = [
-    { id: 'agent', label: t('AI エージェントで接続', 'Connect with your AI agent'), instructions, prompt },
+    {
+      id: 'agent',
+      label: t('AI エージェントで接続', 'Connect with your AI agent'),
+      promptLabel: t('AI エージェント接続用の指示文', 'AI agent connection prompt'),
+      instructions,
+      prompt,
+    },
     {
       id: 'webmcp',
       label: t('WebMCP で接続', 'Connect with WebMCP'),
+      promptLabel: t('WebMCP 観測所検索用の指示文', 'WebMCP station search prompt'),
       instructions: `<p>${t('次の指示文をコピーして、WebMCP 対応のブラウザエージェントに貼り付けてください。', 'Copy this prompt and paste it into a browser agent that supports WebMCP.')}</p>`,
       prompt: home.webMcpPrompt,
     },
@@ -59,10 +66,10 @@ export function renderHome(home: HomeContent, lang: Locale) {
     })
     .join('');
   const promptDialogs = connectionPrompts
-    .map(({ id, instructions, prompt }) => {
+    .map(({ id, instructions, prompt, promptLabel }) => {
       return `<div id="${id}-instructions" class="connection-instructions" popover="auto">
       ${instructions}
-      <textarea id="${id}-prompt" aria-label="${t('エージェントへの指示文', 'Agent instructions')}" readonly rows="3" spellcheck="false">${escapeHtml(prompt)}</textarea>
+      <textarea id="${id}-prompt" aria-label="${promptLabel}" readonly rows="3" spellcheck="false">${escapeHtml(prompt)}</textarea>
     </div>`;
     })
     .join('');

@@ -157,6 +157,39 @@ input.addEventListener('keydown', (event) => {
   }
 });
 
+function retryAfterInstruction(value) {
+  const fallback = 'Wait before retrying.';
+  if (!value) return fallback;
+  if (/^\d+$/.test(value)) return 'Wait ' + value + ' seconds before retrying.';
+
+  // Normalize the two obsolete HTTP-date forms to IMF-fixdate (RFC 9110 §5.6.7).
+  const rfc850 =
+    /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(\w{3})-(\d{2}) (\d{2}:\d{2}:\d{2}) GMT$/.exec(
+      value,
+    );
+  const asctime = /^(\w{3}) (\w{3}) (\d{2}| \d) (\d{2}:\d{2}:\d{2}) (\d{4})$/.exec(value);
+  let canonical = value;
+  if (rfc850) {
+    const [, weekday, day, month, shortYear, time] = rfc850;
+    const cutoff = new Date();
+    cutoff.setUTCFullYear(cutoff.getUTCFullYear() + 50);
+    const cutoffYear = cutoff.getUTCFullYear();
+    let year = cutoffYear - ((cutoffYear - Number(shortYear)) % 100);
+    const leapSecond = time === '23:59:60';
+    const candidate =
+      Date.parse(`${day} ${month} ${year} ${leapSecond ? '23:59:59' : time} GMT`) + (leapSecond ? 1000 : 0);
+    if (candidate > cutoff.getTime()) year -= 100;
+    canonical = `${weekday.slice(0, 3)}, ${day} ${month} ${year} ${time} GMT`;
+  } else if (asctime) {
+    const [, weekday, month, day, time, year] = asctime;
+    canonical = `${weekday}, ${day.trim().padStart(2, '0')} ${month} ${year} ${time} GMT`;
+  }
+  // Date has no leap seconds. Validate the preceding second, but retain the server's timestamp.
+  const check = canonical.replace(' 23:59:60 GMT', ' 23:59:59 GMT');
+  if (!/ \d{4} /.test(check) || new Date(check).toUTCString() !== check) return fallback;
+  return 'Retry at or after ' + canonical + '.';
+}
+
 async function searchStationDirectory(args, { signal } = {}) {
   if (typeof args?.q !== 'string' || Object.keys(args).length !== 1) {
     return { error: 'invalid_query', message: 'Pass only q, a string containing a station name, number or place.' };
@@ -177,11 +210,7 @@ async function searchStationDirectory(args, { signal } = {}) {
   try {
     const response = await fetch(url, { mode: 'same-origin', signal });
     if (response.status === 429) {
-      const retryAfter = response.headers.get('Retry-After');
-      let action = 'Wait before retrying.';
-      if (retryAfter && /^\d+$/.test(retryAfter)) action = 'Wait ' + retryAfter + ' seconds before retrying.';
-      else if (retryAfter && new Date(retryAfter).toUTCString() === retryAfter)
-        action = 'Retry at or after ' + retryAfter + '.';
+      const action = retryAfterInstruction(response.headers.get('Retry-After'));
       return { error: 'rate_limited', message: 'Too many station searches (HTTP 429). ' + action };
     }
     if (!response.ok) {

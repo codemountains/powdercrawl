@@ -90,6 +90,63 @@ main {
   right: var(--ruler-inset);
   transform: scaleX(-1);
 }
+/* A light snowfall behind the middle of the hero copy. Three depths, three flakes each: nearer flakes are larger,
+   darker and faster. Each depth repeats a tile of its own width, so the flakes do not line up in columns, and
+   falls a whole number of tiles per loop, so the loop has no seam. It fades out toward its edges. */
+.hero-snow {
+  position: absolute;
+  z-index: -1;
+  inset-block: 4% 18%;
+  left: 50%;
+  width: min(46rem, 90%);
+  translate: -50% 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 18% 22%, #9cc3d2 1.7px, transparent 2.2px),
+    radial-gradient(circle at 72% 64%, #9cc3d2 1.5px, transparent 2px),
+    radial-gradient(circle at 44% 88%, #9cc3d2 1.8px, transparent 2.3px),
+    radial-gradient(circle at 62% 14%, #b1cfdb 1.2px, transparent 1.6px),
+    radial-gradient(circle at 28% 52%, #b1cfdb 1.1px, transparent 1.5px),
+    radial-gradient(circle at 84% 80%, #b1cfdb 1.2px, transparent 1.6px),
+    radial-gradient(circle at 40% 30%, #c6dce5 0.9px, transparent 1.3px),
+    radial-gradient(circle at 10% 74%, #c6dce5 0.9px, transparent 1.3px),
+    radial-gradient(circle at 76% 46%, #c6dce5 1px, transparent 1.4px);
+  background-size:
+    157px 210px,
+    157px 210px,
+    157px 210px,
+    113px 150px,
+    113px 150px,
+    113px 150px,
+    89px 110px,
+    89px 110px,
+    89px 110px;
+  mask-image: radial-gradient(closest-side, black 42%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-snow {
+    animation: hero-snowfall 30s linear infinite;
+  }
+  @keyframes hero-snowfall {
+    to {
+      background-position:
+        0 420px,
+        0 420px,
+        0 420px,
+        0 300px,
+        0 300px,
+        0 300px,
+        0 110px,
+        0 110px,
+        0 110px;
+    }
+  }
+}
+@media (forced-colors: active) {
+  .hero-snow {
+    display: none;
+  }
+}
 .hero-copy {
   margin: 0 auto;
   padding-inline: 1rem;
@@ -137,6 +194,22 @@ main {
     background: linear-gradient(100deg, #076f97, #0b8a8f);
     background-clip: text;
     color: transparent;
+  }
+  /* In the hero, the same two colors repeat across a gradient twice the word's width and drift through it.
+     One loop moves the gradient by one repeat, so it has no seam. */
+  .headline-line em {
+    background: linear-gradient(100deg, #076f97, #0b8a8f 25%, #076f97 50%, #0b8a8f 75%, #076f97) 0 0 / 200% 100%;
+    background-clip: text;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .headline-line em {
+      animation: headline-shimmer 6s linear infinite;
+    }
+    @keyframes headline-shimmer {
+      to {
+        background-position: -100% 0;
+      }
+    }
   }
 }
 @media (forced-colors: active) {
@@ -330,11 +403,16 @@ main {
 
 .getting-started {
   --isotherm-tile: 1200px;
+  --getting-started-space: clamp(3rem, 6vw, 5rem);
   position: relative;
   isolation: isolate;
   overflow: clip;
   margin: 0;
-  padding: clamp(3rem, 6vw, 5rem) clamp(1.25rem, 4vw, 3.5rem);
+  /* Extra space above the label holds the −16°C isotherm, and extra space below keeps 0°C in view. */
+  padding: calc(var(--getting-started-space) + 2.5rem) clamp(1.25rem, 4vw, 3.5rem)
+    calc(var(--getting-started-space) + 2rem);
+  /* Tall enough to show every contour down to 0°C when the copy is short. */
+  min-height: calc(var(--getting-started-space) + 23rem);
   border-top: 1px solid var(--line);
   background: white;
   text-align: center;
@@ -348,8 +426,9 @@ main {
   z-index: -1;
   inset: 0 0 0 calc(-1 * var(--isotherm-tile));
   pointer-events: none;
-  /* Align the two tiles vertically so their contours interleave without crossing. */
-  background: left 0 bottom -4.5rem / var(--isotherm-tile) 440px repeat-x;
+  /* Both tiles share one vertical position, so their contours interleave without crossing. It is measured from
+     the top, so the −16°C contour sits just above the label however the copy wraps. */
+  background: left 0 top calc(var(--getting-started-space) - 0.5rem) / var(--isotherm-tile) 440px repeat-x;
 }
 .getting-started::before {
   --isotherm-drift: 90s;

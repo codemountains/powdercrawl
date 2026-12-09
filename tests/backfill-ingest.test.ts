@@ -3,12 +3,10 @@ import { readFile } from 'node:fs/promises';
 import test, { type TestContext } from 'node:test';
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { planRange } from '../scripts/backfill/range.ts';
 import { runBackfill } from '../scripts/backfill/run.mjs';
 import { applyMigrations } from './support/migrations.mjs';
 
 const midnight = Date.parse('2026-11-30T00:00:00+09:00');
-const heartbeatUrl = 'https://heartbeat.invalid/obsdl-token';
 const fixture = (name: string) => readFile(new URL('./fixtures/jma/' + name, import.meta.url));
 
 async function setup(t: TestContext, respond: (url: URL) => Promise<Response> | Response) {
@@ -26,28 +24,20 @@ async function setup(t: TestContext, respond: (url: URL) => Promise<Response> | 
   await applyMigrations(db);
   const original = fetch;
   const requests: URL[] = [];
-  const heartbeats: string[] = [];
   t.mock.method(globalThis, 'fetch', (input: string | Request, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
-    if (url.hostname === 'heartbeat.invalid') {
-      heartbeats.push(url.href);
-      return new Response(null, { status: 204 });
-    }
     if (url.hostname !== 'www.data.jma.go.jp' && url.hostname !== 'www.jma.go.jp') return original(input, init);
     requests.push(url);
     return respond(url);
   });
   async function run(dataset: string, targets: number[]) {
     const results: { stamp: string; status: string; detail: string }[] = [];
-    const totals = await runBackfill(
-      { DB: db, RAW: raw, OBSDL_HEARTBEAT_URL: heartbeatUrl },
-      dataset,
-      targets,
-      (result: (typeof results)[number]) => results.push(result),
+    const totals = await runBackfill({ DB: db, RAW: raw }, dataset, targets, (result: (typeof results)[number]) =>
+      results.push(result),
     );
     return { totals, results };
   }
-  return { db, raw, requests, heartbeats, run };
+  return { db, raw, requests, run };
 }
 
 test('manual hourly backfill publishes later targets after a failure and skips a published hour', async (t) => {
@@ -87,40 +77,42 @@ test('manual hourly backfill publishes later targets after a failure and skips a
   assert.equal(requests.length, before);
 });
 
-test('manual hourly backfill recovers an absent AMeDAS weather publication independently of stored CSVs', async (t) => {
+test('manual AMeDAS backfill stores weather before scheduled collection and skips a complete hour', async (t) => {
   let available = false;
-  const { db, run, requests } = await setup(t, async (url) => {
-    if (url.hostname === 'www.jma.go.jp') {
-      return available
-        ? Response.json({ '48141': { snow1h: [0, 0], temp: [-1.5, 0] } })
-        : new Response(null, { status: 404 });
-    }
-    const [, kind] = /\/(\w+)00_\d{12}\.csv$/.exec(url.pathname)!;
-    return new Response(await fixture('202611300000-' + kind + '.csv'));
-  });
+  const { db, run, requests } = await setup(t, () =>
+    available
+      ? Response.json({ '48141': { snow1h: [0, 0], temp: [-1.5, 0], humidity: [93, 0] } })
+      : new Response(null, { status: 404 }),
+  );
   t.mock.method(Date, 'now', () => midnight + HOUR);
-  await db.prepare('UPDATE weather_start SET first_hour=?').bind(midnight).run();
-  assert.equal((await run('hourly', [midnight])).results[0].status, 'failed');
-  assert.equal(await db.prepare('SELECT observed_at FROM ingest_hours').first('observed_at'), midnight);
+  // The migrations start scheduled weather collection after this hour.
+  const failed = await run('amedas', [midnight]);
+  assert.equal(failed.results[0].status, 'failed');
+  assert.match(failed.results[0].detail, /404/);
   available = true;
   requests.length = 0;
-  const result = await run('hourly', [midnight]);
-  assert.equal(result.results[0].status, 'completed');
-  assert.match(result.results[0].detail, /アメダス1件/);
+  const result = await run('amedas', [midnight]);
+  assert.deepEqual([result.results[0].stamp, result.results[0].status], ['2026-11-30T00:00', 'completed']);
   assert.deepEqual(
-    requests.map((url) => url.hostname),
-    ['www.jma.go.jp'],
+    requests.map((url) => url.href),
+    ['https://www.jma.go.jp/bosai/amedas/data/map/20261130000000.json'],
   );
   assert.equal(
     await db
-      .prepare(`SELECT json_extract(readings,'$."48141"[0]') AS temp
-    FROM hourly_weather WHERE station_group='48' AND observed_at=?`)
+      .prepare(`SELECT readings FROM hourly_weather WHERE station_group='48' AND observed_at=?`)
       .bind(midnight)
-      .first('temp'),
-    -1.5,
+      .first('readings'),
+    '{"48141":[-1.5,0,null,null,null,null,93,0]}',
+  );
+  assert.equal(
+    await db
+      .prepare('SELECT state FROM hourly_snowfall WHERE station_id=? AND observed_at=?')
+      .bind('48141', midnight)
+      .first('state'),
+    'observed',
   );
   requests.length = 0;
-  assert.equal((await run('hourly', [midnight])).results[0].status, 'skipped');
+  assert.equal((await run('amedas', [midnight])).results[0].status, 'skipped');
   assert.equal(requests.length, 0);
 });
 
@@ -164,49 +156,4 @@ test('manual season range preserves the newest total and leaves older days unreq
   assert.equal(requests.length, 1);
   assert.equal((await raw.list()).objects.length, 1);
   assert.equal(await db.prepare('SELECT end_date FROM season_publication').first('end_date'), '2026-11-29');
-});
-
-test('manual obsdl backfill skips a stored day and reports an unavailable day as failed', async (t) => {
-  const { db, requests, run } = await setup(t, () => new Response(null, { status: 503 }));
-  const today = midnight + DAY;
-  t.mock.method(Date, 'now', () => today);
-  await db
-    .prepare('INSERT INTO obsdl_days(day,raw_key,sha256,fetched_at,published_at) VALUES(?,?,?,?,?)')
-    .bind(midnight - DAY, 'raw/obsdl/stored.csv', '0'.repeat(64), today, today)
-    .run();
-
-  const { totals, results } = await run('obsdl', [midnight - DAY, midnight]);
-  assert.deepEqual(totals, { completed: 0, skipped: 1, failed: 1 });
-  assert.deepEqual(
-    results.map(({ stamp, status }) => [stamp, status]),
-    [
-      ['2026-11-29', 'skipped'],
-      ['2026-11-30', 'failed'],
-    ],
-  );
-  assert.deepEqual(
-    requests.map((url) => url.href),
-    ['https://www.data.jma.go.jp/risk/obsdl/show/table'],
-  );
-  assert.match(results[1].detail, /503/);
-});
-
-test('manual obsdl backfill publishes a requested day once without pinging the scheduled heartbeat', async (t) => {
-  const { db, requests, heartbeats, run } = await setup(
-    t,
-    async () => new Response(await fixture('20261207-obsdl.csv')),
-  );
-  await db.prepare("UPDATE stations SET is_active=0 WHERE id NOT IN ('14163','48141')").run();
-  t.mock.method(Date, 'now', () => Date.parse('2026-12-08T05:30:00+09:00'));
-
-  const targets = planRange('obsdl', '2026-12-07', '2026-12-07');
-  const { results } = await run('obsdl', targets);
-  assert.deepEqual([results[0].stamp, results[0].status], ['2026-12-07', 'completed']);
-  const row = await db
-    .prepare(`SELECT readings->>'$[23].weather.quality' AS quality FROM obsdl_station_days WHERE station_id='48141'`)
-    .first();
-  assert.deepEqual(row, { quality: 0 });
-  assert.equal((await run('obsdl', targets)).results[0].status, 'skipped');
-  assert.equal(requests.length, 1);
-  assert.deepEqual(heartbeats, []);
 });

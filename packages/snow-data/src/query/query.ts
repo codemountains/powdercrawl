@@ -14,17 +14,10 @@ export { type SnowfallHours, snowfallHours } from '../jma/snowfall-periods.ts';
 export { dailyHistoryDefaultDays, dailyHistoryLimitDays } from './daily.ts';
 export * from './defaults.ts';
 export type { ObservationFilters } from './discovery.ts';
-export {
-  type HistoricalWeather,
-  type HistoricalWeatherReading,
-  historicalWeatherDue,
-  historicalWeatherSourceUrl,
-  type LatestHistoricalWeather,
-} from './historical-weather.ts';
 export { snowDepthChangeHours } from './latest.ts';
 export { type PrecipitationMetric, precipitationHours } from './precipitation.ts';
 export { hasReading, type Metric, type Observation, type Station } from './readings.ts';
-export type { DayExtremes, ExtremeReading, WeatherBlock, WeatherReading } from './weather.ts';
+export type { DayExtremes, ExtremeReading, PresentWeatherReading, WeatherBlock, WeatherReading } from './weather.ts';
 
 /**
  * Read-only queries for one request: each method's SQL lives in the module it delegates to.

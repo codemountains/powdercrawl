@@ -1,6 +1,13 @@
-import type { DayExtremes, ExtremeReading, Station, WeatherBlock, WeatherReading } from '@powdercrawl/snow-data/query';
+import type {
+  DayExtremes,
+  ExtremeReading,
+  PresentWeatherReading,
+  Station,
+  WeatherBlock,
+  WeatherReading,
+} from '@powdercrawl/snow-data/query';
 import { amedasQualityLabels, dataFormat, qualityLabels } from '../data-format';
-import { type Cell, type Locale, link, type Reading, type Section } from '../model';
+import { type Cell, type Locale, link, type Quantity, type Reading, type Section } from '../model';
 
 const directions: Record<string, string> = {
   N: '北',
@@ -28,6 +35,13 @@ const currentFields = [
   { element: 'wind', key: 'windDirection', ja: '風向', en: 'Wind direction' },
   { element: 'wind', key: 'windSpeed', ja: '風速', en: 'Wind speed', unit: 'm/s' },
 ] as const;
+// Stations report these only where they have the instruments, so the readings decide the columns.
+const reportedFields = [
+  { key: 'relativeHumidity', ja: '相対湿度', en: 'Relative humidity', unit: '%' },
+  { key: 'sunshineDuration', ja: '日照時間', en: 'Sunshine duration', unit: 'h' },
+  { key: 'presentWeather', ja: '天気', en: 'Weather' },
+  { key: 'visibility', ja: '視程', en: 'Visibility', unit: 'm' },
+] as const;
 const extremeFields = [
   { element: 'temperature', key: 'temperatureMax', ja: '最高気温', en: 'Maximum temperature', unit: '°C' },
   { element: 'temperature', key: 'temperatureMin', ja: '最低気温', en: 'Minimum temperature', unit: '°C' },
@@ -36,9 +50,12 @@ const extremeFields = [
 ] as const;
 type WeatherRow = { weather?: WeatherBlock; dayExtremes?: DayExtremes };
 
-export function stationWeather(station: Station, lang: Locale) {
+/** Formats one station's AMeDAS weather. Pass the weather blocks shown on the page to choose the reported columns. */
+export function stationWeather(station: Station, lang: Locale, shown: (WeatherBlock | undefined)[] = []) {
   const { t, tr, labels, reportingDate, timeLabel, timestamp } = dataFormat(lang);
+  const reported = reportedFields.filter((field) => shown.some((weather) => weather?.[field.key]));
   const current = currentFields.filter((field) => station.elements.includes(field.element));
+  const columns = [...current, ...reported];
   const extremes = extremeFields.filter((field) => station.elements.includes(field.element));
   const periodLabel = t('極値の対象日・集計時刻', 'Extremes reporting day and reference time');
   const noData = t('未取得', 'Not collected');
@@ -50,7 +67,7 @@ export function stationWeather(station: Station, lang: Locale) {
     return (aqc ? 'AQC ' : '') + code + (meaning ? ' (' + tr(meaning) + ')' : '');
   };
   const reading = (
-    m: WeatherReading<string | number> | undefined,
+    m: WeatherReading<number, Quantity['unit']> | WeatherReading<string> | PresentWeatherReading | undefined,
     sourceUrl: string | null | undefined,
     aqc: boolean,
   ): Reading => {
@@ -59,7 +76,9 @@ export function stationWeather(station: Station, lang: Locale) {
       if (m.state === 'not_observed') value = t('観測なし', 'Not observed');
       else if (m.value == null) value = t('欠測', 'Missing');
       else if (typeof m.value === 'string') value = direction(m.value);
-      else if (m.unit === '°C' || m.unit === 'm/s') value = { kind: 'quantity', value: m.value, unit: m.unit };
+      else if ('label' in m) {
+        value = m.label ? m.label + t('（' + m.value + '）', ' (' + m.value + ')') : t('コード ', 'Code ') + m.value;
+      } else if (m.unit !== 'compass') value = { kind: 'quantity', value: m.value, unit: m.unit };
     }
     const quality = qualityText(m?.quality, aqc, m?.state === 'not_observed');
     return {
@@ -137,6 +156,29 @@ export function stationWeather(station: Station, lang: Locale) {
             : [],
       });
     }
+    if (reported.length) {
+      const names = reported.map((f) => t(f.ja, f.en.toLowerCase()));
+      const heading = lang === 'ja' ? names.join('・') : new Intl.ListFormat('en').format(names);
+      results.push({
+        heading: heading.charAt(0).toUpperCase() + heading.slice(1),
+        table: {
+          headers: [labels.metric, t('値・品質・データソース', 'Value, quality and source'), labels.observed],
+          rows: reported.map((f) => [
+            t(f.ja, f.en),
+            reading(weather?.[f.key], weather?.sourceUrl, true),
+            timestamp(weather?.observedAt ?? null),
+          ]),
+        },
+        paragraphs: reported.some((f) => f.key === 'sunshineDuration')
+          ? [
+              t(
+                '日照時間は表示時刻までの1時間分です。地点によっては、気象庁が衛星データなどから推計した値です。',
+                'Sunshine duration covers the hour ending at the time shown. At some stations, JMA estimates it using satellite data.',
+              ),
+            ]
+          : [],
+      });
+    }
     return results;
   };
   const historyDetails = ({ dayExtremes }: WeatherRow): Cell[] => {
@@ -158,10 +200,10 @@ export function stationWeather(station: Station, lang: Locale) {
     sections,
     historyDetails,
     active: current.length > 0,
-    currentLabels: current.map((f) => t(f.ja, f.en)),
+    currentLabels: columns.map((f) => t(f.ja, f.en)),
     detailLabels: extremes.length ? [periodLabel, ...extremes.map((f) => t(f.ja, f.en))] : [],
-    currentCells: (weather?: WeatherBlock) => current.map((f) => reading(weather?.[f.key], weather?.sourceUrl, true)),
-    variables: [...current, ...extremes].map((f) => ({
+    currentCells: (weather?: WeatherBlock) => columns.map((f) => reading(weather?.[f.key], weather?.sourceUrl, true)),
+    variables: [...columns, ...extremes].map((f) => ({
       '@type': 'PropertyValue',
       name: f.en,
       ...('unit' in f ? { unitText: f.unit } : {}),

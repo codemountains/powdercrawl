@@ -45,7 +45,7 @@ before(async () => {
     .run();
   await db
     .prepare(`INSERT INTO hourly_weather(station_group, observed_at, readings, fetched_at, published_at)
-    VALUES ('48', ?1, '{"48141":[0,0,0,0,0,0]}', ?2, ?3), ('50', ?1, '{"50066":[-2.1,0,null,null,null,null]}', ?2, ?3)`)
+    VALUES ('48', ?1, '{"48141":[0,0,0,0,0,0,93,0,0.1,0]}', ?2, ?3), ('50', ?1, '{"50066":[-2.1,0,null,null,null,null]}', ?2, ?3)`)
     .bind(hour, hour + 180_000, hour + 240_000)
     .run();
   await db
@@ -523,7 +523,6 @@ for (const { prefix, query, name, width } of [
           'Air temperature',
           'Wind direction',
           'Wind speed',
-          'Weather',
           'Relative humidity',
           'Sunshine duration',
         ]
@@ -537,18 +536,17 @@ for (const { prefix, query, name, width } of [
           '気温',
           '風向',
           '風速',
-          '天気',
           '相対湿度',
           '日照時間',
         ];
     assert.deepEqual(await history.locator('thead th').allTextContents(), hourlyHeaders);
     assert.deepEqual(await history.getByRole('columnheader').allTextContents(), hourlyHeaders.slice(0, 6));
     const detailLabels = await history.locator('tbody tr').first().locator('dt').allTextContents();
-    assert.deepEqual(detailLabels.slice(0, 11), hourlyHeaders.slice(1));
+    assert.deepEqual(detailLabels.slice(0, hourlyHeaders.length - 1), hourlyHeaders.slice(1));
     await checkHistory(page, history, {
       count: 24,
       time: new Date(hour).toISOString(),
-      values: [47, 3, 0, 0.5, 4.5, 0, 0],
+      values: [47, 3, 0, 0.5, 4.5, 0, 0, 93, 0.1],
       source: sourceUrl('snc', hour),
       updated: [hour + 60_000, hour + 120_000, hour + 180_000, hour + 240_000],
     });

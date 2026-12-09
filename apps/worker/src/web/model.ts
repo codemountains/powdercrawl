@@ -90,7 +90,7 @@ export function stationLink(station: StationCell): Link {
 export interface Quantity {
   kind: 'quantity';
   value: number;
-  unit: 'cm' | 'mm' | '°C' | 'm/s' | '%' | 'h';
+  unit: 'cm' | 'mm' | '°C' | 'm/s' | '%' | 'h' | 'm';
 }
 
 export interface Reading {

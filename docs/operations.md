@@ -71,31 +71,20 @@ To run a check on demand, open the workflow in **Actions** and select **Run work
 
 ## Backfill from GitHub Actions
 
-Run **Actions → Backfill JMA CSV → Run workflow** on `main`. Choose `environment` (`staging` by default, or `production`) and `dataset` (`hourly`, `daily`, `season`, or `obsdl`). The runner connects to that environment's D1 and R2 through remote bindings, using the environment's Cloudflare secrets.
+Run **Actions → Backfill JMA data → Run workflow** on `main`. Choose `environment` (`staging` by default, or `production`) and `dataset` (`hourly`, `daily`, `season`, or `amedas`). The runner connects to that environment's D1 and R2 through remote bindings, using the environment's Cloudflare secrets.
 
-The daily backfill recovers snow maxima. Scheduled precipitation jobs collect daily totals and check corrections independently. The hourly backfill repairs precipitation and weather extremes from the published raw CSVs and fetches missing AMeDAS weather maps for hours after the corresponding series began. If JMA has already removed the map, the run reports the failed hour.
+The daily backfill recovers snow maxima. Scheduled precipitation jobs collect daily totals and check corrections independently. The hourly backfill repairs precipitation and weather extremes from the published raw CSVs and fetches missing AMeDAS weather maps for hours after the corresponding series began. If JMA has already removed the map, the run reports the failed hour. The `amedas` backfill fetches only the AMeDAS map for each hour that lacks its 1-hour snowfall or weather, including hours before scheduled weather collection began. Its window is shorter because of the [map retention](data-sources.md#upstream-behavior).
 
-Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly` and `YYYY-MM-DD` for the other datasets. For a single point, use the same value for both. A range outside the [backfill window](../scripts/backfill/range.ts) fails and reports the supported range. A season backfill replaces a stored total only with a newer accumulation end date.
+Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly` and `amedas` and `YYYY-MM-DD` for the other datasets. For a single point, use the same value for both. A range outside the [backfill window](../scripts/backfill/range.ts) fails and reports the supported range. A season backfill replaces a stored total only with a newer accumulation end date.
 
-For the initial weather, relative humidity, and sunshine history, choose `obsdl` and select completed JST dates. Apply the [historical weather migration](../migrations/0015_obsdl.sql) in the target environment before the first run. The job requests all active snow stations together for each day. When the station master changes, check the [historical download IDs and CSV labels](../packages/snow-data/src/stations/obsdl.ts) against JMA's station selector.
+When a migration clears the stored weather digests, for example because the map gained elements, run `amedas` over its whole window after deploying so the stored hours are fetched again. If Grafana reports **Stale AMeDAS weather**, check the environment's `hourly_snowfall` events in the Worker logs, then run `amedas` for the missing hours.
 
 ```sh
-day=2026-12-07
 gh workflow run backfill.yml --ref main -f environment=staging \
-  -f dataset=obsdl -f start="$day" -f end="$day"
+  -f dataset=amedas -f start=2026-12-02T10:00 -f end=2026-12-09T09:00
 ```
 
 The run **Summary** lists, for each point, the rows fetched, seasonal suspensions, points skipped because they were already stored, and failure reasons. A single failure fails the job, but successful points are kept. Re-running the same range skips stored points.
-
-### Scheduled historical weather collection
-
-Deploying the Worker in each environment activates its [Cron triggers](../wrangler.jsonc).
-
-1. Confirm both Cloudflare accounts have Workers Paid. After merging, [deploy](#deploying) staging before its first scheduled collection.
-2. In the Worker logs, find the first `obsdl` event for an unpublished reporting day. Confirm it published the previous JST day's CSV, check that day's hourly readings on a snow station page, and confirm the [heartbeat](#historical-weather-csv-heartbeat) if configured.
-3. After a successful initial publication, confirm the retry logged `fetches: 0`. Record the CPU time and wall time of both invocations. Then deploy production and repeat these checks.
-
-If a deployment or rollback misses a reporting date, or Grafana reports **Missing JMA hourly weather CSV**, check the affected environment's Cron invocations. Use [Backfill JMA CSV](#backfill-from-github-actions) with `dataset=obsdl` and set both dates to the missing JST reporting date. Verify the day's hourly history on a station page and the recovery in Grafana. The [alert query](../infra/grafana/queries/obsdl-freshness.sql) checks publication of the day as a whole.
 
 ## Deploy
 
@@ -122,7 +111,6 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 | `STAGING_ACCESS_CLIENT_ID`, `STAGING_ACCESS_CLIENT_SECRET` (staging only) | Access service token for release verification on the staging Worker |
 | `OPENAI_APPS_CHALLENGE` (optional) | ChatGPT domain verification token ([steps](#chatgpt-domain-verification)) |
 | `INGEST_HEARTBEAT_URL` (optional) | Secret URL of the environment's hourly Worker ingestion monitor ([steps](#ingestion-heartbeat)) |
-| `OBSDL_HEARTBEAT_URL` (optional) | Secret URL of the environment's daily historical weather CSV monitor ([steps](#historical-weather-csv-heartbeat)) |
 
 In the GitHub `staging` environment, set the variable `STAGING_HOSTNAME` to `powdercrawl-staging.<registered-subdomain>.workers.dev`. Use the subdomain from **Workers & Pages** in `powdercrawl-dev`. In that account, protect this hostname with Cloudflare Access and add a **Service Auth** policy for the staging token before the first deploy. For a public ChatGPT connection, configure an exact public path exception for `/mcp`. Check that anonymous requests to the homepage and release marker require authentication. [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path)
 
@@ -238,12 +226,6 @@ The heartbeat is optional and set per environment. Without the secret, the Worke
 2. Store the monitor's secret URL as the `INGEST_HEARTBEAT_URL` environment secret in GitHub, then redeploy that environment. The deploy workflow uploads it as a Worker secret, so GitHub stays the source of truth. A value set directly with `wrangler secret put` is overwritten by the next deploy.
 3. After the next hourly publication, confirm that the monitor leaves **Pending**. To stop sending, delete the GitHub secret and redeploy. To rotate a leaked URL, reset it in Better Stack, update the secret and redeploy.
 
-### Historical weather CSV heartbeat
-
-1. Create a separate Better Stack heartbeat for each environment's [scheduled historical weather collection](#scheduled-historical-weather-collection). Set its expected interval to 24 hours and allow a grace period covering the scheduled retry.
-2. In GitHub **Settings → Environments**, store that monitor's URL as `OBSDL_HEARTBEAT_URL` in the matching environment. Deploy that environment to install the Worker secret. Update the GitHub secret and redeploy when rotating the URL.
-3. Confirm receipt after the Worker first publishes the previous JST day's CSV to D1. If a ping is missing, use the Worker logs to check whether the scheduled run published that day or found it already stored, for example by a manual backfill.
-
 ### Staging URL
 
 Copy the `workers.dev` hostname from the staging Worker's **Settings → Domains & Routes** in `powdercrawl-dev`. It should match the GitHub staging variable.
@@ -294,7 +276,7 @@ Ask the questions in the review test cases in `plugins/powdercrawl/plugin.json`,
 
 ## Release measurements
 
-Measure the historical weather Cron on Workers Paid during its [rollout](#scheduled-historical-weather-collection). Evaluate the public read paths and other ingestion jobs against the existing Free plan release targets.
+The release is approved only when measurements on Cloudflare Free show:
 
 - CPU p95 of 8 ms or less for each kind of execution, with no failures from the CPU limit
 - every quota at 80% or less of its daily or monthly free allowance, on both a normal day and a recovery day

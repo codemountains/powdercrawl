@@ -1,5 +1,5 @@
-name: Backfill JMA CSV
-run-name: Backfill ${{ inputs.dataset }} CSV in ${{ inputs.environment }}
+name: Backfill JMA data
+run-name: Backfill ${{ inputs.dataset }} in ${{ inputs.environment }}
 on:
   workflow_dispatch:
     inputs:
@@ -10,13 +10,13 @@ on:
         default: staging
         options: [staging, production]
       dataset:
-        description: "対象データ（obsdl: 天気・相対湿度・日照時間の時別値）"
+        description: "対象データ（amedas: アメダスの毎時の降雪量・気温・風・湿度・日照・天気・視程）"
         type: choice
         required: true
         default: hourly
-        options: [hourly, daily, season, obsdl]
+        options: [hourly, daily, season, amedas]
       start:
-        description: "開始（JST） hourly は YYYY-MM-DDTHH:00、それ以外は YYYY-MM-DD"
+        description: "開始（JST） hourly と amedas は YYYY-MM-DDTHH:00、それ以外は YYYY-MM-DD"
         type: string
         required: true
       end:
@@ -51,7 +51,7 @@ jobs:
           key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: npm-${{ runner.os }}-
       - run: npm ci
-      - name: 期間を指定してCSVを取り込む
+      - name: 期間を指定して取り込む
         env:
           BACKFILL_ENVIRONMENT: ${{ inputs.environment }}
           BACKFILL_DATASET: ${{ inputs.dataset }}

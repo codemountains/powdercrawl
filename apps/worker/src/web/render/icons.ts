@@ -12,6 +12,7 @@ const paths = {
   mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3"/>',
   voice: '<path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4"/>',
   send: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 };
 
 export function icon(name: keyof typeof paths) {

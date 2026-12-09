@@ -49,7 +49,7 @@ const usageLogNames = new Set([
   ...scheduledOperations,
   'web.cache_revision',
   'mcp.cache_hit',
-  ...[...queries, 'region', 'regions', 'stationIds'].map((name) => 'query.' + name),
+  ...[...queries, 'region', 'regions', 'snowAreas', 'stationIds'].map((name) => 'query.' + name),
 ]);
 const emptyUsage = () => Object.fromEntries(counters.map((key) => [key, 0]));
 const nonnegative = (value) => Number.isFinite(value) && value >= 0;

@@ -348,7 +348,8 @@ main {
   z-index: -1;
   inset: 0 0 0 calc(-1 * var(--isotherm-tile));
   pointer-events: none;
-  background: 0 50% / var(--isotherm-tile) 440px repeat-x;
+  /* Align the two tiles vertically so their contours interleave without crossing. */
+  background: left 0 bottom -4.5rem / var(--isotherm-tile) 440px repeat-x;
 }
 .getting-started::before {
   --isotherm-drift: 90s;
@@ -375,13 +376,12 @@ main {
     display: none;
   }
 }
-/* Like labels on a weather map, the lines break around the text: a soft white plate the width of each block
-   keeps them out from behind the letters. The prompt card is already opaque. */
+/* Fade the contours behind the text. The prompt card is opaque. */
 .getting-started h2,
 .getting-started > p {
   width: fit-content;
-  background: white;
-  box-shadow: 0 0 1rem 0.75rem white;
+  background: rgb(255 255 255 / 60%);
+  box-shadow: 0 0 0.5rem 0.25rem rgb(255 255 255 / 60%);
 }
 .getting-started h2 {
   margin: 0 auto;
@@ -399,6 +399,9 @@ main {
   margin: 1rem auto;
   color: var(--muted);
   text-wrap: balance;
+}
+.getting-started h2 + p {
+  color: var(--ink);
 }
 .prompt-snippet {
   display: flex;

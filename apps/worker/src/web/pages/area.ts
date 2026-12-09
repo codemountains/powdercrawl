@@ -70,7 +70,10 @@ export async function regionPage({ data, path, lang }: PageContext, id: string):
   const hasRain = result.stations.some(({ station }) => station.elements.includes('precipitation'));
   return {
     title: result.name + t('の観測値', ' observations'),
-    description: t('同じ観測時刻の値を観測所ごとに表示します。', 'Station readings at a common observation time.'),
+    description: t(
+      result.name + 'の観測所の最新値を、同じ観測時刻にそろえて観測所ごとに表示します。',
+      'Latest readings at each station in ' + result.name + ', aligned to a common observation time.',
+    ),
     dataset: schema(
       hasSnow ? ['Snow depth', '24-hour snowfall'] : [],
       result.name,
@@ -144,8 +147,15 @@ export async function rankingPage(
   const resultPath = snowfallRankingPath(hours, area.id);
   const chooseArea = link(t('地域を選ぶ', 'Choose an area'), href('/rankings') + '#areas');
   const description = t(
-    '気象庁の同じ観測時刻の値を比較します。降雪量が同じ地点は同順位です。',
-    'Ranked by snowfall at the same JMA observation time. Equal totals share a rank.',
+    area[lang] +
+      'の観測所を、気象庁が同じ観測時刻に観測した' +
+      hours +
+      '時間降雪量の多い順に並べます。降雪量が同じ地点は同順位です。',
+    'Stations in ' +
+      area[lang] +
+      ' ranked by ' +
+      hours +
+      '-hour snowfall at the same JMA observation time. Equal totals share a rank.',
   );
   const observed = { label: labels.observed, value: timestamp(result.observedAt) };
   const ranked: Section = {
@@ -205,7 +215,9 @@ export async function rankingPage(
     ]);
     return {
       title: t('24時間降雪量ランキング', '24-hour snowfall rankings'),
-      description,
+      description:
+        description +
+        t('地方・都道府県別のランキングも選べます。', ' Rankings by region and prefecture are also available.'),
       dataset: { isBasedOn: [jma, masterSource] },
       dataView: { schemaType: 'CollectionPage', facts: [observed], navigation: [chooseArea] },
       sections: [

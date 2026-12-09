@@ -4,7 +4,10 @@ export function privacyPage(lang: Locale): Page {
   const t = translator(lang);
   return {
     title: t('プライバシーポリシー', 'Privacy Policy'),
-    description: t('2026年12月1日制定', 'Adopted December 1, 2026'),
+    description: t(
+      'PowdercrawlのWebサイトとMCPツールが扱う情報と、その利用目的です。2026年12月1日制定。',
+      'What information the Powdercrawl website and MCP tools handle, and why. Adopted December 1, 2026.',
+    ),
     sections: [
       {
         heading: t('この方針について', 'About this policy'),

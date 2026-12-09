@@ -51,6 +51,20 @@ test('weather station discovery uses observed elements and the actual sensor sit
   assert.equal(result.stations[0].station.sensorSites?.wind?.elevation, 5);
 });
 
+test('snow areas match the regional counts and scan only active snow stations', async (t) => {
+  const db = await database(t);
+  // A retired snow station and an active station without snow depth are not ranked.
+  await db.prepare("UPDATE stations SET is_active=0 WHERE id='48141'").run();
+  const data = new SnowData(db, 'https://powder.example');
+  const expected = (await data.regions()).filter((area) => area.snowCount > 0).map((area) => area.id);
+  const areas = new SnowData(db, 'https://powder.example');
+  assert.deepEqual([...(await areas.snowAreas())].sort(), expected.sort());
+  const snowStations = await db
+    .prepare('SELECT count(*) AS n FROM stations WHERE is_active=1 AND snow_id IS NOT NULL')
+    .first<number>('n');
+  assert.ok(areas.rowsRead <= snowStations!, `snow areas read ${areas.rowsRead} rows`);
+});
+
 test('the region directory lists active regions and prefectures separately in geographic order', async (t) => {
   const db = await database(t);
   await db

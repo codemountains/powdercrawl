@@ -240,10 +240,15 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     { outcome: 'published' },
   ]);
   assert.equal(await db.prepare('SELECT count(*) FROM observations').first('count(*)'), 3);
-  assert.equal((await ingestHour(env, midnight, { refresh: true })).rowsWritten, 0);
+  const unchanged = await ingestHour(env, midnight, { refresh: true });
+  assert.equal(unchanged.rowsWritten, 0);
+  // Files matching the published digests are neither parsed nor checked against the station master.
+  assert.equal(unchanged.stations, 0);
+  assert.equal(unchanged.d1Statements, 1);
   correction = true;
   const revised = await ingestHour(env, midnight, { refresh: true });
   assert.equal(revised.r2Puts, 3);
+  assert.equal(revised.stations, stations.size + 1);
   await t.test('D1 preserves both snow measurements and per-product extras', async () => {
     const select = db.prepare(`SELECT snow_depth, snow_depth_quality, snow_depth_status,
       snowfall_24h, snowfall_24h_quality, snowfall_24h_status FROM observations WHERE station_id=? AND observed_at=?`);

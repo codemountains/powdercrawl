@@ -15,7 +15,7 @@
         "displayName": "Powdercrawl",
         "developerName": "codemountains",
         "shortDescription": "Explore powder snow in Japan",
-        "longDescription": "Find where fresh snow has fallen across Japan and how much. Check the latest snow depth and hourly snowfall in places like Hakuba, compare stations, or see where the most snow fell over the past 24 hours. Explore hourly precipitation, temperature and wind. At snow stations, check published weather conditions, relative humidity and sunshine duration, or find nearby snow stations that reported weather during a specific period. Readings come from the Japan Meteorological Agency and include observation times and source links.",
+        "longDescription": "Find where fresh snow has fallen across Japan and how much. Check the latest snow depth and hourly snowfall in places like Hakuba, compare stations, or see where the most snow fell over the past 24 hours. Explore hourly precipitation, temperature, wind, relative humidity and sunshine duration. Check weather and visibility at JMA weather stations, or find nearby stations that reported weather during a specific period. Readings come from the Japan Meteorological Agency and include observation times and source links.",
         "category": "Data & Analytics",
         "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",
@@ -27,7 +27,7 @@
         "defaultPrompt": [
           "過去24時間で雪が最も多く降ったのはどこ？ 全国の上位3観測所と、それぞれの降雪量を教えて。",
           "白馬と飯山では、過去24時間にそれぞれ何cmの雪が降った？",
-          "What weather, relative humidity and sunshine duration were last reported at Hakuba? Give the time of each reading."
+          "What weather, relative humidity and visibility were last reported at Nagano? Give the observation time."
         ]
       },
       "review": {
@@ -52,10 +52,10 @@
               "expected_behavior": "Resolve Hakuba to station 48141 and request hours 3 with the hourly interval and lang en. List the end time in JST and snowfall1h.value in cm for each hour, using the metric's observedAt. Report gaps as missing, qualify AMeDAS quality 1, and link to the returned English history page at /en/stations/48141/hourly?hours=3."
             },
             {
-              "description": "Find nearby snow stations with published weather for an inclusive window on a recent completed JST day, then check the closest station's hourly weather history.",
-              "prompt": "Within 100 km of 36.7° N, 137.86° E, which two nearest snow stations reported weather between 6 and 9 a.m. JST two days ago? Show the closest station’s weather hour by hour for that period.",
+              "description": "Find nearby stations that reported weather for an inclusive window two days ago, then check the closest station's hourly weather history.",
+              "prompt": "Within 100 km of 36.7° N, 137.86° E, which two nearest stations reported weather between 6 and 9 a.m. JST two days ago? Show the closest station’s weather hour by hour for that period.",
               "tools_triggered": "find_nearby_stations, get_observation_history",
-              "expected_behavior": "Search latitude 36.7, longitude 137.86, radius_km 100, limit 2 and lang en. Set weather_from_jst and weather_to_jst to 06:00 and 09:00 JST two calendar days before the test. List matches nearest first with distanceKm, the latest reported weather and its JST time, and reportedHours out of weatherWindow.requestedHours (4). If only one station matches, state that and use it for the history lookup. For the closest match, request enough hourly history to cover all four hours. Report historicalWeather.weather for the requested hours only, flag missing or qualified readings, and cite the station history and JMA CSV. With no matches, explain that no published weather was found for the radius and period."
+              "expected_behavior": "Search latitude 36.7, longitude 137.86, radius_km 100, limit 2 and lang en. Set weather_from_jst and weather_to_jst to 06:00 and 09:00 JST two calendar days before the test. List matches nearest first with distanceKm, the weather label and code of weatherMatch.latest with its JST time, and reportedHours out of weatherWindow.requestedHours (4). If only one station matches, state that and use it for the history lookup. For the closest match, request enough hourly history to cover all four hours. Report weather.presentWeather for the requested hours only, flag missing readings and AMeDAS quality 1 or 4, and cite the station history and weatherMatch.latest.sourceUrl. With no matches, explain that no station reported a weather code within the radius and period."
             },
             {
               "description": "Filter Nagano stations by elevation and follow the first result into its 24-hour snow-depth statistics.",
@@ -82,11 +82,11 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Explore hourly precipitation, temperature and wind alongside snow observations. At snow stations, check published weather conditions, relative humidity and sunshine duration, and find nearby stations that reported weather during a selected JST hour or range. The updated guide explains how to total hourly snowfall for a custom period and report missing readings.",
+        "release_notes": "Explore hourly precipitation, temperature, wind, relative humidity and sunshine duration alongside snow observations. Check weather and visibility at JMA weather stations, and find nearby stations that reported weather during a selected JST hour or range. The updated guide explains how to total hourly snowfall for a custom period and report missing readings.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",
-            "description": "日本のどこに、どれだけ新雪が降ったかを調べられます。白馬などの最新の積雪深や1時間ごとの降雪量を確認し、観測所の比較や過去24時間の降雪量ランキングも調べられます。1時間ごとの降水量・気温・風のほか、積雪観測所で公表された天気・相対湿度・日照時間も確認できます。指定した時間帯に天気の観測があった近隣の積雪観測所も検索できます。観測時刻と出典へのリンクで、気象庁の観測データを確認できます。"
+            "description": "日本のどこに、どれだけ新雪が降ったかを調べられます。白馬などの最新の積雪深や1時間ごとの降雪量を確認し、観測所の比較や過去24時間の降雪量ランキングも調べられます。1時間ごとの降水量・気温・風・相対湿度・日照時間のほか、気象台などの観測所では天気と視程も確認できます。指定した時間帯に天気を観測した近隣の観測所も検索できます。観測時刻と出典へのリンクで、気象庁の観測データを確認できます。"
           }
         }
       }

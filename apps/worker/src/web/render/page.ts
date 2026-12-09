@@ -3,6 +3,7 @@ import { renderHome } from '../home/render';
 import { type Closing, type Locale, link, localPath, type Page, statusPageUrl, translator } from '../model';
 import { canonicalPageUrl, markdownPath } from '../routes';
 import { anchor as a, escapeHtml, renderCell } from './html';
+import { icon } from './icons';
 import { renderMarkdown } from './markdown';
 import { linkList, renderSection } from './sections';
 import { renderSiteHeader } from './site-header';
@@ -141,7 +142,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     <li>${a(l('利用規約', 'Terms of Use', '/terms'))}</li>
     <li>${a(l('プライバシーポリシー', 'Privacy Policy', '/privacy'))}</li>
     <li>${a(l('お問い合わせ', 'Contact', '/privacy#contact'))}</li>
-    <li>${a(link(t('ステータス', 'Status'), statusPageUrl))}</li>
+    <li><a href="${escapeHtml(statusPageUrl)}" target="_blank" rel="noopener">${t('ステータス', 'Status')}${icon('external')}</a></li>
   </ul>`;
   return (
     '<!doctype html><html lang="' +

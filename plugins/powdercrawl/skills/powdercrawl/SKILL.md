@@ -9,8 +9,6 @@ description: Look up Japanese station observations for snow, precipitation, temp
 
 If a Powdercrawl plugin or MCP connection is already available, use its tools directly.
 
-If the Powdercrawl home page is open and your browser offers the WebMCP tool `search_station_directory`, use it to find a station by name, number, or place. For example, call it with `{"q":"Hakuba"}` and follow the matching station link in the returned Markdown. For observation history, rankings, or comparisons, use the MCP tools or data pages described below.
-
 To set up a new remote MCP connection, follow these steps.
 
 1. If you are reading this skill on a Powdercrawl site, use `/mcp` on that site. If you are reading a copy from GitHub or a local file, use `https://powdercrawl.com/mcp`. The English connection guide is at `/en/docs/mcp` on the same host as the endpoint.
@@ -20,6 +18,12 @@ To set up a new remote MCP connection, follow these steps.
    ```json
    {"query":"Hakuba","region":"nagano","lang":"en"}
    ```
+
+## WebMCP
+
+1. Open the Powdercrawl home page in the browser. Use the same origin as this guide when reading it on a Powdercrawl site, or `https://powdercrawl.com` for a GitHub or local copy. Open `/` for Japanese or `/en` for English.
+2. Check whether the page offers `search_station_directory`. Use the station name, number, or place the user supplied. Ask what to search for only if they have not supplied a search term.
+3. If the tool is available, call it with the search term (for example, `{"q":"Hakuba"}`) and use the matching station links in the returned Markdown. If the tool is unavailable, tell the user and submit the same search term using the station search form on the home page.
 
 ## Choose a tool
 

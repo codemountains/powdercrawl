@@ -59,9 +59,12 @@ const webmcpLabels = {
   en: 'Connect with WebMCP',
 };
 
-function checkWebMcpPrompt(prompt: string, home: string) {
-  assert.ok(prompt.split(/\s+/).includes(home), 'the prompt points to ' + home);
-  assert.match(prompt, /\bsearch_station_directory\b/);
+function expectedWebMcpPrompt(lang: 'ja' | 'en', siteOrigin: string) {
+  const instruction =
+    lang === 'ja'
+      ? '次の手順書を読み、WebMCP の手順に従ってください。'
+      : 'Read the guide below and follow the WebMCP instructions.';
+  return `${instruction}\n${siteOrigin}/agent-onboarding/SKILL.md`;
 }
 
 function expectedAgentPrompt(lang: 'ja' | 'en', siteOrigin: string) {
@@ -242,14 +245,14 @@ test('the connect button keeps its desktop insets on phones', async (t) => {
 
 for (const { siteOrigin, path, viewport, connectLabel, lang } of [
   {
-    siteOrigin: origin,
+    siteOrigin: 'https://powdercrawl.com',
     path: '/',
     viewport: { width: 375, height: 800 },
     connectLabel: 'Powdercrawl に接続',
     lang: 'ja',
   },
   {
-    siteOrigin: 'https://snow.example:8443',
+    siteOrigin: 'https://powdercrawl-staging.devpowdercrawl.workers.dev',
     path: '/en?source=agent#setup',
     viewport: { width: 1280, height: 720 },
     connectLabel: 'Connect Powdercrawl',
@@ -317,7 +320,7 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     await page.clock.fastForward(1);
     assert.ok(await setup.isVisible());
     const webmcpPrompt = await page.locator('#webmcp-prompt').inputValue();
-    checkWebMcpPrompt(webmcpPrompt, siteOrigin + (lang === 'ja' ? '/' : '/en'));
+    assert.equal(webmcpPrompt, expectedWebMcpPrompt(lang, siteOrigin));
     await webmcp.click();
     await lastItem.getByRole('button', { name: 'Copied', exact: true }).waitFor();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), webmcpPrompt);
@@ -371,7 +374,7 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
         assert.ok(await setup.isVisible());
         const text = await prompt.inputValue();
         if (name === agentName) assert.equal(text, expectedAgentPrompt(lang, origin));
-        else checkWebMcpPrompt(text, home);
+        else assert.equal(text, expectedWebMcpPrompt(lang, origin));
       }
     }
   });

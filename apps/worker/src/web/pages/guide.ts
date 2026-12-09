@@ -76,12 +76,11 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       };
       const webMcpPrompt =
         t(
-          '次のページを WebMCP 対応ブラウザで開き、観測所検索ツール search_station_directory が使えるか確認してください。使える場合は、検索したい観測所名や地名を聞いてください。',
-          'Open the page below in a WebMCP-enabled browser and check whether the search_station_directory tool is available. If it is, ask me which station or place to search for.',
+          '次の手順書を読み、WebMCP の手順に従ってください。',
+          'Read the guide below and follow the WebMCP instructions.',
         ) +
         '\n' +
-        origin +
-        localPath('/', lang);
+        agentSkillUrl;
       return {
         home: { titleLines, descriptionLines, agentUrls, webMcpPrompt, chat, gettingStarted, faq },
         title: titleLines.join(''),

@@ -162,6 +162,30 @@ for (const { reducedMotion, behavior, animation } of [
   });
 }
 
+for (const { reducedMotion, behavior, animations } of [
+  {
+    reducedMotion: 'no-preference',
+    behavior: 'move by default',
+    animations: { '.headline-line em': 'headline-shimmer', '.hero-snow': 'hero-snowfall' },
+  },
+  {
+    reducedMotion: 'reduce',
+    behavior: 'stay still with reduced motion',
+    animations: { '.headline-line em': 'none', '.hero-snow': 'none' },
+  },
+] as const) {
+  test(`hero headline gradient and snow ${behavior}`, async (t) => {
+    const page = await browser.newPage({ reducedMotion });
+    t.after(() => page.close());
+    await serveHome(page);
+    await page.goto(origin);
+    for (const [selector, animation] of Object.entries(animations)) {
+      const name = await page.locator(selector).evaluate((element) => getComputedStyle(element).animationName);
+      assert.equal(name, animation, selector);
+    }
+  });
+}
+
 test('connect button logos have equal visible widths and spacing on mobile', async (t) => {
   const page = await browser.newPage({ viewport: { width: 320, height: 568 } });
   t.after(() => page.close());

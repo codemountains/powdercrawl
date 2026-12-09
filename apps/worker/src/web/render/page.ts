@@ -130,7 +130,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     css +
     '</style><link rel="stylesheet" href="/site-header.css">' +
     (page.home
-      ? '<link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css">'
+      ? '<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css">'
       : '<link rel="stylesheet" href="/data-pages.css">') +
     '<script defer src="/site-header.js"></script>' +
     (page.home

@@ -102,15 +102,15 @@ main {
   translate: -50% 0;
   pointer-events: none;
   background-image:
-    radial-gradient(circle at 18% 22%, #9cc3d2 1.7px, transparent 2.2px),
-    radial-gradient(circle at 72% 64%, #9cc3d2 1.5px, transparent 2px),
-    radial-gradient(circle at 44% 88%, #9cc3d2 1.8px, transparent 2.3px),
-    radial-gradient(circle at 62% 14%, #b1cfdb 1.2px, transparent 1.6px),
-    radial-gradient(circle at 28% 52%, #b1cfdb 1.1px, transparent 1.5px),
-    radial-gradient(circle at 84% 80%, #b1cfdb 1.2px, transparent 1.6px),
-    radial-gradient(circle at 40% 30%, #c6dce5 0.9px, transparent 1.3px),
-    radial-gradient(circle at 10% 74%, #c6dce5 0.9px, transparent 1.3px),
-    radial-gradient(circle at 76% 46%, #c6dce5 1px, transparent 1.4px);
+    radial-gradient(circle at 18% 22%, #b8d4df 1.7px, transparent 2.2px),
+    radial-gradient(circle at 72% 64%, #b8d4df 1.5px, transparent 2px),
+    radial-gradient(circle at 44% 88%, #b8d4df 1.8px, transparent 2.3px),
+    radial-gradient(circle at 62% 14%, #c8dde6 1.2px, transparent 1.6px),
+    radial-gradient(circle at 28% 52%, #c8dde6 1.1px, transparent 1.5px),
+    radial-gradient(circle at 84% 80%, #c8dde6 1.2px, transparent 1.6px),
+    radial-gradient(circle at 40% 30%, #d6e7ee 0.9px, transparent 1.3px),
+    radial-gradient(circle at 10% 74%, #d6e7ee 0.9px, transparent 1.3px),
+    radial-gradient(circle at 76% 46%, #d6e7ee 1px, transparent 1.4px);
   background-size:
     157px 210px,
     157px 210px,

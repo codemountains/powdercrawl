@@ -81,6 +81,11 @@ export async function dataPage(data: SnowData, path: string, url: URL, lang: Loc
   return found ? found.route.page({ data, path, url, lang }, found.match) : null;
 }
 
+// The Markdown representation of a page; the home page has no last segment to extend.
+export function markdownPath(path: string, lang: Locale) {
+  return path === '/' ? localPath('/', lang).replace(/\/?$/, '/') + '.md' : localPath(path, lang) + '.md';
+}
+
 export function canonicalPageUrl(path: string, url: URL, lang: Locale) {
   const queryDefinesView = findRoute(path)?.route.queryDefinesView ?? false;
   return url.origin + localPath(path, lang) + (queryDefinesView ? url.search : '');

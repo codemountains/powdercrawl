@@ -126,14 +126,21 @@ test('404 language and format links keep the request origin for paths with repea
     const otherPrefix = prefix ? '' : '/en';
     assert.equal(href(/<a class="site-language"[^>]* href="([^"]+)"/), origin + otherPrefix + path + query);
     assert.equal(href(/<link rel="alternate" type="text\/markdown" href="([^"]+)"/), pageUrl + '.md' + query);
-    assert.equal(href(/<a href="([^"]+)">(?:Markdownで読む|Read as Markdown)<\/a>/), pageUrl + '.md' + query);
+    assert.equal(href(/<a href="([^"]+)">[^<]*(?:（Markdown）| \(Markdown\))<\/a>/), pageUrl + '.md' + query);
+    // Pages without data close with the Markdown link too, like data pages.
+    assert.ok(html.indexOf('class="data-format"') > html.indexOf('class="data-sections"'));
     assert.equal(href(/<link rel="canonical" href="([^"]+)"/), pageUrl);
     assert.equal(structuredData(html).url, pageUrl);
 
     const markdown = await get(prefix + path + '.md' + query);
     assert.equal(markdown.status, 404);
     assert.equal(markdown.headers.get('Cache-Control'), 'no-store');
-    assert.ok((await markdown.text()).includes('[HTML](' + pageUrl + query + ')'));
+    const title = prefix ? 'Page not found' : 'ページが見つかりません';
+    assert.ok(
+      (await markdown.text()).includes(
+        (prefix ? 'Page URL: [' : 'このページのURL：[') + title + '](' + pageUrl + query + ')',
+      ),
+    );
   }
 });
 
@@ -523,9 +530,16 @@ test('indexes describe collections and reproduce station search conditions in bo
     const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
     assert.ok(main);
     assert.doesNotMatch(main, /role="search"|<input\b[^>]*\bname="q"/);
-    const beforeRows = main.split('<table')[0];
-    assert.ok(beforeRows.includes('href="' + path + '.md' + escapeHtml(query) + '"'));
+    // The methodology link sits among the facts above the data; the Markdown link closes the page.
+    const [beforeRows, afterRows] = main.split('<table');
     assert.ok(beforeRows.includes('href="' + prefix + '/methodology"'));
+    assert.ok(!beforeRows.includes('.md'));
+    assert.ok(
+      afterRows
+        .split('</table>')
+        .at(-1)
+        ?.includes('href="' + path + '.md' + escapeHtml(query) + '"'),
+    );
     const visible = main.replace(/<[^>]+>/g, '');
     const md = await (await get(path + '.md' + query)).text();
     for (const text of [visible, md]) {
@@ -533,7 +547,12 @@ test('indexes describe collections and reproduce station search conditions in bo
       assert.ok(text.includes(prefix ? 'Chubu' : '中部地方'), 'selected area');
       assert.ok(text.includes(prefix ? 'No stations match' : '該当する観測所はありません'));
     }
-    assert.ok(md.split('\n|')[0].includes('](' + origin + path + query + ')'));
+    const [beforeTable, ...rest] = md.split('\n|');
+    const htmlLink =
+      (prefix ? 'Page URL: [Station directory](' : 'このページのURL：[観測所一覧](') + origin + path + query + ')';
+    assert.ok(beforeTable.includes('](' + origin + prefix + '/methodology)'));
+    assert.ok(!beforeTable.includes(htmlLink));
+    assert.ok(rest.at(-1)?.trimEnd().endsWith(htmlLink));
   }
 });
 

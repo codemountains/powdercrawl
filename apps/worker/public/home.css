@@ -3,6 +3,9 @@
   --muted: #62666a;
   --line: #e9e9e9;
   --accent: #087da8;
+  --deep: #0b3a4a;
+  --ice: #f3f9fb;
+  --display: Geist, Arial, "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
   color: var(--ink);
   font-family: Arial, "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -63,6 +66,8 @@ main {
   isolation: isolate;
   padding-top: clamp(8.8125rem, 9.09vw + 3.085rem, 9.625rem);
   text-align: center;
+  /* A cold sky that fades into the page before the search box. */
+  background: radial-gradient(ellipse 75% 70% at 50% 0, #e3f1f6, #f1f8fb 45%, transparent 100%);
 }
 .landing-hero::before,
 .landing-hero::after {
@@ -103,12 +108,17 @@ main {
   line-height: 1.4;
   letter-spacing: 0.08em;
 }
+.hero-badge,
+.hero-copy h1,
+.getting-started h2 {
+  font-family: var(--display);
+}
 .hero-copy h1 {
   margin: 0;
-  color: var(--ink);
-  font-size: clamp(2.65rem, 4.3vw, 3.25rem);
+  color: var(--deep);
+  font-size: clamp(2.65rem, 4.3vw, 3.4rem);
   font-weight: 500;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.04em;
   line-height: 1.077;
 }
 .headline-line {
@@ -126,6 +136,23 @@ main {
   color: var(--accent);
   font-style: normal;
   white-space: nowrap;
+}
+/* Glacier blue to teal. Both ends keep over 3.5:1 contrast on the hero sky, above the 3:1 minimum for large text. */
+@supports (background-clip: text) {
+  .headline-line em,
+  .headline-phrase em {
+    padding-inline-end: 0.04em;
+    background: linear-gradient(100deg, #076f97, #0b8a8f);
+    background-clip: text;
+    color: transparent;
+  }
+}
+@media (forced-colors: active) {
+  .headline-line em,
+  .headline-phrase em {
+    background: none;
+    color: CanvasText;
+  }
 }
 .hero-description {
   margin: 2rem auto 0;
@@ -313,19 +340,22 @@ main {
   margin: 0;
   padding: clamp(3rem, 6vw, 5rem) clamp(1.25rem, 4vw, 3.5rem);
   border-top: 1px solid var(--line);
+  background: var(--ice);
   text-align: center;
 }
 .getting-started h2 {
   margin: 0;
   scroll-margin-top: 6.25rem;
-  font-size: clamp(1.5rem, 1rem + 1.5vw, 2rem);
+  color: var(--deep);
+  font-size: clamp(1.5rem, 1rem + 1.5vw, 2.1rem);
   font-weight: 500;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.04em;
   line-height: 1.15;
 }
 .getting-started-label {
   display: block;
   margin-bottom: 0.625rem;
+  color: var(--accent);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;
@@ -346,9 +376,10 @@ main {
   max-width: 32rem;
   margin: 1.5rem auto 0;
   padding: 1rem;
-  border: 1px solid var(--line);
+  border: 1px solid #d6e6ec;
   border-radius: 0.75rem;
-  background: #f8fafb;
+  background: white;
+  box-shadow: 0 10px 24px -18px #0b3a4a40;
   text-align: start;
 }
 .prompt-snippet pre {
@@ -374,7 +405,7 @@ main {
   color: var(--ink);
 }
 #copy-prompt:hover {
-  background: #edf8fc;
+  background: var(--ice);
 }
 #copy-prompt > span:not([hidden]) {
   display: grid;

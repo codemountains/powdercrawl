@@ -7,7 +7,11 @@ description: Look up Japanese station observations for snow, precipitation, temp
 
 ## Connect to Powdercrawl
 
-If a Powdercrawl plugin or MCP connection is already available, use its tools directly. For a new connection, follow these steps.
+If a Powdercrawl plugin or MCP connection is already available, use its tools directly.
+
+If the Powdercrawl home page is open and your browser offers the WebMCP tool `search_station_directory`, use it to find a station by name, number, or place. For example, call it with `{"q":"Hakuba"}` and follow the matching station link in the returned Markdown. For observation history, rankings, or comparisons, use the MCP tools or data pages described below.
+
+To set up a new remote MCP connection, follow these steps.
 
 1. If you are reading this skill on a Powdercrawl site, use `/mcp` on that site. If you are reading a copy from GitHub or a local file, use `https://powdercrawl.com/mcp`. The English connection guide is at `/en/docs/mcp` on the same host as the endpoint.
 2. Add the endpoint to your MCP client. Select Streamable HTTP and set authentication to **None**. In ChatGPT Work on the web, open **Plugins**, select **Add**, then choose the option to add a custom MCP server. Select the connected plugin in a new chat.

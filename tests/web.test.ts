@@ -523,9 +523,16 @@ test('indexes describe collections and reproduce station search conditions in bo
     const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
     assert.ok(main);
     assert.doesNotMatch(main, /role="search"|<input\b[^>]*\bname="q"/);
-    const beforeRows = main.split('<table')[0];
-    assert.ok(beforeRows.includes('href="' + path + '.md' + escapeHtml(query) + '"'));
+    // The methodology link sits among the facts above the data; the Markdown link closes the page.
+    const [beforeRows, afterRows] = main.split('<table');
     assert.ok(beforeRows.includes('href="' + prefix + '/methodology"'));
+    assert.ok(!beforeRows.includes('.md'));
+    assert.ok(
+      afterRows
+        .split('</table>')
+        .at(-1)
+        ?.includes('href="' + path + '.md' + escapeHtml(query) + '"'),
+    );
     const visible = main.replace(/<[^>]+>/g, '');
     const md = await (await get(path + '.md' + query)).text();
     for (const text of [visible, md]) {
@@ -533,7 +540,11 @@ test('indexes describe collections and reproduce station search conditions in bo
       assert.ok(text.includes(prefix ? 'Chubu' : '中部地方'), 'selected area');
       assert.ok(text.includes(prefix ? 'No stations match' : '該当する観測所はありません'));
     }
-    assert.ok(md.split('\n|')[0].includes('](' + origin + path + query + ')'));
+    const [beforeTable, ...rest] = md.split('\n|');
+    const htmlLink = '[' + (prefix ? 'HTML for this view' : 'この条件のHTML') + '](' + origin + path + query + ')';
+    assert.ok(beforeTable.includes('](' + origin + prefix + '/methodology)'));
+    assert.ok(!beforeTable.includes(htmlLink));
+    assert.ok(rest.at(-1)?.trimEnd().endsWith(htmlLink));
   }
 });
 

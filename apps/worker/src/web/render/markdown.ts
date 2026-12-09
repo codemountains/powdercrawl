@@ -35,7 +35,6 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, references: L
   const inlineLinks = (items: Link[]) => items.map(mdLink).join(' · ');
   const lines = ['# ' + mdText(page.title), '', mdText(page.description), ''];
   if (page.dataView) {
-    lines.push(inlineLinks(references), '');
     for (const fact of page.dataView.facts ?? []) lines.push('- ' + mdText(fact.label) + ': ' + mdCell(fact.value));
     if (page.dataView.facts?.length) lines.push('');
     if (page.dataView.navigation) lines.push(inlineLinks(page.dataView.navigation), '');
@@ -53,6 +52,7 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, references: L
     }
     lines.push(...(section.links ?? []).map((item) => '- ' + mdLink(item)), '');
   }
-  if (!page.dataView) lines.push(inlineLinks(references), '');
+  // The format links close every page, after the data they point to in another format.
+  lines.push(inlineLinks(references), '');
   return lines.join('\n');
 }

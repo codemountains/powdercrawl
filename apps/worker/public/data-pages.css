@@ -49,6 +49,16 @@ html {
   font-size: 0.78rem;
   text-decoration-color: #b4b8ba;
 }
+.data-format {
+  margin: 3rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.data-format a {
+  text-decoration-color: #aabfc5;
+}
 .data-description {
   margin: 0.4rem 0 0;
   color: var(--muted);

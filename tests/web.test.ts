@@ -33,7 +33,13 @@ const station = {
 function structuredData(html: string) {
   const json = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
   assert.ok(json, 'JSON-LD script');
-  return JSON.parse(json);
+  const data = JSON.parse(json);
+  // Search Console rejects a Dataset whose description is outside 50 to 5,000 characters.
+  if (data['@type'] === 'Dataset') {
+    assert.ok(data.description.length >= 50 && data.description.length <= 5000, data.description);
+    assert.match(data.license, /^https:\/\/[^/]+(\/en)?\/terms#reuse$/);
+  }
+  return data;
 }
 
 test('staging excludes pages from search while allowing crawlers to read their headers', async () => {
@@ -528,6 +534,28 @@ test('indexes describe collections and reproduce station search conditions in bo
       assert.ok(text.includes(prefix ? 'No stations match' : '該当する観測所はありません'));
     }
     assert.ok(md.split('\n|')[0].includes('](' + origin + path + query + ')'));
+  }
+});
+
+test('Datasets meet the search description length rule and link their reuse license in both languages', async (t) => {
+  const { SnowData } = await import('@powdercrawl/snow-data/query');
+  t.mock.method(SnowData.prototype, 'rankings', async () => ({
+    observedAt: null,
+    total: 0,
+    eligible: 0,
+    excluded: 0,
+    rows: [],
+  }));
+  t.mock.method(SnowData.prototype, 'region', async () => ({ name: '長野県', observedAt: null, stations: [] }));
+  for (const prefix of ['', '/en']) {
+    for (const path of ['/rankings/snowfall/24h', '/regions/nagano/rankings/snowfall/3h', '/regions/nagano']) {
+      const html = await (await get(prefix + path)).text();
+      const schema = structuredData(html);
+      assert.equal(schema['@type'], 'Dataset', path);
+      assert.ok(schema.description.includes(prefix ? 'JMA' : '気象庁'), path);
+      assert.equal(schema.license, origin + prefix + '/terms#reuse', path);
+    }
+    assert.ok((await (await get(prefix + '/terms')).text()).includes('id="reuse"'));
   }
 });
 

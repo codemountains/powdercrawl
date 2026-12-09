@@ -199,6 +199,20 @@ test('the footer opens the policies and contact section in both languages and fo
   }
 });
 
+test('both usage guides link to the WebMCP instructions in HTML and Markdown', async () => {
+  const instructions = 'https://learn.chatgpt.com/docs/webmcp';
+  for (const [path, menuOption] of [
+    ['/docs', 'WebMCP で接続'],
+    ['/en/docs', 'Connect with WebMCP'],
+  ]) {
+    const html = await (await get(path)).text();
+    const markdown = await (await get(path + '.md')).text();
+    assert.ok(html.includes(menuOption) && markdown.includes(menuOption));
+    assert.ok(html.includes('href="' + instructions + '"'));
+    assert.ok(markdown.includes('](' + instructions + ')'));
+  }
+});
+
 test('llms.txt and both MCP guides link to the same agent skill', async () => {
   const path = '/agent-onboarding/SKILL.md';
   const markdownTarget = '](' + origin + path + ')';
@@ -252,9 +266,14 @@ test('both landing pages expose the headline, title, localized station search an
     for (const img of logos) assert.match(img, /\balt="[^"]+"/, img);
     assert.doesNotMatch(options, /<a\b|\bonclick=/);
     const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
-    assert.equal(buttons.length, 1);
-    assert.match(buttons[0], /<svg\b[^>]*aria-hidden="true"/);
-    assert.doesNotMatch(buttons[0], /\bdisabled\b/);
+    assert.deepEqual(
+      buttons.map((button) => button.match(/\bid="([^"]+)"/)?.[1]),
+      ['agent-setup', 'webmcp-setup'],
+    );
+    for (const button of buttons) {
+      assert.match(button, /<svg\b[^>]*aria-hidden="true"/);
+      assert.doesNotMatch(button, /\bdisabled\b/);
+    }
     const form = html
       .match(/<form\b[^>]*>[\s\S]*?<\/form>/g)
       ?.find((markup) => markup.slice(0, markup.indexOf('>')).includes('action="' + prefix + '/stations"'));

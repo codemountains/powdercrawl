@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DAY, dailySourceUrl, HOUR, JST, jstDayStart, sourceUrl } from '@powdercrawl/snow-data/jma/source';
+import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
 import { createWebApp } from '../../apps/worker/src/web';
@@ -18,7 +19,7 @@ let db: D1Database;
 let browser: Browser;
 
 before(async () => {
-  browser = await chromium.launch({ channel: 'chrome' });
+  browser = await chromium.launch({ channel: 'chrome', args: ['--enable-features=WebMCP'] });
   runtime = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -83,7 +84,7 @@ after(async () => {
 async function serveData(page: Page, site = origin) {
   await page.route(site + '/**', async (route) => {
     const url = new URL(route.request().url());
-    if (route.request().isNavigationRequest()) {
+    if (route.request().isNavigationRequest() || url.pathname.endsWith('.md')) {
       const response = await app.request(url.href, {}, { DB: db });
       return route.fulfill({
         status: response.status,
@@ -94,6 +95,97 @@ async function serveData(page: Page, site = origin) {
     return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) });
   });
 }
+
+const stationDirectoryTool = 'search_station_directory';
+
+test('WebMCP returns the localized station directory Markdown without navigating', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await serveData(page);
+  for (const [prefix, input, query, expectedText] of [
+    ['', '白馬', '白馬', '/stations/48141'],
+    ['', '北海道', '北海道', '/stations/11016'],
+    ['/en', ' '.repeat(maxStationQueryLength) + 'Ｈａｋｕｂａ', 'Hakuba', '/en/stations/48141'],
+    ['/en', 'NoMatchingStation', 'NoMatchingStation', 'No stations match this query.'],
+  ]) {
+    const home = origin + (prefix || '/');
+    await page.goto(home);
+    const tool = (await page.webmcp.tools()).find(({ name }) => name === stationDirectoryTool);
+    assert.equal(tool?.annotations?.readOnly, true);
+    const url = origin + prefix + '/stations.md?' + new URLSearchParams({ q: query });
+    const markdown = await (await app.request(url, {}, { DB: db })).text();
+    assert.ok(markdown.includes(expectedText));
+    assert.equal(await page.webmcp.callTool(stationDirectoryTool, { q: input }), markdown);
+    assert.equal(page.url(), home);
+  }
+});
+
+test('WebMCP tells the caller how to correct a station search or retry a failed request', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await serveData(page);
+  await page.goto(origin + '/en');
+  let requests = 0;
+  page.on('request', (req) => {
+    if (new URL(req.url()).pathname === '/en/stations.md') requests++;
+  });
+  for (const [input, guidance] of [
+    [{ q: ' 　' }, /enter a station (name|number)/i],
+    [{ q: 'a'.repeat(maxStationQueryLength + 1) }, new RegExp('shorten.*' + maxStationQueryLength, 'i')],
+    [{ q: 'Hakuba', region: 'nagano' }, /only q/i],
+  ] as const) {
+    const result = await page.webmcp.callTool(stationDirectoryTool, input);
+    assert.equal(result.error, 'invalid_query');
+    assert.match(result.message, guidance);
+  }
+  assert.equal(requests, 0);
+  const failures = [
+    [{ status: 503, body: 'Unavailable' }, 'directory_unavailable', /503.*try again/i],
+    [{ status: 200, contentType: 'text/html', body: '<p>Unexpected HTML</p>' }, 'directory_unavailable', /try again/i],
+  ] as const;
+  for (const [response, error, guidance] of failures) {
+    await page.route('**/stations.md?*', (route) => route.fulfill(response), { times: 1 });
+    const result = await page.webmcp.callTool(stationDirectoryTool, { q: 'Hakuba' });
+    assert.equal(result.error, error);
+    assert.match(result.message, guidance);
+  }
+  assert.equal(requests, failures.length);
+  await page.route('**/stations.md?*', (route) => route.abort(), { times: 1 });
+  const offline = await page.webmcp.callTool(stationDirectoryTool, { q: 'Hakuba' });
+  assert.equal(offline.error, 'directory_unavailable');
+  assert.match(offline.message, /connection.*retry/i);
+  assert.equal(page.url(), origin + '/en');
+});
+
+test('WebMCP reports Retry-After seconds and all three HTTP-date formats in UTC', async (t) => {
+  const page = await browser.newPage({ timezoneId: 'Asia/Tokyo' });
+  t.after(() => page.close());
+  await page.clock.setFixedTime(new Date('2026-07-01T12:34:56Z'));
+  await serveData(page);
+  await page.goto(origin + '/en');
+  const retryAt = 'Retry at or after Mon, 01 Jan 2029 00:00:00 GMT.';
+  const generic = 'Wait before retrying.';
+  for (const [header, advice] of [
+    ['60', 'Wait 60 seconds before retrying.'],
+    ['Mon, 01 Jan 2029 00:00:00 GMT', retryAt],
+    ['Monday, 01-Jan-29 00:00:00 GMT', retryAt],
+    ['Mon Jan  1 00:00:00 2029', retryAt],
+    ['Saturday, 31-Dec-16 23:59:60 GMT', 'Retry at or after Sat, 31 Dec 2016 23:59:60 GMT.'],
+    // Exactly 50 years ahead stays in 2076. One second beyond the boundary resolves to 1976.
+    ['Wednesday, 01-Jul-76 12:34:56 GMT', 'Retry at or after Wed, 01 Jul 2076 12:34:56 GMT.'],
+    ['Thursday, 01-Jul-76 12:34:57 GMT', 'Retry at or after Thu, 01 Jul 1976 12:34:57 GMT.'],
+    [undefined, generic],
+    ['Invalid Date', generic],
+    ['xyz 2029', generic],
+    ['Sunday, 31-Feb-29 00:00:00 GMT', generic],
+  ] as const) {
+    const headers = header === undefined ? undefined : { 'Retry-After': header };
+    await page.route('**/stations.md?*', (route) => route.fulfill({ status: 429, headers }), { times: 1 });
+    const result = await page.webmcp.callTool(stationDirectoryTool, { q: 'Hakuba' });
+    assert.equal(result.error, 'rate_limited');
+    assert.equal(result.message, 'Too many station searches (HTTP 429). ' + advice, header ?? 'missing Retry-After');
+  }
+});
 
 // Narrow screens list the header links in a disclosure menu.
 async function clickHeaderLink(page: Page, selector: string) {

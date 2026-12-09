@@ -30,14 +30,16 @@ function enablePromptCopy(button, prompt, handleFailure) {
   button.hidden = false;
 }
 
-const setupButton = document.getElementById('agent-setup');
-const agentPrompt = document.getElementById('agent-prompt');
-enablePromptCopy(setupButton, agentPrompt, () => {
-  if (setupButton.closest('[popover]').matches(':popover-open')) {
-    setupButton.popoverTargetElement.showPopover({ source: setupButton });
-    agentPrompt.select();
-  }
-});
+for (const button of document.querySelectorAll('#connect-options button[popovertarget]')) {
+  const instructions = document.getElementById(button.getAttribute('popovertarget'));
+  const prompt = instructions.querySelector('textarea');
+  enablePromptCopy(button, prompt, () => {
+    if (button.closest('[popover]').matches(':popover-open')) {
+      instructions.showPopover({ source: button });
+      prompt.select();
+    }
+  });
+}
 
 const copyButton = document.getElementById('copy-prompt');
 const snippet = document.getElementById('getting-started-prompt');

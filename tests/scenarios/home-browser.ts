@@ -54,6 +54,19 @@ const setupLabels = {
   en: 'Connect with your AI agent',
 };
 
+const webmcpLabels = {
+  ja: 'WebMCP で接続',
+  en: 'Connect with WebMCP',
+};
+
+function expectedWebMcpPrompt(lang: 'ja' | 'en', siteOrigin: string) {
+  const instruction =
+    lang === 'ja'
+      ? '次の手順書を読み、WebMCP の手順に従ってください。'
+      : 'Read the guide below and follow the WebMCP instructions.';
+  return `${instruction}\n${siteOrigin}/agent-onboarding/SKILL.md`;
+}
+
 function expectedAgentPrompt(lang: 'ja' | 'en', siteOrigin: string) {
   const instruction =
     lang === 'ja'
@@ -232,14 +245,14 @@ test('the connect button keeps its desktop insets on phones', async (t) => {
 
 for (const { siteOrigin, path, viewport, connectLabel, lang } of [
   {
-    siteOrigin: origin,
+    siteOrigin: 'https://powdercrawl.com',
     path: '/',
     viewport: { width: 375, height: 800 },
     connectLabel: 'Powdercrawl に接続',
     lang: 'ja',
   },
   {
-    siteOrigin: 'https://snow.example:8443',
+    siteOrigin: 'https://powdercrawl-staging.devpowdercrawl.workers.dev',
     path: '/en?source=agent#setup',
     viewport: { width: 1280, height: 720 },
     connectLabel: 'Connect Powdercrawl',
@@ -247,7 +260,7 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
   },
 ] as const) {
   const setupLabel = setupLabels[lang];
-  test(`${setupLabel} copies the onboarding prompt for ${siteOrigin}${path}`, async (t) => {
+  test(`the connection menu copies separate AI agent and WebMCP prompts for ${siteOrigin}${path}`, async (t) => {
     const page = await browser.newPage({ viewport, permissions: ['clipboard-read', 'clipboard-write'] });
     t.after(() => page.close());
     await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
@@ -274,10 +287,12 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     ]);
     const museHref = await menu.getByRole('link', { name: 'Muse', exact: true }).getAttribute('href');
     assert.equal(new URL(museHref!).searchParams.get('prompt'), musePrompts[lang]);
+    assert.deepEqual(await menu.getByRole('button').allInnerTexts(), [setupLabel, webmcpLabels[lang]]);
+    const setup = menu.getByRole('button', { name: setupLabel, exact: true });
     const lastItem = menu.locator(':scope > li:last-child');
-    const setup = lastItem.getByRole('button', { name: setupLabel, exact: true });
+    const webmcp = lastItem.getByRole('button', { name: webmcpLabels[lang], exact: true });
     assert.equal(await setup.getAttribute('lang'), lang);
-    const visibleFraction = await setup.evaluate(
+    const visibleFraction = await webmcp.evaluate(
       (button) =>
         new Promise<number>((resolve) => {
           const observer = new IntersectionObserver(([entry]) => {
@@ -290,7 +305,7 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     assert.equal(visibleFraction, 1, 'the full setup action is visible when the menu opens');
     await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'));
     await setup.click();
-    const copied = lastItem.getByRole('button', { name: 'Copied', exact: true });
+    const copied = menu.getByRole('button', { name: 'Copied', exact: true });
     await copied.waitFor();
     assert.ok(await copied.getByText('Copied', { exact: true }).evaluate((label) => label.matches(':lang(en)')));
     assert.ok(await page.locator('#agent-instructions').isHidden());
@@ -303,6 +318,13 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     await page.clock.fastForward(2999);
     assert.ok(await copied.isVisible());
     await page.clock.fastForward(1);
+    assert.ok(await setup.isVisible());
+    const webmcpPrompt = await page.locator('#webmcp-prompt').inputValue();
+    assert.equal(webmcpPrompt, expectedWebMcpPrompt(lang, siteOrigin));
+    await webmcp.click();
+    await lastItem.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), webmcpPrompt);
+    assert.ok(await page.locator('#webmcp-instructions').isHidden());
     assert.ok(await setup.isVisible());
   });
 }
@@ -323,7 +345,7 @@ test('without JavaScript a keyboard user can open Muse in a new tab', async (t) 
 });
 
 for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
-  test(`the agent connection menu shows the prompt for manual copying with ${mode}`, async (t) => {
+  test(`the connection menu shows each prompt for manual copying with ${mode}`, async (t) => {
     const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' });
     t.after(() => page.close());
     if (mode === 'clipboard write rejected') {
@@ -334,13 +356,27 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
       });
     }
     await serveHome(page);
-    await page.goto(origin);
-    await page.getByRole('button', { name: 'Powdercrawl に接続', exact: true }).click();
-    await page.getByRole('button', { name: setupLabels.ja, exact: true }).click();
-    const prompt = page.locator('#agent-prompt');
-    await prompt.waitFor();
-    assert.equal(await page.locator('#agent-setup').innerText(), setupLabels.ja);
-    assert.equal(await prompt.inputValue(), expectedAgentPrompt('ja', origin));
+    for (const [lang, path, connect, agentName, webmcpName] of [
+      ['ja', '/', 'Powdercrawl に接続', 'AI エージェント接続用の指示文', 'WebMCP 観測所検索用の指示文'],
+      ['en', '/en', 'Connect Powdercrawl', 'AI agent connection prompt', 'WebMCP station search prompt'],
+    ] as const) {
+      const home = origin + path;
+      for (const [label, name] of [
+        [setupLabels[lang], agentName],
+        [webmcpLabels[lang], webmcpName],
+      ]) {
+        await page.goto(home);
+        await page.getByRole('button', { name: connect, exact: true }).click();
+        const setup = page.getByRole('button', { name: label, exact: true });
+        await setup.click();
+        const prompt = page.getByRole('textbox', { name, exact: true });
+        await prompt.waitFor();
+        assert.ok(await setup.isVisible());
+        const text = await prompt.inputValue();
+        if (name === agentName) assert.equal(text, expectedAgentPrompt(lang, origin));
+        else assert.equal(text, expectedWebMcpPrompt(lang, origin));
+      }
+    }
   });
 }
 

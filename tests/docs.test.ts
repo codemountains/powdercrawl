@@ -139,6 +139,7 @@ test('numbers restated in Markdown match the code that defines them', () => {
     [/day (\d+) \(hourly retention reached\)/g, hourlyDays + 1],
     [/day (\d+) \(daily retention reached\)/g, dailyHistoryLimitDays + 1],
   ];
+  const npmVersion = /\d+\.\d+\.\d+/.exec(packageJson.devEngines.packageManager.version)?.[0];
   const wrong: string[] = [];
   for (const path of markdownFiles) {
     const text = read(path);
@@ -147,6 +148,10 @@ test('numbers restated in Markdown match the code that defines them', () => {
         if (Number(match[1]) !== expected)
           wrong.push(`${path}:${lineOf(text, match.index)} “${match[0]}”, expected ${expected}`);
       }
+    }
+    for (const match of text.matchAll(/\bnpm (\d+\.\d+\.\d+)/g)) {
+      if (match[1] !== npmVersion)
+        wrong.push(`${path}:${lineOf(text, match.index)} “${match[0]}”, expected ${npmVersion}`);
     }
   }
   assert.deepEqual(wrong, []);

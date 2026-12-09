@@ -51,9 +51,9 @@ All tools are read-only.
 
 | Tool | What it returns |
 | --- | --- |
-| `search_stations` | Stations that match a place name, reading, romanized name, or station number |
-| `find_nearby_stations` | Stations within a radius of a coordinate, sorted by distance |
-| `get_latest_observations` | Snow depth, snowfall, precipitation, hourly temperature, wind, relative humidity, sunshine, weather, and visibility, and the reporting day’s temperature and wind extremes where observed |
+| `search_stations` | Stations that match a place name, reading, romanized name, address, or station number, optionally filtered by observed element |
+| `find_nearby_stations` | Stations within a radius of a coordinate, sorted by distance, optionally filtered by observed element or by weather reported during given hours |
+| `get_latest_observations` | Snow depth, snowfall, precipitation, hourly temperature, wind, relative humidity, sunshine, weather, and visibility, the reporting day’s temperature and wind extremes, 3- and 7-day snow depth changes, and the season snowfall total, where observed |
 | `get_observation_history` | Hourly (up to 14 days) or daily (up to 30 days) history for one station |
 | `get_statistics` | Minimum, maximum, and mean hourly snow depth with data coverage |
 | `search_observations` | Stations filtered by region, elevation, snow depth, and snowfall |
@@ -81,7 +81,7 @@ Omit `/en` for Japanese. An overview for AI crawlers is at [`/llms.txt`](https:/
 
 ## Data and limitations
 
-- **Source:** [Japan Meteorological Agency](https://www.jma.go.jp/) nationwide snow CSV files and AMeDAS data. Observation values are free to reuse; Powdercrawl's derived values (rankings, snow depth change, and so on) are too. Please credit JMA as the source and say that the data has been processed.
+- **Source:** [Japan Meteorological Agency](https://www.jma.go.jp/) nationwide CSV files (snow, precipitation, temperature, and wind) and AMeDAS data. Observation values are free to reuse; Powdercrawl's derived values (rankings, snow depth change, and so on) are too. Please credit JMA as the source and say that the data has been processed.
 - **Collection and retention.** Hourly data is collected every hour, and missed hours are backfilled automatically. Hourly values are kept for 14 days and daily values for 30 days. Powdercrawl focuses on recent conditions and does not keep a long-term archive.
 - **Scope:** Powdercrawl does not forecast weather, score powder, or rate snow quality. It leaves interpretation to the AI client and the final decision to you.
 
@@ -100,13 +100,14 @@ Powdercrawl runs on Cloudflare Workers with D1 and R2. The repository is an npm 
 | [`packages/snow-data`](packages/snow-data) | JMA parsers, station master, and query logic |
 | [`migrations`](migrations) | D1 schema and the station master seed |
 | [`plugins/powdercrawl`](plugins/powdercrawl) | ChatGPT plugin manifest and the agent skill |
-| [`scripts`](scripts) | Build, backfill, packaging, and release measurement scripts |
+| [`scripts`](scripts) | Build, backfill, station master update, packaging, pull request checks, and release measurement scripts |
 | [`tests`](tests) | Unit, end-to-end, and browser tests with JMA fixtures |
+| [`infra`](infra) | Terraform for the Cloudflare zone WAF and Grafana monitoring |
 | [`docs`](docs) | Product principles, architecture, data sources, and operations |
 
 ### Run locally
 
-Requires Node.js 24 or later, which the [Nix development shell](docs/operations.md#nix-development-shell) also provides.
+Requires Node.js 24 or later and npm 11.19.1 or later. The [Nix development shell](docs/operations.md#nix-development-shell) provides both.
 
 ```sh
 npm ci
@@ -138,7 +139,7 @@ The code is the source of truth. The documents cover only what the code cannot e
 | [product.md](docs/product.md) | Goals, principles, non-goals, disclaimers, licensing |
 | [architecture.md](docs/architecture.md) | Data flow, technology choices, where each behavior is defined in code |
 | [data-sources.md](docs/data-sources.md) | JMA sources, upstream behavior, reasons behind the data rules |
-| [operations.md](docs/operations.md) | Local development, recovery, deployment, ChatGPT plugin, release measurements |
+| [operations.md](docs/operations.md) | Local development, recovery, backfill, deployment, WAF, monitoring, ChatGPT plugin, release measurements |
 
 The public [Metrics and quality](https://powdercrawl.com/en/methodology) page explains metrics, quality codes, and reporting periods.
 

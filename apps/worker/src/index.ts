@@ -15,7 +15,7 @@ export default {
         headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' },
       });
     }
-    if (isMcp) return serveMcp(request, env, ctx, key);
+    if (isMcp) return serveMcp(request, env, ctx);
     return web.fetch(request, env, ctx);
   },
   async scheduled({ cron, scheduledTime }, env) {

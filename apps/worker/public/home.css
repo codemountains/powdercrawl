@@ -66,7 +66,7 @@ main {
   isolation: isolate;
   padding-top: clamp(8.8125rem, 9.09vw + 3.085rem, 9.625rem);
   text-align: center;
-  /* A cold sky that fades into the page before the search box. */
+  /* A cold sky that fades into the page below the connect button. */
   background: radial-gradient(ellipse 75% 70% at 50% 0, #e3f1f6, #f1f8fb 45%, transparent 100%);
 }
 .landing-hero::before,
@@ -151,9 +151,9 @@ main {
   margin: 0 auto;
   padding-inline: 1rem;
 }
-/* Both section labels share one style. This blue keeps 4.5:1 contrast for small text even on the hero sky. */
+/* All section labels share one style. This blue keeps 4.5:1 contrast for small text even on the hero sky. */
 .hero-label,
-.getting-started-label {
+.section-label {
   display: block;
   margin-bottom: 0.625rem;
   color: #126b88;
@@ -164,7 +164,7 @@ main {
 }
 .hero-label,
 .hero-copy h1,
-.getting-started h2 {
+.section-heading {
   font-family: var(--display);
 }
 .hero-copy h1 {
@@ -275,16 +275,25 @@ main {
   flex-direction: column;
   align-items: center;
 }
+/* A white card that lifts off the hero sky like the prompt card. The third-party logos are shown unaltered,
+   so the black OpenAI mark needs this light background. */
 .connect-trigger {
   gap: 0.55rem;
-  min-height: 2.75rem;
+  min-height: 3rem;
   padding: 0 0.75rem;
-  background: #eee;
-  color: var(--ink);
+  border: 1px solid #d6e6ec;
+  border-radius: 0.75rem;
+  background: white;
+  color: var(--deep);
+  font-weight: 600;
+  box-shadow:
+    0 10px 24px -18px #0b3a4a59,
+    0 2px 6px #0b3a4a0d;
 }
 .connect-trigger:hover,
 .connect:has(:popover-open) .connect-trigger {
-  background: #e6e6e6;
+  border-color: var(--accent);
+  background: var(--ice);
 }
 #connect-logos {
   display: inline-flex;
@@ -302,7 +311,7 @@ main {
 .connect-trigger > .icon {
   width: 0.9rem;
   height: 0.9rem;
-  color: #656565;
+  color: var(--accent);
 }
 .connect:has(:popover-open) .connect-trigger > .icon {
   transform: rotate(180deg);
@@ -462,9 +471,10 @@ main {
   background: rgb(255 255 255 / 60%);
   box-shadow: 0 0 0.5rem 0.25rem rgb(255 255 255 / 60%);
 }
-.getting-started h2 {
+.section-heading {
   margin: 0 auto;
   scroll-margin-top: 6.25rem;
+  text-align: center;
   color: var(--deep);
   font-size: clamp(1.5rem, 1rem + 1.5vw, 2.1rem);
   font-weight: 500;
@@ -474,12 +484,13 @@ main {
 .headline-phrase {
   display: inline-block;
 }
-.getting-started p {
+/* Only the section's own paragraphs: the search status inside the form is styled as a dropdown. */
+:is(.getting-started, .station-finder) > p {
   margin: 1rem auto;
   color: var(--muted);
   text-wrap: balance;
 }
-.getting-started h2 + p {
+:is(.getting-started, .station-finder) h2 + p {
   color: var(--ink);
 }
 .prompt-snippet {
@@ -531,6 +542,15 @@ main {
   }
 }
 
+/* The station search sits in its own section. It does not clip, so the suggestions can overlap the FAQ. */
+.station-finder {
+  position: relative;
+  margin: 0;
+  padding: clamp(3rem, 6vw, 5rem) clamp(1.25rem, 4vw, 3.5rem);
+  border-top: 1px solid var(--line);
+  background: white;
+  text-align: center;
+}
 .station-search {
   position: relative;
   display: flex;
@@ -582,7 +602,7 @@ main {
 .send-query:focus-visible {
   outline-color: var(--ink);
 }
-.landing-hero:focus-within {
+.station-finder:focus-within {
   z-index: 1;
 }
 .station-search:focus-within {
@@ -656,7 +676,7 @@ main {
     padding-inline: 0.9rem;
   }
   .hero-label,
-  .getting-started-label {
+  .section-label {
     font-size: 0.75rem;
   }
   .hero-copy h1 {

@@ -4,6 +4,7 @@ import { escapeHtml } from '../render/html';
 import { icon } from '../render/icons';
 import { renderHomeChat } from './chat';
 import { renderHomeFaq } from './faq';
+import { renderSectionHeading } from './heading';
 
 function renderPhrases(phrases: string[]) {
   return phrases.map((phrase) => `<span>${escapeHtml(phrase)}</span>`).join('');
@@ -33,12 +34,7 @@ export function renderHome(home: HomeContent, lang: Locale) {
     })
     .join('');
   const description = home.descriptionLines.map(renderPhrases).join('<br>');
-  const {
-    label,
-    headline: [opening, continuation, emphasis],
-    instructionSteps,
-    prompt,
-  } = home.gettingStarted;
+  const { instructionSteps, prompt } = home.gettingStarted;
   const steps = instructionSteps.map((phrases) => `<span>${renderPhrases(phrases)}</span>`).join('');
   const instructions = `<p class="wrap-phrases">${steps}</p>`;
   const connectionPrompts = [
@@ -95,21 +91,10 @@ export function renderHome(home: HomeContent, lang: Locale) {
           ${promptDialogs}
         </div>
       </div>
-      <form class="station-search" role="search" method="get" action="${path('/stations')}" data-query-limit="${maxStationQueryLength}">
-        ${icon('search')}
-        <label class="visually-hidden" for="station-query">${t('観測所名・番号・所在地・地域', 'Station name, number, address or region')}</label>
-        <input type="search" id="station-query" name="q" autocomplete="off" required pattern=".*\\S.*" placeholder="${t('観測所名・番号・地名で検索', 'Search by station, number or place')}">
-        <button class="send-query" type="submit" aria-label="${t('検索', 'Search')}">${icon('forward')}</button>
-        <div id="station-suggestions" class="station-dropdown" role="listbox" aria-label="${t('観測所の候補', 'Station suggestions')}" hidden></div>
-        <p id="station-search-status" class="visually-hidden" role="status"></p>
-      </form>
     </div>
     ${renderHomeChat(home.chat, lang)}
     <section class="getting-started" aria-labelledby="getting-started-heading">
-      <h2 id="getting-started-heading" lang="en">
-        <span class="getting-started-label">${escapeHtml(label)}</span>
-        <span class="headline-phrase">${escapeHtml(opening)}</span> <span class="headline-phrase">${escapeHtml(continuation)} <em>${escapeHtml(emphasis)}</em></span>
-      </h2>
+      ${renderSectionHeading('getting-started-heading', home.gettingStarted)}
       ${instructions}
       <div class="prompt-snippet">
         <pre><code id="getting-started-prompt">${escapeHtml(prompt)}</code></pre>
@@ -119,6 +104,18 @@ export function renderHome(home: HomeContent, lang: Locale) {
         </button>
       </div>
       <p id="copy-help" role="status" hidden>${t('指示文を選択しました。手動でコピーしてください。', 'The text is selected. Copy it manually.')}</p>
+    </section>
+    <section class="station-finder" aria-labelledby="station-finder-heading">
+      ${renderSectionHeading('station-finder-heading', home.stationSearch)}
+      <p class="wrap-phrases">${renderPhrases(home.stationSearch.descriptionPhrases)}</p>
+      <form class="station-search" role="search" method="get" action="${path('/stations')}" data-query-limit="${maxStationQueryLength}">
+        ${icon('search')}
+        <label class="visually-hidden" for="station-query">${t('観測所名・番号・所在地・地域', 'Station name, number, address or region')}</label>
+        <input type="search" id="station-query" name="q" autocomplete="off" required pattern=".*\\S.*" placeholder="${t('観測所名・番号・地名で検索', 'Search by station, number or place')}">
+        <button class="send-query" type="submit" aria-label="${t('検索', 'Search')}">${icon('forward')}</button>
+        <div id="station-suggestions" class="station-dropdown" role="listbox" aria-label="${t('観測所の候補', 'Station suggestions')}" hidden></div>
+        <p id="station-search-status" class="visually-hidden" role="status"></p>
+      </form>
     </section>
     ${renderHomeFaq(home.faq)}
   </div>`;

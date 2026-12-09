@@ -133,26 +133,36 @@ export interface Section {
   table?: Table;
 }
 
+/** A home section heading: an uppercase label above a headline whose last words are emphasized. */
+export interface HomeSectionHeading {
+  label: string;
+  headline: readonly [opening: string, continuation: string, emphasis: string];
+}
+
 export interface HomeContent {
   titleLines: [string, string];
   descriptionLines: string[][];
   agentUrls: { chatgpt?: string; claude?: string; muse?: string };
   webMcpPrompt: string;
-  gettingStarted: {
-    label: string;
-    headline: readonly [opening: string, continuation: string, emphasis: string];
+  gettingStarted: HomeSectionHeading & {
     instructionSteps: string[][];
     prompt: string;
   };
-  chat: {
+  stationSearch: HomeSectionHeading & {
+    descriptionPhrases: string[];
+  };
+  chat: HomeSectionHeading & {
+    descriptionPhrases: string[];
     caption: string;
     scenes: Array<{
       title: string;
-      turns: Array<{
-        question: string;
-        answer: string;
-        ranking?: Array<{ label: string; cm: number }>;
-      }>;
+      // A turn opens with the user's question, or with the scheduled task that made the AI speak first.
+      turns: Array<
+        ({ question: string } | { schedule: string }) & {
+          answer: string;
+          ranking?: Array<{ label: string; cm: number }>;
+        }
+      >;
       link: Link;
     }>;
   };

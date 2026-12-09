@@ -3,6 +3,12 @@
   scroll-margin-top: 6.25rem;
   padding: clamp(32px, 5vw, 72px) clamp(14px, 2.2vw, 28px) clamp(28px, 4vw, 52px);
 }
+.chat-stage > .section-heading + p {
+  margin: 1rem auto clamp(1.5rem, 3vw, 2.5rem);
+  color: var(--ink);
+  text-align: center;
+  text-wrap: balance;
+}
 .chat-window {
   position: relative;
   border: 1px solid #dedfe0;
@@ -149,6 +155,25 @@
   font-size: 0.9375rem;
   line-height: 1.55;
 }
+/* Marks a conversation that a scheduled task started, in place of the user's question. */
+.chat-schedule {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ice);
+  color: #126b88;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.chat-schedule svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
 .chat-draft-value strong,
 .chat-question strong {
   color: #126b88;
@@ -247,14 +272,16 @@
       top 0.24s ease,
       transform 0.24s ease;
   }
-  [data-chat-enhanced] [data-chat-scene]:not([data-chat-concealed]) .chat-question:not([data-chat-concealed]),
+  [data-chat-enhanced]
+    [data-chat-scene]:not([data-chat-concealed])
+    :is(.chat-question, .chat-schedule):not([data-chat-concealed]),
   [data-chat-enhanced] [data-chat-answer]:not([data-chat-concealed]) {
     animation: chat-arrive 0.26s ease-out both;
   }
   [data-chat-enhanced] .chat-pending img {
     animation: chat-query 0.9s ease-in-out infinite alternate;
   }
-  [data-chat-demo][data-chat-suspended] :is(.chat-question, .chat-answer, .chat-pending img) {
+  [data-chat-demo][data-chat-suspended] :is(.chat-question, .chat-schedule, .chat-answer, .chat-pending img) {
     animation-play-state: paused;
   }
   @keyframes chat-arrive {

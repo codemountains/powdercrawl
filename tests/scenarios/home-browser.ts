@@ -242,6 +242,12 @@ test('connect button logos have equal visible widths and spacing on mobile', asy
   assert.ok(Math.min(...gaps) > 0 && Math.abs(gaps[0] - gaps[1]) <= 1, `visible gaps: ${gaps}`);
   const trigger = await page.locator('.connect-trigger').boundingBox();
   assert.ok(trigger && trigger.x >= 0 && trigger.x + trigger.width <= 320);
+  // The logos are unaltered, so the black OpenAI mark needs a light button behind it.
+  const background = await page
+    .locator('.connect-trigger')
+    .evaluate((button) => getComputedStyle(button).backgroundColor);
+  const channels = background.match(/\d+/g)?.slice(0, 3).map(Number);
+  assert.ok(channels?.length === 3 && channels.every((channel) => channel >= 230), `button background: ${background}`);
 });
 
 test('the connect button keeps its desktop insets on phones', async (t) => {
@@ -583,7 +589,7 @@ for (const width of [320, 1308]) {
     assert.equal(await demo.getAttribute('data-chat-typing'), '');
     const activeScene = demo.locator('[data-chat-scene]:not([data-chat-concealed])');
     const scenes = demo.locator('[data-chat-scene]');
-    assert.equal(await scenes.count(), 4);
+    assert.equal(await scenes.count(), 5);
     assert.equal(await activeScene.getAttribute('aria-label'), await scenes.first().getAttribute('aria-label'));
     const paused = await layout();
     const frame = await demo.boundingBox();
@@ -651,18 +657,21 @@ test('playback makes each conversation’s data link available in turn before lo
   const openings: string[] = [];
   const expected = [
     '/stations/48141',
+    '/stations/14191',
     '/regions/nagano/rankings/snowfall/6h',
     '/stations/16217/hourly',
     '/stations/31482',
     '/stations/48141',
   ];
-  for (let tick = 0; tick < 120 && visited.length < expected.length; tick++) {
+  for (let tick = 0; tick < 160 && visited.length < expected.length; tick++) {
     await runChatFor(page, 750);
-    const opening = demo.locator('[data-chat-scene]:not([data-chat-concealed]) a');
-    if ((await demo.getAttribute('data-chat-typing')) !== null) {
-      const href = await opening.getAttribute('href');
-      assert.ok(href);
-      if (openings.at(-1) !== href) openings.push(href);
+    const shown = demo.locator('[data-chat-scene]:not([data-chat-concealed])');
+    const href = await shown.locator('a').getAttribute('href');
+    assert.ok(href);
+    if (openings.at(-1) !== href) openings.push(href);
+    if (await shown.locator('[data-chat-schedule]').count()) {
+      // The AI speaks first in a scheduled conversation, so the composer never moves to the top to type.
+      assert.equal(await demo.getAttribute('data-chat-typing'), null);
     }
     const count = await links.count();
     assert.ok(count <= 1, 'only the currently displayed link can receive keyboard focus');
@@ -677,7 +686,7 @@ test('playback makes each conversation’s data link available in turn before lo
 });
 
 for (const mode of ['no JavaScript', 'reduced motion'] as const) {
-  test(`all four conversations and their data links are visible in reading order with ${mode}`, async (t) => {
+  test(`all five conversations and their data links are visible in reading order with ${mode}`, async (t) => {
     const page = await browser.newPage({
       javaScriptEnabled: mode !== 'no JavaScript',
       reducedMotion: mode === 'reduced motion' ? 'reduce' : 'no-preference',
@@ -688,7 +697,7 @@ for (const mode of ['no JavaScript', 'reduced motion'] as const) {
     await page.goto(origin + '/en');
     assert.equal(await page.locator('[data-chat-pause]').isVisible(), false);
     const scenes = await page.locator('[data-chat-scene]').all();
-    assert.equal(scenes.length, 4);
+    assert.equal(scenes.length, 5);
     let previousBottom = 0;
     for (const scene of scenes) {
       const box = await scene.boundingBox();

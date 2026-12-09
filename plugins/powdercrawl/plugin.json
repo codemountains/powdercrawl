@@ -40,10 +40,10 @@
               "expected_behavior": "Resolve 白馬 to station 48141 and select the snowDepthChanges entry with hours 72. Report the signed change in cm, both endpoint times in JST, and the station link. If zeroAssumedAt is set, label the change as a reference estimate and identify the missing endpoint treated as 0 cm. If observedSpan is available, distinguish its measured change and dates. If value is null, explain that the full change is unavailable."
             },
             {
-              "description": "Check the three station rows against the Nagano ranking page for the same 24-hour period and reference time.",
-              "prompt": "長野県で過去24時間の降雪量が多い上位3地点は？",
-              "tools_triggered": "get_rankings",
-              "expected_behavior": "Request Nagano Prefecture with period_hours 24 and limit 3. List each returned station, rank and reading.value in cm in the returned order. Preserve ties, flag a quasi-normal reading (quality 5), and give the common observedAt in JST and the ranking URL. If fewer than three rows qualify, report the available rows."
+              "description": "Check Nagano’s 24-hour snowfall ranking, then compare six-hour snowfall at the first two stations.",
+              "prompt": "長野県で過去24時間の降雪量が多い上位3地点を教えて。そのうち上位2地点では、直近6時間にそれぞれ何cm降った？",
+              "tools_triggered": "get_rankings, compare_stations",
+              "expected_behavior": "Request Nagano Prefecture with period_hours 24 and limit 3. List each returned station, rank and reading.value in cm in the returned order. Preserve ties, flag a quasi-normal reading (quality 5), and give the common observedAt in JST and the ranking URL. Report the available rows. When at least two stations qualify, pass the first two returned station IDs to compare_stations with period_hours 6. Report each station’s snowfall.value in cm at the comparison’s common observedAt in JST and cite its URL. Identify missing or quasi-normal readings. With fewer than two stations, explain why a comparison is unavailable."
             },
             {
               "description": "Read the three most recent hourly snowfall observations at Hakuba and check them against the hourly history.",
@@ -53,9 +53,9 @@
             },
             {
               "description": "Find nearby snow stations with published weather for an inclusive window on a recent completed JST day, then check the closest station's hourly weather history.",
-              "prompt": "Within 50 km of 36.7° N, 137.86° E, which two nearest snow stations reported weather between 6 and 9 a.m. JST two days ago? Show the closest station’s weather hour by hour for that period.",
+              "prompt": "Within 100 km of 36.7° N, 137.86° E, which two nearest snow stations reported weather between 6 and 9 a.m. JST two days ago? Show the closest station’s weather hour by hour for that period.",
               "tools_triggered": "find_nearby_stations, get_observation_history",
-              "expected_behavior": "Search latitude 36.7, longitude 137.86, radius_km 50, limit 2 and lang en. Set weather_from_jst and weather_to_jst to 06:00 and 09:00 JST two calendar days before the test. List matches nearest first with distanceKm, the latest reported weather and its JST time, and reportedHours out of weatherWindow.requestedHours (4). For the closest match, request enough hourly history to cover all four hours. Report historicalWeather.weather for the requested hours only, flag missing or qualified readings, and cite the station history and JMA CSV. With no matches, explain that no published weather was found for the radius and period."
+              "expected_behavior": "Search latitude 36.7, longitude 137.86, radius_km 100, limit 2 and lang en. Set weather_from_jst and weather_to_jst to 06:00 and 09:00 JST two calendar days before the test. List matches nearest first with distanceKm, the latest reported weather and its JST time, and reportedHours out of weatherWindow.requestedHours (4). If only one station matches, state that and use it for the history lookup. For the closest match, request enough hourly history to cover all four hours. Report historicalWeather.weather for the requested hours only, flag missing or qualified readings, and cite the station history and JMA CSV. With no matches, explain that no published weather was found for the radius and period."
             },
             {
               "description": "Filter Nagano stations by elevation and follow the first result into its 24-hour snow-depth statistics.",

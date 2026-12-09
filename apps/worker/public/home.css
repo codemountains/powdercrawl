@@ -443,6 +443,16 @@ main {
   place-items: center;
 }
 @media (max-width: 38rem) {
+  /* Keep the dashed contour in the space below the prompt as the card wraps. */
+  .getting-started::before {
+    background-position: left 0 bottom -4.5rem;
+  }
+  /* On narrow screens, wide white halos hide most of the pattern. */
+  .getting-started h2,
+  .getting-started > p {
+    background: rgb(255 255 255 / 60%);
+    box-shadow: 0 0 0.5rem 0.25rem rgb(255 255 255 / 60%);
+  }
   .prompt-snippet {
     gap: 0.5rem;
     padding: 0.75rem;

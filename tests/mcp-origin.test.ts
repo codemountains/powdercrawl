@@ -41,23 +41,26 @@ test('a CORS preflight from another origin succeeds', async () => {
   assert.match(response.headers.get('access-control-allow-headers') ?? '', /MCP-Protocol-Version/i);
 });
 
-test('modern discovery uses the current protocol on the same endpoint', async () => {
-  const version = '2026-07-28';
+const modernVersion = '2026-07-28';
+
+async function modernRequest(method: string, params: { name?: string; arguments?: Record<string, unknown> } = {}) {
   const response = await send({
     method: 'POST',
     headers: {
       accept: 'application/json, text/event-stream',
       'content-type': 'application/json',
-      'mcp-protocol-version': version,
-      'mcp-method': 'server/discover',
+      'mcp-protocol-version': modernVersion,
+      'mcp-method': method,
+      ...(params.name && { 'mcp-name': params.name }),
     },
     body: JSON.stringify({
       jsonrpc: '2.0',
       id: 1,
-      method: 'server/discover',
+      method,
       params: {
+        ...params,
         _meta: {
-          'io.modelcontextprotocol/protocolVersion': version,
+          'io.modelcontextprotocol/protocolVersion': modernVersion,
           'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
           'io.modelcontextprotocol/clientCapabilities': {},
         },
@@ -65,7 +68,22 @@ test('modern discovery uses the current protocol on the same endpoint', async ()
     }),
   });
   assert.equal(response.status, 200);
-  assert.ok((await response.json()).result.supportedVersions.includes(version));
+  const reply = await response.json();
+  assert.equal(reply.id, 1);
+  return reply.result;
+}
+
+test('modern discovery uses the current protocol on the same endpoint', async () => {
+  const result = await modernRequest('server/discover');
+  assert.ok(result.supportedVersions.includes(modernVersion));
+});
+
+test('a modern client can list and call a tool in separate requests', async () => {
+  const name = 'find_nearby_stations';
+  const { tools } = await modernRequest('tools/list');
+  assert.ok(tools.some((tool: { name: string }) => tool.name === name));
+  const result = await modernRequest('tools/call', { name, arguments: { latitude: 36, longitude: 137 } });
+  assert.equal(result.structuredContent.total, 0);
 });
 
 test('legacy initialization returns JSON and accepts the initialized notification with an empty 202', async () => {

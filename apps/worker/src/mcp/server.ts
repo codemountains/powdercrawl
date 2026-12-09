@@ -17,7 +17,7 @@ function result<T extends object>(data: T | null) {
   return { structuredContent: { ...data }, content: [{ type: 'text' as const, text: JSON.stringify(data) }] };
 }
 
-export function serverFor(env: Env, ctx: ExecutionContext, origin: string, allowQuery: () => Promise<boolean>) {
+export function serverFor(env: Env, ctx: ExecutionContext, origin: string) {
   const server = new McpServer({ name: 'Powdercrawl', version: '0.1.0' });
   function registerTool<Input extends { lang?: 'ja' | 'en' }>(
     name: string,
@@ -29,10 +29,6 @@ export function serverFor(env: Env, ctx: ExecutionContext, origin: string, allow
       let outcome = 'error';
       let cacheStatus = 'bypass';
       try {
-        if (!(await allowQuery())) {
-          outcome = 'rate_limited';
-          return { isError: true, content: [{ type: 'text', text: 'Too many requests. Retry in 60 seconds.' }] };
-        }
         const now = Date.now();
         const edge = typeof caches !== 'undefined' ? caches.default : undefined;
         // Validated arguments, with defaults applied, identify the result. The key follows the

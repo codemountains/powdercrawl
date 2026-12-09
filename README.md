@@ -53,7 +53,7 @@ All tools are read-only.
 | --- | --- |
 | `search_stations` | Stations that match a place name, reading, romanized name, or station number |
 | `find_nearby_stations` | Stations within a radius of a coordinate, sorted by distance |
-| `get_latest_observations` | Snow depth, snowfall, precipitation, hourly temperature and wind, and the reporting day’s temperature and wind extremes where observed |
+| `get_latest_observations` | Snow depth, snowfall, precipitation, hourly temperature, wind, relative humidity, sunshine, weather, and visibility, and the reporting day’s temperature and wind extremes where observed |
 | `get_observation_history` | Hourly (up to 14 days) or daily (up to 30 days) history for one station |
 | `get_statistics` | Minimum, maximum, and mean hourly snow depth with data coverage |
 | `search_observations` | Stations filtered by region, elevation, snow depth, and snowfall |

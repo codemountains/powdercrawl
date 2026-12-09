@@ -4,13 +4,6 @@ import { historySpan, integer, type QueryContext } from './context.ts';
 import { type DailyRow, dailyHistoryDefaultDays, dailyHistoryLimitDays, dailyObservation, jstDate } from './daily.ts';
 import { defaultHistoryHours, defaultStatisticsHours } from './defaults.ts';
 import { citationUrl } from './discovery.ts';
-import {
-  type HistoricalWeatherDay,
-  historicalWeatherAt,
-  historicalWeatherDayRange,
-  historicalWeatherDaysSql,
-  historicalWeatherHours,
-} from './historical-weather.ts';
 import { expectedObservationHour, historyLimitHours, retainedAfter } from './hourly-time.ts';
 import { dailyPrecipitation, hourlyPrecipitation, type PrecipitationRow } from './precipitation.ts';
 import {
@@ -60,7 +53,6 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
     groupedRows('hourly_precipitation', `snow_id IS NULL AND instr(elements,'"precipitation"')>0`),
     groupedRows('hourly_weather', observesWeather),
     groupedRows('hourly_weather_extremes', 'snow_id IS NULL AND ' + observesWeather),
-    q.db.prepare(historicalWeatherDaysSql).bind(id, ...historicalWeatherDayRange(earliest, q.now)),
   ]);
   q.record('history', result);
   const [header] = result[0].results as (StationRecord & { end_hour: number; weather_start_hour: number })[];
@@ -75,22 +67,18 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
   const snowfallByHour = new Map(snowfallRows.map((row) => [row.observed_at, row]));
   const weatherByHour = new Map((result[4].results as WeatherRow[]).map((row) => [row.observed_at, row]));
   const extremesByHour = new Map((result[5].results as WeatherRow[]).map((row) => [row.observed_at, row]));
-  const historicalHours = historicalWeatherHours(result[6].results as HistoricalWeatherDay[], earliest, q.now);
-  // A completed CSV can confirm midnight before the next snow or AMeDAS publication.
-  const endHour = Math.max(header.end_hour, ...historicalHours.keys());
   const observations = [];
   let firstAvailable: number | undefined;
   let lastAvailable: number | undefined;
-  for (let hour = endHour - spanMs; hour <= endHour; hour += HOUR) {
+  for (let hour = header.end_hour - spanMs; hour <= header.end_hour; hour += HOUR) {
     if (hour <= cutoff) continue;
     const csv = csvByHour.get(hour);
     const snowfall = snowfallByHour.get(hour);
     const rain = rainByHour.get(hour);
     const hourly = weatherByHour.get(hour);
     const extrema = extremesByHour.get(hour);
-    const historical = historicalHours.get(hour);
     const collectingWeather = hour >= header.weather_start_hour;
-    const weather = hourly || collectingWeather ? hourlyWeather(station, hourly, hour) : undefined;
+    const weather = hourly || collectingWeather ? hourlyWeather(station, q.lang, hourly, hour) : undefined;
     const extremeCells = csv?.extrema ?? extrema?.cells;
     const extremes =
       extremeCells || collectingWeather || header.snow_id !== null
@@ -106,9 +94,8 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
       ...hourlyPrecipitation(csv?.cells ?? rain?.cells, hour),
       ...(weather && { weather }),
       ...(extremes && { dayExtremes: extremes }),
-      ...(header.snow_id !== null && { historicalWeather: historicalWeatherAt(historical, hour, q.lang, q.now) }),
     });
-    if (csv || snowfall || rain || hourly || extrema || historical) {
+    if (csv || snowfall || rain || hourly || extrema) {
       firstAvailable ??= hour;
       lastAvailable = hour;
     }

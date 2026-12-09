@@ -2,8 +2,8 @@
 const timeout = 25_000;
 const maxFileSize = 2 * 1024 * 1024;
 
-export function fetchJma(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
-  return fetch(input, { ...init, signal: AbortSignal.timeout(timeout) });
+export function fetchJma(url: string | URL, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, { ...init, signal: AbortSignal.timeout(timeout) });
 }
 
 /** JMA answers 404 or 410 for a file it has not published or has already removed. */

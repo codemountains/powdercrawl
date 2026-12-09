@@ -10,7 +10,6 @@ import { runReleaseProbe } from '../../scripts/release/probe.mjs';
 import { runVerification } from '../../scripts/release/verification.mjs';
 import { releaseChecks } from '../../scripts/release/verify-release.mjs';
 import { localWorker } from '../support/local-worker.mjs';
-import { verifyHistoricalWeatherCron } from './historical-weather-cron.mjs';
 import { verifyOpenAIAppsChallenge } from './openai-apps-challenge.mjs';
 import { verifyReadTools } from './read-tools.mjs';
 
@@ -70,7 +69,21 @@ async function jma(request) {
     data['48141'].temp = [-1.2, 0];
     data['48141'].wind = [2.8, 1];
     data['48141'].windDirection = [16, 0];
+    data['48141'].humidity = [93, 0];
+    data['48141'].sun1h = [0.1, 0];
     data['50066'] = { temp: [-7.4, 0] };
+    // Sapporo is a weather station, so its row also has present weather and visibility.
+    const code = new Map([
+      [recent - 2 * HOUR, [30, 0]],
+      [recent, [10, 1]],
+    ]);
+    Object.assign(data['14163'], {
+      temp: [-3.1, 0],
+      humidity: [87, 0],
+      sun1h: [0, 0],
+      weather: code.get(time) ?? [null, 6],
+      visibility: [6250, 0],
+    });
     return Response.json(data);
   }
   const daily = path.match(/\/(mxsnc|sndall|smsnd_sm|predaily)(\d{4})\.csv$/);
@@ -153,7 +166,6 @@ async function jma(request) {
 await verifyOpenAIAppsChallenge();
 const assetsDirectory = fileURLToPath(new URL('../../apps/worker/public/', import.meta.url));
 // Have Miniflare use the staging URL for both request.url and the Host header checked by MCP.
-await verifyHistoricalWeatherCron();
 const { runtime, db, scheduled } = await localWorker(jma, assetsDirectory, { upstream: origin });
 const client = new Client({ name: 'powdercrawl-acceptance', version: '1.0' });
 try {
@@ -336,6 +348,8 @@ try {
   assert.equal(weather.temperature.value, -1.2);
   assert.equal(weather.windSpeed.value, 2.8);
   assert.equal(weather.windDirection.value, 'N');
+  assert.deepEqual([weather.relativeHumidity.value, weather.sunshineDuration.value], [93, 0.1]);
+  assert.equal(weather.presentWeather, undefined, 'Regional stations report no weather code');
   assert.equal(dayExtremes.temperatureMax.value, 2.4);
   assert.equal(dayExtremes.temperatureMin.value, -5.5);
   assert.equal(dayExtremes.windMax.value, 4.7);
@@ -518,75 +532,68 @@ try {
 
   await verifyReadTools(call, runtime, latest);
 
-  // Backfill a completed day after the latest tool has already cached this station.
-  const csvDay = today - 2 * DAY;
-  const csvStation = { station_id: '14163' };
-  const weatherHour = csvDay + 18 * HOUR;
-  const stamp = (hour) => new Date(csvDay + hour * HOUR).toISOString();
-  const reading = (value, quality = 8) => ({ value, quality, homogeneity: 1 });
-  const csvHours = Array.from({ length: 24 }, (_, i) => ({
-    weather: i === 17 ? reading(12, 5) : reading(null, 1),
-    relativeHumidity: reading(87),
-    sunshineDuration: i === 11 ? reading(0) : reading(null),
-  }));
-  await db.batch([
-    db.prepare('INSERT INTO obsdl_days VALUES (?,?,?,?,?)').bind(csvDay, 'fixture.csv', 'fixture', today, today),
-    db
-      .prepare('INSERT INTO obsdl_station_days VALUES (?,?,?)')
-      .bind(csvStation.station_id, csvDay, JSON.stringify(csvHours)),
-    db
-      .prepare("INSERT INTO hourly_snowfall VALUES (?,?,3,0,'observed',?,?)")
-      .bind(csvStation.station_id, weatherHour, today, today),
-  ]);
-  const csvLatest = (await call('get_latest_observations', csvStation)).observation.historicalWeather;
-  assert.equal(csvLatest.latestCollectedReportingDate, jstDate(csvDay));
+  // Weather stations also report present weather and visibility in the hourly AMeDAS map.
+  const sapporoArgs = { station_id: '14163', lang: 'en' };
+  const sapporoLatest = await call('get_latest_observations', sapporoArgs);
+  const sapporoWeather = sapporoLatest.observation.weather;
+  assert.equal(Date.parse(sapporoWeather.observedAt), recent);
   assert.deepEqual(
-    [csvLatest.weather, csvLatest.relativeHumidity, csvLatest.sunshineDuration].map((r) => [
-      r.value,
-      r.unit,
-      r.observedAt,
+    ['relativeHumidity', 'sunshineDuration', 'presentWeather', 'visibility'].map((key) => [
+      sapporoWeather[key].value,
+      sapporoWeather[key].unit,
+      sapporoWeather[key].quality,
     ]),
     [
-      [12, 'code', stamp(18)],
-      [87, '%', stamp(24)],
-      [0, 'h', stamp(12)],
+      [87, '%', 0],
+      [0, 'h', 0],
+      [10, 'code', 1],
+      [6250, 'm', 0],
     ],
   );
-  assert.equal(csvLatest.weather.label, '雪');
-  assert.equal(csvLatest.weather.quality, 5);
-  const csvHistory = (await call('get_observation_history', { ...csvStation, hours: 72, lang: 'en' })).observations;
-  const sameHour = csvHistory.find((row) => row.observedAt === stamp(18));
-  assert.equal(sameHour.snowfall1h.value, 3);
-  assert.equal(sameHour.snowfall1h.observedAt, sameHour.historicalWeather.weather.observedAt);
-  assert.equal(sameHour.historicalWeather.weather.label, 'Snow');
-  assert.equal(sameHour.historicalWeather.sunshineDuration.value, null);
-  const following = csvHistory.find((row) => row.observedAt === stamp(25)).historicalWeather;
-  // Yesterday's CSV stays due until 05:50 JST today.
-  assert.equal(following.relativeHumidity.state, now < today + 5 * HOUR + 50 * 60_000 ? 'pending' : 'not_collected');
-  assert.equal(following.relativeHumidity.value, null);
+  assert.equal(sapporoWeather.presentWeather.label, 'Snow');
+  await formats(sapporoLatest.url, ['Sapporo', 'Snow (10)', '87 %', '6250 m', sapporoWeather.sourceUrl]);
+  const sapporoHistory = await call('get_observation_history', { ...sapporoArgs, hours: 3 });
+  // Code 30 means the weather is unknown, so neither it nor a missing code reports weather.
+  assert.deepEqual(
+    sapporoHistory.observations.map((row) => [
+      row.weather.presentWeather.value,
+      row.weather.presentWeather.quality,
+      row.weather.presentWeather.state,
+    ]),
+    [
+      [null, 0, 'missing'],
+      [null, 6, 'missing'],
+      [10, 1, 'observed'],
+    ],
+  );
 
-  const localDay = new Date(csvDay + 9 * HOUR).toISOString().slice(0, 10);
-  const weatherSearch = {
+  const jstHour = (time) => new Date(time + 9 * HOUR).toISOString().slice(0, 16);
+  const nearbyWeather = await call('find_nearby_stations', {
     latitude: 43.06,
     longitude: 141.33,
     radius_km: 10,
     lang: 'en',
-    weather_from_jst: localDay + 'T17:00',
-    weather_to_jst: localDay + 'T19:00',
-  };
-  const nearbyWeather = await call('find_nearby_stations', weatherSearch);
+    weather_from_jst: jstHour(recent - 2 * HOUR),
+    weather_to_jst: jstHour(recent),
+  });
   assert.equal(nearbyWeather.weatherWindow.requestedHours, 3);
   assert.equal(nearbyWeather.total, 1);
-  assert.equal(nearbyWeather.stations[0].station.id, csvStation.station_id);
+  assert.equal(nearbyWeather.stations[0].station.id, sapporoArgs.station_id);
   assert.deepEqual(nearbyWeather.stations[0].weatherMatch, {
     reportedHours: 1,
-    latest: { value: 12, label: 'Snow', quality: 5, observedAt: stamp(18) },
+    latest: {
+      value: 10,
+      label: 'Snow',
+      quality: 1,
+      observedAt: sapporoWeather.observedAt,
+      sourceUrl: sapporoWeather.sourceUrl,
+    },
   });
   for (const accept of ['text/html', 'text/markdown']) {
     const response = await runtime.dispatchFetch(nearbyWeather.url, { headers: { accept } });
     assert.equal(response.status, 200);
     const page = await response.text();
-    for (const expected of ['Sapporo', '1 / 3', 'Snow (12)', nearbyWeather.weatherWindow.sourceUrl]) {
+    for (const expected of ['Sapporo', '1 / 3', 'Snow (10)', 'AQC 1', sapporoWeather.sourceUrl]) {
       assert.ok(page.includes(expected), accept + ' ' + expected);
     }
   }

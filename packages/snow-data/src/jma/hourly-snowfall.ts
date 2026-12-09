@@ -61,7 +61,29 @@ export function snowfallFromMap(data: Record<string, unknown>, stations: Readonl
   return readings;
 }
 
-const weatherKeys = ['temp', 'windDirection', 'wind'] as const;
+// Each station's cells pair a value with its AQC flag in this order. Only weather stations report
+// present weather and visibility, and only some AMeDAS stations humidity and sunshine.
+// Elements missing from the end of this list are left out of the station's cells.
+export const weatherKeys = ['temp', 'windDirection', 'wind', 'humidity', 'sun1h', 'weather', 'visibility'] as const;
+
+function validWeatherValue(key: (typeof weatherKeys)[number], value: unknown) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false;
+  switch (key) {
+    case 'temp':
+      return true;
+    case 'windDirection':
+      return Number.isInteger(value) && value >= 0 && value <= 16;
+    case 'humidity':
+      return value >= 0 && value <= 100;
+    // Sunshine during the past hour, in hours.
+    case 'sun1h':
+      return value >= 0 && value <= 1;
+    case 'weather':
+      return Number.isInteger(value) && value >= 0;
+    default:
+      return value >= 0;
+  }
+}
 
 export function weatherFromMap(data: Record<string, unknown>, stations: readonly string[]) {
   const groups: Record<string, Record<string, (number | null)[]>> = {};
@@ -72,7 +94,7 @@ export function weatherFromMap(data: Record<string, unknown>, stations: readonly
     if (row === undefined) continue;
     if (!isObject(row)) throw new Error('Invalid AMeDAS station row for ' + id);
     if (!weatherKeys.some((key) => Object.hasOwn(row, key))) continue;
-    group[id] = weatherKeys.flatMap((key) => {
+    const cells = weatherKeys.flatMap((key) => {
       if (!Object.hasOwn(row, key)) return [null, null];
       const tuple = row[key];
       if (!Array.isArray(tuple) || tuple.length !== 2) throw new Error('Invalid AMeDAS ' + key + ' tuple for ' + id);
@@ -80,17 +102,13 @@ export function weatherFromMap(data: Record<string, unknown>, stations: readonly
       if (quality !== null && (!Number.isInteger(quality) || quality < 0 || quality > 7)) {
         throw new Error('Invalid AMeDAS ' + key + ' quality for ' + id);
       }
-      if (
-        value !== null &&
-        (typeof value !== 'number' ||
-          !Number.isFinite(value) ||
-          (key === 'wind' && value < 0) ||
-          (key === 'windDirection' && (!Number.isInteger(value) || value < 0 || value > 16)))
-      ) {
+      if (value !== null && !validWeatherValue(key, value)) {
         throw new Error('Invalid AMeDAS ' + key + ' value for ' + id);
       }
       return [value, quality];
     });
+    while (cells.length && cells.at(-1) === null && cells.at(-2) === null) cells.length -= 2;
+    group[id] = cells;
     found = true;
   }
   if (!found) throw new Error('No matching weather stations in AMeDAS map');

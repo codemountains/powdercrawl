@@ -22,7 +22,7 @@ flowchart LR
 
 | Choice | Reason |
 | --- | --- |
-| Cloudflare Workers, D1, R2 | One deployable unit for collection and serving. Workers Paid gives the historical weather Cron enough CPU time to parse a nationwide CSV in one invocation. See [Cloudflare's CPU limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) and the [release measurements](operations.md#release-measurements). |
+| Cloudflare Workers, D1, R2 (Free plan) | One deployable unit for collection and serving, at no cost for the expected load. The release decision depends on measuring that load; see [Operations](operations.md#release-measurements). |
 | TypeScript everywhere | Parsing, calculation, and serving share one implementation in `packages/snow-data`. |
 | Raw files in R2, normalized rows in D1 | Lets an interrupted job resume or a correction be reprocessed without fetching from JMA again. |
 | Stateless Streamable HTTP MCP (`createMcpHandler` and the MCP TypeScript SDK) | No session state to store, so any client can connect without authentication. |
@@ -37,7 +37,6 @@ The code is the source of truth. Look here, not in prose:
 | Topic | Source of truth |
 | --- | --- |
 | Worker Cron schedules, bindings, environments | [Wrangler configuration](../wrangler.jsonc) |
-| Historical hourly weather CSV collection and manual recovery | The Worker and the [manual backfill](../.github/workflows/backfill.yml) share the [daily importer](../apps/worker/src/ingest/obsdl.ts) so retries can resume from the same raw file. |
 | Public traffic limits before the Worker | [Zone WAF rules](../infra/cloudflare/waf.tf) |
 | Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`index.ts`, `hourly/`, `daily.ts`, `season.ts`) |
 | JMA file URLs and parsers | `packages/snow-data/src/jma/` |

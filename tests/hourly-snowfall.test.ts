@@ -57,17 +57,23 @@ test('rejects invalid maps and changed tuple schemas but preserves individual st
 });
 
 test('weather groups preserve a partial station, a calm wind and independent AQC flags', () => {
-  const ids = ['48141', '48142', '50066'];
+  const ids = ['48141', '48142', '50066', '14163'];
   const map = {
-    '48141': { temp: [-2, 0], windDirection: [0, 0], wind: [0, 0] },
+    '48141': { temp: [-2, 0], windDirection: [0, 0], wind: [0, 0], humidity: [93, 0], sun1h: [0.0, 0] },
     '50066': { temp: [0, 1] },
     '48142': { snow1h: [2, 0] },
+    '14163': { temp: [-1, 0], humidity: [null, 6], sun1h: [0.1, 0], weather: [10, 0], visibility: [6250.0, 0] },
   };
+  // Stations omit the trailing elements they do not observe.
   assert.deepEqual(JSON.parse(weatherFromMap(map, ids)), {
-    '48': { '48141': [-2, 0, 0, 0, 0, 0] },
-    '50': { '50066': [0, 1, null, null, null, null] },
+    '14': { '14163': [-1, 0, null, null, null, null, null, 6, 0.1, 0, 10, 0, 6250, 0] },
+    '48': { '48141': [-2, 0, 0, 0, 0, 0, 93, 0, 0, 0] },
+    '50': { '50066': [0, 1] },
   });
   assert.throws(() => weatherFromMap({ '48141': { windDirection: [18, 0] } }, ids), /windDirection value/);
+  assert.throws(() => weatherFromMap({ '48141': { humidity: [101, 0] } }, ids), /humidity value/);
+  assert.throws(() => weatherFromMap({ '48141': { sun1h: [1.1, 0] } }, ids), /sun1h value/);
+  assert.throws(() => weatherFromMap({ '48141': { weather: [1.5, 0] } }, ids), /weather value/);
   assert.throws(() => weatherFromMap({ '48141': { temp: [11, 8] } }, ids), /temp quality/);
   assert.throws(() => weatherFromMap({ '48141': { wind: ['bad', 0] } }, ids), /wind value/);
   assert.throws(() => weatherFromMap({}, ids), /No matching/);

@@ -13,13 +13,11 @@ import { measureCron, measureD1, type Usage } from '../shared/usage';
 // A slower fetch must not overwrite a correction published after its initial read.
 const sameRevision = '(SELECT digest FROM hourly_snowfall_ingests WHERE observed_at=?1) IS ?2';
 
-export async function ingestStationMap(
-  db: D1Database,
-  hour: number,
-  attempt: number,
-  usage: Usage,
-  onlyMissingWeather = false,
-) {
+/**
+ * Publishes the hour's snowfall and weather from one AMeDAS map. A backfill fetches only an hour
+ * missing either product, and also stores weather for hours before scheduled collection began.
+ */
+export async function ingestStationMap(db: D1Database, hour: number, attempt: number, usage: Usage, backfill = false) {
   const url = hourlySnowfallSourceUrl(hour);
   const {
     results: [previous],
@@ -32,8 +30,8 @@ export async function ingestStationMap(
       .bind(hour)
       .all<{ first_hour: number; snow: string | null; weather: string | null }>(),
   );
-  const withWeather = hour >= previous.first_hour;
-  if (onlyMissingWeather && (!withWeather || previous.weather !== null)) return;
+  const withWeather = backfill || hour >= previous.first_hour;
+  if (backfill && previous.snow !== null && previous.weather !== null) return;
   usage.fetches++;
   // The timestamp is encoded in this URL only. A redirect could select another hour.
   const response = await fetchJma(url, { redirect: 'manual' });

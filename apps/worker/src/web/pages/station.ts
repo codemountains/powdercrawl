@@ -4,7 +4,6 @@ import {
   dailyHistoryDefaultDays,
   dailyHistoryLimitDays,
   defaultHistoryHours,
-  historicalWeatherSourceUrl,
   historyHourChoices,
   type Observation,
   precipitationHours,
@@ -30,7 +29,6 @@ import {
   translator,
   viewsForStation,
 } from '../model';
-import { historicalWeatherFormat } from './historical-weather-format';
 import { elementParam, integerParam, numericParam } from './params';
 import { stationWeather } from './weather-format';
 
@@ -313,8 +311,11 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
   const s = result.station;
   const snow = s.elements.includes('snow_depth');
   const rain = s.elements.includes('precipitation');
-  const weather = stationWeather(s, ctx.lang);
-  const historical = snow ? historicalWeatherFormat(ctx.lang) : undefined;
+  const weather = stationWeather(
+    s,
+    ctx.lang,
+    result.observations.map((o) => o.weather),
+  );
   const times = snow
     ? updateTimes(t('気象庁 最新データCSV', 'JMA latest data CSV'))
     : (_: string | null, csv: string | null) => timestamp(csv);
@@ -328,13 +329,9 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
     ...snowColumns,
     ...keyPeriods.map(periodPrecipitation),
     ...weather.currentLabels,
-    ...(historical?.headers ?? []),
   ];
   const site = stationLocation(s);
-  const metrics = metricList(
-    [...snowColumns, ...weatherElements(s).map(([, ja, en]) => t(ja, en)), ...(historical?.headers ?? [])],
-    ctx.lang,
-  );
+  const metrics = metricList([...snowColumns, ...weatherElements(s).map(([, ja, en]) => t(ja, en))], ctx.lang);
   return {
     title: stationTitleName(s) + t('の毎時観測値', ' – hourly observations'),
     description: t(`${site}で記録した毎時の${metrics}です。`, `Hourly observations at ${site} include ${metrics}.`),
@@ -344,9 +341,9 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
         s,
         coverage(result.availableFrom, result.availableTo),
         rain ? [...precipitationHours.map((h) => h + '-hour precipitation'), 'Precipitation on the reporting day'] : [],
-        [...(historical?.variables ?? []), ...weather.variables],
+        weather.variables,
       ),
-      isBasedOn: snow ? [...hourlySources, historicalWeatherSourceUrl] : weather.active ? hourlySources : [jma],
+      isBasedOn: snow || weather.active ? hourlySources : [jma],
     },
     dataView: {
       navigation: navigation(s),
@@ -376,8 +373,8 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
             ...(snow || rain ? [fetched, labels.published] : []),
             ...(weather.active
               ? [
-                  t('気温・風の取得時刻', 'Temperature and wind fetched'),
-                  t('気温・風の公開時刻', 'Temperature and wind published'),
+                  t('気象観測値の取得時刻', 'Weather observations fetched'),
+                  t('気象観測値の公開時刻', 'Weather observations published'),
                 ]
               : []),
           ],
@@ -385,7 +382,7 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
             .toReversed()
             .map((o) => [
               timestamp(o.observedAt),
-              ...(historical
+              ...(snow
                 ? [
                     annotatedMetric(o.snowDepth, 'snowDepth'),
                     annotatedMetric(o.snowfall1h, 'snowfall'),
@@ -396,7 +393,6 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
                 annotatedMetric(o.precipitationPeriods.find((p) => p.hours === hours)!, 'precipitation'),
               ),
               ...weather.currentCells(o.weather),
-              ...(historical?.cells(o.historicalWeather) ?? []),
               ...(rain
                 ? [
                     ...otherPeriods.map((hours) =>
@@ -449,8 +445,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
   const { station: s, observation: obs, seasonSnowfall } = result;
   const snow = s.elements.includes('snow_depth');
   const rain = s.elements.includes('precipitation');
-  const weather = stationWeather(s, ctx.lang);
-  const historical = historicalWeatherFormat(ctx.lang);
+  const weather = stationWeather(s, ctx.lang, [obs.weather]);
   const depth = labels.snowDepth;
   const hourlySnowfall = periodSnowfall(1);
   const snowfall = periodSnowfall(24);
@@ -529,7 +524,6 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
             ],
           },
         },
-        historical.section(obs.historicalWeather),
         {
           heading: t('期間別の降雪量', 'Snowfall by period'),
           table: {
@@ -691,9 +685,9 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
               'Precipitation on the reporting day',
             ]
           : [],
-        [...(snow ? historical.variables : []), ...weather.variables],
+        weather.variables,
       ),
-      isBasedOn: snow ? [...hourlySources, historicalWeatherSourceUrl] : weather.active ? hourlySources : [jma],
+      isBasedOn: snow || weather.active ? hourlySources : [jma],
     },
     dataView: {
       navigation: navigation(s),
@@ -741,7 +735,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
             ...(weather.active
               ? [
                   [
-                    t('毎時の気温・風（アメダス）', 'Hourly temperature and wind (AMeDAS)'),
+                    t('毎時の気象観測値（アメダス）', 'Hourly weather observations (AMeDAS)'),
                     timestamp(obs.weather?.observedAt ?? null),
                     timestamp(obs.weather?.fetchedAt ?? null),
                     timestamp(obs.weather?.publishedAt ?? null),

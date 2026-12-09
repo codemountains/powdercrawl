@@ -4,46 +4,41 @@ import { JST, jstDayStart, kinds } from '@powdercrawl/snow-data/jma/source';
 import { ingestDay } from '../../apps/worker/src/ingest/daily.ts';
 import { ingestHour } from '../../apps/worker/src/ingest/hourly/observations.ts';
 import { ingestStationMap } from '../../apps/worker/src/ingest/hourly/snowfall.ts';
-import { ingestObsdlDay } from '../../apps/worker/src/ingest/obsdl.ts';
 import { ingestSeason } from '../../apps/worker/src/ingest/season.ts';
 import { emptyUsage } from '../../apps/worker/src/ingest/shared/usage.ts';
 import { planRange } from './range.ts';
 
 export async function runBackfill(env, dataset, targets, onResult) {
-  const expectedFiles = { hourly: kinds.length, daily: 2, season: 1, obsdl: 1 }[dataset];
+  const expectedFiles = { hourly: kinds.length, daily: 2, season: 1 }[dataset];
   const totals = { completed: 0, skipped: 0, failed: 0 };
   // Only the most recent season total is served. Try the newest date first.
   for (const target of dataset === 'season' ? targets.toReversed() : targets) {
-    const stamp = new Date(target + JST).toISOString().slice(0, dataset === 'hourly' ? 16 : 10);
+    const stamp = new Date(target + JST).toISOString().slice(0, dataset === 'hourly' || dataset === 'amedas' ? 16 : 10);
     const usage = emptyUsage();
-    const mapUsage = emptyUsage();
     let status;
     let detail;
     try {
       // The oldest slot can expire while the remote session is starting.
       const now = Date.now();
       planRange(dataset, stamp, stamp, now);
-      if (dataset === 'hourly') {
-        await ingestHour(env, target, { usage });
-        await ingestStationMap(env.DB, target, now, mapUsage, true);
-      } else if (dataset === 'daily') await ingestDay(env, target, { checkedFor: jstDayStart(now), usage });
-      else if (dataset === 'obsdl') await ingestObsdlDay(env, target, usage);
+      if (dataset === 'hourly') await ingestHour(env, target, { usage });
+      else if (dataset === 'amedas') await ingestStationMap(env.DB, target, now, usage, true);
+      else if (dataset === 'daily') await ingestDay(env, target, { checkedFor: jstDayStart(now), usage });
       else await ingestSeason(env, stamp, { usage });
 
       if (usage.fetches === 0 && usage.r2Gets === 0) {
         status = 'skipped';
-        detail = dataset === 'season' ? '同日または新しい集計日を保存済み' : 'CSV保存済み';
+        detail = { season: '同日または新しい集計日を保存済み', amedas: 'アメダス保存済み' }[dataset] ?? 'CSV保存済み';
       } else if (dataset === 'hourly' && usage.fetches === 0 && usage.r2Gets < kinds.length) {
         status = 'completed';
         detail = '公開済みのCSV原本から観測値を復元';
+      } else if (dataset === 'amedas') {
+        status = 'completed';
+        detail = 'アメダス1件を確認';
       } else {
         status = 'completed';
         detail = `CSV ${usage.files}件を確認`;
         if (usage.files < expectedFiles) detail += `、季節休止 ${expectedFiles - usage.files}件`;
-      }
-      if (mapUsage.files) {
-        status = 'completed';
-        detail += '、アメダス1件を確認';
       }
     } catch (error) {
       status = 'failed';
@@ -51,7 +46,7 @@ export async function runBackfill(env, dataset, targets, onResult) {
     }
     totals[status]++;
     await onResult({ stamp, status, detail });
-    if ((usage.fetches || mapUsage.fetches) && targets.length > 1) await delay(1000);
+    if (usage.fetches && targets.length > 1) await delay(1000);
   }
   return totals;
 }

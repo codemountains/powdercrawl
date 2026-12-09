@@ -14,13 +14,14 @@ Powdercrawl uses JMA observations from weather stations in Japan. A station can 
 | Nationwide CSV, daily (`mxsncMMDD.csv`, `sndallMMDD.csv`) | Daily snow history: maximum snow depth and maximum 24-hour snowfall for each completed day | Same as above |
 | Daily precipitation CSV | Precipitation total for a completed reporting day | [Column definitions](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_predaily.html) |
 | Season total CSV (`smsnd_smMMDD.csv`) | Season snowfall total and its accumulation period | [Column definitions](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_smsnd.html) |
-| AMeDAS map JSON (`/bosai/amedas/data/map/YYYYMMDDHH0000.json`) | Hourly temperature, wind direction and speed, and 1-hour snowfall, each with its AQC flag | [AMeDAS](https://www.jma.go.jp/bosai/amedas/) |
-| Historical weather download, hourly CSV | Weather code, relative humidity, and sunshine duration in the preceding hour at snow stations | [JMA historical weather downloads](https://www.data.jma.go.jp/risk/obsdl/), [CSV format and quality flags](https://www.data.jma.go.jp/risk/obsdl/top/help3.html) |
+| AMeDAS map JSON (`/bosai/amedas/data/map/YYYYMMDDHH0000.json`) | Hourly temperature, wind direction and speed, relative humidity, sunshine duration in the preceding hour, weather, visibility, and 1-hour snowfall, each with its AQC flag | [AMeDAS](https://www.jma.go.jp/bosai/amedas/) |
 | Station lists (regional stations and snow stations) | Station master: names, readings, location, coordinates, elevation | [AMeDAS station lists](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) |
 
 JMA reports wind direction and speed as averages over the ten minutes ending at the observation time. The temperature and wind extrema in its hourly CSVs cover the JST reporting day through the file’s reference time. The value, occurrence time and wind direction have independent quality flags. See [AMeDAS observations](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) and [JMA’s wind CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_mxwsp.html).
 
 JMA uses sunshine recorders at meteorological observatories and special automated weather stations. Since March 2, 2021, the other regional AMeDAS stations have reported sunshine duration estimated from satellite and other data. [JMA’s AMeDAS measurement methods](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html)
+
+Only weather stations, such as meteorological observatories, report weather and horizontal visibility in the map. The weather is from automatic observation and arrives as a numeric code. The map has no code table, so the [labels](../packages/snow-data/src/jma/weather-codes.ts) follow the inline table on the [AMeDAS page](https://www.jma.go.jp/bosai/amedas/), which also names code 30 unknown weather and code 31 missing.
 
 Not collected: climatological normals, ratios to normal, all-time records, past seasons, forecasts, analyzed snow depth or snowfall, and pressure.
 
@@ -33,6 +34,8 @@ These facts come from JMA, not from Powdercrawl's code, and explain several desi
 - **Midnight.** The file stamped `YYYYMMDD0000` contains the previous day's 24:00 observation.
 - **Encoding.** CSV files are Shift_JIS with CRLF line endings.
 - **AMeDAS JSON has no timestamp.** The hour comes only from the JST timestamp in the URL.
+- **AMeDAS map retention.** Judging from the response headers, JMA's server deletes each map eight days after its last update, rounded up to 00:00 UTC. JMA does not guarantee this period. Maps are often rewritten a day or two after the hour, and deletion can lag, so some stay longer. This is why the AMeDAS backfill covers a shorter window than the CSV files.
+- **Map rows vary by station.** A station's row lists only the elements it observes. A missing reading keeps its element, with a `null` value and its AQC flag.
 - **Seasonal suspension.** JMA's download calendar hides the snow products from May to October. A 404 during that period is a seasonal suspension, not a failure, but files that do exist are still accepted.
 - **"--" in snow depth** means no snow phenomenon at meteorological observatories, and at some stations also less than 1 cm. It is not a missing value and not 0 cm.
 - **Season total CSV.** The start day is written without zero padding (`1`), and the hour and minute fields are empty.

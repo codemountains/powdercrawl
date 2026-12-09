@@ -29,12 +29,11 @@ locals {
     })
   }
 
-  obsdl_freshness_targets = {
+  weather_freshness_targets = {
     for env, target in local.freshness_targets : env => merge(target, {
       url_options = merge(local.json_post, {
-        data = jsonencode({ sql = file("${path.module}/queries/obsdl-freshness.sql") })
+        data = jsonencode({ sql = file("${path.module}/queries/weather-freshness.sql") })
       })
-      columns = [{ selector = "overdue", text = "overdue", type = "number" }]
     })
   }
 
@@ -108,12 +107,12 @@ resource "grafana_rule_group" "operations" {
         expression = "$A > 2"
         no_data    = "Alerting"
       } },
-      { for env, target in local.obsdl_freshness_targets : "obsdl-freshness-${env}" => {
-        title      = "Missing JMA hourly weather CSV (${env})"
-        summary    = "Check the scheduled hourly weather CSV in ${env}. Backfill the missing JST reporting date with dataset=obsdl."
+      { for env, target in local.weather_freshness_targets : "weather-freshness-${env}" => {
+        title      = "Stale AMeDAS weather (${env})"
+        summary    = "Check AMeDAS map ingestion in ${env}. The newest hourly weather is over two hours old or unavailable. Backfill missing hours with dataset=amedas."
         labels     = { environment = env }
         target     = target
-        expression = "$A > 0"
+        expression = "$A > 2"
         no_data    = "Alerting"
       } },
       { for env, target in local.d1_budget_targets : (env == "production" ? "d1-budget" : "d1-budget-${env}") => {

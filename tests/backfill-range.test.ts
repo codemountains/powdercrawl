@@ -20,12 +20,22 @@ test('hourly plan includes 14 days of JST hours across the year boundary', () =>
   assert.throws(() => planRange('hourly', '2027-01-01T00:00', '2026-12-31T23:00', now), window);
 });
 
+test('AMeDAS plan covers the last seven days of JST hours', () => {
+  const first = at('2026-12-25T01:00');
+  assert.deepEqual(
+    planRange('amedas', '2026-12-25T01:00', '2027-01-01T00:00', now),
+    Array.from({ length: 168 }, (_, i) => first + i * HOUR),
+  );
+  const window = /Supported amedas range is 2026-12-25T01:00 through 2027-01-01T00:00 JST/;
+  assert.throws(() => planRange('amedas', '2026-12-25T00:00', '2026-12-25T00:00', now), window);
+  assert.throws(() => planRange('amedas', '2026-12-31', '2026-12-31', now), /Invalid amedas date.*YYYY-MM-DDTHH:00/);
+});
+
 test('date-based backfills use completed JST dates within the dataset retention window', () => {
   const midnight = at('2028-03-01T00:00');
   const ranges = [
     { dataset: 'daily', first: '2028-01-31', previous: '2028-01-30', days: 30 },
     { dataset: 'season', first: '2028-02-23', previous: '2028-02-22', days: 7 },
-    { dataset: 'obsdl', first: '2028-02-16', previous: '2028-02-15', days: 14 },
   ];
   for (const { dataset, first, previous, days } of ranges) {
     assert.deepEqual(
@@ -46,5 +56,5 @@ test('rejects missing, malformed and non-calendar input before planning any down
   for (const input of ['', '2026-02-29', '2026-04-31', '2026-12-31T00:00']) {
     assert.throws(() => planRange('daily', '2026-12-31', input, now), /Invalid daily date.*YYYY-MM-DD/);
   }
-  assert.throws(() => planRange('weekly', '', '', now), /Unknown dataset "weekly".*hourly, daily, season or obsdl/);
+  assert.throws(() => planRange('weekly', '', '', now), /Unknown dataset "weekly".*hourly, daily, season or amedas/);
 });

@@ -51,13 +51,14 @@ export async function nearbyPage({ data, url, lang }: PageContext): Promise<Page
     weatherToJst: q.get('weather_to_jst') ?? undefined,
   });
   const window = result.weatherWindow;
+  const amedas = 'https://www.jma.go.jp/bosai/amedas/';
   return {
     title: t('周辺の観測所', 'Nearby observation stations'),
     description: t(
       '指定した座標から観測所までの直線距離が短い順に表示します。',
       'Stations in order of straight-line distance from the requested coordinates.',
     ),
-    dataset: { isBasedOn: window ? [result.source, window.sourceUrl] : result.source },
+    dataset: { isBasedOn: window ? [result.source, amedas] : result.source },
     dataView: {
       facts: [
         { label: t('中心の緯度・経度', 'Center latitude, longitude'), value: latitude + ', ' + longitude },
@@ -73,7 +74,7 @@ export async function nearbyPage({ data, url, lang }: PageContext): Promise<Page
               },
               {
                 label: t('天気のデータソース', 'Weather source'),
-                value: link(t('気象庁 時別値CSV', 'JMA hourly CSV'), window.sourceUrl),
+                value: link(t('気象庁 アメダス', 'JMA AMeDAS'), amedas),
               },
             ]
           : []),
@@ -106,7 +107,7 @@ export async function nearbyPage({ data, url, lang }: PageContext): Promise<Page
                   t('天気の記録時刻数 / 対象時刻数', 'Reported / requested hours'),
                   t('期間内の最終天気（コード）', 'Last reported weather (code)'),
                   labels.observed,
-                  t('品質', 'Quality'),
+                  t('品質・データソース', 'Quality and source'),
                 ]
               : [t('観測項目', 'Observations')]),
           ],
@@ -120,7 +121,13 @@ export async function nearbyPage({ data, url, lang }: PageContext): Promise<Page
                   weatherMatch.reportedHours + ' / ' + window.requestedHours,
                   (weatherMatch.latest.label ?? t('コード', 'Code')) + ' (' + weatherMatch.latest.value + ')',
                   timestamp(weatherMatch.latest.observedAt),
-                  String(weatherMatch.latest.quality),
+                  {
+                    kind: 'parts' as const,
+                    parts: [
+                      'AQC ' + weatherMatch.latest.quality + ' · ',
+                      link(t('気象庁 アメダス', 'JMA AMeDAS'), weatherMatch.latest.sourceUrl),
+                    ],
+                  },
                 ]
               : [observationElements(station)]),
           ]),

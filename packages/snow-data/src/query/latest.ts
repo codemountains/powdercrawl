@@ -1,12 +1,6 @@
 import { snowfallHours, snowfallOffset } from '../jma/snowfall-periods.ts';
-import { HOUR, jstDayStart, jma as source } from '../jma/source.ts';
+import { HOUR, jma as source } from '../jma/source.ts';
 import { latestSnowfallHour, type QueryContext, reference } from './context.ts';
-import {
-  type HistoricalWeatherDay,
-  historicalWeatherDayRange,
-  historicalWeatherDaysSql,
-  latestHistoricalWeather,
-} from './historical-weather.ts';
 import { retainedAfter } from './hourly-time.ts';
 import { hourlyPrecipitation } from './precipitation.ts';
 import {
@@ -145,22 +139,9 @@ export async function latest(q: QueryContext, id: string) {
       [retainedAfter(q.now), q.now, id, row.hour, Number(row.snow_id === null)],
     );
   }
-  const weather = hourlyWeather(station, weatherRow);
+  const weather = hourlyWeather(station, q.lang, weatherRow);
   const extrema = dayExtremes(station, currentRow?.extrema ?? weatherRow?.extrema, row.hour);
-  const firstHour = retainedAfter(q.now) + 1;
-  const lastCsvHour = jstDayStart(q.now);
-  const days =
-    row.snow_id === null
-      ? undefined
-      : await q.read<HistoricalWeatherDay>('latest', historicalWeatherDaysSql, [
-          id,
-          ...historicalWeatherDayRange(firstHour, lastCsvHour),
-        ]);
-  const weatherFields = {
-    ...(weather && { weather }),
-    ...(extrema && { dayExtremes: extrema }),
-    ...(days && { historicalWeather: latestHistoricalWeather(days, firstHour, lastCsvHour, q.lang) }),
-  };
+  const weatherFields = { ...(weather && { weather }), ...(extrema && { dayExtremes: extrema }) };
   if (!station.elements.includes('precipitation') && !station.elements.includes('snow_depth') && weather) {
     current.observedAt = weather.observedAt;
     current.fetchedAt = weather.fetchedAt;

@@ -5,7 +5,6 @@ import { areaFilter, areaId, integer, type QueryContext } from './context.ts';
 import { defaultNearbyRadiusKm, defaultResultLimit, maxNearbyRadiusKm, maxResultLimit } from './defaults.ts';
 import { citationUrl, distanceKm, within } from './discovery.ts';
 import { normalizeStationQuery } from './filters.ts';
-import { historicalWeatherSourceUrl } from './historical-weather.ts';
 import { nearbyWeatherMatches, nearbyWeatherWindow } from './nearby-weather.ts';
 
 function queryKana(input: string) {
@@ -124,9 +123,6 @@ export async function nearby(
   if (!within(radiusKm, 0, maxNearbyRadiusKm) || radiusKm === 0) throw new RangeError('Invalid radius');
   integer(limit, 1, maxResultLimit, 'limit');
   const window = nearbyWeatherWindow(weatherFromJst, weatherToJst, q.now);
-  if (window && element !== undefined && element !== 'snow_depth') {
-    throw new RangeError('For historical weather, omit element or select snow_depth.');
-  }
   // Any meridional degree exceeds 110 km; this range includes every station in the circle.
   const latitudeSpan = radiusKm / 110;
   const sensor = element === 'temperature' || element === 'wind' ? element : undefined;
@@ -136,7 +132,7 @@ export async function nearby(
   const rows = await q.read<StationRecord>(
     'nearby',
     `SELECT s.* FROM stations s WHERE s.is_active=1 AND ${sensorLatitude} BETWEEN ?1 AND ?2` +
-      elementCondition(window ? 'snow_depth' : element),
+      elementCondition(element),
     [latitude - latitudeSpan, latitude + latitudeSpan],
   );
   const nearby = rows
@@ -176,7 +172,6 @@ export async function nearby(
         from: new Date(window.start).toISOString(),
         to: new Date(window.end).toISOString(),
         requestedHours: window.requestedHours,
-        sourceUrl: historicalWeatherSourceUrl,
       },
     }),
     source: masterSource,

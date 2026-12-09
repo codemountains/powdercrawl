@@ -1,7 +1,7 @@
+import { hourlySnowfallSourceUrl, weatherKeys } from '../jma/hourly-snowfall.ts';
 import { HOUR, JST } from '../jma/source.ts';
-import { obsdlWeatherLabel } from '../jma/weather-codes.ts';
+import { noWeatherCodes, weatherLabel } from '../jma/weather-codes.ts';
 import type { QueryContext } from './context.ts';
-import { historicalWeatherDayRange } from './historical-weather.ts';
 import { retainedAfter } from './hourly-time.ts';
 
 function jstHour(input: string) {
@@ -29,8 +29,11 @@ export function nearbyWeatherWindow(from: string | undefined, to: string | undef
 
 interface WeatherMatch {
   reportedHours: number;
-  latest: { observedAt: string; value: number; label: string | null; quality: number };
+  latest: { observedAt: string; value: number; label: string | null; quality: number; sourceUrl: string };
 }
+
+// The code and its AQC flag follow the station's earlier pairs of map cells.
+const codeCell = weatherKeys.indexOf('weather') * 2;
 
 export async function nearbyWeatherMatches(
   q: QueryContext,
@@ -41,17 +44,19 @@ export async function nearbyWeatherMatches(
   if (!ids.length) return matches;
   const rows = await q.read<{ station_id: string; reported: number; last_at: number; code: number; quality: number }>(
     'nearby',
-    // One indexed station/day range per in-radius candidate. SQLite takes bare code and quality
-    // from the row supplying the only MAX; the ending hour is unique within each station.
+    // One indexed range per station group in the radius. SQLite takes bare code and quality
+    // from the row supplying the only MAX; each station appears once per hour.
     `WITH samples AS (
-      SELECT d.station_id, d.day+(h.key+1)*?4 AS hour, h.value->>'$.weather.value' AS code,
-        h.value->>'$.weather.quality' AS quality
-      FROM obsdl_station_days d JOIN json_each(d.readings) h
-      WHERE d.station_id IN (SELECT value FROM json_each(?1)) AND d.day BETWEEN ?2 AND ?3
+      SELECT r.key AS station_id, w.observed_at AS hour, r.value->>${codeCell} AS code,
+        r.value->>${codeCell + 1} AS quality
+      FROM hourly_weather w JOIN json_each(w.readings) r
+      WHERE w.station_group IN (SELECT substr(value,1,2) FROM json_each(?1)) AND w.observed_at BETWEEN ?2 AND ?3
+        AND r.key IN (SELECT value FROM json_each(?1))
     )
     SELECT station_id, count(*) AS reported, max(hour) AS last_at, code, quality FROM samples
-    WHERE hour BETWEEN ?5 AND ?6 AND code IS NOT NULL GROUP BY station_id`,
-    [JSON.stringify(ids), ...historicalWeatherDayRange(start, end), HOUR, start, end],
+    WHERE code IS NOT NULL AND code NOT IN (${noWeatherCodes.join(',')}) AND quality IN (0,1,4)
+    GROUP BY station_id`,
+    [JSON.stringify(ids), start, end],
   );
   for (const row of rows) {
     matches.set(row.station_id, {
@@ -59,8 +64,9 @@ export async function nearbyWeatherMatches(
       latest: {
         observedAt: new Date(row.last_at).toISOString(),
         value: row.code,
-        label: obsdlWeatherLabel(row.code, q.lang),
+        label: weatherLabel(row.code, q.lang),
         quality: row.quality,
+        sourceUrl: hourlySnowfallSourceUrl(row.last_at),
       },
     });
   }

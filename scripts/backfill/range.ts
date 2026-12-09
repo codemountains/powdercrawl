@@ -6,15 +6,16 @@ const limits = new Map([
   ['hourly', historyLimitHours],
   ['daily', dailyHistoryLimitDays],
   ['season', 7],
-  ['obsdl', Math.ceil((historyLimitHours * HOUR) / DAY)],
+  // JMA removes each AMeDAS map about eight days after its last update.
+  ['amedas', (7 * DAY) / HOUR],
 ]);
 
 export function planRange(dataset: string, start: string, end: string, now = Date.now()): number[] {
   const limit = limits.get(dataset);
   if (limit === undefined) {
-    throw new RangeError(`Unknown dataset ${JSON.stringify(dataset)}. Choose hourly, daily, season or obsdl.`);
+    throw new RangeError(`Unknown dataset ${JSON.stringify(dataset)}. Choose hourly, daily, season or amedas.`);
   }
-  const hourly = dataset === 'hourly';
+  const hourly = dataset === 'hourly' || dataset === 'amedas';
   const step = hourly ? HOUR : DAY;
   const today = jstDayStart(now);
   const last = hourly ? Math.floor(now / HOUR) * HOUR : today - DAY;

@@ -1,12 +1,18 @@
 import { hourlySnowfallSourceUrl } from '../jma/hourly-snowfall.ts';
 import { HOUR, JST, jstDayStart, sourceUrl } from '../jma/source.ts';
+import { noWeatherCodes, weatherLabel } from '../jma/weather-codes.ts';
+import type { Language } from '../stations/regions.ts';
 import { type Station, stamp } from './readings.ts';
 
-export interface WeatherReading<T = number> {
+export interface WeatherReading<T = number, U = T extends number ? '°C' | 'm/s' : 'compass'> {
   value: T | null;
-  unit: T extends number ? '°C' | 'm/s' : 'compass';
+  unit: U;
   quality: number | null;
   state: 'observed' | 'missing' | 'not_observed';
+}
+
+export interface PresentWeatherReading extends WeatherReading<number, 'code'> {
+  label: string | null;
 }
 
 export interface WeatherBlock {
@@ -18,6 +24,10 @@ export interface WeatherBlock {
   temperature?: WeatherReading;
   windSpeed?: WeatherReading;
   windDirection?: WeatherReading<string>;
+  relativeHumidity?: WeatherReading<number, '%'>;
+  sunshineDuration?: WeatherReading<number, 'h'>;
+  presentWeather?: PresentWeatherReading;
+  visibility?: WeatherReading<number, 'm'>;
 }
 
 export interface ExtremeReading extends WeatherReading {
@@ -89,7 +99,7 @@ const csvDirections = [
   '北',
 ];
 
-function aqcReading<T>(value: T | null, quality: number | null, unit: WeatherReading<T>['unit']): WeatherReading<T> {
+function aqcReading<T, U extends string>(value: T | null, quality: number | null, unit: U): WeatherReading<T, U> {
   const observed = value !== null && (quality === 0 || quality === 1 || quality === 4);
   return {
     value: observed ? value : null,
@@ -101,13 +111,30 @@ function aqcReading<T>(value: T | null, quality: number | null, unit: WeatherRea
 
 export function hourlyWeather(
   station: Station,
+  lang: Language,
   row?: WeatherRow,
   hour = row?.observed_at ?? null,
 ): WeatherBlock | undefined {
   const temperature = station.elements.includes('temperature');
   const wind = station.elements.includes('wind');
   if (!temperature && !wind) return undefined;
-  const [temp, tq, direction, dq, speed, sq]: (number | null)[] = JSON.parse(row?.cells ?? '[]');
+  // Cells follow weatherKeys in the AMeDAS map parser.
+  const [temp, tq, direction, dq, speed, sq, humidity, hq, sunshine, sunq, code, cq, visibility, vq]: (
+    | number
+    | null
+    | undefined
+  )[] = JSON.parse(row?.cells ?? '[]');
+  // Humidity, sunshine, present weather and visibility appear only where the map reports them for this hour.
+  const reported = (value: number | null | undefined, quality: number | null | undefined) =>
+    value != null || quality != null;
+  const presentWeather = (): PresentWeatherReading => {
+    const reading = aqcReading(
+      code == null || (noWeatherCodes as readonly number[]).includes(code) ? null : code,
+      cq ?? null,
+      'code',
+    );
+    return { ...reading, label: reading.value === null ? null : weatherLabel(reading.value, lang) };
+  };
   return {
     observedAt: stamp(hour),
     fetchedAt: stamp(row?.fetched_at),
@@ -119,6 +146,10 @@ export function hourlyWeather(
       windSpeed: aqcReading(speed ?? null, sq ?? null, 'm/s'),
       windDirection: aqcReading(direction == null ? null : (directions[direction] ?? null), dq ?? null, 'compass'),
     }),
+    ...(reported(humidity, hq) && { relativeHumidity: aqcReading(humidity ?? null, hq ?? null, '%') }),
+    ...(reported(sunshine, sunq) && { sunshineDuration: aqcReading(sunshine ?? null, sunq ?? null, 'h') }),
+    ...(reported(code, cq) && { presentWeather: presentWeather() }),
+    ...(reported(visibility, vq) && { visibility: aqcReading(visibility ?? null, vq ?? null, 'm') }),
   };
 }
 

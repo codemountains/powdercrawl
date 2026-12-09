@@ -5,8 +5,6 @@ export type IngestEnv = Pick<Env, 'DB' | 'RAW'> & {
   RAW_WRITES_ENABLED?: string;
   /** Optional Worker secret. When set, hourly ingestion pings it after each publication. */
   INGEST_HEARTBEAT_URL?: string;
-  /** Optional Worker secret for first publication of the previous JST day's historical CSV. */
-  OBSDL_HEARTBEAT_URL?: string;
 };
 
 export function assertRawWrites(env: IngestEnv) {

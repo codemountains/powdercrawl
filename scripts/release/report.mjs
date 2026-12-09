@@ -25,6 +25,7 @@ const cronOperations = new Map([
   ['20,30,40,50 * * * *', 'backfill_or_correction'],
   ['7,20,27,30,40,47,50,54 * * * *', 'snowfall_or_csv_recovery'],
   ['17 18 * * *', 'expire'],
+  // Historical traces from before the hourly AMeDAS map replaced the historical CSV.
   ['3 18,20 * * *', 'obsdl'],
   ['13 18,20 * * *', 'obsdl'],
   // Historical traces from before station master updates moved to GitHub Actions.

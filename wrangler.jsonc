@@ -36,23 +36,13 @@
       "0,5,10,53,55 * * * *",
       "7,20,27,30,40,47,50,54 * * * *",
       "15,25,35,45 0-4,10,16,20,22-23 * * *",
-      "17 18 * * *",
-      "3 18,20 * * *"
+      "17 18 * * *"
     ]
   },
   "observability": { "enabled": true },
   "env": {
     "production": {
       "name": "powdercrawl-production",
-      "triggers": {
-        "crons": [
-          "0,5,10,53,55 * * * *",
-          "7,20,27,30,40,47,50,54 * * * *",
-          "15,25,35,45 0-4,10,16,20,22-23 * * *",
-          "17 18 * * *",
-          "13 18,20 * * *"
-        ]
-      },
       "build": { "command": "npm run build:assets -- --production" },
       "d1_databases": [{ "binding": "DB", "database_name": "powdercrawl-production" }],
       "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-production-raw" }],

@@ -9,5 +9,3 @@ The daily files `20261129-mxsnc.csv` and `20261129-sndall.csv` cover the same fo
 `20261129-smsnd.csv` is an excerpt of the original season snowfall totals for November 1–29, 2026: the header and five stations. Hakuba reports 68 cm with quality 8, Oma 0 cm with quality 5, and Nemuro an empty value with quality 8, labeled `現象なし`. The observation date is November 29, 2026, with empty hour and minute fields, and the day of the accumulation start date is recorded as `1`, without zero padding. [JMA season snowfall CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_smsnd.html)
 
 `20261205-predaily.csv` is an excerpt of the [JMA daily precipitation CSV](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_predaily.html) for December 5, 2026, with Cape Soya, Sapporo, and Hakuba.
-
-`20261207-obsdl.csv` contains the Sapporo and Hakuba columns from the [JMA historical hourly download](https://www.data.jma.go.jp/risk/obsdl/) for December 7, 2026. The final row is midnight on December 8. Hakuba has both numeric zero and blank sunshine readings with normal quality.

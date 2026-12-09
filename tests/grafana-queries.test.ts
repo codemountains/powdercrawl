@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { historicalWeatherDue } from '@powdercrawl/snow-data/query';
 import { database } from './support/database.ts';
 
 test('Grafana coverage counts eligible stations and station history preserves gaps', (t) => {
@@ -78,24 +77,18 @@ test('Grafana coverage reads stay bounded as older observation hours accumulate'
   );
 });
 
-test('the obsdl alert requires the exact published JST date after the retry grace period', (t) => {
-  const db = new DatabaseSync(':memory:');
-  t.after(() => db.close());
-  db.exec('CREATE TABLE obsdl_days (day INTEGER PRIMARY KEY)');
-  const sql = readFileSync(new URL('../infra/grafana/queries/obsdl-freshness.sql', import.meta.url), 'utf8');
-  const alert = db.prepare(sql.replace("'now'", '?1'));
-  const overdue = (at: string) => alert.get(at)?.overdue;
-  const publish = (date: string) =>
-    db.prepare('INSERT INTO obsdl_days VALUES (?)').run(Date.parse(date + 'T00:00:00+09:00'));
-
-  assert.equal(overdue('2027-01-01T05:49:59+09:00'), 1);
-  publish('2026-12-30');
-  assert.equal(overdue('2027-01-01T05:49:59+09:00'), 0);
-  publish('2027-01-01');
-  assert.equal(overdue('2027-01-01T05:50:00+09:00'), 1);
-  publish('2026-12-31');
-  assert.equal(overdue('2027-01-01T05:50:00+09:00'), 0);
-  assert.equal(overdue('2027-01-02T00:00:00+09:00'), 0);
-  // Pages stop showing the reporting day as due when the alert starts.
-  assert.equal(historicalWeatherDue(Date.parse('2027-01-01T00:00:00+09:00')), Date.parse('2027-01-01T05:50:00+09:00'));
+test('the AMeDAS weather alert measures the newest stored hour and ignores future rows', async (t) => {
+  const db = await database(t);
+  const sql = readFileSync(new URL('../infra/grafana/queries/weather-freshness.sql', import.meta.url), 'utf8');
+  const age = async () => (await db.prepare(sql).first<{ age_hours: number }>())?.age_hours;
+  const store = (hour: number) => db.prepare("INSERT INTO hourly_weather VALUES ('48',?,'{}',0,0)").bind(hour).run();
+  const hour = 3_600_000;
+  const latest = Math.floor(Date.now() / hour) * hour;
+  assert.equal(await age(), undefined);
+  await store(latest - 3 * hour);
+  await store(latest + hour);
+  assert.ok(Number(await age()) > 3);
+  await store(latest - hour);
+  const current = Number(await age());
+  assert.ok(current > 1 && current < 2, String(current));
 });

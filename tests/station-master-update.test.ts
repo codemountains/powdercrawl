@@ -4,28 +4,12 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { obsdlStations } from '@powdercrawl/snow-data/stations/obsdl';
 import { unzipSync, zipSync } from 'fflate';
-import { openRepositoryDatabase } from '../scripts/repository-database.mjs';
 import { updateStationMaster } from '../scripts/update-station-master.ts';
 
 const migrations = new URL('../migrations/', import.meta.url);
 const ame = readFileSync(new URL('./fixtures/master/ame_master.zip', import.meta.url));
 const snow = readFileSync(new URL('./fixtures/master/snow_master.zip', import.meta.url));
-
-test('each active snow station has a distinct historical download ID and CSV location', (t) => {
-  const { db } = openRepositoryDatabase(fileURLToPath(migrations));
-  t.after(() => db.close());
-  const ids = new Set(obsdlStations.map((s) => s.id));
-  assert.equal(ids.size, obsdlStations.length);
-  assert.equal(new Set(obsdlStations.map((s) => s.obsdlId)).size, ids.size);
-  assert.equal(new Set(obsdlStations.map((s) => s.area + '/' + s.name)).size, ids.size);
-  const active = db.prepare('SELECT id FROM stations WHERE is_active=1 AND snow_id IS NOT NULL').all();
-  assert.deepEqual(
-    active.filter((s) => !ids.has(s.id)),
-    [],
-  );
-});
 
 // Preserve the Shift_JIS bytes while changing row order or an ASCII field in a JMA fixture.
 function revise(archive: Buffer, date: string, edit: (rows: string[]) => string[]) {

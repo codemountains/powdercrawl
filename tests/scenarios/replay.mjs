@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { weatherKeys } from '@powdercrawl/snow-data/jma/hourly-snowfall';
 import { SnowData } from '@powdercrawl/snow-data/query';
 import { localWorker } from '../support/local-worker.mjs';
 
@@ -128,11 +129,11 @@ async function verifyWeather(time, stations, snowRows, hasMap) {
       if (Object.keys(cells).length) expectedGroup.set(id, cells);
     }
     const row = mapRaw[id];
-    if (row && (row.temp || row.windDirection || row.wind)) {
-      expectedWeather.set(
-        id,
-        [row.temp, row.windDirection, row.wind].flatMap((tuple) => tuple ?? [null, null]),
-      );
+    if (row && weatherKeys.some((key) => row[key])) {
+      const cells = weatherKeys.flatMap((key) => row[key] ?? [null, null]);
+      // Stored cells end at the last element the station reports.
+      while (cells.length && cells.at(-1) === null && cells.at(-2) === null) cells.length -= 2;
+      expectedWeather.set(id, cells);
     }
   }
   assert.deepEqual(grouped, expectedGroup, 'CSV extremes at ' + stamp(time));
@@ -396,11 +397,16 @@ try {
       ['temp', row.weather.temperature],
       ['wind', row.weather.windSpeed],
       ['windDirection', row.weather.windDirection],
+      ['humidity', row.weather.relativeHumidity],
+      ['sun1h', row.weather.sunshineDuration],
+      ['weather', row.weather.presentWeather],
+      ['visibility', row.weather.visibility],
     ]) {
       if (!metric) continue;
       const [value, quality] = map?.[key] ?? [null, null];
-      const expected =
-        [0, 1, 4].includes(quality) && value !== null ? (key === 'windDirection' ? compass[value] : value) : null;
+      // JMA labels weather code 30 unknown and 31 missing.
+      const reported = [0, 1, 4].includes(quality) && value !== null && !(key === 'weather' && value >= 30);
+      const expected = reported ? (key === 'windDirection' ? compass[value] : value) : null;
       assert.deepEqual([metric.value, metric.quality], [expected, quality], id + ' ' + stamp(target) + ' ' + key);
     }
     const reportedDay = new Date(target - 1 + 9 * hour).toISOString().slice(0, 10);

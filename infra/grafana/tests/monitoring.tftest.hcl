@@ -60,7 +60,7 @@ run "monitor_both_environments" {
       toset([for rule in grafana_rule_group.operations.rule : rule.uid]) ==
       toset([
         "powdercrawl-freshness-production", "powdercrawl-freshness-staging",
-        "powdercrawl-obsdl-freshness-production", "powdercrawl-obsdl-freshness-staging",
+        "powdercrawl-weather-freshness-production", "powdercrawl-weather-freshness-staging",
         "powdercrawl-d1-budget", "powdercrawl-d1-budget-staging"
       ]) &&
       alltrue([for rule in grafana_rule_group.operations.rule :

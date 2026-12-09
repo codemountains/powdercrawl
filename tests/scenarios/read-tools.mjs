@@ -15,7 +15,13 @@ export async function verifyReadTools(call, runtime, latest) {
       assert.equal(response.status, 200, target.href);
       assert.equal(response.headers.get('content-language'), lang);
       if (!target.pathname.includes('/rankings/')) {
-        assert.equal(response.headers.get('link'), '<' + url + '>; rel="canonical"');
+        // Each representation names the canonical page and the other representation of the same view.
+        const markdownUrl = new URL(url);
+        markdownUrl.pathname += '.md';
+        const alternate = markdown
+          ? '<' + url + '>; rel="alternate"; type="text/html"'
+          : '<' + markdownUrl.href + '>; rel="alternate"; type="text/markdown"';
+        assert.equal(response.headers.get('link'), '<' + url + '>; rel="canonical", ' + alternate);
       }
       const raw = await response.text();
       if (markdown) assert.ok(raw.includes('](' + url + ')'), 'Markdown links to the same query: ' + url);

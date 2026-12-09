@@ -94,21 +94,18 @@ main {
   margin: 0 auto;
   padding-inline: 1rem;
 }
-.hero-badge {
+/* Both section labels share one style. This blue keeps 4.5:1 contrast for small text even on the hero sky. */
+.hero-label,
+.getting-started-label {
   display: block;
-  width: fit-content;
-  margin: 0 auto 1rem;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid #c1e4f0;
-  border-radius: 999px;
-  background: #edf8fc;
+  margin-bottom: 0.625rem;
   color: #126b88;
-  font-size: 0.8125rem;
-  font-weight: 650;
+  font-size: 0.875rem;
+  font-weight: 600;
   line-height: 1.4;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.075em;
 }
-.hero-badge,
+.hero-label,
 .hero-copy h1,
 .getting-started h2 {
   font-family: var(--display);
@@ -125,16 +122,11 @@ main {
   display: block;
   text-wrap: balance;
 }
-.headline-line em {
-  font-weight: 700;
-}
-.headline-phrase em {
-  font-weight: 600;
-}
 .headline-line em,
 .headline-phrase em {
   color: var(--accent);
   font-style: normal;
+  font-weight: 600;
   white-space: nowrap;
 }
 /* Glacier blue to teal. Both ends keep over 3.5:1 contrast on the hero sky, above the 3:1 minimum for large text. */
@@ -337,29 +329,68 @@ main {
 }
 
 .getting-started {
+  --isotherm-tile: 1200px;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   margin: 0;
   padding: clamp(3rem, 6vw, 5rem) clamp(1.25rem, 4vw, 3.5rem);
   border-top: 1px solid var(--line);
-  background: var(--ice);
+  background: white;
   text-align: center;
 }
+/* Isotherms drift east behind the copy, like a winter weather map. Each layer repeats one tile, so moving by one
+   tile loops without a seam; the two layers move at different speeds. */
+.getting-started::before,
+.getting-started::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 calc(-1 * var(--isotherm-tile));
+  pointer-events: none;
+  background: 0 50% / var(--isotherm-tile) 440px repeat-x;
+}
+.getting-started::before {
+  --isotherm-drift: 90s;
+  background-image: url("/isotherms-far.svg");
+}
+.getting-started::after {
+  --isotherm-drift: 60s;
+  background-image: url("/isotherms-near.svg");
+}
+@media (prefers-reduced-motion: no-preference) {
+  .getting-started::before,
+  .getting-started::after {
+    animation: isotherm-drift var(--isotherm-drift) linear infinite;
+  }
+  @keyframes isotherm-drift {
+    to {
+      transform: translateX(var(--isotherm-tile));
+    }
+  }
+}
+@media (forced-colors: active) {
+  .getting-started::before,
+  .getting-started::after {
+    display: none;
+  }
+}
+/* Like labels on a weather map, the lines break around the text: a soft white plate the width of each block
+   keeps them out from behind the letters. The prompt card is already opaque. */
+.getting-started h2,
+.getting-started > p {
+  width: fit-content;
+  background: white;
+  box-shadow: 0 0 1rem 0.75rem white;
+}
 .getting-started h2 {
-  margin: 0;
+  margin: 0 auto;
   scroll-margin-top: 6.25rem;
   color: var(--deep);
   font-size: clamp(1.5rem, 1rem + 1.5vw, 2.1rem);
   font-weight: 500;
   letter-spacing: -0.04em;
   line-height: 1.15;
-}
-.getting-started-label {
-  display: block;
-  margin-bottom: 0.625rem;
-  color: var(--accent);
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.075em;
 }
 .headline-phrase {
   display: inline-block;
@@ -542,9 +573,7 @@ main {
   .hero-copy {
     padding-inline: 0.9rem;
   }
-  .hero-badge {
-    font-size: 0.6875rem;
-  }
+  .hero-label,
   .getting-started-label {
     font-size: 0.75rem;
   }

@@ -3,25 +3,32 @@ import {
   isLegacyRequest,
   localhostAllowedHostnames,
   type McpServer,
+  readRequestBody,
   WebStandardStreamableHTTPServerTransport,
 } from '@modelcontextprotocol/server';
 import { createMcpHandler } from 'agents/mcp/server';
 import type { Env } from '../env';
 import { serverFor } from './server';
 
-export async function serveMcp(request: Request, env: Env, ctx: ExecutionContext, rateLimitKey: string) {
-  const origin = new URL(request.url).origin;
-  // The HTTP limiter has already counted one call. Claim it before any batch handler can await.
-  let firstQuery = true;
-  async function allowQuery() {
-    if (firstQuery) {
-      firstQuery = false;
-      return true;
-    }
-    return (await env.REQUEST_LIMIT.limit({ key: rateLimitKey })).success;
+// Only single messages can use the legacy transport. The strict handler rejects batches.
+async function legacyPostOptions(request: Request) {
+  const body = await readRequestBody(request.clone()).catch(() => null);
+  if (!body || body.tooLarge) return;
+  let parsedBody: unknown;
+  try {
+    parsedBody = JSON.parse(body.text);
+  } catch {
+    // Let the legacy transport apply its header checks and return its usual parse error.
+    return {};
   }
-  const createServer = () => serverFor(env, ctx, origin, allowQuery);
-  if (request.method === 'POST' && (await isLegacyRequest(request))) {
+  if (!Array.isArray(parsedBody) && (await isLegacyRequest(request, parsedBody))) return { parsedBody };
+}
+
+export async function serveMcp(request: Request, env: Env, ctx: ExecutionContext) {
+  const origin = new URL(request.url).origin;
+  const createServer = () => serverFor(env, ctx, origin);
+  const legacyOptions = request.method === 'POST' ? await legacyPostOptions(request) : undefined;
+  if (legacyOptions) {
     // The Agents handler's responseMode only applies to modern requests.
     const hostname = new URL(origin).hostname;
     const localHosts = localhostAllowedHostnames();
@@ -31,7 +38,7 @@ export async function serveMcp(request: Request, env: Env, ctx: ExecutionContext
         ? [hostname]
         : undefined;
     const rejection = allowedHosts && hostHeaderValidationResponse(request, allowedHosts);
-    const response = rejection ?? (await legacyJsonResponse(request, createServer()));
+    const response = rejection ?? (await legacyJsonResponse(request, createServer(), legacyOptions));
     response.headers.set('Access-Control-Allow-Origin', '*');
     return response;
   }
@@ -43,7 +50,7 @@ export async function serveMcp(request: Request, env: Env, ctx: ExecutionContext
   })(request, env, ctx);
 }
 
-async function legacyJsonResponse(request: Request, server: McpServer) {
+async function legacyJsonResponse(request: Request, server: McpServer, options: { parsedBody?: unknown }) {
   const transport = new WebStandardStreamableHTTPServerTransport({
     enableJsonResponse: true,
     sessionIdGenerator: undefined,
@@ -56,7 +63,7 @@ async function legacyJsonResponse(request: Request, server: McpServer) {
     await server.connect(transport);
     if (request.signal.aborted) return new Response(null, { status: 499 });
     request.signal.addEventListener('abort', onAbort, { once: true });
-    return await Promise.race([transport.handleRequest(request), aborted]);
+    return await Promise.race([transport.handleRequest(request, options), aborted]);
   } catch {
     return Response.json(
       { jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal server error' } },

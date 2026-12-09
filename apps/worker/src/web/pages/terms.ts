@@ -155,7 +155,10 @@ export function termsPage(lang: Locale): Page {
   ];
   return {
     title: t('利用規約', 'Terms of Use'),
-    description: t('2026年12月1日制定', 'Adopted December 1, 2026'),
+    description: t(
+      'PowdercrawlのWebサイトとMCPツールの利用条件と、観測データの再利用方法です。2026年12月1日制定。',
+      'Conditions for using the Powdercrawl website and MCP tools, and how to reuse observation data. Adopted December 1, 2026.',
+    ),
     sections,
   };
 }

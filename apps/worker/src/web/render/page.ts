@@ -65,15 +65,31 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const formats = page.dataView ? [formatLink, method] : [formatLink];
   if (markdown) return renderMarkdown(page, url, lang, formats);
 
+  const schemaType = page.dataView?.schemaType ?? (page.dataset ? 'Dataset' : page.home ? 'WebSite' : 'WebPage');
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': page.dataView?.schemaType ?? (page.dataset ? 'Dataset' : page.home ? 'WebSite' : 'WebPage'),
+    '@type': schemaType,
     name: page.home ? 'Powdercrawl' : page.title,
-    description: page.description,
+    // Google requires a Dataset description of 50 to 5,000 characters. Naming JMA as the source and Powdercrawl as the editor
+    // follows the JMA attribution practice and keeps even the shortest page description above that minimum.
+    description:
+      schemaType === 'Dataset'
+        ? page.description +
+          t(
+            '出典は気象庁で、Powdercrawlが気象庁のデータを編集・加工して作成しています。',
+            ' Source: Japan Meteorological Agency (JMA), edited and processed by Powdercrawl.',
+          )
+        : page.description,
     url: page.dataView ? url.origin + here + url.search : canonical,
     inLanguage: lang,
     ...(page.dataset
-      ? { isBasedOn: jma, creator: { '@type': 'Organization', name: 'Powdercrawl' }, ...page.dataset }
+      ? {
+          isBasedOn: jma,
+          creator: { '@type': 'Organization', name: 'Powdercrawl' },
+          // The terms section that lets anyone reuse the figures, including commercially.
+          license: url.origin + localPath('/terms', lang) + '#reuse',
+          ...page.dataset,
+        }
       : {}),
   };
   const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c');

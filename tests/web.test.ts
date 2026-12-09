@@ -127,6 +127,8 @@ test('404 language and format links keep the request origin for paths with repea
     assert.equal(href(/<a class="site-language"[^>]* href="([^"]+)"/), origin + otherPrefix + path + query);
     assert.equal(href(/<link rel="alternate" type="text\/markdown" href="([^"]+)"/), pageUrl + '.md' + query);
     assert.equal(href(/<a href="([^"]+)">(?:Markdownで読む|Read as Markdown)<\/a>/), pageUrl + '.md' + query);
+    // Pages without data close with the Markdown link too, like data pages.
+    assert.ok(html.indexOf('class="data-format"') > html.indexOf('class="data-sections"'));
     assert.equal(href(/<link rel="canonical" href="([^"]+)"/), pageUrl);
     assert.equal(structuredData(html).url, pageUrl);
 

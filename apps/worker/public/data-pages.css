@@ -17,37 +17,19 @@ html {
 .data-page {
   padding-top: clamp(1.25rem, 3vw, 2.5rem);
 }
-.data-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.3rem 1.5rem;
-}
-.data-heading h1 {
+.data-page > h1 {
   margin: 0;
   font-size: clamp(1.3rem, 2.3vw, 1.8rem);
   line-height: 1.4;
   letter-spacing: -0.035em;
   font-weight: 600;
 }
-.data-references,
 .data-controls {
   display: flex;
   flex-wrap: wrap;
   list-style: none;
   margin: 0;
   padding: 0;
-}
-.data-references {
-  gap: 0 1rem;
-}
-.data-references a {
-  display: inline-block;
-  padding-block: 0.2rem;
-  color: var(--muted);
-  font-size: 0.78rem;
-  text-decoration-color: #b4b8ba;
 }
 .data-format {
   margin: 3rem 0 0;
@@ -406,6 +388,8 @@ html {
   display: inline-flex;
   margin-top: 0.5rem;
   border: 0;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 1.25rem;
 }
 .data-page:has(.ranking-readings) .data-views li:only-child a {
   color: var(--accent);
@@ -496,12 +480,6 @@ html {
   }
 }
 @media (max-width: 47.99rem) {
-  .data-heading {
-    display: block;
-  }
-  .data-references {
-    margin-top: 0.15rem;
-  }
   .data-facts {
     gap: 0.15rem 0.9rem;
   }

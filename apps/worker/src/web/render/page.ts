@@ -13,14 +13,12 @@ function renderMain(page: Page, lang: Locale, formats: Link[]) {
   const t = translator(lang);
   const sections = page.sections.map((section) => renderSection(section, page.title, lang)).join('');
   const { facts, navigation } = page.dataView ?? {};
-  // A data page keeps its heading for the data and closes with the link that hands the whole page to an AI.
-  const references = page.dataView ? '' : linkList(formats, 'data-references');
-  const handoff = page.dataView
-    ? '<p class="data-format">' +
-      escapeHtml(t('このページをAIに渡すとき：', 'To hand this page to an AI: ')) +
-      formats.map(a).join(' ') +
-      '</p>'
-    : '';
+  // Every page keeps its heading for the content and closes with the link that hands the whole page to an AI.
+  const handoff =
+    '<p class="data-format">' +
+    escapeHtml(t('このページをAIに渡すとき：', 'To hand this page to an AI: ')) +
+    formats.map(a).join(' ') +
+    '</p>';
   const context = facts?.length
     ? '<dl class="data-facts">' +
       facts
@@ -32,7 +30,7 @@ function renderMain(page: Page, lang: Locale, formats: Link[]) {
     : '';
   const views = navigation?.length
     ? '<nav class="data-views" aria-label="' +
-      translator(lang)('関連するデータ', 'Related data') +
+      t('関連するデータ', 'Related data') +
       '">' +
       linkList(navigation, 'data-controls') +
       '</nav>'
@@ -41,11 +39,9 @@ function renderMain(page: Page, lang: Locale, formats: Link[]) {
   return (
     '<div class="' +
     pageClass +
-    '"><div class="data-heading"><h1>' +
+    '"><h1>' +
     escapeHtml(page.title) +
-    '</h1>' +
-    references +
-    '</div><p class="data-description">' +
+    '</h1><p class="data-description">' +
     escapeHtml(page.description) +
     '</p>' +
     context +
@@ -72,7 +68,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const formatLink = markdown
     ? link(page.dataView ? t('この条件のHTML', 'HTML for this view') : 'HTML', viewHref(here))
     : link(page.home ? 'Markdown' : t('Markdownで読む', 'Read as Markdown'), mdPath);
-  // The methodology link sits among the facts, next to the data source it explains.
+  // The methodology link closes the facts, so the page explains its figures before showing them.
   const shown: Page = page.dataView
     ? {
         ...page,

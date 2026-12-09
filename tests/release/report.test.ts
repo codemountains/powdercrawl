@@ -104,24 +104,30 @@ test('bucket Cron by operation and UTC date and retain partial and failed measur
   assert.deepEqual(failed.cpuMs, { samples: 0, median: null, p95: null, max: null });
 });
 
-test('idle retry checks have their own CPU distribution', async () => {
-  const run = (stations: number, cpu: number) => ({
-    event: { cron: '0,5,10 * * * *' },
-    outcome: 'ok',
-    cpuTime: cpu,
-    logs: [
-      {
-        message: [
-          { operation: 'retry', stations, rowsRead: 1, rowsWritten: 0, r2Gets: stations, r2Puts: 0, bytesStored: 0 },
-        ],
-      },
-    ],
+for (const [cron, operation] of [
+  ['0,5,10 * * * *', 'retry'],
+  ['3 18,20 * * *', 'obsdl'],
+  ['13 18,20 * * *', 'obsdl'],
+]) {
+  test(`idle checks on ${cron} have their own CPU distribution`, async () => {
+    const run = (stations: number, cpu: number) => ({
+      event: { cron },
+      outcome: 'ok',
+      cpuTime: cpu,
+      logs: [
+        {
+          message: [{ operation, stations, rowsRead: 1, rowsWritten: 0, r2Gets: stations, r2Puts: 0, bytesStored: 0 }],
+        },
+      ],
+    });
+    const report = await releaseReport([...Array(20).fill(run(0, 1)), run(336, 12)], []);
+    assert.equal(report.coverage.incompleteUsage, 0);
+    assert.equal(report.groups.length, 2);
+    assert.ok(report.groups.every((group) => group.operation === operation));
+    assert.equal(report.groups.find((group) => group.activity === 'active').cpuMs.p95, 12);
+    assert.equal(report.groups.find((group) => group.activity === 'idle').cpuMs.p95, 1);
   });
-  const report = await releaseReport([...Array(20).fill(run(0, 1)), run(336, 12)], []);
-  assert.equal(report.groups.length, 2);
-  assert.equal(report.groups.find((group) => group.activity === 'active').cpuMs.p95, 12);
-  assert.equal(report.groups.find((group) => group.activity === 'idle').cpuMs.p95, 1);
-});
+}
 
 test('count each combined daily and season invocation once and flag a missing job log', async () => {
   const cron = '15,25,35,45 0-4,10,16,20,22-23 * * *';

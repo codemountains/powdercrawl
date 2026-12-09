@@ -1,25 +1,31 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { runScheduled } from '../apps/worker/src/ingest/index.ts';
 import { ingestObsdlDay } from '../apps/worker/src/ingest/obsdl.ts';
 import { emptyUsage } from '../apps/worker/src/ingest/shared/usage.ts';
 import { applyMigrations } from './support/migrations.mjs';
 
-test('obsdl publishes a complete day once and resumes a failed D1 publication from validated raw bytes', async (t) => {
+async function setup(t: TestContext) {
   const runtime = new Miniflare(
     convertV4MiniflareOptions({ modules: true, script: 'export default {}', d1Databases: ['DB'], r2Buckets: ['RAW'] }),
   );
   t.after(() => runtime.dispose());
   const db = await runtime.getD1Database('DB');
   const raw = await runtime.getR2Bucket('RAW');
-  const env = { DB: db, RAW: raw };
-  const day = Date.parse('2026-12-07T00:00:00+09:00');
   const csv = await readFile(new URL('./fixtures/jma/20261207-obsdl.csv', import.meta.url));
   await applyMigrations(db);
+  await db.prepare("UPDATE stations SET is_active=0 WHERE id NOT IN ('14163','48141')").run();
+  return { db, raw, csv };
+}
+
+test('obsdl publishes a complete day once and resumes a failed D1 publication from validated raw bytes', async (t) => {
+  const { db, raw, csv } = await setup(t);
+  const env = { DB: db, RAW: raw };
+  const day = Date.parse('2026-12-07T00:00:00+09:00');
   const revision = () => db.prepare('SELECT version FROM web_revision WHERE id=1').first<number>('version');
   const before = (await revision())!;
-  await db.prepare("UPDATE stations SET is_active=0 WHERE id NOT IN ('14163','48141')").run();
   const fetchLive = globalThis.fetch;
   let response = new Response(null, { status: 503 });
   let requests = 0;
@@ -94,3 +100,50 @@ test('obsdl publishes a complete day once and resumes a failed D1 publication fr
   assert.equal(await revision(), before + 2);
   assert.equal(await db.prepare('SELECT count(*) AS n FROM obsdl_station_days').first('n'), 0);
 });
+
+for (const [environment, minute] of [
+  ['staging', '03'],
+  ['production', '13'],
+]) {
+  test(`the ${environment} historical CSV Cron retries its scheduled JST day and pings only on fresh publication`, async (t) => {
+    const { db, raw, csv } = await setup(t);
+    const heartbeat = 'https://heartbeat.invalid/obsdl';
+    const env = { DB: db, RAW: raw, OBSDL_HEARTBEAT_URL: heartbeat };
+    const cron = `${Number(minute)} 18,20 * * *`;
+    const first = Date.parse(`2026-12-08T03:${minute}:00+09:00`);
+    const retry = Date.parse(`2026-12-08T05:${minute}:00+09:00`);
+    let now = retry;
+    t.mock.method(Date, 'now', () => now);
+    const fetchLive = globalThis.fetch;
+    let downloads = 0;
+    let pings = 0;
+    t.mock.method(globalThis, 'fetch', async (input: string | Request, init?: RequestInit) => {
+      if (input === heartbeat) {
+        pings++;
+        return new Response(null, { status: 204 });
+      }
+      if (input instanceof Request && new URL(input.url).hostname === 'www.data.jma.go.jp') {
+        downloads++;
+        return downloads === 1 ? new Response(null, { status: 503 }) : new Response(csv);
+      }
+      return fetchLive(input, init);
+    });
+    await assert.rejects(runScheduled(cron, first, env), /JMA HTTP 503/);
+    assert.equal(pings, 0);
+    await runScheduled(cron, retry, env);
+    const day = Date.parse('2026-12-07T00:00:00+09:00');
+    assert.equal(await db.prepare('SELECT day FROM obsdl_days').first('day'), day);
+    assert.equal(pings, 1);
+    await runScheduled(cron, retry, env);
+    assert.equal(downloads, 2);
+    assert.equal(pings, 1);
+
+    // An event delivered after another JST midnight must still fill its original day.
+    await db.prepare('DELETE FROM obsdl_days').run();
+    now = Date.parse('2026-12-09T08:00:00+09:00');
+    await runScheduled(cron, first, env);
+    assert.equal(await db.prepare('SELECT day FROM obsdl_days').first('day'), day);
+    assert.equal(downloads, 2);
+    assert.equal(pings, 1);
+  });
+}

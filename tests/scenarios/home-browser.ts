@@ -143,6 +143,22 @@ test('GETTING STARTED copies the displayed prompt for the AI agent', async (t) =
   await page.waitForFunction(async (prompt) => (await navigator.clipboard.readText()) === prompt, expected);
 });
 
+for (const { reducedMotion, behavior, animation } of [
+  { reducedMotion: 'no-preference', behavior: 'drift by default', animation: 'isotherm-drift' },
+  { reducedMotion: 'reduce', behavior: 'stay still with reduced motion', animation: 'none' },
+] as const) {
+  test(`GETTING STARTED isotherms ${behavior}`, async (t) => {
+    const page = await browser.newPage({ reducedMotion });
+    t.after(() => page.close());
+    await serveHome(page);
+    await page.goto(origin);
+    const layers = await page
+      .locator('.getting-started')
+      .evaluate((section) => ['::before', '::after'].map((layer) => getComputedStyle(section, layer).animationName));
+    assert.deepEqual(layers, [animation, animation]);
+  });
+}
+
 test('connect button logos have equal visible widths and spacing on mobile', async (t) => {
   const page = await browser.newPage({ viewport: { width: 320, height: 568 } });
   t.after(() => page.close());

@@ -1,5 +1,5 @@
 export const css = `
-@font-face{font-family:Geist;src:url("/fonts/geist-powdercrawl-550.woff2") format("woff2");font-style:normal;font-weight:550;font-display:swap}
+@font-face{font-family:Geist;src:url("/fonts/geist-latin.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap}
 :root{color-scheme:light;--ink:#152f38;--muted:#49616a;--accent:#07596b;--line:#bdcfd3;--paper:#fff;--frame:min(69.5rem,calc(100% - 2.5rem));font:100%/1.65 "Source Sans 3","Hiragino Sans",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
 *{box-sizing:border-box}
 body{margin:0}

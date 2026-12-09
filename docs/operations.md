@@ -89,13 +89,17 @@ The run **Summary** lists, for each point, the rows fetched, seasonal suspension
 
 ### Scheduled historical weather collection
 
-The [scheduled workflow](../.github/workflows/collect-obsdl.yml) calls the same backfill in staging and production. Each environment checks its completed-day marker before requesting JMA. Apply the historical weather migration in both environments before merging the scheduled workflow into `main`. The runner uses the original workflow run's date for delayed jobs and reruns. Open **Actions → Collect JMA hourly weather CSV** and select the environment's backfill summary to see the JST reporting date and outcome.
+Deploying the Worker in each environment activates its [Cron triggers](../wrangler.jsonc).
 
-If the Grafana **Missing JMA hourly weather CSV** alert fires, check whether the retry completed in that environment. Use the manual backfill above for the missing date. The [alert query](../infra/grafana/queries/obsdl-freshness.sql) looks for the day's publication after the retry grace period. A station's missing readings can appear in a successfully published file. Apply the [Grafana configuration](#grafana-monitoring) to activate the rule in each environment.
+1. Confirm both Cloudflare accounts have Workers Paid. After merging, [deploy](#deploying) staging before its first scheduled collection.
+2. In the Worker logs, find the first `obsdl` event for an unpublished reporting day. Confirm it published the previous JST day's CSV, check that day's hourly readings on a snow station page, and confirm the [heartbeat](#historical-weather-csv-heartbeat) if configured.
+3. After a successful initial publication, confirm the retry logged `fetches: 0`. Record the CPU time and wall time of both invocations. Then deploy production and repeat these checks.
+
+If a deployment or rollback misses a reporting date, or Grafana reports **Missing JMA hourly weather CSV**, check the affected environment's Cron invocations. Use [Backfill JMA CSV](#backfill-from-github-actions) with `dataset=obsdl` and set both dates to the missing JST reporting date. Verify the day's hourly history on a station page and the recovery in Grafana. The [alert query](../infra/grafana/queries/obsdl-freshness.sql) checks publication of the day as a whole.
 
 ## Deploy
 
-Wrangler deploys to staging by default. For production, the workflow sets `CLOUDFLARE_ENV=production`. Both environments run the same code and schedule. Resource names are in `wrangler.jsonc`.
+Wrangler deploys to staging by default. For production, the workflow sets `CLOUDFLARE_ENV=production`. The [Wrangler configuration](../wrangler.jsonc) defines each environment's resources and Cron schedules.
 
 ### First-time setup
 
@@ -236,11 +240,9 @@ The heartbeat is optional and set per environment. Without the secret, the Worke
 
 ### Historical weather CSV heartbeat
 
-1. Create a separate Better Stack heartbeat for each environment's [scheduled historical weather collection](#scheduled-historical-weather-collection). Set its expected interval to 24 hours. Allow a grace period that covers the scheduled retry and GitHub Actions delays, for example three hours.
-2. In GitHub **Settings → Environments**, store that monitor's URL as `OBSDL_HEARTBEAT_URL` in the matching environment. The next scheduled workflow reads the secret directly.
-3. After a scheduled run first publishes the previous JST day's CSV to D1, confirm that Better Stack received a ping for that environment. Manual backfills and retries that find the day already stored send no ping.
-
-If a ping is missing, open **Actions → Collect JMA hourly weather CSV** and check the environment's run summary for the target date. The Grafana **Missing JMA hourly weather CSV** alert checks whether that date was published in D1.
+1. Create a separate Better Stack heartbeat for each environment's [scheduled historical weather collection](#scheduled-historical-weather-collection). Set its expected interval to 24 hours and allow a grace period covering the scheduled retry.
+2. In GitHub **Settings → Environments**, store that monitor's URL as `OBSDL_HEARTBEAT_URL` in the matching environment. Deploy that environment to install the Worker secret. Update the GitHub secret and redeploy when rotating the URL.
+3. Confirm receipt after the Worker first publishes the previous JST day's CSV to D1. If a ping is missing, use the Worker logs to check whether the scheduled run published that day or found it already stored, for example by a manual backfill.
 
 ### Staging URL
 
@@ -292,7 +294,7 @@ Ask the questions in the review test cases in `plugins/powdercrawl/plugin.json`,
 
 ## Release measurements
 
-The release is approved only when measurements on Cloudflare Free show:
+Measure the historical weather Cron on Workers Paid during its [rollout](#scheduled-historical-weather-collection). Evaluate the public read paths and other ingestion jobs against the existing Free plan release targets.
 
 - CPU p95 of 8 ms or less for each kind of execution, with no failures from the CPU limit
 - every quota at 80% or less of its daily or monthly free allowance, on both a normal day and a recovery day

@@ -126,7 +126,7 @@ test('404 language and format links keep the request origin for paths with repea
     const otherPrefix = prefix ? '' : '/en';
     assert.equal(href(/<a class="site-language"[^>]* href="([^"]+)"/), origin + otherPrefix + path + query);
     assert.equal(href(/<link rel="alternate" type="text\/markdown" href="([^"]+)"/), pageUrl + '.md' + query);
-    assert.equal(href(/<a href="([^"]+)">(?:Markdownで読む|Read as Markdown)<\/a>/), pageUrl + '.md' + query);
+    assert.equal(href(/<a href="([^"]+)">[^<]*(?:（Markdown）| \(Markdown\))<\/a>/), pageUrl + '.md' + query);
     // Pages without data close with the Markdown link too, like data pages.
     assert.ok(html.indexOf('class="data-format"') > html.indexOf('class="data-sections"'));
     assert.equal(href(/<link rel="canonical" href="([^"]+)"/), pageUrl);
@@ -135,7 +135,12 @@ test('404 language and format links keep the request origin for paths with repea
     const markdown = await get(prefix + path + '.md' + query);
     assert.equal(markdown.status, 404);
     assert.equal(markdown.headers.get('Cache-Control'), 'no-store');
-    assert.ok((await markdown.text()).includes('[HTML](' + pageUrl + query + ')'));
+    const title = prefix ? 'Page not found' : 'ページが見つかりません';
+    assert.ok(
+      (await markdown.text()).includes(
+        (prefix ? 'Page URL: [' : 'このページのURL：[') + title + '](' + pageUrl + query + ')',
+      ),
+    );
   }
 });
 
@@ -543,7 +548,8 @@ test('indexes describe collections and reproduce station search conditions in bo
       assert.ok(text.includes(prefix ? 'No stations match' : '該当する観測所はありません'));
     }
     const [beforeTable, ...rest] = md.split('\n|');
-    const htmlLink = '[' + (prefix ? 'HTML for this view' : 'この条件のHTML') + '](' + origin + path + query + ')';
+    const htmlLink =
+      (prefix ? 'Page URL: [Station directory](' : 'このページのURL：[観測所一覧](') + origin + path + query + ')';
     assert.ok(beforeTable.includes('](' + origin + prefix + '/methodology)'));
     assert.ok(!beforeTable.includes(htmlLink));
     assert.ok(rest.at(-1)?.trimEnd().endsWith(htmlLink));

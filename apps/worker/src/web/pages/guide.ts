@@ -156,8 +156,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Connect your AI client to the Powdercrawl remote MCP server to look up current observations, explore station history or compare snowfall.',
               ),
               t(
-                '特定のデータページをAIに渡すには、「Markdownで読む」のリンクを使います。URLのパスに .md を付けるか、Accept: text/markdown を指定しても取得できます。観測値を引用するときは、観測所名、観測時刻または対象日、値と単位、出典、該当ページのURLを添えてください。',
-                'To share a specific data page with an AI, use its “Read as Markdown” link. You can also append .md to the URL path or send Accept: text/markdown. When citing a reading, include the station, observation time or reporting date, value and unit, source and page URL.',
+                '特定のデータページをAIに渡すには、ページ末尾の「このページの Markdown 版」のリンクを使います。URLのパスに .md を付けるか、Accept: text/markdown を指定しても取得できます。観測値を引用するときは、観測所名、観測時刻または対象日、値と単位、出典、該当ページのURLを添えてください。',
+                'To share a specific data page with an AI, use the “Markdown version of this page” link at its end. You can also append .md to the URL path or send Accept: text/markdown. When citing a reading, include the station, observation time or reporting date, value and unit, source and page URL.',
               ),
             ],
             links: [

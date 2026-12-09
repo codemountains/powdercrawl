@@ -173,6 +173,12 @@ export interface PageContext {
   lang: Locale;
 }
 
+// The line that closes a page: a short lead and the page's other representation.
+export interface Closing {
+  lead: string;
+  link: Link;
+}
+
 export interface Page {
   title: string;
   description: string;

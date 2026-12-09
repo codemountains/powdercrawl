@@ -99,9 +99,13 @@ async function showSuggestions(query, request, openingKey) {
   }
 }
 
+function stationQuery(value) {
+  return value.normalize('NFKC').trim();
+}
+
 function scheduleSuggestions(openingKey) {
   closeSuggestions();
-  const query = input.value.normalize('NFKC').trim();
+  const query = stationQuery(input.value);
   if (composing || document.activeElement !== input || !query || query.length > queryLimit) return;
   timer = setTimeout(showSuggestions, 100, query, revision, openingKey);
 }
@@ -152,3 +156,102 @@ input.addEventListener('keydown', (event) => {
     else selectOption(selected?.previousElementSibling ?? list.lastElementChild);
   }
 });
+
+function retryAfterInstruction(value) {
+  const fallback = 'Wait before retrying.';
+  if (!value) return fallback;
+  if (/^\d+$/.test(value)) return 'Wait ' + value + ' seconds before retrying.';
+
+  // Normalize the two obsolete HTTP-date forms to IMF-fixdate (RFC 9110 §5.6.7).
+  const rfc850 =
+    /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(\w{3})-(\d{2}) (\d{2}:\d{2}:\d{2}) GMT$/.exec(
+      value,
+    );
+  const asctime = /^(\w{3}) (\w{3}) (\d{2}| \d) (\d{2}:\d{2}:\d{2}) (\d{4})$/.exec(value);
+  let canonical = value;
+  if (rfc850) {
+    const [, weekday, day, month, shortYear, time] = rfc850;
+    const cutoff = new Date();
+    cutoff.setUTCFullYear(cutoff.getUTCFullYear() + 50);
+    const cutoffYear = cutoff.getUTCFullYear();
+    let year = cutoffYear - ((cutoffYear - Number(shortYear)) % 100);
+    const leapSecond = time === '23:59:60';
+    const candidate =
+      Date.parse(`${day} ${month} ${year} ${leapSecond ? '23:59:59' : time} GMT`) + (leapSecond ? 1000 : 0);
+    if (candidate > cutoff.getTime()) year -= 100;
+    canonical = `${weekday.slice(0, 3)}, ${day} ${month} ${year} ${time} GMT`;
+  } else if (asctime) {
+    const [, weekday, month, day, time, year] = asctime;
+    canonical = `${weekday}, ${day.trim().padStart(2, '0')} ${month} ${year} ${time} GMT`;
+  }
+  // Date has no leap seconds. Validate the preceding second, but retain the server's timestamp.
+  const check = canonical.replace(' 23:59:60 GMT', ' 23:59:59 GMT');
+  if (!/ \d{4} /.test(check) || new Date(check).toUTCString() !== check) return fallback;
+  return 'Retry at or after ' + canonical + '.';
+}
+
+async function searchStationDirectory(args, { signal } = {}) {
+  if (typeof args?.q !== 'string' || Object.keys(args).length !== 1) {
+    return { error: 'invalid_query', message: 'Pass only q, a string containing a station name, number or place.' };
+  }
+  const query = stationQuery(args.q);
+  if (!query) {
+    return { error: 'invalid_query', message: 'The search term is blank. Enter a station name, number or place.' };
+  }
+  if (query.length > queryLimit) {
+    return {
+      error: 'invalid_query',
+      message: 'The search term is too long. Shorten q to at most ' + queryLimit + ' characters.',
+    };
+  }
+  const url = new URL(input.form.action);
+  url.pathname += '.md';
+  url.searchParams.set('q', query);
+  try {
+    const response = await fetch(url, { mode: 'same-origin', signal });
+    if (response.status === 429) {
+      const action = retryAfterInstruction(response.headers.get('Retry-After'));
+      return { error: 'rate_limited', message: 'Too many station searches (HTTP 429). ' + action };
+    }
+    if (!response.ok) {
+      return {
+        error: 'directory_unavailable',
+        message: 'Station search failed (HTTP ' + response.status + '). Try again later.',
+      };
+    }
+    if (response.headers.get('Content-Type')?.split(';')[0] !== 'text/markdown') {
+      return {
+        error: 'directory_unavailable',
+        message: 'The station directory did not return Markdown. Try again later.',
+      };
+    }
+    return await response.text();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return {
+      error: 'directory_unavailable',
+      message: 'Could not read the station directory. Check the connection and retry.',
+    };
+  }
+}
+
+if (typeof document.modelContext?.registerTool === 'function') {
+  try {
+    await document.modelContext.registerTool({
+      name: 'search_station_directory',
+      description: japanese
+        ? '気象庁の観測所を検索し、観測所ページへのリンクを含む一覧を Markdown で返します。'
+        : 'Search the JMA station directory and return matching stations and their page links as Markdown.',
+      inputSchema: {
+        type: 'object',
+        properties: { q: { type: 'string', description: input.labels[0].textContent } },
+        required: ['q'],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, untrustedContentHint: true },
+      execute: searchStationDirectory,
+    });
+  } catch (error) {
+    console.warn('Could not register the WebMCP station search tool.', error);
+  }
+}

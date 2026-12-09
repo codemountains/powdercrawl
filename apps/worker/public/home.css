@@ -235,7 +235,7 @@ main {
   transform: rotate(180deg);
 }
 #connect-options,
-#agent-instructions {
+.connection-instructions {
   position: absolute;
   inset: auto;
   max-height: 50vh;
@@ -250,7 +250,7 @@ main {
 }
 @supports (position-area: bottom) {
   #connect-options,
-  #agent-instructions {
+  .connection-instructions {
     position: fixed;
     position-area: bottom;
     justify-self: anchor-center;
@@ -299,7 +299,7 @@ main {
   height: 0.9rem;
   color: #656565;
 }
-#agent-setup span:not([hidden]) {
+#connect-options button span:not([hidden]) {
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
@@ -307,16 +307,16 @@ main {
 #connect-options :is(a, button):is(:hover, :focus-visible) {
   background: #edf8fc;
 }
-#agent-instructions {
+.connection-instructions {
   width: min(23rem, calc(100vw - 2rem));
   padding: 0.875rem;
   text-align: start;
 }
-#agent-instructions p {
+.connection-instructions p {
   margin: 0 0 0.5rem;
   font-size: 0.875rem;
 }
-#agent-prompt {
+.connection-instructions textarea {
   display: block;
   width: 100%;
   padding: 0.55rem;

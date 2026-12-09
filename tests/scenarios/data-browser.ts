@@ -300,9 +300,10 @@ test('guides, legal pages and error pages share the ranking layout on mobile and
         assert.deepEqual(await headingLayout(), expectedLayout, page.url());
         const markdown = page.getByRole('main').getByRole('link', { name: /Markdown/i });
         assert.equal(await markdown.getAttribute('href'), url.pathname + '.md' + url.search);
+        // The Markdown version closes the page, below its last section.
         const linkBox = await markdown.boundingBox();
-        const firstSection = await page.locator('main section').first().boundingBox();
-        assert.ok(linkBox && firstSection && linkBox.y + linkBox.height <= firstSection.y, page.url());
+        const lastSection = await page.locator('main section').last().boundingBox();
+        assert.ok(linkBox && lastSection && linkBox.y >= lastSection.y + lastSection.height, page.url());
         assert.ok(
           await page.evaluate(
             () =>
@@ -355,13 +356,14 @@ async function checkDataTable(page: Page, expectedValue: string) {
   const current = new URL(page.url());
   assert.equal(target.pathname, current.pathname + '.md');
   assert.deepEqual([...target.searchParams].sort(), [...current.searchParams].sort());
-  assert.ok(
-    await markdown.evaluate((link) => {
-      const firstTable = link.closest('main')?.querySelector('table');
-      return firstTable && Boolean(link.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
-    }),
-    'Markdown is available before the observation table',
-  );
+  // The methodology link explains the figures before the first table; the Markdown version follows the data.
+  const precedesFirstTable = (link: Element) => {
+    const firstTable = link.closest('main')?.querySelector('table');
+    return Boolean(firstTable && link.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
+  };
+  const methodology = main.getByRole('link', { name: /^(指標と品質|Metrics and quality)$/ }).first();
+  assert.ok(await methodology.evaluate(precedesFirstTable), 'the methodology link comes before the observation table');
+  assert.ok(!(await markdown.evaluate(precedesFirstTable)), 'the Markdown version follows the observation table');
   assert.ok(await main.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), page.url());
   return table;
 }

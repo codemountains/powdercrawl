@@ -16,7 +16,7 @@ import {
 } from './model';
 import { guide } from './pages/guide';
 import { renderPage } from './render/page';
-import { canonicalPageUrl, dataPage } from './routes';
+import { canonicalPageUrl, dataPage, markdownPath } from './routes';
 
 export function createWebApp() {
   const app = new Hono<{ Bindings: Env }>();
@@ -117,7 +117,17 @@ export function createWebApp() {
       Vary: 'Accept',
       'Cache-Control':
         status !== 200 ? 'no-store' : page.dataset ? 'public, no-cache, must-revalidate' : 'public, max-age=300',
-      Link: '<' + canonicalPageUrl(path, url, lang) + '>; rel="canonical"',
+      // Agents that strip <head> still learn the other representation of this view from the response.
+      Link:
+        '<' +
+        canonicalPageUrl(path, url, lang) +
+        '>; rel="canonical", <' +
+        url.origin +
+        (format === 'markdown' ? localPath(path, lang) : markdownPath(path, lang)) +
+        url.search +
+        '>; rel="alternate"; type="' +
+        (format === 'markdown' ? 'text/html' : 'text/markdown') +
+        '"',
     });
     if (url.search || status !== 200 || format === 'markdown') headers.set('X-Robots-Tag', 'noindex, follow');
     const body = renderPage(page, path, url, lang, format === 'markdown');

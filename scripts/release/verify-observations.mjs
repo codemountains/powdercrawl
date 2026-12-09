@@ -83,7 +83,7 @@ function markdownHistory(ctx, body, url) {
     body.startsWith('# Hakuba, Nagano – hourly observations\n') &&
       body.includes('- Station number: ' + station + '\n') &&
       body.includes('- Requested window: 24 hours\n') &&
-      body.includes('[HTML for this view](' + url.href + ')'),
+      body.includes('Page URL: [Hakuba, Nagano – hourly observations](' + url.href + ')'),
   );
   const table = body.match(/^\| Observed \|[^\n]*\n\| --- \|[^\n]*\n((?:\|[^\n]+\n)+)/m);
   if (!table) throw new Error('Missing Markdown hourly observations table');

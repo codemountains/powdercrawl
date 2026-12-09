@@ -1,4 +1,4 @@
-import { type Cell, type Link, type Locale, type Page, stationLink, translator } from '../model';
+import { type Cell, type Closing, type Link, type Locale, type Page, stationLink, translator } from '../model';
 
 function mdText(text: string) {
   return text
@@ -7,7 +7,7 @@ function mdText(text: string) {
     .replace(/[\r\n]+/g, ' ');
 }
 
-export function renderMarkdown(page: Page, url: URL, lang: Locale, references: Link[]) {
+export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Closing) {
   const mdLink = ({ label, href }: Link) => {
     const target = new URL(href, url).href.replace(/[()<>|]/g, (c) => '%' + c.charCodeAt(0).toString(16));
     return '[' + mdText(label) + '](' + target + ')';
@@ -35,7 +35,6 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, references: L
   const inlineLinks = (items: Link[]) => items.map(mdLink).join(' · ');
   const lines = ['# ' + mdText(page.title), '', mdText(page.description), ''];
   if (page.dataView) {
-    lines.push(inlineLinks(references), '');
     for (const fact of page.dataView.facts ?? []) lines.push('- ' + mdText(fact.label) + ': ' + mdCell(fact.value));
     if (page.dataView.facts?.length) lines.push('');
     if (page.dataView.navigation) lines.push(inlineLinks(page.dataView.navigation), '');
@@ -53,6 +52,7 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, references: L
     }
     lines.push(...(section.links ?? []).map((item) => '- ' + mdLink(item)), '');
   }
-  if (!page.dataView) lines.push(inlineLinks(references), '');
+  // Every page closes with its URL, after the data it identifies.
+  lines.push(mdText(closing.lead) + mdLink(closing.link), '');
   return lines.join('\n');
 }

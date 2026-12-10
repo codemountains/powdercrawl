@@ -25,9 +25,10 @@ export function preferredFormat(accept: string | null): 'html' | 'markdown' | nu
 }
 
 export async function representation(body: string, headers: Headers, request: Request, status = 200) {
-  const etag = '"' + (await sha256Hex(new TextEncoder().encode(body))) + '"';
-  headers.set('ETag', etag);
-  return conditional(new Response(body, { status, headers }), request);
+  // Send the bytes the ETag hashes, so the body is encoded once.
+  const bytes = new TextEncoder().encode(body);
+  headers.set('ETag', '"' + (await sha256Hex(bytes)) + '"');
+  return conditional(new Response(bytes, { status, headers }), request);
 }
 
 export function conditional(response: Response, request: Request) {

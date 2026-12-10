@@ -29,6 +29,7 @@ flowchart LR
 | No browser `Origin` check on `/mcp` | The data is public and read-only, with no cookies or credentials, so browser-based clients on any origin may connect. The per-IP rate limit still applies. |
 | Hono for HTML and Markdown | Lightweight routing with content negotiation. |
 | Pagefind for station suggestions | The index is built at deploy time from the station master in the migrations and served as static assets. Search needs no D1 reads. |
+| WebGL 2 without a library for the home hero scene | The scene draws everything with its own few shaders, so a 3D library would add over 100 KB of compressed script and gain nothing. Like the other browser scripts, it needs no build step. |
 
 ## Where things are defined
 
@@ -46,6 +47,7 @@ The code is the source of truth. Look here, not in prose:
 | D1 schema | `migrations/` |
 | MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/tools.ts`, `schemas.ts` |
 | Web URLs, HTML, Markdown, JSON-LD, caching | `apps/worker/src/web/` |
+| Home hero scene (snow falling on mountains) | `apps/worker/public/home-scene.js` |
 | `llms.txt`, `robots.txt`, `sitemap.xml` | `apps/worker/src/web/discovery.ts` |
 | Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/pages/` (`guide.ts`, `terms.ts`, `privacy.ts`) |
 | Agent onboarding skill (`/agent-onboarding/SKILL.md`) | `plugins/powdercrawl/skills/powdercrawl/SKILL.md` (copied at build time) |

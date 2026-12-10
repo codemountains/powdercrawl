@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/server';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 
@@ -100,6 +101,33 @@ async function modernRequest(method: string, params: { name?: string; arguments?
 test('modern discovery uses the current protocol on the same endpoint', async () => {
   const result = await modernRequest('server/discover');
   assert.ok(result.supportedVersions.includes(modernVersion));
+});
+
+test('the Server Card repeats what the server reports to modern and legacy clients', async () => {
+  const card = await (await worker.fetch(new Request('https://powder.example/mcp/server-card'), env, ctx)).json();
+  const discovered = await modernRequest('server/discover');
+  assert.deepEqual(discovered._meta['io.modelcontextprotocol/serverInfo'], card.serverInfo);
+  assert.deepEqual(discovered.capabilities, card.capabilities);
+  assert.deepEqual(card.remotes[0].supportedProtocolVersions, [
+    ...discovered.supportedVersions,
+    ...SUPPORTED_PROTOCOL_VERSIONS,
+  ]);
+  for (const protocolVersion of SUPPORTED_PROTOCOL_VERSIONS) {
+    const response = await send({
+      method: 'POST',
+      headers: { accept: 'application/json, text/event-stream', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion, capabilities: {}, clientInfo: { name: 'test', version: '1' } },
+      }),
+    });
+    const { result } = await response.json();
+    assert.equal(result.protocolVersion, protocolVersion);
+    assert.deepEqual(result.serverInfo, card.serverInfo);
+    assert.deepEqual(result.capabilities, card.capabilities);
+  }
 });
 
 test('a modern client can list and call a tool in separate requests', async () => {

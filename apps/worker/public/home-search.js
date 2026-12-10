@@ -157,75 +157,6 @@ input.addEventListener('keydown', (event) => {
   }
 });
 
-// While the field is empty and unfocused, type example station names over the placeholder.
-// The overlay is hidden from assistive technology: the label and the static placeholder describe the field.
-const typing = input.form.querySelector('.station-query-typing');
-const examples = JSON.parse(typing.dataset.examples);
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const typingDelays = { typing: 140, hold: 1800, deleting: 70, gap: 400 };
-let exampleIndex = 0;
-let typed = 0;
-let typingPhase = 'typing';
-let typingTimer = null;
-let typingOnScreen = !('IntersectionObserver' in window);
-
-function resetTyping() {
-  exampleIndex = 0;
-  typed = 0;
-  typingPhase = 'typing';
-  typing.textContent = '';
-}
-
-function typeNextStep() {
-  typingTimer = null;
-  switch (typingPhase) {
-    case 'typing':
-      typed += 1;
-      if (typed === [...examples[exampleIndex]].length) typingPhase = 'hold';
-      break;
-    case 'hold':
-      typingPhase = 'deleting';
-      break;
-    case 'deleting':
-      typed -= 1;
-      if (typed === 0) typingPhase = 'gap';
-      break;
-    default:
-      exampleIndex = (exampleIndex + 1) % examples.length;
-      typingPhase = 'typing';
-  }
-  typing.textContent = [...examples[exampleIndex]].slice(0, typed).join('');
-  syncTyping();
-}
-
-function syncTyping() {
-  const idle = !reducedMotion.matches && document.activeElement !== input && !input.value;
-  if (!idle) resetTyping();
-  input.form.toggleAttribute('data-typing', idle);
-  typing.hidden = !idle;
-  if (!idle || !typingOnScreen || document.hidden) {
-    clearTimeout(typingTimer);
-    typingTimer = null;
-  } else if (typingTimer === null) {
-    typingTimer = setTimeout(typeNextStep, typingDelays[typingPhase]);
-  }
-}
-
-if (examples.length) {
-  input.addEventListener('focus', syncTyping);
-  input.addEventListener('blur', syncTyping);
-  input.addEventListener('input', syncTyping);
-  reducedMotion.addEventListener('change', syncTyping);
-  document.addEventListener('visibilitychange', syncTyping);
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver((entries) => {
-      typingOnScreen = entries[entries.length - 1].isIntersecting;
-      syncTyping();
-    }).observe(input.form);
-  }
-  syncTyping();
-}
-
 function retryAfterInstruction(value) {
   const fallback = 'Wait before retrying.';
   if (!value) return fallback;
@@ -323,4 +254,82 @@ if (typeof document.modelContext?.registerTool === 'function') {
   } catch (error) {
     console.warn('Could not register the WebMCP station search tool.', error);
   }
+}
+
+// While the field is empty and unfocused, type example station names over the placeholder.
+// The overlay is hidden from assistive technology: the label and the static placeholder describe the field.
+// The typing is decoration: it runs after search and WebMCP are set up, and stops quietly when its markup is missing.
+function startTyping() {
+  const typing = input.form.querySelector('.station-query-typing');
+  if (!typing?.dataset.examples) return;
+  const examples = JSON.parse(typing.dataset.examples);
+  if (!examples.length) return;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const typingDelays = { typing: 140, hold: 1800, deleting: 70, gap: 400 };
+  let exampleIndex = 0;
+  let typed = 0;
+  let typingPhase = 'typing';
+  let typingTimer = null;
+  let typingOnScreen = !('IntersectionObserver' in window);
+
+  function resetTyping() {
+    exampleIndex = 0;
+    typed = 0;
+    typingPhase = 'typing';
+    typing.textContent = '';
+  }
+
+  function typeNextStep() {
+    typingTimer = null;
+    switch (typingPhase) {
+      case 'typing':
+        typed += 1;
+        if (typed === [...examples[exampleIndex]].length) typingPhase = 'hold';
+        break;
+      case 'hold':
+        typingPhase = 'deleting';
+        break;
+      case 'deleting':
+        typed -= 1;
+        if (typed === 0) typingPhase = 'gap';
+        break;
+      default:
+        exampleIndex = (exampleIndex + 1) % examples.length;
+        typingPhase = 'typing';
+    }
+    typing.textContent = [...examples[exampleIndex]].slice(0, typed).join('');
+    syncTyping();
+  }
+
+  function syncTyping() {
+    const idle = !reducedMotion.matches && document.activeElement !== input && !input.value;
+    if (!idle) resetTyping();
+    input.form.toggleAttribute('data-typing', idle);
+    typing.hidden = !idle;
+    if (!idle || !typingOnScreen || document.hidden) {
+      clearTimeout(typingTimer);
+      typingTimer = null;
+    } else if (typingTimer === null) {
+      typingTimer = setTimeout(typeNextStep, typingDelays[typingPhase]);
+    }
+  }
+
+  input.addEventListener('focus', syncTyping);
+  input.addEventListener('blur', syncTyping);
+  input.addEventListener('input', syncTyping);
+  reducedMotion.addEventListener('change', syncTyping);
+  document.addEventListener('visibilitychange', syncTyping);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      typingOnScreen = entries[entries.length - 1].isIntersecting;
+      syncTyping();
+    }).observe(input.form);
+  }
+  syncTyping();
+}
+
+try {
+  startTyping();
+} catch (error) {
+  console.warn('Could not start the station search typing.', error);
 }

@@ -260,15 +260,63 @@ test('the RFC 9727 API catalog lists the MCP endpoint with its description, guid
           { href: origin + '/en/docs/mcp', type: 'text/html', hreflang: ['en'] },
           { href: origin + '/docs/mcp', type: 'text/html', hreflang: ['ja'] },
         ],
+        'service-meta': [{ href: origin + '/mcp/server-card', type: 'application/mcp-server-card+json' }],
         status: [{ href: 'https://status.powdercrawl.com/', type: 'text/html' }],
       },
     ]);
-    for (const { href } of linkset[0]['service-doc']) assert.equal((await get(new URL(href).pathname)).status, 200);
+    for (const { href } of [...linkset[0]['service-doc'], ...linkset[0]['service-meta']]) {
+      assert.equal((await get(new URL(href).pathname)).status, 200);
+    }
   }
   const head = await app.request(origin + '/.well-known/api-catalog', { method: 'HEAD' }, { DB: {} });
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('link'), '<' + origin + '/.well-known/api-catalog>; rel="api-catalog"');
   assert.equal(await head.text(), '');
+});
+
+test('the MCP Server Card describes the endpoint in the SEP-2127 shape and the SEP-1649 draft shape', async () => {
+  const endpoint = origin + '/mcp';
+  for (const path of ['/mcp/server-card', '/.well-known/mcp/server-card.json']) {
+    const response = await get(path, { origin: 'https://client.example' });
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('content-type'), 'application/json');
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=3600');
+    assert.equal(response.headers.get('access-control-allow-origin'), '*');
+    assert.equal(response.headers.get('access-control-expose-headers'), 'ETag');
+    const card = await response.json();
+    // The v1 schema requires these four, with this name pattern and description length.
+    assert.equal(card.$schema, 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json');
+    assert.match(card.name, /^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/);
+    assert.equal(card.version, card.serverInfo.version);
+    assert.ok(card.description.length <= 100);
+    assert.deepEqual(
+      card.remotes.map(({ type, url }: { type: string; url: string }) => ({ type, url })),
+      [{ type: 'streamable-http', url: endpoint }],
+    );
+    assert.deepEqual(card.transport, { type: 'streamable-http', endpoint });
+    assert.equal((await get(new URL(card.websiteUrl).pathname)).status, 200);
+  }
+  const accept = 'application/mcp-server-card+json';
+  const typed = await get('/mcp/server-card', { accept });
+  assert.equal(typed.headers.get('content-type'), accept);
+  const etag = typed.headers.get('etag') ?? '';
+  assert.notEqual(etag, (await get('/mcp/server-card')).headers.get('etag'));
+  assert.equal((await get('/mcp/server-card', { accept, 'if-none-match': etag })).status, 304);
+  const preflight = await app.request(
+    origin + '/.well-known/mcp/server-card.json',
+    {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://client.example',
+        'access-control-request-method': 'GET',
+        'access-control-request-headers': 'if-none-match',
+      },
+    },
+    { DB: {} },
+  );
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
+  assert.match(preflight.headers.get('access-control-allow-headers') ?? '', /If-None-Match/);
 });
 
 test('methodology attributes official data and service rules to their respective chapters in both formats', async () => {

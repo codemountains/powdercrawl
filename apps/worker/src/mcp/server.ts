@@ -3,6 +3,7 @@ import { SnowData } from '@powdercrawl/snow-data/query';
 import type * as z from 'zod';
 import type { Env } from '../env';
 import { cacheKey, edgeCacheControl } from '../web/cache';
+import { serverInfo } from './info';
 import { type RegisterTool, registerTools } from './tools';
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -29,7 +30,7 @@ function definedTools() {
 }
 
 export function serverFor(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, origin: string) {
-  const server = new McpServer({ name: 'Powdercrawl', version: '0.1.0' });
+  const server = new McpServer(serverInfo);
   function registerTool<Input extends { lang?: 'ja' | 'en' }>(
     name: string,
     config: { title: string; description: string; inputSchema: z.ZodType<Input>; outputSchema: z.ZodType },

@@ -1,6 +1,9 @@
+import { sha256Hex } from '@powdercrawl/snow-data/digest';
 import { jma } from '@powdercrawl/snow-data/jma/source';
 import { dailyHistoryLimitDays, type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
+import { capabilities, protocolVersions, serverInfo } from '../mcp/info';
+import { conditional } from './http';
 import {
   localPath,
   rankingOverviewLimit,
@@ -15,6 +18,10 @@ import { agentSkillPath, guidePaths } from './pages/guide';
 import { escapeHtml } from './render/html';
 
 export const apiCatalogPath = '/.well-known/api-catalog';
+// SEP-2127 reserves <streamable-http-url>/server-card. Agent readiness checkers still read the
+// well-known path from the SEP-1649 draft.
+export const serverCardPaths = ['/mcp/server-card', '/.well-known/mcp/server-card.json'];
+const serverCardType = 'application/mcp-server-card+json';
 const sitemapIndexPath = '/sitemap.xml';
 const sitemapNamespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
@@ -111,6 +118,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
             type: 'text/html',
             hreflang: [lang],
           })),
+          'service-meta': [{ href: origin + serverCardPaths[0], type: serverCardType }],
           status: [{ href: statusPageUrl, type: 'text/html' }],
         },
       ],
@@ -140,6 +148,36 @@ export async function discovery(path: string, origin: string, data: SnowData) {
     return sitemapResponse('<urlset xmlns="' + sitemapNamespace + '">' + entries.join('') + '</urlset>');
   }
   return null;
+}
+
+// MCP Server Card. The top-level fields follow the SEP-2127 v1 schema, which allows other
+// members. serverInfo, transport and capabilities follow the SEP-1649 draft that checkers read.
+export async function serverCard(request: Request) {
+  const { origin } = new URL(request.url);
+  const endpoint = origin + '/mcp';
+  const card = {
+    $schema: 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json',
+    name: 'com.powdercrawl/powdercrawl',
+    version: serverInfo.version,
+    title: serverInfo.name,
+    description: 'Look up snow and weather observations across Japan using Japan Meteorological Agency data.',
+    websiteUrl: origin + localPath('/docs/mcp', 'en'),
+    repository: { url: 'https://github.com/codemountains/powdercrawl', source: 'github' },
+    icons: [{ src: origin + '/powdercrawl-icon.png', mimeType: 'image/png', sizes: ['256x256'] }],
+    remotes: [{ type: 'streamable-http', url: endpoint, supportedProtocolVersions: protocolVersions }],
+    serverInfo,
+    transport: { type: 'streamable-http', endpoint },
+    capabilities,
+  };
+  const body = JSON.stringify(card);
+  // Clients that ask for the card media type get it. Others get plain JSON.
+  const type = request.headers.get('Accept')?.toLowerCase().includes(serverCardType)
+    ? serverCardType
+    : 'application/json';
+  const headers = new Headers({ 'Content-Type': type, 'Cache-Control': 'public, max-age=3600', Vary: 'Accept' });
+  // The two representations share bytes, so the tag hashes the media type too.
+  headers.set('ETag', '"' + (await sha256Hex(new TextEncoder().encode(type + '\n' + body))) + '"');
+  return conditional(new Response(body, { headers }), request);
 }
 
 export function isSitemap(path: string) {

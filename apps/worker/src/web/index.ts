@@ -1,9 +1,10 @@
 import { SnowData } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import type { Env } from '../env';
 import { cacheable, cacheKey, edgeCacheControl, pageCacheScope } from './cache';
-import { apiCatalogPath, discovery, isSitemap } from './discovery';
+import { apiCatalogPath, discovery, isSitemap, serverCard, serverCardPaths } from './discovery';
 import { conditional, preferredFormat, representation } from './http';
 import {
   type Locale,
@@ -33,6 +34,19 @@ export function createWebApp() {
     if (!versionId) return c.body(null, 503, headers);
     return c.json({ environment: 'staging', versionId }, 200, headers);
   });
+  for (const path of serverCardPaths) {
+    // Public read-only metadata. SEP-2127 asks for these CORS headers so browser clients can read it.
+    app.use(
+      path,
+      cors({
+        origin: '*',
+        allowMethods: ['GET'],
+        allowHeaders: ['Content-Type', 'If-None-Match'],
+        exposeHeaders: ['ETag'],
+      }),
+    );
+    app.get(path, (c) => serverCard(c.req.raw));
+  }
   app.get('*', async (c) => {
     const url = new URL(c.req.url);
     const en = url.pathname === '/en' || url.pathname.startsWith('/en/');

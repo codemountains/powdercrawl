@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { SnowData } from '@powdercrawl/snow-data/query';
-import type { z } from 'zod';
+import type * as z from 'zod';
 import type { Env } from '../env';
 import { cacheKey, edgeCacheControl } from '../web/cache';
 import { registerTools } from './tools';

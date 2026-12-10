@@ -530,6 +530,7 @@ test('indexes describe collections and reproduce station search conditions in bo
     { id: 'chubu', name: '中部地方', count: 1, snowCount: 1 },
     { id: 'nagano', name: '長野県', count: 1, snowCount: 1 },
   ]);
+  t.mock.method(SnowData.prototype, 'snowAreas', async () => new Set(['chubu', 'nagano']));
   t.mock.method(SnowData.prototype, 'rankings', async () => ({
     observedAt: null,
     total: 1,

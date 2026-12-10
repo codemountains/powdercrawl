@@ -56,6 +56,30 @@ test('join tail and Workers Trace Events to probes and count each query and cach
   assert.ok(!JSON.stringify(report).includes('sensitive'));
 });
 
+test('a ranking overview miss counts the snow area query with the ranking', async () => {
+  const logs = [
+    revision,
+    { operation: 'query.rankings', rowsRead: 340, rowsWritten: 0 },
+    { operation: 'query.snowAreas', rowsRead: 336, rowsWritten: 0 },
+  ];
+  const report = await releaseReport(
+    [
+      {
+        event: { request: { headers: { 'CF-Ray': 'cafe' } } },
+        cpuTime: 2,
+        wallTime: 9,
+        outcome: 'ok',
+        logs: logs.map((value) => ({ message: [JSON.stringify(value)] })),
+      },
+    ],
+    [{ ...probe('cafe'), operation: 'rankings' }],
+  );
+  assert.equal(report.coverage.incompleteUsage, 0);
+  const [miss] = report.groups;
+  assert.equal(miss.usage.rowsRead, 677);
+  assert.equal(miss.maxRowsReadPerRequest, 677);
+});
+
 test('bucket Cron by operation and UTC date and retain partial and failed measurements', async () => {
   const ingest = {
     operation: 'backfill',

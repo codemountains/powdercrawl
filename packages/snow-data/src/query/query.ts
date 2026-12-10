@@ -7,7 +7,15 @@ import { dailyHistory, history, statistics } from './history.ts';
 import { latest } from './latest.ts';
 import type { Station } from './readings.ts';
 import { compare, rankings, regionObservations, searchObservations } from './snapshots.ts';
-import { listStations, nearby, regions, type StationFilters, searchStations, stationIds } from './stations.ts';
+import {
+  listStations,
+  nearby,
+  regions,
+  type StationFilters,
+  searchStations,
+  snowAreas,
+  stationIds,
+} from './stations.ts';
 
 export type { MetricState } from '../jma/csv.ts';
 export { type SnowfallHours, snowfallHours } from '../jma/snowfall-periods.ts';
@@ -83,6 +91,9 @@ export class SnowData implements QueryContext {
   }
   regions() {
     return regions(this);
+  }
+  snowAreas() {
+    return snowAreas(this);
   }
   nearby(location: Parameters<typeof nearby>[1]) {
     return nearby(this, location);

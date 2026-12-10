@@ -13,13 +13,14 @@ interface RawVersion {
   fetchedAt: number;
 }
 type Manifest = Partial<Record<Kind, RawVersion | null>>;
-type Loaded = Omit<ParsedFile, 'rows'> & { rows: () => ParsedFile['rows']; version: RawVersion | null };
+type Loaded = Omit<ParsedFile, 'rows'> & { rows: () => Promise<ParsedFile['rows']>; version: RawVersion | null };
+type StationSet = () => Promise<Set<string>>;
 
 async function loadFile(
   env: IngestEnv,
   hour: number,
   kind: Kind,
-  stations: Set<string>,
+  stations: StationSet,
   previous: Manifest | null,
   usage: Usage,
 ): Promise<Loaded> {
@@ -31,7 +32,12 @@ async function loadFile(
     const raw = await readRaw(env, key, usage);
     if (!raw) return null;
     const { bytes, sha256, fetchedAt } = raw;
-    return { kind, fetchedAt, rows: () => parseCsv(kind, bytes, hour, stations), version: { key, sha256, fetchedAt } };
+    return {
+      kind,
+      fetchedAt,
+      rows: async () => parseCsv(kind, bytes, hour, await stations()),
+      version: { key, sha256, fetchedAt },
+    };
   }
   if (!previous) {
     const raw = await saved();
@@ -44,7 +50,7 @@ async function loadFile(
     await response.body?.cancel();
     // Beyond JMA's publication window a 404 can mean the file has expired.
     if (isUnpublished(response) && hour >= fetchedAt - DAY && canBeSuspended(kind, hour)) {
-      return { kind, rows: () => null, fetchedAt, version: null };
+      return { kind, rows: async () => null, fetchedAt, version: null };
     }
     throw new Error(`${kind}: JMA HTTP ${response.status}`);
   }
@@ -53,15 +59,16 @@ async function loadFile(
   const oldVersion = previous?.[kind];
   if (oldVersion?.sha256 === sha256) {
     // A matching digest identifies bytes validated in the previous transaction.
-    // Decode these bytes only if another product changed and the hour needs rebuilding.
+    // Decode these bytes, and read the station master, only if another product changed
+    // and the hour needs rebuilding.
     return {
       kind,
-      rows: () => parseCsv(kind, bytes, hour, stations),
+      rows: async () => parseCsv(kind, bytes, hour, await stations()),
       fetchedAt: oldVersion.fetchedAt,
       version: oldVersion,
     };
   }
-  const rows = parseCsv(kind, bytes, hour, stations);
+  const rows = parseCsv(kind, bytes, hour, await stations());
 
   // Corrections get separate immutable objects. A D1 reader always sees one entire revision.
   const objectKey = previous ? `raw/${hour}/${kind}-${sha256}.csv` : key;
@@ -71,7 +78,7 @@ async function loadFile(
     if (!winner) throw new Error(`${kind}: concurrent raw write unavailable`);
     return winner;
   }
-  return { kind, rows: () => rows, fetchedAt, version: { key: objectKey, sha256, fetchedAt } };
+  return { kind, rows: async () => rows, fetchedAt, version: { key: objectKey, sha256, fetchedAt } };
 }
 
 const matchesGeneration = "coalesce((SELECT manifest FROM ingest_hours WHERE observed_at = ?1), '') = ?2";
@@ -151,18 +158,26 @@ export async function ingestHour(
   if (slot.manifest && !refresh && !needsRain && !needsExtremes) return usage;
   // Corrections and manual backfills for pre-rollout hours preserve the original snow-station coverage.
   const coverage = hour < slot.first_hour ? 'AND snow_id IS NOT NULL' : '';
-  const { results: active } = await measureD1(
-    usage,
-    env.DB.prepare(`SELECT id, snow_id FROM stations WHERE is_active=1 ${coverage} ORDER BY id`).all<{
-      id: string;
-      snow_id: string | null;
-    }>(),
-  );
-  const stations = new Set(active.filter((station) => station.snow_id !== null).map((station) => station.id));
-  if (!stations.size) throw new Error('snow station master is empty');
-  const allStations = new Set(active.map((station) => station.id));
-  usage.stations = allStations.size;
+  let master: Promise<{ stations: Set<string>; allStations: Set<string> }> | undefined;
+  // A correction check whose files all match the published digests never reads the station master.
+  const readMaster = () =>
+    (master ??= measureD1(
+      usage,
+      env.DB.prepare(`SELECT id, snow_id FROM stations WHERE is_active=1 ${coverage} ORDER BY id`).all<{
+        id: string;
+        snow_id: string | null;
+      }>(),
+    ).then(({ results: active }) => {
+      const stations = new Set(active.filter((station) => station.snow_id !== null).map((station) => station.id));
+      if (!stations.size) throw new Error('snow station master is empty');
+      const allStations = new Set(active.map((station) => station.id));
+      usage.stations = allStations.size;
+      return { stations, allStations };
+    }));
+  // A first publication or a restored revision always needs the master; read it before any download.
+  if (!slot.manifest || needsRain || needsExtremes) await readMaster();
   if (needsRain && slot.manifest) {
+    const { stations, allStations } = await readMaster();
     // An older Worker can publish or correct the snow rows first. Restore the exact raw revision
     // it committed, using the same generation guard as the normal hourly transaction.
     const raw = await readRaw(env, previousRain.key, usage);
@@ -189,6 +204,7 @@ export async function ingestHour(
     usage.files = 1;
   }
   if (needsExtremes && previous && slot.manifest) {
+    const { stations, allStations } = await readMaster();
     // An older Worker may have published just the snow-station extras for this generation.
     const restored = await Promise.all(
       extremeProducts.map(async (kind) => {
@@ -231,7 +247,9 @@ export async function ingestHour(
             env,
             hour,
             kind,
-            kind === 'preall' || (withWeather && isExtremeProduct(kind)) ? allStations : stations,
+            kind === 'preall' || (withWeather && isExtremeProduct(kind))
+              ? async () => (await readMaster()).allStations
+              : async () => (await readMaster()).stations,
             previous,
             usage,
           ),
@@ -264,7 +282,8 @@ export async function ingestHour(
   }
   const fetchedAt = Math.max(...files.map((f) => f.fetchedAt));
   const publishedAt = Date.now();
-  const parsed = files.map((file) => ({ ...file, rows: file.rows() }));
+  const { stations, allStations } = await readMaster();
+  const parsed = await Promise.all(files.map(async (file) => ({ ...file, rows: await file.rows() })));
   const observations = observationRows(stations, parsed);
   const statements: D1PreparedStatement[] = [];
   for (let offset = 0; offset < observations.length; offset += 40) {

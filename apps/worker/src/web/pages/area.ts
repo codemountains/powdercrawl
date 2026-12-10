@@ -9,7 +9,7 @@ import {
 } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { masterSource } from '@powdercrawl/snow-data/stations/master';
-import { orderedRegionLists, prefectures } from '@powdercrawl/snow-data/stations/regions';
+import { areaByName, orderedRegionLists, prefectures } from '@powdercrawl/snow-data/stations/regions';
 import { dataFormat, schema } from '../data-format';
 import {
   type Cell,
@@ -140,9 +140,9 @@ export async function rankingPage(
   const hours = ranking?.hours ?? defaultSnowfallHours;
   const area = resolveRegionFilter(region);
   if (!area || (ranking?.region && !area.id)) return null;
-  const [result, regions] = await Promise.all([
+  const [result, snowAreas] = await Promise.all([
     data.rankings({ region: area.id, hours, limit }),
-    overview ? data.regions() : [],
+    overview ? data.snowAreas() : new Set<string>(),
   ]);
   const resultPath = snowfallRankingPath(hours, area.id);
   const chooseArea = link(t('地域を選ぶ', 'Choose an area'), href('/rankings') + '#areas');
@@ -197,20 +197,19 @@ export async function rankingPage(
     },
   };
   if (overview) {
-    const active = new Map(regions.filter((r) => r.snowCount > 0).map((r) => [r.id, r.name]));
     const groups = new Map<string, Cell[]>();
     for (const prefecture of prefectures.values()) {
       const { id, regionId } = prefecture;
-      if (!active.has(regionId)) continue;
+      if (!snowAreas.has(regionId)) continue;
       const parts = groups.get(regionId) ?? [];
-      if (id !== regionId && active.has(id)) {
+      if (id !== regionId && snowAreas.has(id)) {
         if (parts.length) parts.push(' · ');
         parts.push(link(prefecture[lang], href(regionRanking(id))));
       }
       groups.set(regionId, parts);
     }
     const rows = Array.from(groups, ([id, parts]): Cell[] => [
-      link(active.get(id)!, href(regionRanking(id))),
+      link(areaByName(id)![lang], href(regionRanking(id))),
       parts.length ? { kind: 'parts', parts } : '—',
     ]);
     return {

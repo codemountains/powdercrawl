@@ -62,6 +62,7 @@
 .site-header-actions a:hover,
 .site-mobile-nav summary:hover {
   background: #00000008;
+  text-decoration: none;
 }
 .site-header-actions {
   justify-self: end;

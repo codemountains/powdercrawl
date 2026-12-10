@@ -1,7 +1,7 @@
 .chat-stage {
   margin: 0;
   scroll-margin-top: 6.25rem;
-  padding: clamp(32px, 5vw, 72px) clamp(14px, 2.2vw, 28px) clamp(28px, 4vw, 52px);
+  padding: clamp(48px, 7vw, 96px) clamp(14px, 2.2vw, 28px) clamp(28px, 4vw, 52px);
 }
 .chat-stage > .section-heading + p {
   margin: 1rem auto clamp(1.5rem, 3vw, 2.5rem);

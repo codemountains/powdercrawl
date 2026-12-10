@@ -16,7 +16,7 @@ flowchart LR
 
 1. **Collect.** Cron triggers in `wrangler.jsonc` call `scheduled()` in `apps/worker/src/index.ts`, which hands them to `apps/worker/src/ingest/index.ts` to dispatch to the jobs. Each job stores the original file in R2, validates it, and publishes the normalized rows to D1 in one batch.
 2. **Recover.** One observation hour (or one day for daily data) is the unit of work. Failed hours are recorded and retried. Later runs fill gaps within the upstream publication window, oldest first, and reuse raw files already in R2.
-3. **Serve.** `fetch()` applies the per-IP rate limit and routes `/mcp` to the MCP server and everything else to the Hono web app. Both call the same query functions, so every format returns the same numbers.
+3. **Serve.** `fetch()` applies the per-IP rate limit and routes `/mcp` to the Hono MCP app and everything else to the Hono web app. Both call the same query functions, so every format returns the same numbers.
 
 ## Technology choices
 
@@ -25,9 +25,9 @@ flowchart LR
 | Cloudflare Workers, D1, R2 (Free plan) | One deployable unit for collection and serving, at no cost for the expected load. The release decision depends on measuring that load; see [Operations](operations.md#release-measurements). |
 | TypeScript everywhere | Parsing, calculation, and serving share one implementation in `packages/snow-data`. |
 | Raw files in R2, normalized rows in D1 | Lets an interrupted job resume or a correction be reprocessed without fetching from JMA again. |
-| Stateless Streamable HTTP MCP (`createMcpHandler` and the MCP TypeScript SDK) | No session state to store, so any client can connect without authentication. |
+| Stateless Streamable HTTP MCP (`createMcpHandler` from the MCP TypeScript SDK) | No session state to store, so any client can connect without authentication. |
 | No browser `Origin` check on `/mcp` | The data is public and read-only, with no cookies or credentials, so browser-based clients on any origin may connect. The per-IP rate limit still applies. |
-| Hono for HTML and Markdown | Lightweight routing with content negotiation. |
+| Hono for HTML, Markdown, and `/mcp` | Lightweight routing with content negotiation. MCP is a separate Hono app so that web-only middleware stays off it. CORS and the DNS rebinding Host check are Hono middleware (`hono/cors`, `@modelcontextprotocol/hono`) in front of the SDK handler, so MCP needs no Workers-specific wrapper. |
 | Pagefind for station suggestions | The index is built at deploy time from the station master in the migrations and served as static assets. Search needs no D1 reads. |
 | WebGL 2 without a library for the home hero scene | The scene draws everything with its own few shaders, so a 3D library would add over 100 KB of compressed script and gain nothing. Like the other browser scripts, it needs no build step. |
 

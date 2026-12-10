@@ -3,7 +3,7 @@ import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { Hono } from 'hono';
 import type { Env } from '../env';
 import { cacheable, cacheKey, edgeCacheControl, pageCacheScope } from './cache';
-import { discovery, isSitemap } from './discovery';
+import { apiCatalogPath, discovery, isSitemap } from './discovery';
 import { conditional, preferredFormat, representation } from './http';
 import {
   type Locale,
@@ -54,7 +54,7 @@ export function createWebApp() {
       response.headers.set('X-Powdercrawl-Cache', cached ? 'hit' : 'miss');
       return response;
     }
-    if (['/llms.txt', '/robots.txt'].includes(url.pathname) || isSitemap(url.pathname)) {
+    if (['/llms.txt', '/robots.txt', apiCatalogPath].includes(url.pathname) || isSitemap(url.pathname)) {
       return (await discovery(url.pathname, url.origin, data))!;
     }
     const localizedPath = (en ? url.pathname.slice(3) : url.pathname) || '/';

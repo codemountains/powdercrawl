@@ -8,11 +8,13 @@ import {
   snowfallRankingPath,
   stationPath,
   stationViews,
+  statusPageUrl,
   viewsForStation,
 } from './model';
 import { agentSkillPath, guidePaths } from './pages/guide';
 import { escapeHtml } from './render/html';
 
+export const apiCatalogPath = '/.well-known/api-catalog';
 const sitemapIndexPath = '/sitemap.xml';
 const sitemapNamespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
@@ -94,6 +96,32 @@ export async function discovery(path: string, origin: string, data: SnowData) {
     ].join('\n');
     return new Response(body, {
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+    });
+  }
+  if (path === apiCatalogPath) {
+    // RFC 9727 API catalog. The MCP endpoint is the only API, and it has no OpenAPI document:
+    // the agent skill is the description written for machines, the MCP guide the one for people.
+    const catalog = {
+      linkset: [
+        {
+          anchor: origin + '/mcp',
+          'service-desc': [{ href: origin + agentSkillPath, type: 'text/markdown' }],
+          'service-doc': (['en', 'ja'] as const).map((lang) => ({
+            href: origin + localPath('/docs/mcp', lang),
+            type: 'text/html',
+            hreflang: [lang],
+          })),
+          status: [{ href: statusPageUrl, type: 'text/html' }],
+        },
+      ],
+    };
+    return new Response(JSON.stringify(catalog), {
+      headers: {
+        'Content-Type': 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
+        'Cache-Control': 'public, max-age=3600',
+        // RFC 9727 requires the api-catalog relation on HEAD responses for this URI.
+        Link: '<' + origin + apiCatalogPath + '>; rel="api-catalog"',
+      },
     });
   }
   if (path === sitemapIndexPath) {

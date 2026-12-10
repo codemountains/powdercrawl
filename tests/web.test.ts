@@ -243,6 +243,34 @@ test('llms.txt and both MCP guides link to the same agent skill', async () => {
   }
 });
 
+test('the RFC 9727 API catalog lists the MCP endpoint with its description, guides and status', async () => {
+  for (const accept of ['application/linkset+json', 'application/json', 'text/html', '*/*']) {
+    const response = await get('/.well-known/api-catalog', { accept });
+    assert.equal(response.status, 200, accept);
+    assert.equal(
+      response.headers.get('content-type'),
+      'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
+    );
+    const { linkset } = await response.json();
+    assert.deepEqual(linkset, [
+      {
+        anchor: origin + '/mcp',
+        'service-desc': [{ href: origin + '/agent-onboarding/SKILL.md', type: 'text/markdown' }],
+        'service-doc': [
+          { href: origin + '/en/docs/mcp', type: 'text/html', hreflang: ['en'] },
+          { href: origin + '/docs/mcp', type: 'text/html', hreflang: ['ja'] },
+        ],
+        status: [{ href: 'https://status.powdercrawl.com/', type: 'text/html' }],
+      },
+    ]);
+    for (const { href } of linkset[0]['service-doc']) assert.equal((await get(new URL(href).pathname)).status, 200);
+  }
+  const head = await app.request(origin + '/.well-known/api-catalog', { method: 'HEAD' }, { DB: {} });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('link'), '<' + origin + '/.well-known/api-catalog>; rel="api-catalog"');
+  assert.equal(await head.text(), '');
+});
+
 test('methodology attributes official data and service rules to their respective chapters in both formats', async () => {
   for (const prefix of ['', '/en']) {
     for (const extension of ['', '.md']) {

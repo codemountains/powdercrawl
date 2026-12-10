@@ -168,7 +168,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
       : '<link rel="stylesheet" href="/data-pages.css">') +
     '<script defer src="/site-header.js"></script>' +
     (page.home
-      ? '<script defer src="/home-setup.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script>'
+      ? '<script defer src="/home-setup.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script><script type="module" fetchpriority="low" src="/home-scene.js"></script>'
       : '') +
     '<script type="application/ld+json">' +
     json +

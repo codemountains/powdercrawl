@@ -107,17 +107,17 @@ test('MCP tool results are served from the edge cache until the next publication
 test('the sitemap index reads no D1, and child sitemaps are cached at the edge without reading D1 on a hit', async (t) => {
   const { fetch, queries, revisionReads, store } = fixture(t);
   const index = await fetch(new Request('https://powder.example/sitemap.xml'));
-  assert.ok((await index.text()).includes('<loc>https://powder.example/sitemaps/stations.xml</loc>'));
+  assert.ok((await index.text()).includes('<loc>https://powder.example/sitemap-stations.xml</loc>'));
   assert.equal(queries.mock.callCount(), 0);
 
-  const sitemap = () => fetch(new Request('https://powder.example/sitemaps/stations.xml'));
+  const sitemap = () => fetch(new Request('https://powder.example/sitemap-stations.xml'));
   const miss = await sitemap();
   assert.equal(miss.headers.get('x-powdercrawl-cache'), 'miss');
   assert.equal(miss.headers.get('cache-control'), 'public, max-age=3600');
   const body = await miss.text();
   const reads = queries.mock.callCount();
   assert.ok(reads > 0);
-  const stored = store.get('https://powder.example/sitemaps/stations.xml?__pc_build=first-build');
+  const stored = store.get('https://powder.example/sitemap-stations.xml?__pc_build=first-build');
   assert.equal(stored?.headers.get('cache-control'), 'public, max-age=86400');
 
   const hit = await sitemap();

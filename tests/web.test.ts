@@ -513,13 +513,13 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
   assert.deepEqual(
     children.map((loc) => loc.slice(origin.length)),
     [
-      '/sitemaps/pages.xml',
-      '/sitemaps/regions.xml',
-      '/sitemaps/rankings.xml',
-      '/sitemaps/stations.xml',
-      '/sitemaps/stations-hourly.xml',
-      '/sitemaps/stations-daily.xml',
-      '/sitemaps/stations-statistics.xml',
+      '/sitemap-pages.xml',
+      '/sitemap-regions.xml',
+      '/sitemap-rankings.xml',
+      '/sitemap-stations.xml',
+      '/sitemap-stations-hourly.xml',
+      '/sitemap-stations-daily.xml',
+      '/sitemap-stations-statistics.xml',
     ],
   );
   const listed = new Map<string, string>();
@@ -530,13 +530,13 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
     }
   }
   const expected: Record<string, string[]> = {
-    '/sitemaps/pages.xml': [...guidePaths, '/stations', '/regions', '/rankings'],
-    '/sitemaps/regions.xml': ['/regions/nagano', '/regions/okinawa'],
-    '/sitemaps/rankings.xml': ['/rankings/snowfall/72h', '/regions/nagano/rankings/snowfall/3h'],
-    '/sitemaps/stations.xml': ['/stations/48141', '/stations/11001'],
-    '/sitemaps/stations-hourly.xml': ['/stations/48141/hourly', '/stations/11001/hourly'],
-    '/sitemaps/stations-daily.xml': ['/stations/48141/daily', '/stations/11001/daily'],
-    '/sitemaps/stations-statistics.xml': ['/stations/48141/statistics'],
+    '/sitemap-pages.xml': [...guidePaths, '/stations', '/regions', '/rankings'],
+    '/sitemap-regions.xml': ['/regions/nagano', '/regions/okinawa'],
+    '/sitemap-rankings.xml': ['/rankings/snowfall/72h', '/regions/nagano/rankings/snowfall/3h'],
+    '/sitemap-stations.xml': ['/stations/48141', '/stations/11001'],
+    '/sitemap-stations-hourly.xml': ['/stations/48141/hourly', '/stations/11001/hourly'],
+    '/sitemap-stations-daily.xml': ['/stations/48141/daily', '/stations/11001/daily'],
+    '/sitemap-stations-statistics.xml': ['/stations/48141/statistics'],
   };
   for (const [child, paths] of Object.entries(expected)) {
     for (const path of paths) {
@@ -545,7 +545,7 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
   }
   assert.ok(!listed.has(origin + '/stations/11001/statistics'));
   assert.ok(!listed.has(origin + '/regions/okinawa/rankings/snowfall/24h'));
-  assert.equal(await discovery('/sitemaps/unknown.xml', origin, data), null);
+  assert.equal(await discovery('/sitemap-unknown.xml', origin, data), null);
   for (const path of ['/llms.txt', '/robots.txt']) {
     assert.ok((await (await discovery(path, origin, data))!.text()).includes(origin + '/sitemap.xml'));
   }

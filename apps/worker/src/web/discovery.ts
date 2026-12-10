@@ -17,11 +17,12 @@ const sitemapIndexPath = '/sitemap.xml';
 const sitemapNamespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
 // Each child sitemap lists one kind of page, so Search Console reports indexing for each kind.
+// A sitemap may only list URLs under its own directory, so every child stays at the site root.
 const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
-  ['/sitemaps/pages.xml', async () => [...guidePaths, '/stations', '/regions', '/rankings']],
-  ['/sitemaps/regions.xml', async (data) => (await data.regions()).map((r) => '/regions/' + r.id)],
+  ['/sitemap-pages.xml', async () => [...guidePaths, '/stations', '/regions', '/rankings']],
+  ['/sitemap-regions.xml', async (data) => (await data.regions()).map((r) => '/regions/' + r.id)],
   [
-    '/sitemaps/rankings.xml',
+    '/sitemap-rankings.xml',
     async (data) => [
       ...snowfallHours.map((hours) => snowfallRankingPath(hours)),
       ...(await data.regions()).flatMap((r) =>
@@ -32,7 +33,7 @@ const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
   ...stationViews.map(
     (view) =>
       [
-        '/sitemaps/stations' + view.replace('/', '-') + '.xml',
+        '/sitemap-stations' + view.replace('/', '-') + '.xml',
         async (data: SnowData) =>
           (await data.listStations())
             .filter((s) => viewsForStation(s.elements).includes(view))

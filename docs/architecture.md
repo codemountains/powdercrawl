@@ -48,7 +48,7 @@ The code is the source of truth. Look here, not in prose:
 | MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/tools.ts`, `schemas.ts` |
 | Web URLs, HTML, Markdown, JSON-LD, caching | `apps/worker/src/web/` |
 | Home hero scene (snow falling on mountains) | `apps/worker/public/home-scene.js` |
-| `llms.txt`, `robots.txt`, `sitemap.xml` and the per-type sitemaps it lists | `apps/worker/src/web/discovery.ts` |
+| `llms.txt`, `robots.txt`, `sitemap.xml` and the per-type sitemaps it lists, the RFC 9727 API catalog (`/.well-known/api-catalog`) | `apps/worker/src/web/discovery.ts` |
 | Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/pages/` (`guide.ts`, `terms.ts`, `privacy.ts`) |
 | Agent onboarding skill (`/agent-onboarding/SKILL.md`) | `plugins/powdercrawl/skills/powdercrawl/SKILL.md` (copied at build time) |
 | ChatGPT plugin listing and review test cases | `plugins/powdercrawl/plugin.json` |

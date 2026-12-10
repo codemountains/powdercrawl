@@ -59,91 +59,39 @@ main {
   background: white;
 }
 .landing-hero {
-  --ruler-inset: 3.2%;
-  --long-tick: 27px;
-  --short-tick: 10px;
   position: relative;
   isolation: isolate;
   padding-top: clamp(8.8125rem, 9.09vw + 3.085rem, 9.625rem);
   text-align: center;
-  /* A cold sky that fades into the page below the connect button. */
-  background: radial-gradient(ellipse 75% 70% at 50% 0, #e3f1f6, #f1f8fb 45%, transparent 100%);
+  /* A pale grey sky that fades into the page below the connect button. */
+  background: radial-gradient(ellipse 75% 70% at 50% 0, #ecedee, #f4f5f5 45%, transparent 100%);
 }
-.landing-hero::before,
-.landing-hero::after {
-  content: "";
+/* Snow falling on a mountain range, drawn by /home-scene.js. It sits behind the hero copy and reaches a little into
+   the top padding of the next section, fading out before that section's label. It fades in once the first frame is
+   drawn, so a slow load or missing WebGL leaves only the sky. */
+.landing-hero .hero-scene {
   position: absolute;
   z-index: -1;
-  inset-block: 13% 10%;
-  width: var(--long-tick);
+  inset: 0 0 -2rem;
   pointer-events: none;
-  background:
-    linear-gradient(#a9ccd9, #a9ccd9) left / 1px 100% no-repeat,
-    repeating-linear-gradient(#70aac0 0 1.4px, transparent 1.4px 45px),
-    repeating-linear-gradient(#a8c5d0 0 1px, transparent 1px 9px) left / var(--short-tick) 100% no-repeat;
-  mask-image: linear-gradient(transparent, black 12% 88%, transparent);
+  opacity: 0;
+  mask-image: linear-gradient(black 72%, transparent);
 }
-.landing-hero::before {
-  left: var(--ruler-inset);
+.hero-scene.is-drawn {
+  opacity: 1;
 }
-.landing-hero::after {
-  right: var(--ruler-inset);
-  transform: scaleX(-1);
-}
-/* A light snowfall behind the middle of the hero copy. Three depths, three flakes each: nearer flakes are larger,
-   darker and faster. Each depth repeats a tile of its own width, so the flakes do not line up in columns, and
-   falls a whole number of tiles per loop, so the loop has no seam. It fades out toward its edges. */
-.hero-snow {
-  position: absolute;
-  z-index: -1;
-  inset-block: 4% 18%;
-  left: 50%;
-  width: min(46rem, 90%);
-  translate: -50% 0;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle at 18% 22%, #b8d4df 1.7px, transparent 2.2px),
-    radial-gradient(circle at 72% 64%, #b8d4df 1.5px, transparent 2px),
-    radial-gradient(circle at 44% 88%, #b8d4df 1.8px, transparent 2.3px),
-    radial-gradient(circle at 62% 14%, #c8dde6 1.2px, transparent 1.6px),
-    radial-gradient(circle at 28% 52%, #c8dde6 1.1px, transparent 1.5px),
-    radial-gradient(circle at 84% 80%, #c8dde6 1.2px, transparent 1.6px),
-    radial-gradient(circle at 40% 30%, #d6e7ee 0.9px, transparent 1.3px),
-    radial-gradient(circle at 10% 74%, #d6e7ee 0.9px, transparent 1.3px),
-    radial-gradient(circle at 76% 46%, #d6e7ee 1px, transparent 1.4px);
-  background-size:
-    157px 210px,
-    157px 210px,
-    157px 210px,
-    113px 150px,
-    113px 150px,
-    113px 150px,
-    89px 110px,
-    89px 110px,
-    89px 110px;
-  mask-image: radial-gradient(closest-side, black 42%, transparent);
+.hero-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .hero-snow {
-    animation: hero-snowfall 30s linear infinite;
-  }
-  @keyframes hero-snowfall {
-    to {
-      background-position:
-        0 420px,
-        0 420px,
-        0 420px,
-        0 300px,
-        0 300px,
-        0 300px,
-        0 110px,
-        0 110px,
-        0 110px;
-    }
+  .hero-scene {
+    transition: opacity 1.2s ease-out;
   }
 }
 @media (forced-colors: active) {
-  .hero-snow {
+  .landing-hero .hero-scene {
     display: none;
   }
 }
@@ -186,7 +134,8 @@ main {
   font-weight: 600;
   white-space: nowrap;
 }
-/* Glacier blue to teal. Both ends keep over 3.5:1 contrast on the hero sky, above the 3:1 minimum for large text. */
+/* Glacier blue to teal. Both ends keep over 3.5:1 contrast on the hero sky, above the 3:1 minimum for large text.
+   /home-scene.js keeps the mountains behind the hero label and these words pale, so they stay above 3:1 there too. */
 @supports (background-clip: text) {
   .headline-line em,
   .headline-phrase em {
@@ -219,11 +168,17 @@ main {
     color: CanvasText;
   }
 }
+/* A faint white glow lifts the text off the contour lines behind it. */
 .hero-description {
   margin: 2rem auto 0;
-  font-size: 1rem;
+  color: var(--deep);
+  font-size: 1.25rem;
+  font-weight: 500;
   line-height: 1.5;
   text-wrap: balance;
+  text-shadow:
+    0 0 0.4em #fff,
+    0 0 0.15em #fff;
 }
 .wrap-phrases:lang(ja) {
   text-wrap: wrap;
@@ -667,9 +622,6 @@ main {
 
 @media (max-width: 47.99rem) {
   .landing-hero {
-    --ruler-inset: 1%;
-    --long-tick: 12px;
-    --short-tick: 6px;
     padding: 1.75rem 0 1rem;
   }
   .hero-copy {
@@ -686,7 +638,7 @@ main {
   .hero-description {
     margin-top: 0.75rem;
     padding-inline: 0.625rem;
-    font-size: 1rem;
+    font-size: 1.0625rem;
     line-height: 1.445;
   }
   .hero-description:lang(ja) {

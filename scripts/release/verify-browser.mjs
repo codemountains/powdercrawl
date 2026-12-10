@@ -257,6 +257,7 @@ export async function verifyHome(ctx) {
         '/home.css',
         '/home-setup.js',
         '/home-search.js',
+        '/home-scene.js',
         '/pagefind/pagefind.js',
         '/clients/openai.svg',
       ];

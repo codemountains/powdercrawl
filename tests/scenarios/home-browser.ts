@@ -162,27 +162,50 @@ for (const { reducedMotion, behavior, animation } of [
   });
 }
 
-for (const { reducedMotion, behavior, animations } of [
-  {
-    reducedMotion: 'no-preference',
-    behavior: 'move by default',
-    animations: { '.headline-line em': 'headline-shimmer', '.hero-snow': 'hero-snowfall' },
-  },
-  {
-    reducedMotion: 'reduce',
-    behavior: 'stay still with reduced motion',
-    animations: { '.headline-line em': 'none', '.hero-snow': 'none' },
-  },
+for (const { reducedMotion, behavior, animation, falling } of [
+  { reducedMotion: 'no-preference', behavior: 'move by default', animation: 'headline-shimmer', falling: true },
+  { reducedMotion: 'reduce', behavior: 'stay still with reduced motion', animation: 'none', falling: false },
 ] as const) {
-  test(`hero headline gradient and snow ${behavior}`, async (t) => {
+  test(`hero headline gradient and snow on the mountains ${behavior}`, async (t) => {
     const page = await browser.newPage({ reducedMotion });
     t.after(() => page.close());
     await serveHome(page);
     await page.goto(origin);
-    for (const [selector, animation] of Object.entries(animations)) {
-      const name = await page.locator(selector).evaluate((element) => getComputedStyle(element).animationName);
-      assert.equal(name, animation, selector);
-    }
+    const name = await page.locator('.headline-line em').evaluate((element) => getComputedStyle(element).animationName);
+    assert.equal(name, animation);
+
+    // Compare two frames of the scene alone, once it has faded in, without the shimmering headline over it.
+    const scene = page.locator('.hero-scene.is-drawn');
+    await scene.waitFor();
+    await page.addStyleTag({ content: '.hero-copy, .hero-actions { visibility: hidden }' });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.hero-scene')!).opacity === '1');
+    const before = await scene.screenshot();
+    await page.waitForTimeout(500);
+    assert.equal(!before.equals(await scene.screenshot()), falling);
+
+    // The snow alone also changes the frames, so check that the land is there too: with it, about half the scene
+    // differs from the plain sky; with the snow alone, under 1%.
+    await page.addStyleTag({ content: '.hero-scene canvas { visibility: hidden }' });
+    const sky = await scene.screenshot();
+    const changed = await page.evaluate(
+      async (shots) => {
+        const [scene, sky] = await Promise.all(
+          shots.map(async (png) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${png}`;
+            await image.decode();
+            const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+            context.drawImage(image, 0, 0);
+            return context.getImageData(0, 0, image.width, image.height).data;
+          }),
+        );
+        let count = 0;
+        for (let i = 0; i < scene.length; i += 4) if (Math.abs(scene[i] - sky[i]) > 6) count++;
+        return count / (scene.length / 4);
+      },
+      [before, sky].map((shot) => shot.toString('base64')),
+    );
+    assert.ok(changed > 0.2, `the land covers ${(changed * 100).toFixed(1)}% of the scene`);
   });
 }
 

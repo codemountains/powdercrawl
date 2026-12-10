@@ -1,8 +1,9 @@
 import type { Env } from './env';
 import { runScheduled } from './ingest';
-import { serveMcp } from './mcp';
+import { createMcpApp } from './mcp';
 import { createWebApp } from './web';
 
+const mcp = createMcpApp();
 const web = createWebApp();
 
 export default {
@@ -15,7 +16,7 @@ export default {
         headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' },
       });
     }
-    if (isMcp) return serveMcp(request, env, ctx);
+    if (isMcp) return mcp.fetch(request, env, ctx);
     return web.fetch(request, env, ctx);
   },
   async scheduled({ cron, scheduledTime }, env) {

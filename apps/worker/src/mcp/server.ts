@@ -17,7 +17,7 @@ function result<T extends object>(data: T | null) {
   return { structuredContent: { ...data }, content: [{ type: 'text' as const, text: JSON.stringify(data) }] };
 }
 
-export function serverFor(env: Env, ctx: ExecutionContext, origin: string) {
+export function serverFor(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, origin: string) {
   const server = new McpServer({ name: 'Powdercrawl', version: '0.1.0' });
   function registerTool<Input extends { lang?: 'ja' | 'en' }>(
     name: string,

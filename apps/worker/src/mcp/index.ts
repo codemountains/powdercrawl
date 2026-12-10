@@ -1,14 +1,52 @@
+import { hostHeaderValidation, localhostHostValidation } from '@modelcontextprotocol/hono';
 import {
-  hostHeaderValidationResponse,
+  createMcpHandler,
   isLegacyRequest,
   localhostAllowedHostnames,
   type McpServer,
   readRequestBody,
   WebStandardStreamableHTTPServerTransport,
 } from '@modelcontextprotocol/server';
-import { createMcpHandler } from 'agents/mcp/server';
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import type { Env } from '../env';
 import { serverFor } from './server';
+
+const internalError = { jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal server error' } };
+
+export function createMcpApp() {
+  const app = new Hono<{ Bindings: Env }>();
+  app.use(
+    '/mcp',
+    // Public read-only data without credentials: a browser Origin grants nothing a plain HTTP client lacks.
+    cors({
+      origin: '*',
+      allowHeaders: [
+        'Content-Type',
+        'Accept',
+        'Authorization',
+        'mcp-session-id',
+        'MCP-Protocol-Version',
+        'Mcp-Method',
+        'Mcp-Name',
+      ],
+      allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+      exposeHeaders: ['mcp-session-id'],
+      maxAge: 86400,
+    }),
+  );
+  // Reject DNS rebinding on hosts that Cloudflare does not route by custom domain.
+  const localhost = localhostHostValidation();
+  app.use('/mcp', (c, next) => {
+    const { hostname } = new URL(c.req.url);
+    if (localhostAllowedHostnames().includes(hostname)) return localhost(c, next);
+    if (hostname.endsWith('.workers.dev')) return hostHeaderValidation([hostname])(c, next);
+    return next();
+  });
+  app.all('/mcp', (c) => serveMcp(c.req.raw, c.env, c.executionCtx));
+  app.onError(() => Response.json(internalError, { status: 500 }));
+  return app;
+}
 
 // Only single messages can use the legacy transport. The strict handler rejects batches.
 async function legacyPostOptions(request: Request) {
@@ -24,30 +62,14 @@ async function legacyPostOptions(request: Request) {
   if (!Array.isArray(parsedBody) && (await isLegacyRequest(request, parsedBody))) return { parsedBody };
 }
 
-export async function serveMcp(request: Request, env: Env, ctx: ExecutionContext) {
+async function serveMcp(request: Request, env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>) {
   const origin = new URL(request.url).origin;
   const createServer = () => serverFor(env, ctx, origin);
   const legacyOptions = request.method === 'POST' ? await legacyPostOptions(request) : undefined;
-  if (legacyOptions) {
-    // The Agents handler's responseMode only applies to modern requests.
-    const hostname = new URL(origin).hostname;
-    const localHosts = localhostAllowedHostnames();
-    const allowedHosts = localHosts.includes(hostname)
-      ? localHosts
-      : hostname.endsWith('.workers.dev')
-        ? [hostname]
-        : undefined;
-    const rejection = allowedHosts && hostHeaderValidationResponse(request, allowedHosts);
-    const response = rejection ?? (await legacyJsonResponse(request, createServer(), legacyOptions));
-    response.headers.set('Access-Control-Allow-Origin', '*');
-    return response;
-  }
-  return createMcpHandler(createServer, {
-    // Only POSTs have already been classified. Let Agents handle preflights and legacy GET/DELETE.
-    legacy: request.method === 'POST' ? 'reject' : 'stateless',
-    // Public read-only data without credentials: a browser Origin grants nothing a plain HTTP client lacks.
-    allowedOriginHostnames: '*',
-  })(request, env, ctx);
+  // The SDK handler's responseMode only applies to modern requests.
+  if (legacyOptions) return legacyJsonResponse(request, createServer(), legacyOptions);
+  // Only POSTs have already been classified. Let the SDK answer legacy GET and DELETE.
+  return createMcpHandler(createServer, { legacy: request.method === 'POST' ? 'reject' : 'stateless' }).fetch(request);
 }
 
 async function legacyJsonResponse(request: Request, server: McpServer, options: { parsedBody?: unknown }) {
@@ -65,10 +87,7 @@ async function legacyJsonResponse(request: Request, server: McpServer, options: 
     request.signal.addEventListener('abort', onAbort, { once: true });
     return await Promise.race([transport.handleRequest(request, options), aborted]);
   } catch {
-    return Response.json(
-      { jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal server error' } },
-      { status: 500 },
-    );
+    return Response.json(internalError, { status: 500 });
   } finally {
     request.signal.removeEventListener('abort', onAbort);
     await server.close();

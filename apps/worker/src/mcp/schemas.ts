@@ -6,7 +6,7 @@ import {
   snowfallHours,
 } from '@powdercrawl/snow-data/query';
 import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from '@powdercrawl/snow-data/query/filters';
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const language = z
   .enum(['ja', 'en'])

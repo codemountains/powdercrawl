@@ -27,7 +27,18 @@
         // Non-null assertions mark invariants that the surrounding code has already checked.
         "noNonNullAssertion": "off",
         // Stylesheets are ordered by component; reordering selectors would change the cascade.
-        "noDescendingSpecificity": "off"
+        "noDescendingSpecificity": "off",
+        // zod re-exports its namespace as `z`. Wrangler's esbuild cannot tree-shake that binding,
+        // so `import { z }` bundles every zod locale. `import * as z` keeps only what is used.
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "zod": { "importNames": ["z", "default"], "message": "Use `import * as z from 'zod'`." },
+              "zod/v4": { "importNames": ["z", "default"], "message": "Use `import * as z from 'zod'`." }
+            }
+          }
+        }
       },
       // `groups[key] ??= {}` is the idiom for building grouped payloads.
       "suspicious": { "noAssignInExpressions": "off" },

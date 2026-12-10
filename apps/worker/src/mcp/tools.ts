@@ -11,7 +11,7 @@ import {
   type SnowData,
 } from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
-import { z } from 'zod';
+import * as z from 'zod';
 import {
   citation,
   dailyObservation,

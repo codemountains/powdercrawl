@@ -513,19 +513,25 @@ html {
   .latest-readings td {
     font-size: 0.78rem;
   }
+  /* Every column stays visible; the table scrolls sideways past the sticky time column. */
+  .history-readings {
+    table-layout: auto;
+  }
   .data-sections .history-readings th,
   .data-sections .history-readings td {
     padding-inline: 0.35rem;
   }
+  .data-sections .history-readings :is(th[scope="col"]:not(:first-child), td) {
+    min-width: 4.25rem;
+  }
+  .history-readings thead th {
+    overflow-wrap: break-word;
+  }
   .history-readings .history-time {
     font-size: 0.8rem;
   }
-  .history-readings .quantity {
-    white-space: normal;
-  }
-  /* Additional measurements remain available from the timestamp on narrow screens. */
-  .history-readings tr > :nth-child(n + 7) {
-    display: none;
+  .history-time span {
+    white-space: nowrap;
   }
   .history-readings .reading-state,
   .history-readings .reading-notice {

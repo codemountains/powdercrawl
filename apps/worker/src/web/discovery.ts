@@ -7,14 +7,43 @@ import {
   rankingPath,
   snowfallRankingPath,
   stationPath,
+  stationViews,
   viewsForStation,
 } from './model';
 import { agentSkillPath, guidePaths } from './pages/guide';
 import { escapeHtml } from './render/html';
 
+const sitemapIndexPath = '/sitemap.xml';
+const sitemapNamespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+
+// Each child sitemap lists one kind of page, so Search Console reports indexing for each kind.
+const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
+  ['/sitemaps/pages.xml', async () => [...guidePaths, '/stations', '/regions', '/rankings']],
+  ['/sitemaps/regions.xml', async (data) => (await data.regions()).map((r) => '/regions/' + r.id)],
+  [
+    '/sitemaps/rankings.xml',
+    async (data) => [
+      ...snowfallHours.map((hours) => snowfallRankingPath(hours)),
+      ...(await data.regions()).flatMap((r) =>
+        r.snowCount ? snowfallHours.map((hours) => snowfallRankingPath(hours, r.id)) : [],
+      ),
+    ],
+  ],
+  ...stationViews.map(
+    (view) =>
+      [
+        '/sitemaps/stations' + view.replace('/', '-') + '.xml',
+        async (data: SnowData) =>
+          (await data.listStations())
+            .filter((s) => viewsForStation(s.elements).includes(view))
+            .map((s) => stationPath(s.id, view)),
+      ] as const,
+  ),
+]);
+
 export async function discovery(path: string, origin: string, data: SnowData) {
   if (path === '/robots.txt') {
-    return new Response('User-agent: *\nAllow: /\n\nSitemap: ' + origin + '/sitemap.xml\n', {
+    return new Response('User-agent: *\nAllow: /\n\nSitemap: ' + origin + sitemapIndexPath + '\n', {
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
     });
   }
@@ -57,7 +86,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
         origin +
         agentSkillPath +
         ') — connect to Powdercrawl and cite snow observations.',
-      '- [Complete public page directory](' + origin + '/sitemap.xml)',
+      '- [Complete public page directory](' + origin + sitemapIndexPath + ')',
       '- [Terms of Use](' + origin + '/en/terms)',
       '- [Privacy Policy](' + origin + '/en/privacy)',
       '',
@@ -66,33 +95,30 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
     });
   }
-  if (path === '/sitemap.xml') {
-    const [stations, regions] = await Promise.all([data.listStations(), data.regions()]);
-    const paths = [
-      ...guidePaths,
-      '/stations',
-      '/regions',
-      '/rankings',
-      ...snowfallHours.map((hours) => snowfallRankingPath(hours)),
-      ...stations.flatMap((s) => viewsForStation(s.elements).map((view) => stationPath(s.id, view))),
-      ...regions.flatMap((r) => [
-        '/regions/' + r.id,
-        ...(r.snowCount ? snowfallHours.map((hours) => snowfallRankingPath(hours, r.id)) : []),
-      ]),
-    ];
-    const entries = paths.flatMap((target) =>
+  if (path === sitemapIndexPath) {
+    const entries = [...sitemaps.keys()].map(
+      (child) => '<sitemap><loc>' + escapeHtml(origin + child) + '</loc></sitemap>',
+    );
+    return sitemapResponse('<sitemapindex xmlns="' + sitemapNamespace + '">' + entries.join('') + '</sitemapindex>');
+  }
+  const pages = sitemaps.get(path);
+  if (pages) {
+    const entries = (await pages(data)).flatMap((target) =>
       (['ja', 'en'] as const).map(
         (lang) => '<url><loc>' + escapeHtml(origin + localPath(target, lang)) + '</loc></url>',
       ),
     );
-    return new Response(
-      '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-        entries.join('') +
-        '</urlset>',
-      {
-        headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
-      },
-    );
+    return sitemapResponse('<urlset xmlns="' + sitemapNamespace + '">' + entries.join('') + '</urlset>');
   }
   return null;
+}
+
+export function isSitemap(path: string) {
+  return path === sitemapIndexPath || sitemaps.has(path);
+}
+
+function sitemapResponse(body: string) {
+  return new Response('<?xml version="1.0" encoding="UTF-8"?>' + body, {
+    headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+  });
 }

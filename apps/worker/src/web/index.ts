@@ -3,7 +3,7 @@ import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { Hono } from 'hono';
 import type { Env } from '../env';
 import { cacheable, cacheKey, edgeCacheControl, pageCacheScope } from './cache';
-import { discovery } from './discovery';
+import { discovery, isSitemap } from './discovery';
 import { conditional, preferredFormat, representation } from './http';
 import {
   type Locale,
@@ -39,10 +39,10 @@ export function createWebApp() {
     const lang: Locale = en ? 'en' : 'ja';
     const now = Date.now();
     const data = new SnowData(c.env.DB, url.origin, lang, now);
-    if (url.pathname === '/sitemap.xml' && typeof caches !== 'undefined') {
-      // The sitemap lists only the station catalog, which changes a few times a year.
+    if (isSitemap(url.pathname) && typeof caches !== 'undefined') {
+      // Sitemaps list only the station catalog, which changes a few times a year.
       // A day-old copy is acceptable, so this key skips the D1 revision read.
-      const key = new Request(url.origin + '/sitemap.xml?__pc_build=' + (c.env.WORKER_VERSION?.id ?? 'local'));
+      const key = new Request(url.origin + url.pathname + '?__pc_build=' + (c.env.WORKER_VERSION?.id ?? 'local'));
       const cached = await caches.default.match(key);
       const response = cached ? new Response(cached.body, cached) : (await discovery(url.pathname, url.origin, data))!;
       if (!cached) {
@@ -54,7 +54,7 @@ export function createWebApp() {
       response.headers.set('X-Powdercrawl-Cache', cached ? 'hit' : 'miss');
       return response;
     }
-    if (['/llms.txt', '/robots.txt', '/sitemap.xml'].includes(url.pathname)) {
+    if (['/llms.txt', '/robots.txt'].includes(url.pathname) || isSitemap(url.pathname)) {
       return (await discovery(url.pathname, url.origin, data))!;
     }
     const localizedPath = (en ? url.pathname.slice(3) : url.pathname) || '/';

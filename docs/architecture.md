@@ -46,7 +46,7 @@ The code is the source of truth. Look here, not in prose:
 | D1 schema | `migrations/` |
 | MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/tools.ts`, `schemas.ts` |
 | Web URLs, HTML, Markdown, JSON-LD, caching | `apps/worker/src/web/` |
-| `llms.txt`, `robots.txt`, `sitemap.xml` | `apps/worker/src/web/discovery.ts` |
+| `llms.txt`, `robots.txt`, `sitemap.xml` and the per-type sitemaps it lists | `apps/worker/src/web/discovery.ts` |
 | Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/pages/` (`guide.ts`, `terms.ts`, `privacy.ts`) |
 | Agent onboarding skill (`/agent-onboarding/SKILL.md`) | `plugins/powdercrawl/skills/powdercrawl/SKILL.md` (copied at build time) |
 | ChatGPT plugin listing and review test cases | `plugins/powdercrawl/plugin.json` |

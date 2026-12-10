@@ -7,6 +7,7 @@ dist/
 apps/worker/public/pagefind/
 apps/worker/public/_headers
 apps/worker/public/agent-onboarding/SKILL.md
+apps/worker/public/.well-known/agent-skills/
 apps/worker/public/brand/powdercrawl-logo.png
 apps/worker/public/.well-known/openai-apps-challenge
 .dev.vars*

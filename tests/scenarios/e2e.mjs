@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -172,6 +172,24 @@ try {
   const skill = await readFile(new URL('../../plugins/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url));
   const webSkill = await readFile(new URL('../../apps/worker/public/agent-onboarding/SKILL.md', import.meta.url));
   assert.deepEqual(webSkill, skill, 'The built Web asset contains the bundled plugin skill');
+  const skillsIndex = await runtime.dispatchFetch(origin + '/.well-known/agent-skills/index.json', {
+    redirect: 'manual',
+  });
+  assert.equal(skillsIndex.status, 200);
+  assert.match(skillsIndex.headers.get('content-type'), /^application\/json/);
+  assert.equal(skillsIndex.headers.get('access-control-allow-origin'), '*');
+  const [listedSkill] = (await skillsIndex.json()).skills;
+  const servedSkill = await runtime.dispatchFetch(new URL(listedSkill.url, origin).toString(), { redirect: 'manual' });
+  assert.equal(servedSkill.status, 200);
+  assert.match(servedSkill.headers.get('content-type'), /^text\/markdown/);
+  assert.equal(
+    listedSkill.digest,
+    'sha256:' +
+      createHash('sha256')
+        .update(Buffer.from(await servedSkill.arrayBuffer()))
+        .digest('hex'),
+    'The Agent Skills index digest matches the served SKILL.md',
+  );
   const logo = await readFile(new URL('../../plugins/powdercrawl/assets/powdercrawl-logo.png', import.meta.url));
   const webLogo = await runtime.dispatchFetch(origin + '/brand/powdercrawl-logo.png', { redirect: 'manual' });
   assert.equal(webLogo.status, 200);

@@ -36,9 +36,33 @@ test('a CORS preflight from another origin succeeds', async () => {
     method: 'OPTIONS',
     headers: { origin: browserOrigin, 'access-control-request-method': 'POST' },
   });
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 204);
   assert.equal(response.headers.get('access-control-allow-origin'), '*');
   assert.match(response.headers.get('access-control-allow-headers') ?? '', /MCP-Protocol-Version/i);
+});
+
+test('a workers.dev endpoint rejects requests for another Host', async () => {
+  const request = (host: string) =>
+    worker.fetch(
+      new Request('https://powder.example.workers.dev/mcp', {
+        method: 'POST',
+        headers: { host, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+      }),
+      env,
+      ctx,
+    );
+  assert.equal((await request('powder.example.workers.dev')).status, 200);
+  const rejected = await request('rebound.example');
+  assert.equal(rejected.status, 403);
+  assert.equal((await rejected.json()).error.code, -32000);
+});
+
+test('a stateless endpoint answers a stream request with 405 that a browser can read', async () => {
+  const response = await send({ method: 'GET', headers: { origin: browserOrigin, accept: 'text/event-stream' } });
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('access-control-allow-origin'), '*');
+  assert.equal((await response.json()).jsonrpc, '2.0');
 });
 
 const modernVersion = '2026-07-28';

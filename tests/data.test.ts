@@ -404,21 +404,15 @@ test('a publication between endpoint and span reads applies to the whole station
   await db.batch([depth(-72, 99, 8), depth(-1, 3, 8)]);
   let reads = 0;
   const publishingDb = {
-    prepare: (sql: string) => ({
-      bind: (...params: unknown[]) => ({
-        all: async () => {
-          const result = await db
-            .prepare(sql)
-            .bind(...params)
-            .all();
-          if (sql.includes('FROM observations') && ++reads === 1) {
-            await db.batch([depth(-168, 20, 5), depth(-72, null, 1, 'missing'), depth(-71, 7, 5), depth(0, 11, 8)]);
-          }
-          return result;
-        },
-      }),
-    }),
-  };
+    prepare: (sql: string) => db.prepare(sql),
+    batch: async (statements: D1PreparedStatement[]) => {
+      const results = await db.batch(statements);
+      if (++reads === 1) {
+        await db.batch([depth(-168, 20, 5), depth(-72, null, 1, 'missing'), depth(-71, 7, 5), depth(0, 11, 8)]);
+      }
+      return results;
+    },
+  } as unknown as D1Database;
   const result = await new SnowData(publishingDb, 'https://powder.example', 'ja', now).latest(station);
   const [threeDays, sevenDays] = result.snowDepthChanges;
   assert.equal(reads, 2);
@@ -432,6 +426,29 @@ test('a publication between endpoint and span reads applies to the whole station
   assert.equal(threeDays.observedSpan.start.observedAt, new Date(now - 71 * HOUR).toISOString());
   assert.deepEqual(threeDays.observedSpan.end, threeDays.end);
   assert.deepEqual([sevenDays.value, sevenDays.zeroAssumedAt, sevenDays.observedSpan], [-9, null, null]);
+});
+
+test('latest station observations take one D1 round trip', async (t) => {
+  const db = await database(t);
+  const station = '48141';
+  const now = Date.UTC(2026, 10, 30);
+  const insert = db.prepare(`INSERT INTO observations
+    (station_id,observed_at,snow_depth,snow_depth_quality,snow_depth_status,snowfall_24h_status,extras,fetched_at,published_at)
+    VALUES(?,?,30,8,'observed','missing','{}',?,?)`);
+  await db.batch([-168, -72, 0].map((hours) => insert.bind(station, now + hours * HOUR, now, now)));
+  let batches = 0;
+  // Bound statements can only run in a batch, so a separate query fails this test.
+  const batchOnly = {
+    prepare: (sql: string) => ({ bind: (...values: unknown[]) => ({ bound: db.prepare(sql).bind(...values) }) }),
+    batch: (statements: { bound: D1PreparedStatement }[]) => {
+      batches++;
+      return db.batch(statements.map((statement) => statement.bound));
+    },
+  } as unknown as D1Database;
+  const result = await new SnowData(batchOnly, 'https://powder.example', 'ja', now).latest(station);
+  assert.equal(batches, 1);
+  assert.equal(result?.observation.snowDepth.value, 30);
+  assert.equal(result?.snowDepthChanges[1].value, 0);
 });
 
 test('Web cache keys track ranking eligibility, retention and reporting boundaries', async (t) => {

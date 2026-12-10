@@ -150,6 +150,8 @@ export interface HomeContent {
   };
   stationSearch: HomeSectionHeading & {
     descriptionPhrases: string[];
+    /** Station names the search field types out as examples while it is empty and unfocused. */
+    queryExamples: string[];
   };
   chat: HomeSectionHeading & {
     descriptionPhrases: string[];

@@ -554,6 +554,30 @@ main {
 .station-search input:placeholder-shown {
   text-overflow: ellipsis;
 }
+/* While the field is empty and idle, an example station name is typed out over the placeholder. */
+.station-query-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.station-query-typing {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  color: #71767a;
+  font-size: 1rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.station-query-typing[hidden] {
+  display: none;
+}
+.station-search[data-typing] input::placeholder {
+  color: transparent;
+}
 .send-query:focus-visible {
   outline-color: var(--ink);
 }

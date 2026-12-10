@@ -3,7 +3,7 @@ import { SnowData } from '@powdercrawl/snow-data/query';
 import type * as z from 'zod';
 import type { Env } from '../env';
 import { cacheKey, edgeCacheControl } from '../web/cache';
-import { registerTools } from './tools';
+import { type RegisterTool, registerTools } from './tools';
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -15,6 +15,17 @@ function result<T extends object>(data: T | null) {
     };
   }
   return { structuredContent: { ...data }, content: [{ type: 'text' as const, text: JSON.stringify(data) }] };
+}
+
+// Tool definitions do not depend on the request. Build their schemas once per isolate, not per server.
+let tools: Parameters<RegisterTool>[] | undefined;
+function definedTools() {
+  if (!tools) {
+    const defined: Parameters<RegisterTool>[] = [];
+    registerTools(((...tool: Parameters<RegisterTool>) => defined.push(tool)) as RegisterTool);
+    tools = defined;
+  }
+  return tools;
 }
 
 export function serverFor(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, origin: string) {
@@ -67,6 +78,6 @@ export function serverFor(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, or
     });
   }
 
-  registerTools(registerTool);
+  for (const tool of definedTools()) registerTool(...tool);
   return server;
 }

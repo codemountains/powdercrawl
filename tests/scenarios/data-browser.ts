@@ -398,20 +398,16 @@ async function checkHistory(
   const values = await row.locator(':scope > td .quantity-number').allTextContents();
   assert.deepEqual(values, expected.values.map(String));
   assert.ok(
-    await row.evaluate((el) =>
-      Array.from((el as HTMLTableRowElement).cells).every((cell) => {
-        const bounds = cell.getBoundingClientRect();
-        return bounds.left >= 0 && bounds.right <= window.innerWidth;
-      }),
-    ),
-    'all history columns fit the viewport',
-  );
-  assert.ok(
-    await table.evaluate((el) => {
-      const region = el.closest('[role="region"]');
-      return !region || region.clientWidth >= region.scrollWidth;
+    await row.evaluate((el) => {
+      const cells = Array.from((el as HTMLTableRowElement).cells);
+      const region = el.closest('[role="region"]')!;
+      region.scrollLeft = region.scrollWidth;
+      const view = region.getBoundingClientRect();
+      const [time, last] = [cells[0]!, cells.at(-1)!].map((cell) => cell.getBoundingClientRect());
+      region.scrollLeft = 0;
+      return time.left >= view.left - 1 && last.right <= view.right + 1 && last.left >= time.right - 1;
     }),
-    'history can be read without scrolling horizontally',
+    'every history column scrolls into view beside the time',
   );
 
   const button = row.locator('button[popovertarget]').first();
@@ -547,7 +543,7 @@ for (const { prefix, query, name, width } of [
           '日照時間',
         ];
     assert.deepEqual(await history.locator('thead th').allTextContents(), hourlyHeaders);
-    assert.deepEqual(await history.getByRole('columnheader').allTextContents(), hourlyHeaders.slice(0, 6));
+    assert.deepEqual(await history.getByRole('columnheader').allTextContents(), hourlyHeaders);
     const detailLabels = await history.locator('tbody tr').first().locator('dt').allTextContents();
     assert.deepEqual(detailLabels.slice(0, hourlyHeaders.length - 1), hourlyHeaders.slice(1));
     await checkHistory(page, history, {
@@ -557,6 +553,12 @@ for (const { prefix, query, name, width } of [
       source: sourceUrl('snc', hour),
       updated: [hour + 60_000, hour + 120_000, hour + 180_000, hour + 240_000],
     });
+    // At 320px the hourly columns overflow; the region scrolls sideways instead of hiding them.
+    const hourlyRegion = history.locator('xpath=..');
+    assert.ok(await hourlyRegion.evaluate((el) => el.scrollWidth > el.clientWidth));
+    await hourlyRegion.press('ArrowRight');
+    for (let i = 0; i < 30 && (await hourlyRegion.evaluate((el) => el.scrollLeft === 0)); i++) await delay(30);
+    assert.ok(await hourlyRegion.evaluate((el) => el.scrollLeft > 0), 'ArrowRight scrolls the hourly history');
     const translated = (prefix ? '' : '/en') + '/stations/48141/hourly';
     await clickHeaderLink(page, 'a[hreflang]');
     assert.equal(page.url(), origin + translated + '?hours=24');

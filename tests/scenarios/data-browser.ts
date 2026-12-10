@@ -120,6 +120,31 @@ test('WebMCP returns the localized station directory Markdown without navigating
   }
 });
 
+// The typed station names are decoration. A page whose HTML lacks them, such as HTML from an older
+// release served next to newer scripts during a rollout, must still search and offer WebMCP.
+test('search and WebMCP work when the page has no typing overlay', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  await serveData(page);
+  await page.route(origin + '/', async (route) => {
+    const response = await app.request(origin + '/', {}, { DB: db });
+    const html = await response.text();
+    const withoutTyping = html.replace(/<span class="station-query-typing"[^>]*><\/span>/, '');
+    assert.notEqual(withoutTyping, html);
+    return route.fulfill({ contentType: 'text/html; charset=utf-8', body: withoutTyping });
+  });
+  await page.goto(origin);
+  const markdown = await (
+    await app.request(origin + '/stations.md?q=' + encodeURIComponent('白馬'), {}, { DB: db })
+  ).text();
+  assert.equal(await page.webmcp.callTool(stationDirectoryTool, { q: '白馬' }), markdown);
+  await page.locator('#station-query').fill('白馬');
+  await page.getByRole('option', { name: /白馬/ }).and(page.locator('[href="/stations/48141"]')).waitFor();
+  assert.deepEqual(errors, []);
+});
+
 test('WebMCP tells the caller how to correct a station search or retry a failed request', async (t) => {
   const page = await browser.newPage();
   t.after(() => page.close());

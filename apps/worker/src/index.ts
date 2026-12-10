@@ -1,10 +1,12 @@
 import type { Env } from './env';
 import { runScheduled } from './ingest';
-import { createMcpApp } from './mcp';
+import type { createMcpApp } from './mcp';
 import { createWebApp } from './web';
 
-const mcp = createMcpApp();
 const web = createWebApp();
+// The MCP SDK builds its zod schemas when it loads. Loading it on the first /mcp request keeps
+// that work out of the startup of isolates that serve only Web pages and Cron triggers.
+let mcp: Promise<ReturnType<typeof createMcpApp>> | undefined;
 
 export default {
   async fetch(request, env, ctx) {
@@ -16,7 +18,10 @@ export default {
         headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' },
       });
     }
-    if (isMcp) return mcp.fetch(request, env, ctx);
+    if (isMcp) {
+      mcp ??= import('./mcp').then((module) => module.createMcpApp());
+      return (await mcp).fetch(request, env, ctx);
+    }
     return web.fetch(request, env, ctx);
   },
   async scheduled({ cron, scheduledTime }, env) {

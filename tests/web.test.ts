@@ -5,7 +5,7 @@ import { createWebApp } from '../apps/worker/src/web';
 import { cacheable } from '../apps/worker/src/web/cache';
 import { discovery } from '../apps/worker/src/web/discovery';
 import { preferredFormat } from '../apps/worker/src/web/http';
-import { link } from '../apps/worker/src/web/model';
+import { link, localPath } from '../apps/worker/src/web/model';
 import { guidePaths } from '../apps/worker/src/web/pages/guide';
 import { escapeHtml } from '../apps/worker/src/web/render/html';
 import { renderPage } from '../apps/worker/src/web/render/page';
@@ -496,28 +496,56 @@ test('edge cache admits only supported data paths and query variants', () => {
   assert.ok(!canCache('/stations/48141?__pc_format=markdown'));
 });
 
-test('sitemap includes fixed localized station, history and regional ranking URLs', async () => {
+test('the sitemap index lists each fixed localized URL once, in the sitemap for its kind of page', async () => {
   const data = {
     listStations: async () => [station, { id: '11001', elements: ['precipitation'] }],
-    regions: async () => [{ id: 'nagano', snowCount: 1 }],
+    regions: async () => [
+      { id: 'nagano', snowCount: 1 },
+      { id: 'okinawa', snowCount: 0 },
+    ],
   } as unknown as SnowData;
-  const xml = await (await discovery('/sitemap.xml', origin, data))!.text();
-  for (const prefix of ['', '/en']) {
-    for (const path of [
-      '/stations/48141',
-      '/stations/48141/hourly',
-      '/stations/48141/daily',
-      '/stations/48141/statistics',
-      '/regions/nagano',
-      '/rankings',
-      '/rankings/snowfall/72h',
-      '/regions/nagano/rankings/snowfall/3h',
-    ]) {
-      assert.ok(xml.includes('<loc>' + origin + prefix + path + '</loc>'));
+  const locs = async (path: string) => {
+    const xml = await (await discovery(path, origin, data))!.text();
+    assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
+    return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  };
+  const children = await locs('/sitemap.xml');
+  assert.deepEqual(
+    children.map((loc) => loc.slice(origin.length)),
+    [
+      '/sitemap-pages.xml',
+      '/sitemap-regions.xml',
+      '/sitemap-rankings.xml',
+      '/sitemap-stations.xml',
+      '/sitemap-stations-hourly.xml',
+      '/sitemap-stations-daily.xml',
+      '/sitemap-stations-statistics.xml',
+    ],
+  );
+  const listed = new Map<string, string>();
+  for (const child of children) {
+    for (const loc of await locs(child.slice(origin.length))) {
+      assert.ok(!listed.has(loc), loc + ' is listed once');
+      listed.set(loc, child.slice(origin.length));
     }
   }
-  assert.ok(xml.includes('/stations/11001/daily</loc>'));
-  assert.ok(!xml.includes('/stations/11001/statistics</loc>'));
+  const expected: Record<string, string[]> = {
+    '/sitemap-pages.xml': [...guidePaths, '/stations', '/regions', '/rankings'],
+    '/sitemap-regions.xml': ['/regions/nagano', '/regions/okinawa'],
+    '/sitemap-rankings.xml': ['/rankings/snowfall/72h', '/regions/nagano/rankings/snowfall/3h'],
+    '/sitemap-stations.xml': ['/stations/48141', '/stations/11001'],
+    '/sitemap-stations-hourly.xml': ['/stations/48141/hourly', '/stations/11001/hourly'],
+    '/sitemap-stations-daily.xml': ['/stations/48141/daily', '/stations/11001/daily'],
+    '/sitemap-stations-statistics.xml': ['/stations/48141/statistics'],
+  };
+  for (const [child, paths] of Object.entries(expected)) {
+    for (const path of paths) {
+      for (const lang of ['ja', 'en'] as const) assert.equal(listed.get(origin + localPath(path, lang)), child, path);
+    }
+  }
+  assert.ok(!listed.has(origin + '/stations/11001/statistics'));
+  assert.ok(!listed.has(origin + '/regions/okinawa/rankings/snowfall/24h'));
+  assert.equal(await discovery('/sitemap-unknown.xml', origin, data), null);
   for (const path of ['/llms.txt', '/robots.txt']) {
     assert.ok((await (await discovery(path, origin, data))!.text()).includes(origin + '/sitemap.xml'));
   }

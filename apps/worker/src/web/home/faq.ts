@@ -25,7 +25,7 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
               'Can I check snow conditions with ChatGPT or Claude?',
             ),
             answer: t(
-              'はい。ページ上部の「Powdercrawl に接続」から ChatGPT や Claude を選ぶか、MCP 対応の AI クライアントに接続すると、「白馬の過去24時間の降雪量は？」と聞くだけで最新の観測値を調べられます。AI が受け取るデータには観測所・観測時刻・単位・出典が付くため、回答の数値を確かめやすくなります。',
+              'はい。ページ上部の「Powdercrawl に接続」から ChatGPT や Claude を選ぶか、MCP 対応の AI クライアントに接続すると、例えば「白馬の過去24時間の降雪量は？」のように聞くだけで最新の観測値を調べられます。AI が受け取るデータには観測所・観測時刻・単位・出典が付くため、回答の数値を確かめやすくなります。',
               'Yes. Choose ChatGPT or Claude under “Connect Powdercrawl” at the top of this page, or connect any MCP-compatible AI client, then ask something like “How much snow fell at Hakuba in the past 24 hours?” to get the latest observations. The data your AI receives includes the station, observation time, unit and source, so you can check the figures in its answer.',
             ),
             link: localLink('MCPの接続手順', 'MCP connection guide', '/docs/mcp'),

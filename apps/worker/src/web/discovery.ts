@@ -18,7 +18,10 @@ import { agentSkillPath, guidePaths } from './pages/guide';
 import { escapeHtml } from './render/html';
 
 export const apiCatalogPath = '/.well-known/api-catalog';
-export const aiCatalogPath = '/.well-known/ai-catalog.json';
+// ARD names /.well-known/ard.json as its path. Older ARD drafts, SEP-2127 clients and agent readiness
+// checkers read the AI Catalog path.
+export const ardPaths = ['/.well-known/ard.json', '/.well-known/ai-catalog.json'];
+const aiCatalogType = 'application/ai-catalog+json';
 // SEP-2127 reserves <streamable-http-url>/server-card. Agent readiness checkers still read the
 // well-known path from the SEP-1649 draft.
 export const serverCardPaths = ['/mcp/server-card', '/.well-known/mcp/server-card.json'];
@@ -133,24 +136,6 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       },
     });
   }
-  if (path === aiCatalogPath) {
-    // AI Catalog v0.9, the release candidate for v1.0, which SEP-2127 clients read to find Server
-    // Cards. The card carries the title, description and version, so the entry does not repeat them.
-    const catalog = {
-      specVersion: '0.9',
-      host: { displayName: 'Powdercrawl', documentationUrl: origin + localPath('/docs/mcp', 'en') },
-      entries: [
-        {
-          identifier: 'urn:air:powdercrawl.com:powdercrawl:mcp',
-          type: serverCardType,
-          url: origin + serverCardPaths[0],
-        },
-      ],
-    };
-    return new Response(JSON.stringify(catalog), {
-      headers: { 'Content-Type': 'application/ai-catalog+json', 'Cache-Control': 'public, max-age=3600' },
-    });
-  }
   if (path === sitemapIndexPath) {
     const entries = [...sitemaps.keys()].map(
       (child) => '<sitemap><loc>' + escapeHtml(origin + child) + '</loc></sitemap>',
@@ -167,6 +152,43 @@ export async function discovery(path: string, origin: string, data: SnowData) {
     return sitemapResponse('<urlset xmlns="' + sitemapNamespace + '">' + entries.join('') + '</urlset>');
   }
   return null;
+}
+
+// An AI Catalog v0.9 document whose entries are also ARD entries. ARD requires displayName, which
+// AI Catalog would leave to the card, so it reads the same name as the card title.
+export function ardManifest(request: Request) {
+  const { origin } = new URL(request.url);
+  const catalog = {
+    specVersion: '0.9',
+    host: {
+      displayName: 'Powdercrawl',
+      identifier: 'powdercrawl.com',
+      documentationUrl: origin + localPath('/docs/mcp', 'en'),
+    },
+    entries: [
+      {
+        identifier: 'urn:air:powdercrawl.com:powdercrawl:mcp',
+        displayName: serverInfo.name,
+        type: serverCardType,
+        url: origin + serverCardPaths[0],
+        // Registries build their semantic index from these.
+        representativeQueries: [
+          'Where in Japan has the most new snow in the last 24 hours?',
+          'What is the current snow depth at Hakuba?',
+          'How has snow depth at Sukayu changed over the past week?',
+          'Compare snowfall at Kutchan and Hakuba',
+          'Find snow observation stations near Myoko Kogen',
+        ],
+      },
+    ],
+  };
+  // The AI Catalog media type goes to clients that ask for it. Others, including ARD checkers, get JSON.
+  const type = request.headers.get('Accept')?.toLowerCase().includes(aiCatalogType)
+    ? aiCatalogType
+    : 'application/json';
+  return new Response(JSON.stringify(catalog), {
+    headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=3600', Vary: 'Accept' },
+  });
 }
 
 // MCP Server Card. The top-level fields follow the SEP-2127 v1 schema, which allows other

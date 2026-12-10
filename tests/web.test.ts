@@ -319,28 +319,35 @@ test('the MCP Server Card describes the endpoint in the SEP-2127 shape and the S
   assert.match(preflight.headers.get('access-control-allow-headers') ?? '', /If-None-Match/);
 });
 
-test('the AI Catalog lists the MCP Server Card at a URL that serves the declared type', async () => {
-  const response = await get('/.well-known/ai-catalog.json', { origin: 'https://client.example' });
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get('content-type'), 'application/ai-catalog+json');
-  assert.equal(response.headers.get('access-control-allow-origin'), '*');
-  const catalog = await response.json();
-  assert.deepEqual(catalog, {
-    specVersion: '0.9',
-    host: { displayName: 'Powdercrawl', documentationUrl: origin + '/en/docs/mcp' },
-    entries: [
-      {
-        identifier: 'urn:air:powdercrawl.com:powdercrawl:mcp',
-        type: 'application/mcp-server-card+json',
-        url: origin + '/mcp/server-card',
-      },
-    ],
-  });
-  assert.equal((await get(new URL(catalog.host.documentationUrl).pathname)).status, 200);
-  const [entry] = catalog.entries;
-  const card = await get(new URL(entry.url).pathname, { accept: entry.type });
-  assert.equal(card.status, 200);
-  assert.equal(card.headers.get('content-type'), entry.type);
+test('the ARD manifest lists the MCP Server Card at a URL that serves the declared type', async () => {
+  for (const path of ['/.well-known/ard.json', '/.well-known/ai-catalog.json']) {
+    const response = await get(path, { origin: 'https://client.example' });
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('content-type'), 'application/json');
+    assert.equal(response.headers.get('access-control-allow-origin'), '*');
+    const typed = await get(path, { accept: 'application/ai-catalog+json' });
+    assert.equal(typed.headers.get('content-type'), 'application/ai-catalog+json');
+    const catalog = await response.json();
+    assert.deepEqual(await typed.json(), catalog);
+    assert.equal(catalog.specVersion, '0.9');
+    assert.deepEqual(catalog.host, {
+      displayName: 'Powdercrawl',
+      identifier: 'powdercrawl.com',
+      documentationUrl: origin + '/en/docs/mcp',
+    });
+    assert.equal((await get(new URL(catalog.host.documentationUrl).pathname)).status, 200);
+    assert.equal(catalog.entries.length, 1);
+    for (const entry of catalog.entries) {
+      assert.match(entry.identifier, /^urn:air:powdercrawl\.com:[^:]+(:[^:]+)?$/);
+      assert.ok('url' in entry !== 'data' in entry, 'exactly one of url or data');
+      assert.ok(entry.representativeQueries.length >= 2 && entry.representativeQueries.length <= 5);
+      const card = await get(new URL(entry.url).pathname, { accept: entry.type });
+      assert.equal(card.status, 200);
+      assert.equal(card.headers.get('content-type'), entry.type);
+      // ARD requires displayName; it must not drift from the name the card carries.
+      assert.equal(entry.displayName, (await card.json()).title);
+    }
+  }
 });
 
 test('methodology attributes official data and service rules to their respective chapters in both formats', async () => {

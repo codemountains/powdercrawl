@@ -670,9 +670,11 @@ for (const width of [320, 1308]) {
 test('playback makes each conversation’s data link available in turn before looping', async (t) => {
   const page = await browser.newPage({ reducedMotion: 'no-preference' });
   t.after(() => page.close());
-  await page.clock.install();
+  await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
   await serveHome(page);
   await page.goto(origin + '/#chat-title');
+  // An installed clock keeps running in real time, so playback could move on between two reads of one tick.
+  await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'));
   const demo = page.locator('[data-chat-demo]');
   await demo.scrollIntoViewIfNeeded();
   const links = demo.locator('a[href]:not([inert])');

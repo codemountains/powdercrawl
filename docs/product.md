@@ -51,7 +51,7 @@ The official name is **Powdercrawl**.
 
 ## Delivery principles
 
-**Web.** Every data page works without JavaScript and has a Markdown twin, available by appending `.md` or sending `Accept: text/markdown`. Pages use semantic HTML tables, JSON-LD, `llms.txt`, `sitemap.xml`, and `robots.txt`, and allow AI crawlers. URLs are permanent: the site serves the latest data and recent history at fixed URLs and does not generate a page per date. Pages for arbitrary search conditions are not indexed. Markdown, JSON-LD, and `llms.txt` help, but nothing guarantees that a page will be cited.
+**Web.** Every data page works without JavaScript and has a Markdown twin, available by appending `.md` or sending `Accept: text/markdown`. Pages use semantic HTML tables, JSON-LD, `llms.txt`, `sitemap.xml`, and `robots.txt`, and allow AI crawlers. `robots.txt` declares [Content Signals](https://contentsignals.org/) that permit search, AI input, and AI training, because reach in AI answers matters more than page views. URLs are permanent: the site serves the latest data and recent history at fixed URLs and does not generate a page per date. Pages for arbitrary search conditions are not indexed. Markdown, JSON-LD, and `llms.txt` help, but nothing guarantees that a page will be cited.
 
 **MCP.** The server needs no authentication and is read-only. AI clients can cite observations using their observation time or reporting date, quality information, source, and matching web page. There is no powder-scoring tool and no custom rich UI; ChatGPT and other clients render text, tables, and charts themselves.
 

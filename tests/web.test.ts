@@ -49,7 +49,11 @@ test('staging excludes pages from search while allowing crawlers to read their h
       const response = await request(path);
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('x-robots-tag'), NOINDEX ? 'noindex, follow' : null);
-      if (path === '/robots.txt') assert.match(await response.text(), /^Allow: \/$/m);
+      if (path === '/robots.txt') {
+        const robots = await response.text();
+        assert.match(robots, /^Allow: \/$/m);
+        assert.match(robots, /^Content-Signal: search=yes, ai-input=yes, ai-train=yes$/m);
+      }
     }
     const revalidated = await request('/', { headers: { 'If-None-Match': '*' } });
     assert.equal(revalidated.status, 304);

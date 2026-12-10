@@ -18,6 +18,7 @@ import { agentSkillPath, guidePaths } from './pages/guide';
 import { escapeHtml } from './render/html';
 
 export const apiCatalogPath = '/.well-known/api-catalog';
+export const aiCatalogPath = '/.well-known/ai-catalog.json';
 // SEP-2127 reserves <streamable-http-url>/server-card. Agent readiness checkers still read the
 // well-known path from the SEP-1649 draft.
 export const serverCardPaths = ['/mcp/server-card', '/.well-known/mcp/server-card.json'];
@@ -130,6 +131,24 @@ export async function discovery(path: string, origin: string, data: SnowData) {
         // RFC 9727 requires the api-catalog relation on HEAD responses for this URI.
         Link: '<' + origin + apiCatalogPath + '>; rel="api-catalog"',
       },
+    });
+  }
+  if (path === aiCatalogPath) {
+    // AI Catalog v0.9, the release candidate for v1.0, which SEP-2127 clients read to find Server
+    // Cards. The card carries the title, description and version, so the entry does not repeat them.
+    const catalog = {
+      specVersion: '0.9',
+      host: { displayName: 'Powdercrawl', documentationUrl: origin + localPath('/docs/mcp', 'en') },
+      entries: [
+        {
+          identifier: 'urn:air:powdercrawl.com:powdercrawl:mcp',
+          type: serverCardType,
+          url: origin + serverCardPaths[0],
+        },
+      ],
+    };
+    return new Response(JSON.stringify(catalog), {
+      headers: { 'Content-Type': 'application/ai-catalog+json', 'Cache-Control': 'public, max-age=3600' },
     });
   }
   if (path === sitemapIndexPath) {

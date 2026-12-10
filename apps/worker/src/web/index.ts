@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { Env } from '../env';
 import { cacheable, cacheKey, edgeCacheControl, pageCacheScope } from './cache';
-import { apiCatalogPath, discovery, isSitemap, serverCard, serverCardPaths } from './discovery';
+import { aiCatalogPath, apiCatalogPath, discovery, isSitemap, serverCard, serverCardPaths } from './discovery';
 import { conditional, preferredFormat, representation } from './http';
 import {
   type Locale,
@@ -34,8 +34,8 @@ export function createWebApp() {
     if (!versionId) return c.body(null, 503, headers);
     return c.json({ environment: 'staging', versionId }, 200, headers);
   });
-  for (const path of serverCardPaths) {
-    // Public read-only metadata. SEP-2127 asks for these CORS headers so browser clients can read it.
+  for (const path of [...serverCardPaths, aiCatalogPath]) {
+    // Public read-only metadata for browser clients. SEP-2127 asks for these CORS headers on the card.
     app.use(
       path,
       cors({
@@ -45,8 +45,8 @@ export function createWebApp() {
         exposeHeaders: ['ETag'],
       }),
     );
-    app.get(path, (c) => serverCard(c.req.raw));
   }
+  for (const path of serverCardPaths) app.get(path, (c) => serverCard(c.req.raw));
   app.get('*', async (c) => {
     const url = new URL(c.req.url);
     const en = url.pathname === '/en' || url.pathname.startsWith('/en/');
@@ -68,7 +68,7 @@ export function createWebApp() {
       response.headers.set('X-Powdercrawl-Cache', cached ? 'hit' : 'miss');
       return response;
     }
-    if (['/llms.txt', '/robots.txt', apiCatalogPath].includes(url.pathname) || isSitemap(url.pathname)) {
+    if (['/llms.txt', '/robots.txt', apiCatalogPath, aiCatalogPath].includes(url.pathname) || isSitemap(url.pathname)) {
       return (await discovery(url.pathname, url.origin, data))!;
     }
     const localizedPath = (en ? url.pathname.slice(3) : url.pathname) || '/';

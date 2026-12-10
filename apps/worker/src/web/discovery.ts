@@ -57,9 +57,15 @@ const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
 
 export async function discovery(path: string, origin: string, data: SnowData) {
   if (path === '/robots.txt') {
-    return new Response('User-agent: *\nAllow: /\n\nSitemap: ' + origin + sitemapIndexPath + '\n', {
-      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
-    });
+    return new Response(
+      'User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\nSitemap: ' +
+        origin +
+        sitemapIndexPath +
+        '\n',
+      {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+      },
+    );
   }
   if (path === '/llms.txt') {
     const body = [

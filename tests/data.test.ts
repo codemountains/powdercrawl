@@ -53,12 +53,26 @@ test('weather station discovery uses observed elements and the actual sensor sit
 
 test('snow areas match the regional counts and scan only active snow stations', async (t) => {
   const db = await database(t);
-  // A retired snow station and an active station without snow depth are not ranked.
-  await db.prepare("UPDATE stations SET is_active=0 WHERE id='48141'").run();
+  // Retire every snow station in Tokyo and Kyushu, and keep Kanagawa's stations active without snow depth.
+  // Their other stations stay active, so each area still has a station count.
+  await db.batch([
+    db.prepare(
+      "UPDATE stations SET is_active=0 WHERE snow_id IS NOT NULL AND (prefecture_id='tokyo' OR region_id='kyushu')",
+    ),
+    db.prepare("UPDATE stations SET snow_id=NULL WHERE prefecture_id='kanagawa'"),
+  ]);
   const data = new SnowData(db, 'https://powder.example');
-  const expected = (await data.regions()).filter((area) => area.snowCount > 0).map((area) => area.id);
+  const all = await data.regions();
+  const excluded = ['tokyo', 'kanagawa', 'kyushu', 'fukuoka'];
+  const listed = new Set(all.map((area) => area.id));
+  for (const id of excluded) assert.ok(listed.has(id), id);
+  const expected = all.filter((area) => area.snowCount > 0).map((area) => area.id);
   const areas = new SnowData(db, 'https://powder.example');
-  assert.deepEqual([...(await areas.snowAreas())].sort(), expected.sort());
+  const found = await areas.snowAreas();
+  assert.deepEqual([...found].sort(), expected.sort());
+  for (const id of excluded) assert.ok(!found.has(id), id);
+  // Hokkaido is both a region and a prefecture.
+  for (const id of ['kanto', 'hokkaido', 'nagano']) assert.ok(found.has(id), id);
   const snowStations = await db
     .prepare('SELECT count(*) AS n FROM stations WHERE is_active=1 AND snow_id IS NOT NULL')
     .first<number>('n');

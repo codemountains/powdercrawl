@@ -249,6 +249,9 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
   const revised = await ingestHour(env, midnight, { refresh: true });
   assert.equal(revised.r2Puts, 3);
   assert.equal(revised.stations, stations.size + 1);
+  // Three changed files parse concurrently but share one station read: the slot, the station master,
+  // then a publication batch of eight statements.
+  assert.equal(revised.d1Statements, 10);
   await t.test('D1 preserves both snow measurements and per-product extras', async () => {
     const select = db.prepare(`SELECT snow_depth, snow_depth_quality, snow_depth_status,
       snowfall_24h, snowfall_24h_quality, snowfall_24h_status FROM observations WHERE station_id=? AND observed_at=?`);

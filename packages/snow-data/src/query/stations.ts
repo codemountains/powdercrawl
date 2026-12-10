@@ -101,11 +101,10 @@ export async function regions(q: QueryContext) {
 
 /** IDs of the regions and prefectures with at least one active snow station. */
 export async function snowAreas(q: QueryContext) {
-  // The ORDER BY lets SQLite scan only the partial index of active snow stations.
+  // ORDER BY id lets SQLite scan only the partial index of active snow stations.
   const rows = await q.read<{ region_id: string; prefecture_id: string }>(
     'snowAreas',
-    `SELECT DISTINCT region_id,prefecture_id FROM (SELECT region_id,prefecture_id FROM stations
-    WHERE is_active=1 AND snow_id IS NOT NULL ORDER BY id)`,
+    'SELECT DISTINCT region_id,prefecture_id FROM stations WHERE is_active=1 AND snow_id IS NOT NULL ORDER BY id',
   );
   return new Set(rows.flatMap((row) => [row.region_id, row.prefecture_id]));
 }

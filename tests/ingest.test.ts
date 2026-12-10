@@ -102,7 +102,8 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
   const raw = await mf.getR2Bucket('RAW');
   const env = { DB: db, RAW: raw, INGEST_HEARTBEAT_URL: 'https://heartbeat.invalid/token' };
   await db
-    .prepare("CREATE TABLE stations (id TEXT PRIMARY KEY, is_active INTEGER DEFAULT 1, snow_id TEXT DEFAULT '1')")
+    .prepare(`CREATE TABLE stations (id TEXT PRIMARY KEY, is_active INTEGER DEFAULT 1,
+    snow_id TEXT DEFAULT '1', latitude REAL, sensor_sites TEXT)`)
     .run();
   await db.prepare('CREATE TABLE station_master(id INTEGER PRIMARY KEY)').run();
   for (const file of [
@@ -113,6 +114,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     '0009_hourly_checks.sql',
     '0012_precipitation.sql',
     '0014_weather.sql',
+    '0017_d1_access.sql',
   ]) {
     const migration = await readFile(new URL('migrations/' + file, root), 'utf8');
     await db.batch(splitSql(migration).map((sql) => db.prepare(sql)));
@@ -509,6 +511,13 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     await db.prepare('SELECT 1 FROM hourly_precipitation WHERE observed_at<? LIMIT 1').bind(midnight).first(),
     null,
   );
+  await db.prepare("INSERT INTO stations (id,is_active,snow_id) VALUES ('99999',0,NULL)").run();
+  const retiredSnow = await db
+    .prepare(`INSERT INTO hourly_snowfall VALUES
+    ('99999',?1,1,0,'observed',?1,?1), ('99999',?2,1,0,'observed',?2,?2)`)
+    .bind(midnight, midnight + HOUR)
+    .run();
+  assert.equal(retiredSnow.meta.rows_written, 2);
   await scheduledIngestion('17 18 * * *', midnight + 14 * 24 * HOUR, env);
   assert.equal(
     await db.prepare("SELECT 1 FROM observations WHERE station_id='48141' AND observed_at=?").bind(midnight).first(),
@@ -517,6 +526,10 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
   assert.equal(await db.prepare('SELECT count(*) n FROM observations').first('n'), 6);
   assert.equal(await db.prepare('SELECT min(observed_at) h FROM hourly_precipitation').first('h'), midnight + HOUR);
   assert.equal(await db.prepare('SELECT min(observed_at) h FROM hourly_snowfall').first('h'), midnight + HOUR);
+  assert.deepEqual(
+    (await db.prepare("SELECT observed_at FROM hourly_snowfall WHERE station_id='99999'").all()).results,
+    [{ observed_at: midnight + HOUR }],
+  );
   for (const table of [
     'hourly_weather',
     'hourly_weather_ingests',

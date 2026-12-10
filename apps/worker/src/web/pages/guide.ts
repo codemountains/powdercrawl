@@ -86,10 +86,18 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         headline: ['Look up snow data', 'for any', 'station.'] as const,
         descriptionPhrases:
           lang === 'ja'
-            ? ['観測所名・番号・地名で', '検索すると、', '積雪深と降雪量の', '最新値や推移を', '確認できます。']
+            ? ['観測所名・地名で', '検索すると、', '積雪深と降雪量の', '最新値や推移を', '確認できます。']
             : [
-                'Search by station name, number or place to see its latest snow depth and snowfall, plus hourly and daily history.',
+                'Search by station name or place to see its latest snow depth and snowfall, plus hourly and daily history.',
               ],
+        // Stations near major ski areas. Each English name is the station's own, so typing it finds the station.
+        queryExamples: [
+          t('白馬', 'Hakuba'),
+          t('倶知安', 'Kutchan'),
+          t('関山', 'Sekiyama'),
+          t('菅平', 'Sugadaira'),
+          t('富良野', 'Furano'),
+        ],
       };
       return {
         home: { titleLines, descriptionLines, agentUrls, webMcpPrompt, chat, gettingStarted, stationSearch, faq },

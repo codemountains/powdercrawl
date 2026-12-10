@@ -433,6 +433,56 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
   });
 }
 
+for (const [path, language, placeholder, first, second] of [
+  ['/', 'Japanese', '観測所名・地名で検索', '白馬', '倶知安'],
+  ['/en', 'English', 'Search by station name or place', 'Hakuba', 'Kutchan'],
+]) {
+  test(`the ${language} search field types out station names until it is focused`, async (t) => {
+    const page = await browser.newPage({ reducedMotion: 'no-preference' });
+    t.after(() => page.close());
+    await serveHome(page);
+    await page.goto(origin + path);
+    const form = page.locator('.station-search');
+    const query = page.locator('#station-query');
+    const typing = page.locator('.station-query-typing');
+    const typed = (name: string) =>
+      page.waitForFunction((text) => document.querySelector('.station-query-typing')?.textContent === text, name);
+    assert.equal(await query.getAttribute('placeholder'), placeholder);
+    await form.scrollIntoViewIfNeeded();
+    // Each name is typed out, held, deleted, and followed by the next.
+    await typed(first);
+    assert.equal(await form.getAttribute('data-typing'), '');
+    assert.ok(await typing.isVisible());
+    assert.equal(await typing.getAttribute('aria-hidden'), 'true');
+    await typed(second);
+    // Focus stops the typing and shows what the field accepts. Leaving the field empty starts over.
+    await query.focus();
+    assert.equal(await form.getAttribute('data-typing'), null);
+    assert.ok(await typing.isHidden());
+    assert.notEqual(
+      await query.evaluate((input) => getComputedStyle(input, '::placeholder').color),
+      'rgba(0, 0, 0, 0)',
+    );
+    await query.blur();
+    assert.equal(await form.getAttribute('data-typing'), '');
+    await typed(first);
+  });
+}
+
+test('with reduced motion the search field shows only its placeholder', async (t) => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const form = page.locator('.station-search');
+  await form.scrollIntoViewIfNeeded();
+  // The search script has run once it makes the field a combobox.
+  await page.locator('#station-query[role="combobox"]').waitFor();
+  assert.equal(await page.locator('#station-query').getAttribute('placeholder'), '観測所名・地名で検索');
+  assert.equal(await form.getAttribute('data-typing'), null);
+  assert.ok(await page.locator('.station-query-typing').isHidden());
+});
+
 test('the Japanese search finds a station by municipality and opens the selected option', async (t) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
   t.after(() => page.close());

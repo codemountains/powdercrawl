@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Look up snow and weather observations across Japan using Japan Meteorological Agency data.",
   "author": {
     "name": "Kazuno Fukuda",
@@ -58,6 +58,12 @@
               "expected_behavior": "Search latitude 36.7, longitude 137.86, radius_km 100, limit 2 and lang en. Set weather_from_jst and weather_to_jst to 06:00 and 09:00 JST two calendar days before the test. List matches nearest first with distanceKm, the weather label and code of weatherMatch.latest with its JST time, and reportedHours out of weatherWindow.requestedHours (4). Cite weatherMatch.latest.sourceUrl for each match's latest reading. If only one station matches, state that and use it for the history lookup. For the closest match, request enough hourly history to cover all four hours and cite the station history page. Report weather.presentWeather for the requested hours only and cite each reading using that row's weather.sourceUrl. Flag missing readings and AMeDAS quality 1 or 4. With no matches, explain that no station reported a weather code within the radius and period."
             },
             {
+              "description": "Rank snowfall in Hokuriku, which is a multi-prefecture name rather than a Powdercrawl region, by querying each of its prefectures.",
+              "prompt": "北陸4県で過去24時間の降雪量が最も多い観測所を、県ごとに1つずつ教えて。",
+              "tools_triggered": "list_regions, get_rankings",
+              "expected_behavior": "Identify Hokuriku's four prefectures, niigata, toyama, ishikawa and fukui, from list_regions or from the get_rankings error for 北陸, and do not substitute the whole chubu region. Call get_rankings for each prefecture with period_hours 24 and limit 1. For each prefecture, report the station, rank and reading.value in cm, the observedAt in JST and the ranking URL, and keep tied ranks. Flag a quasi-normal reading (quality 5). If a prefecture returns no rows, state that no station there has a usable 24-hour snowfall reading."
+            },
+            {
               "description": "Filter Nagano stations by elevation and follow the first result into its 24-hour snow-depth statistics.",
               "prompt": "長野県の標高1,000 m以上で現在の積雪が最も深い観測所を1つ選んで、直近24時間の平均積雪深と有効な観測数を教えて。",
               "tools_triggered": "search_observations, get_statistics",
@@ -82,7 +88,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Explore hourly precipitation, temperature, wind, relative humidity and sunshine duration alongside snow observations. Check weather and visibility at JMA weather stations, and find nearby stations that reported weather during a selected JST hour or range. The updated guide explains how to total hourly snowfall for a custom period and report missing readings.",
+        "release_notes": "Ask about a region or prefecture by its Japanese name with or without 県 or 地方, its English name or its kana reading, in addition to its slug. A new list_regions tool lists every region and prefecture with its slug, names and membership. Names such as Hokuriku (北陸) or Koshin (甲信) that span several prefectures now get an answer naming those prefectures and the region that contains them, with close matches for other unknown names.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",

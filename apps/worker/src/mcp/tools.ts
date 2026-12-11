@@ -1,3 +1,4 @@
+import type { StandardSchemaWithJSON } from '@modelcontextprotocol/server';
 import {
   dailyHistoryDefaultDays,
   dailyHistoryLimitDays,
@@ -35,9 +36,16 @@ import {
   weatherObservation,
 } from './schemas';
 
+export interface ToolConfig<Input> {
+  title: string;
+  description: string;
+  inputSchema: StandardSchemaWithJSON<unknown, Input>;
+  outputSchema: StandardSchemaWithJSON;
+}
+
 export type RegisterTool = <Input extends { lang?: 'ja' | 'en' }>(
   name: string,
-  config: { title: string; description: string; inputSchema: z.ZodType<Input>; outputSchema: z.ZodType },
+  config: ToolConfig<Input>,
   read: (data: SnowData, args: Input) => Promise<object | null>,
 ) => void;
 

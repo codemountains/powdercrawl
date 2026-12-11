@@ -12,9 +12,9 @@ npm run db:local   # apply D1 migrations, including the station master
 npm run dev        # http://localhost:8787
 ```
 
-`db:local` and `dev` use the staging configuration with local D1 and R2. Open `/` for Japanese, `/en` for English, and connect an MCP client to `/mcp`.
+`db:local` and `dev` use the staging configuration with local D1 and R2. `dev` also runs the heartbeat Worker that the main Worker calls. Open `/` for Japanese, `/en` for English, and connect an MCP client to `/mcp`.
 
-`dev` regenerates `worker-configuration.d.ts` when it is out of date with `wrangler.jsonc`, the compatibility date, or the installed Wrangler. Commit the regenerated file with the change that caused it. Without starting `dev`, run `npm run types`.
+Before starting, `dev` runs `npm run types`, which regenerates `worker-configuration.d.ts` from both Wrangler configurations, so the heartbeat binding gets the heartbeat Worker's RPC types. Commit the regenerated file with the change that caused it.
 
 To ingest the previous hour of real JMA data (hourly CSV files and AMeDAS 1-hour snowfall), trigger the scheduled handler through Wrangler's test URL:
 
@@ -37,7 +37,7 @@ JS
 | `npm run check` | Type check |
 | `npm run lint` | Formatting and lint rules from `biome.jsonc`. `npm run format` applies formatting, import sorting, and safe fixes. |
 | `npm test` | Ingestion, queries, and delivery |
-| `npm run build` | Wrangler dry run with the staging configuration (required before `test:e2e`) |
+| `npm run build` | Wrangler dry runs of the main and heartbeat Workers with the staging configuration (required before `test:e2e`) |
 | `npm run test:e2e` | Runs the build output on an isolated local Worker. Fixtures are shifted to the current time and pushed through Cron, D1, R2, the web pages in both languages, and an MCP client, checking that all report the same numbers. Never writes to the development database. |
 | `npm run test:browser` | Builds the search index and drives an installed Google Chrome through station suggestions, keyboard use, no-JavaScript fallbacks, screen reader content, and first-render layout |
 | `npm run test:replay -- /path/to/csv` | Scale test with real data (see [below](#local-scale-test)) |
@@ -110,7 +110,7 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 | `CLOUDFLARE_CUSTOM_DOMAIN` (production only, optional) | Hostname only, with no scheme, path, or wildcard |
 | `STAGING_ACCESS_CLIENT_ID`, `STAGING_ACCESS_CLIENT_SECRET` (staging only) | Access service token for release verification on the staging Worker |
 | `OPENAI_APPS_CHALLENGE` (optional) | ChatGPT domain verification token ([steps](#chatgpt-domain-verification)) |
-| `INGEST_HEARTBEAT_URL` (optional) | Secret URL of the environment's hourly Worker ingestion monitor ([steps](#ingestion-heartbeat)) |
+| `INGEST_HEARTBEAT_URL` (optional) | Secret URL of the environment's hourly Worker ingestion monitor, uploaded only to the heartbeat Worker ([steps](#ingestion-heartbeat)) |
 
 In the GitHub `staging` environment, set the variable `STAGING_HOSTNAME` to `powdercrawl-staging.<registered-subdomain>.workers.dev`. Use the subdomain from **Workers & Pages** in `powdercrawl-dev`. In that account, protect this hostname with Cloudflare Access and add a **Service Auth** policy for the staging token before the first deploy. For a public ChatGPT connection, configure an exact public path exception for `/mcp`. Check that anonymous requests to the homepage and release marker require authentication. [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path)
 
@@ -216,14 +216,26 @@ Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.g
 
 When upgrading the Grafana provider, run `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64` in `infra/grafana` and commit the lock file so both local development and CI verify the installed package.
 
+### Log and trace export
+
+Workers Logs and Workers Traces keep seven days in Cloudflare, where the [release report](#match-queries-to-worker-traces) reads them. The Worker also exports both to the operator's Grafana Cloud stack through the OpenTelemetry destinations named in the [Wrangler configuration](../wrangler.jsonc). [`observability.ts`](../apps/worker/src/observability.ts) defines the request summary line, the error lines and the trace attributes. Request URLs in both are recorded without query strings because the copies leave Cloudflare.
+
+Create the destinations in each Cloudflare account (`powdercrawl-dev` for staging, and the production account) before deploying a configuration that names them.
+
+1. In Grafana Cloud, open the stack's **OpenTelemetry** tile and create an access policy token limited to `logs:write` and `traces:write`. Note the OTLP endpoint and the `Authorization` header value it shows.
+2. In the Cloudflare account, open **Observability → Destinations → Add destination**. Create `powdercrawl-grafana-logs` with type **Logs** and the endpoint followed by `/v1/logs`, and `powdercrawl-grafana-traces` with type **Traces** and the endpoint followed by `/v1/traces`. Add the `Authorization` header to both. See [Cloudflare's Grafana Cloud guide](https://developers.cloudflare.com/observability/export/opentelemetry/grafana-cloud/).
+3. Deploy, then open Grafana **Explore**. Check that Loki and Tempo both receive data for the Worker's service name, and that each destination in Cloudflare shows a recent export.
+
+To rotate the token, create a new one, replace the header in all four destinations, confirm that new data arrives, and delete the old token. During the first 72 hours after enabling the export, compare usage in Cloudflare **Billable Usage** and the Grafana Cloud usage dashboard with their allowances. If either grows toward its limit, lower `traces.head_sampling_rate` first.
+
 ### Ingestion heartbeat
 
-An external heartbeat monitor confirms that hourly ingestion keeps succeeding. The Worker pings it only after fetched JMA files pass parsing and their rows are committed to D1 ([`heartbeat.ts`](../apps/worker/src/ingest/shared/heartbeat.ts)). This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
+An external heartbeat monitor confirms that hourly ingestion keeps succeeding. Only after fetched JMA files pass parsing and their rows are committed to D1, the main Worker asks the heartbeat Worker to ping it ([`heartbeat.ts`](../apps/worker/src/ingest/shared/heartbeat.ts)). The monitor URL is a credential, and Workers Traces record the full URL of every outbound fetch. So only the heartbeat Worker ([`apps/heartbeat`](../apps/heartbeat/src/index.ts)) holds the URL, with tracing and logs off, and the main Worker calls it through a service binding. This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
 
 The heartbeat is optional and set per environment. Without the secret, the Worker sends nothing.
 
 1. In Better Stack, create a [heartbeat monitor](https://betterstack.com/docs/uptime/cron-and-heartbeat-monitor/) for each environment you want to watch. Expect a heartbeat every hour, and allow a grace period of about one hour so the incident aligns with the Grafana alert.
-2. Store the monitor's secret URL as the `INGEST_HEARTBEAT_URL` environment secret in GitHub, then redeploy that environment. The deploy workflow uploads it as a Worker secret, so GitHub stays the source of truth. A value set directly with `wrangler secret put` is overwritten by the next deploy.
+2. Store the monitor's secret URL as the `INGEST_HEARTBEAT_URL` environment secret in GitHub, then redeploy that environment. The deploy workflow uploads it as a secret of the heartbeat Worker, so GitHub stays the source of truth. A value set directly with `wrangler secret put` is overwritten by the next deploy.
 3. After the next hourly publication, confirm that the monitor leaves **Pending**. To stop sending, delete the GitHub secret and redeploy. To rotate a leaked URL, reset it in Better Stack, update the secret and redeploy.
 
 ### Staging URL

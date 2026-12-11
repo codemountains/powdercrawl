@@ -1,6 +1,7 @@
 import { McpServer, type StandardSchemaWithJSON } from '@modelcontextprotocol/server';
 import { SnowData } from '@powdercrawl/snow-data/query';
 import type { Env } from '../env';
+import { type CacheStatus, logError, type RequestRecord, type TracingContext } from '../observability';
 import { cacheKey, edgeCacheControl } from '../web/cache';
 import { serverInfo } from './info';
 import { type RegisterTool, registerTools, type ToolConfig } from './tools';
@@ -59,7 +60,19 @@ function definedTools() {
   return tools;
 }
 
-export function serverFor(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, origin: string) {
+/** Names of the registered tools, the only tool names that logs record. */
+let names: ReadonlySet<string> | undefined;
+export function toolNames() {
+  names ??= new Set(definedTools().map(([name]) => name));
+  return names;
+}
+
+export function serverFor(
+  env: Env,
+  ctx: Pick<ExecutionContext, 'waitUntil'> & TracingContext,
+  origin: string,
+  record?: RequestRecord,
+) {
   const server = new McpServer(serverInfo);
   function registerTool<Input extends { lang?: 'ja' | 'en' }>(
     name: string,
@@ -69,15 +82,18 @@ export function serverFor(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, or
     server.registerTool(name, { ...config, annotations: readOnly }, async (args) => {
       const started = performance.now();
       let outcome = 'error';
-      let cacheStatus = 'bypass';
+      let cacheStatus: CacheStatus = 'bypass';
       try {
         const now = Date.now();
         const edge = typeof caches !== 'undefined' ? caches.default : undefined;
         // Validated arguments, with defaults applied, identify the result. The key follows the
-        // same publication generation and time windows as the Web pages that cite the data.
+        // same publication generation and time windows as the Web pages that cite the data, and
+        // holds only a keyed digest of the arguments, since traces record cache key URLs.
         const keyUrl = new URL('/mcp/tools/' + name, origin);
-        keyUrl.searchParams.set('args', JSON.stringify(args));
-        const key = edge ? await cacheKey(env, keyUrl, now, { format: 'mcp', season: true }) : null;
+        const generation = { rowsRead: 0 };
+        record?.readers.push(generation);
+        const scope = { format: 'mcp', season: true, privateInput: JSON.stringify(args) };
+        const key = edge ? await cacheKey(env, keyUrl, now, scope, generation) : null;
         const cached = edge && key ? await edge.match(key) : undefined;
         if (cached) {
           // Release reports tell an edge answer from a missing query log by this line.
@@ -86,7 +102,9 @@ export function serverFor(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, or
           outcome = 'ok';
           return (await cached.json()) as ReturnType<typeof result>;
         }
-        const response = result(await read(new SnowData(env.DB, origin, args.lang, now), args));
+        const data = new SnowData(env.DB, origin, args.lang, now);
+        record?.readers.push(data);
+        const response = result(await read(data, args));
         if (!response.isError) {
           outcome = 'ok';
           if (edge && key) {
@@ -95,7 +113,13 @@ export function serverFor(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, or
           }
         }
         return response;
+      } catch (error) {
+        // The SDK answers a thrown error with a tool error result, so record it here. A RangeError
+        // reports arguments outside what the data supports, which the Web pages answer with HTTP 400.
+        if (!(error instanceof RangeError)) logError('mcp.tool', error, ctx);
+        throw error;
       } finally {
+        if (record) record.cache = cacheStatus;
         try {
           env.MCP_USAGE.writeDataPoint({
             indexes: [name],

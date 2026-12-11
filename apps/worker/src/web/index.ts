@@ -3,6 +3,7 @@ import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { Env } from '../env';
+import { executionContextOf, logError, requestRecord } from '../observability';
 import { cacheable, cacheKey, edgeCacheControl, pageCacheScope } from './cache';
 import { apiCatalogPath, ardManifest, ardPaths, discovery, isSitemap, serverCard, serverCardPaths } from './discovery';
 import { conditional, preferredFormat, representation } from './http';
@@ -21,6 +22,10 @@ import { canonicalPageUrl, dataPage, markdownPath } from './routes';
 
 export function createWebApp() {
   const app = new Hono<{ Bindings: Env }>();
+  app.onError((error, c) => {
+    logError('web', error, executionContextOf(c));
+    return c.text('Internal Server Error', 500);
+  });
   app.use('*', async (c, next) => {
     await next();
     if (c.env.NOINDEX) c.header('X-Robots-Tag', 'noindex, follow');
@@ -54,6 +59,11 @@ export function createWebApp() {
     const lang: Locale = en ? 'en' : 'ja';
     const now = Date.now();
     const data = new SnowData(c.env.DB, url.origin, lang, now);
+    const record = requestRecord(c.req.raw);
+    // The cache generation read happens outside the query context, so it has its own counter.
+    const generation = { rowsRead: 0 };
+    record.lang = lang;
+    record.readers.push(data, generation);
     if (isSitemap(url.pathname) && typeof caches !== 'undefined') {
       // Sitemaps list only the station catalog, which changes a few times a year.
       // A day-old copy is acceptable, so this key skips the D1 revision read.
@@ -67,6 +77,7 @@ export function createWebApp() {
       }
       response.headers.set('Cache-Control', 'public, max-age=3600');
       response.headers.set('X-Powdercrawl-Cache', cached ? 'hit' : 'miss');
+      record.cache = cached ? 'hit' : 'miss';
       return response;
     }
     if (['/llms.txt', '/robots.txt', apiCatalogPath].includes(url.pathname) || isSitemap(url.pathname)) {
@@ -76,6 +87,7 @@ export function createWebApp() {
     const explicitMd = localizedPath.endsWith('.md');
     const path = explicitMd ? localizedPath.slice(0, -3) || '/' : localizedPath;
     const format = explicitMd ? 'markdown' : preferredFormat(c.req.header('Accept') ?? null);
+    if (format) record.format = format;
     if (!format) return new Response(null, { status: 406, headers: { Vary: 'Accept', 'Cache-Control': 'no-store' } });
 
     // Redirect the optional query spelling to the same citation URL used by MCP.
@@ -88,10 +100,12 @@ export function createWebApp() {
       return c.redirect(url.href, 308);
     }
     const edge = typeof caches !== 'undefined' && cacheable(path, url) ? caches.default : undefined;
-    const key = edge ? await cacheKey(c.env, url, now, pageCacheScope(path, format)) : null;
+    const key = edge ? await cacheKey(c.env, url, now, pageCacheScope(path, format), generation) : null;
+    record.cache = edge && key ? 'miss' : 'bypass';
     if (edge && key) {
       const cached = await edge.match(key);
       if (cached) {
+        record.cache = 'hit';
         const response = new Response(cached.body, cached);
         response.headers.set('Cache-Control', 'public, no-cache, must-revalidate');
         response.headers.set('X-Powdercrawl-Cache', 'hit');

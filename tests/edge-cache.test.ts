@@ -24,7 +24,10 @@ function edgeCache(t: test.TestContext) {
 function fixture(t: test.TestContext) {
   const store = edgeCache(t);
   let revision = 1;
-  const revisionReads = mock.fn(async () => ({ results: [{ version: revision }], meta: { rows_read: 1 } }));
+  const revisionReads = mock.fn(async () => ({
+    results: [{ version: revision, cache_secret: 'test-secret' }],
+    meta: { rows_read: 1 },
+  }));
   const queries = mock.fn(async () => ({ results: [], meta: { rows_read: 0 } }));
   const db = {
     prepare: (sql: string) =>
@@ -76,7 +79,7 @@ async function structured(response: Response) {
 }
 
 test('MCP tool results are served from the edge cache until the next publication', async (t) => {
-  const { fetch, queries, revisionReads, points, publish } = fixture(t);
+  const { fetch, queries, revisionReads, points, publish, store } = fixture(t);
   const args = { latitude: 36.7, longitude: 137.85 };
   const first = await structured(await fetch(callTool(1, args)));
   assert.equal(queries.mock.callCount(), 1);
@@ -102,6 +105,13 @@ test('MCP tool results are served from the edge cache until the next publication
       ['ok', 'miss'],
     ],
   );
+  // Traces record cache key URLs, so the keys hold a keyed digest of the arguments, not the arguments.
+  assert.equal(store.size, 3);
+  for (const url of store.keys()) {
+    assert.match(url, /^https:\/\/powder\.example\/mcp\/tools\/find_nearby_stations\?/);
+    assert.match(new URL(url).searchParams.get('__pc_input') ?? '', /^[0-9a-f]{64}$/);
+    assert.doesNotMatch(decodeURIComponent(url), /36\.7|137\.85|latitude/);
+  }
 });
 
 test('the sitemap index reads no D1, and child sitemaps are cached at the edge without reading D1 on a hit', async (t) => {

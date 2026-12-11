@@ -18,6 +18,8 @@ import {
 } from './pages/station';
 
 interface Route {
+  /** The path template that logs and traces record for the route's URLs, a bounded set of names. */
+  name: string | ((match: RegExpExecArray) => string);
   pattern: RegExp;
   page: (context: PageContext, match: RegExpExecArray) => Promise<Page | null>;
   /**
@@ -34,37 +36,51 @@ const area = '[a-z][a-z0-9-]*';
 
 /** Every data page. Guide pages and discovery files are served before these. */
 const routes: Route[] = [
-  { pattern: /^\/stations$/, page: stationDirectoryPage, cache: true },
-  { pattern: new RegExp('^' + station + '$'), page: (c, [, id]) => stationLatestPage(c, id), cache: true },
+  { name: '/stations', pattern: /^\/stations$/, page: stationDirectoryPage, cache: true },
   {
+    name: '/stations/:id',
+    pattern: new RegExp('^' + station + '$'),
+    page: (c, [, id]) => stationLatestPage(c, id),
+    cache: true,
+  },
+  {
+    name: '/stations/:id/hourly',
     pattern: new RegExp('^' + station + '\\/hourly$'),
     page: (c, [, id]) => stationHourlyPage(c, id),
     cache: { param: 'hours', choices: historyHourChoices },
   },
   {
+    name: '/stations/:id/daily',
     pattern: new RegExp('^' + station + '\\/daily$'),
     page: (c, [, id]) => stationDailyPage(c, id),
     cache: { param: 'days', choices: dailyHistoryDayChoices },
   },
   {
+    name: '/stations/:id/statistics',
     pattern: new RegExp('^' + station + '\\/statistics$'),
     page: (c, [, id]) => stationStatisticsPage(c, id),
     cache: true,
     queryDefinesView: true,
   },
-  { pattern: /^\/regions$/, page: regionsPage, cache: true },
-  { pattern: new RegExp('^\\/regions\\/(' + area + ')$'), page: (c, [, id]) => regionPage(c, id), cache: true },
-  { pattern: /^\/rankings$/, page: (c) => rankingPage(c, null), cache: true },
+  { name: '/regions', pattern: /^\/regions$/, page: regionsPage, cache: true },
   {
+    name: '/regions/:area',
+    pattern: new RegExp('^\\/regions\\/(' + area + ')$'),
+    page: (c, [, id]) => regionPage(c, id),
+    cache: true,
+  },
+  { name: '/rankings', pattern: /^\/rankings$/, page: (c) => rankingPage(c, null), cache: true },
+  {
+    name: ([, region]) => (region ? '/regions/:area' : '') + '/rankings/snowfall/:hours',
     pattern: new RegExp(
       '^(?:\\/regions\\/(' + area + '))?\\/rankings\\/snowfall\\/(' + snowfallHours.join('|') + ')h$',
     ),
     page: (c, [, region, hours]) => rankingPage(c, { region, hours: Number(hours) as SnowfallHours }),
     cache: { param: 'limit', choices: resultLimitChoices },
   },
-  { pattern: /^\/stations\/nearby$/, page: nearbyPage, queryDefinesView: true },
-  { pattern: /^\/stations\/compare$/, page: comparePage, queryDefinesView: true },
-  { pattern: /^\/observations\/search$/, page: searchPage, queryDefinesView: true },
+  { name: '/stations/nearby', pattern: /^\/stations\/nearby$/, page: nearbyPage, queryDefinesView: true },
+  { name: '/stations/compare', pattern: /^\/stations\/compare$/, page: comparePage, queryDefinesView: true },
+  { name: '/observations/search', pattern: /^\/observations\/search$/, page: searchPage, queryDefinesView: true },
 ];
 
 export function findRoute(path: string) {
@@ -73,6 +89,14 @@ export function findRoute(path: string) {
     if (match) return { route, match };
   }
   return null;
+}
+
+/** The path template of the data page at a path without its language prefix. */
+export function dataRouteName(path: string) {
+  const found = findRoute(path);
+  if (!found) return null;
+  const { name } = found.route;
+  return typeof name === 'string' ? name : name(found.match);
 }
 
 /** The data page at a path without its language prefix, or null when no page exists there. */

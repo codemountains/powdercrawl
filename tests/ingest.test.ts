@@ -100,7 +100,12 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
   t.after(() => mf.dispose());
   const db = await mf.getD1Database('DB');
   const raw = await mf.getR2Bucket('RAW');
-  const env = { DB: db, RAW: raw, INGEST_HEARTBEAT_URL: 'https://heartbeat.invalid/token' };
+  let heartbeats = 0;
+  const ping = async () => {
+    heartbeats++;
+    return { outcome: 'sent' as const };
+  };
+  const env = { DB: db, RAW: raw, HEARTBEAT: { ping } };
   await db
     .prepare(`CREATE TABLE stations (id TEXT PRIMARY KEY, is_active INTEGER DEFAULT 1,
     snow_id TEXT DEFAULT '1', latitude REAL, sensor_sites TEXT)`)
@@ -127,14 +132,9 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
   let unavailable = true;
   let correction = false;
   const requested: string[] = [];
-  let heartbeats = 0;
   const original = fetch;
   t.mock.method(globalThis, 'fetch', async (input: string | Request, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input.url);
-    if (url.hostname === 'heartbeat.invalid') {
-      heartbeats++;
-      return new Response('OK');
-    }
     if (url.hostname !== 'www.data.jma.go.jp') return original(input, init);
     const [, kind, stamp] = url.pathname.match(/\/(\w+)00_(\d{12})\.csv$/)!;
     requested.push(kind);

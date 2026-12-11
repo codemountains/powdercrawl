@@ -1,28 +1,42 @@
 import type { Env } from './env';
 import { runScheduled } from './ingest';
 import type { createMcpApp } from './mcp';
+import { logRequest, type Surface } from './observability';
 import { createWebApp } from './web';
+import { routeName } from './web/route-name';
 
 const web = createWebApp();
 // The MCP SDK builds its zod schemas when it loads. Loading it on the first /mcp request keeps
 // that work out of the startup of isolates that serve only Web pages and Cron triggers.
 let mcp: Promise<ReturnType<typeof createMcpApp>> | undefined;
+// Requests this isolate has served, so logs can tell the first one from later ones.
+let requests = 0;
 
 export default {
   async fetch(request, env, ctx) {
-    const isMcp = new URL(request.url).pathname === '/mcp';
+    const startedAt = Date.now();
+    const isolateFirst = requests++ === 0;
+    const pathname = new URL(request.url).pathname;
+    const isMcp = pathname === '/mcp';
+    const mcpColdStart = isMcp ? !mcp : undefined;
     const key = request.headers.get('CF-Connecting-IP') || (isMcp ? 'mcp:unknown' : '');
+    let surface: Surface = isMcp ? 'mcp' : 'web';
+    let response: Response;
     if (key && !(await env.REQUEST_LIMIT.limit({ key })).success) {
-      return new Response('Too many requests', {
+      surface = 'limit';
+      response = new Response('Too many requests', {
         status: 429,
         headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' },
       });
-    }
-    if (isMcp) {
+    } else if (isMcp) {
       mcp ??= import('./mcp').then((module) => module.createMcpApp());
-      return (await mcp).fetch(request, env, ctx);
+      response = await (await mcp).fetch(request, env, ctx);
+    } else {
+      response = await web.fetch(request, env, ctx);
     }
-    return web.fetch(request, env, ctx);
+    const route = isMcp ? '/mcp' : routeName(pathname);
+    logRequest({ surface, route, request, status: response.status, startedAt, isolateFirst, mcpColdStart }, ctx);
+    return response;
   },
   async scheduled({ cron, scheduledTime }, env) {
     await runScheduled(cron, scheduledTime, env);

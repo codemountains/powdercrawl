@@ -145,6 +145,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     <li>${a(l('プライバシーポリシー', 'Privacy Policy', '/privacy'))}</li>
     <li>${a(l('お問い合わせ', 'Contact', '/privacy#contact'))}</li>
     <li><a href="${escapeHtml(statusPageUrl)}" target="_blank" rel="noopener">${t('ステータス', 'Status')}${icon('external')}</a></li>
+    <li><a href="https://github.com/codemountains/powdercrawl" target="_blank" rel="noopener" aria-label="${t('Powdercrawl の GitHub リポジトリ', 'Powdercrawl on GitHub')}"><img src="/clients/github.svg" alt="" width="16" height="16">GitHub${icon('external')}</a></li>
   </ul>`;
   return (
     '<!doctype html><html lang="' +

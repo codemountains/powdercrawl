@@ -2,16 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { unstable_readConfig as readConfig } from 'wrangler';
 
-for (const [env, worker, namespace] of [
-  ['', 'powdercrawl-staging', '843072'],
-  ['production', 'powdercrawl-production', '843071'],
+for (const [env, worker, requests, reads] of [
+  ['', 'powdercrawl-staging', '843072', '843074'],
+  ['production', 'powdercrawl-production', '843071', '843073'],
 ]) {
   test(`Wrangler resolves the deployment resources for ${worker}`, () => {
     const config = readConfig({ config: 'wrangler.jsonc', env });
     assert.equal(config.name, worker);
     assert.deepEqual(config.d1_databases, [{ binding: 'DB', database_name: worker }]);
     assert.deepEqual(config.r2_buckets, [{ binding: 'RAW', bucket_name: `${worker}-raw` }]);
-    assert.equal(config.ratelimits.find((limit) => limit.name === 'REQUEST_LIMIT')?.namespace_id, namespace);
+    // Bindings that share a namespace share counters, so each budget of each Worker has its own.
+    assert.deepEqual(Object.fromEntries(config.ratelimits.map((limit) => [limit.name, limit.namespace_id])), {
+      REQUEST_LIMIT: requests,
+      READ_LIMIT: reads,
+    });
+    // Any other value leaves the read budget logging instead of refusing.
+    assert.ok(['shadow', 'enforce'].includes(String(config.vars.READ_LIMIT_MODE)), 'READ_LIMIT_MODE');
     const heartbeat = readConfig({ config: 'apps/heartbeat/wrangler.jsonc', env });
     assert.equal(heartbeat.name, worker.replace('powdercrawl-', 'powdercrawl-heartbeat-'));
     assert.deepEqual(config.services, [{ binding: 'HEARTBEAT', service: heartbeat.name }]);

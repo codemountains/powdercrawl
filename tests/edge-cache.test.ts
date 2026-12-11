@@ -34,6 +34,7 @@ function serve(db: unknown) {
     DB: db,
     WORKER_VERSION: version,
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
+    READ_LIMIT: { limit: async () => ({ success: true }) },
     MCP_USAGE: { writeDataPoint: (point: AnalyticsEngineDataPoint) => points.push(point) },
   } as unknown as Env;
   const ctx = {

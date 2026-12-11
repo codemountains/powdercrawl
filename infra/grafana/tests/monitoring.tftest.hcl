@@ -63,7 +63,8 @@ run "monitor_both_environments" {
         "powdercrawl-weather-freshness-production", "powdercrawl-weather-freshness-staging",
         "powdercrawl-d1-budget", "powdercrawl-d1-budget-staging",
         "powdercrawl-worker-errors-production", "powdercrawl-worker-errors-staging",
-        "powdercrawl-log-export-production", "powdercrawl-log-export-staging"
+        "powdercrawl-log-export-production", "powdercrawl-log-export-staging",
+        "powdercrawl-ai-rate-limit-production", "powdercrawl-ai-rate-limit-staging"
       ]) &&
       alltrue([for rule in grafana_rule_group.operations.rule :
         one(rule.notification_settings).contact_point == grafana_contact_point.operations.name &&
@@ -90,7 +91,7 @@ run "monitor_both_environments" {
 
   assert {
     condition = (
-      length([for rule in grafana_rule_group.operations.rule : rule if anytrue([for query in rule.data : query.datasource_uid == var.loki_datasource_uid])]) == 4 &&
+      length([for rule in grafana_rule_group.operations.rule : rule if anytrue([for query in rule.data : query.datasource_uid == var.loki_datasource_uid])]) == 6 &&
       alltrue(flatten([
         for rule in grafana_rule_group.operations.rule : [
           for query in rule.data :

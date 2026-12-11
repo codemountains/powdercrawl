@@ -546,21 +546,21 @@ try {
   const hokuriku = await call('get_rankings', { region: '北陸' });
   const three = await call('get_rankings', { region: '北陸三県' });
   assert.ok(hokuriku.total > three.total && three.total > 0);
-  assert.equal(three.url, origin + '/regions/hokuriku-3/rankings/snowfall/24h');
-  await formats(three.url, ['北陸3県', '降雪量']);
   const koshinStations = await call('search_stations', { query: 'Hakuba', region: '甲信', lang: 'en' });
   const koshinSnow = await call('search_observations', { region: '甲信', lang: 'en' });
-  for (const [result, path] of [
-    [koshinStations, '/en/stations'],
-    [koshinSnow, '/en/observations/search'],
+  for (const [result, path, label] of [
+    [three, '/regions/hokuriku-3/rankings/snowfall/24h', '北陸3県'],
+    [koshinStations, '/en/stations?q=Hakuba&region=koshin', 'Hakuba'],
+    [koshinSnow, '/en/observations/search?region=koshin', 'Hakuba'],
   ]) {
-    const url = new URL(result.url);
-    assert.equal(url.pathname, path);
-    assert.equal(url.searchParams.get('region'), 'koshin');
+    assert.equal(result.url, origin + path);
+    // Open this scenario's citations with its own browser request budget.
     for (const accept of ['text/html', 'text/markdown']) {
-      const response = await runtime.dispatchFetch(url.href, { headers: { accept } });
+      const response = await runtime.dispatchFetch(result.url, {
+        headers: { accept, 'cf-connecting-ip': '192.0.2.4' },
+      });
       assert.equal(response.status, 200);
-      assert.ok((await response.text()).includes('Hakuba'));
+      assert.ok((await response.text()).includes(label));
     }
   }
   for (const region of ['全国', '日本', 'Japan', 'ALL']) {

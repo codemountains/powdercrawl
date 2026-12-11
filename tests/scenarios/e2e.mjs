@@ -696,6 +696,7 @@ try {
   const probe = await runReleaseProbe(origin, async (url, init) => {
     // The release probe is a separate client from the acceptance-test browser.
     const probeHeaders = new Headers(init.headers);
+    assert.equal(probeHeaders.get('user-agent'), 'powdercrawl-release-probe/1.0');
     probeHeaders.set('cf-connecting-ip', '192.0.2.2');
     const response = await runtime.dispatchFetch(url.href, { ...init, headers: probeHeaders });
     const headers = new Headers(response.headers);

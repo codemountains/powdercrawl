@@ -68,8 +68,12 @@ export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) 
     const start = performance.now();
     const timeout = AbortSignal.timeout(30_000);
     try {
+      const headers = new Headers(init.headers);
+      // The Worker logs this as the release-check client, which the AI budget alert leaves out.
+      headers.set('User-Agent', 'powdercrawl-release-probe/1.0');
       const response = await fetchImpl(url, {
         ...init,
+        headers,
         redirect: 'manual',
         signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
       });

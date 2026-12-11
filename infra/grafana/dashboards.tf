@@ -115,3 +115,85 @@ resource "grafana_dashboard" "operations" {
     })
   })
 }
+
+locals {
+  # Lines that the Worker writes (apps/worker/src/observability.ts and ingest/shared/usage.ts).
+  # A line filter runs before the JSON parser so that invocation lines are not parsed.
+  log_streams = { for name, env in local.environments : name => format("{service_name=%q}", env.worker_name) }
+  log_lines = {
+    for name, stream in local.log_streams : name => {
+      request  = "${stream} |= `\"operation\":\"request\"` | json | __error__=\"\" | operation=\"request\""
+      cron     = "${stream} |= `\"elapsedMs\":` | json | __error__=\"\" | outcome!=\"\""
+      d1       = "${stream} |~ `\"operation\":\"(query\\.|web\\.cache_revision|mcp\\.cache_hit)` | json | __error__=\"\""
+      problems = "${stream} |~ `\"operation\":\"(error|heartbeat)\"|\"outcome\":\"failed\"`"
+    }
+  }
+  # Root spans of HTTP requests carry the powdercrawl.* attributes.
+  trace_roots = {
+    for name, env in local.environments : name => {
+      http = format("{ resource.service.name = %q && span.powdercrawl.route != \"\" }", env.worker_name)
+      mcp  = format("{ resource.service.name = %q && span.powdercrawl.surface = \"mcp\" }", env.worker_name)
+    }
+  }
+
+  traffic_log_queries = {
+    for name, q in local.log_lines : name => {
+      requests      = [{ expr = "sum by (surface, status) (count_over_time(${q.request} [$__auto]))", legend = "{{surface}} {{status}}" }]
+      clients       = [{ expr = "sum by (client) (count_over_time(${q.request} [$__auto]))", legend = "{{client}}" }]
+      server_errors = [{ instant = true, expr = "(sum(count_over_time(${q.request} | status >= 500 [$__range])) or vector(0)) / sum(count_over_time(${q.request} [$__range])) * 100" }]
+      rate_limited  = [{ instant = true, expr = "(sum(count_over_time(${q.request} | status = 429 [$__range])) or vector(0)) / sum(count_over_time(${q.request} [$__range])) * 100" }]
+      cache_hits    = [{ instant = true, expr = "(sum(count_over_time(${q.request} | cache=\"hit\" [$__range])) or vector(0)) / sum(count_over_time(${q.request} | cache=~\"hit|miss\" [$__range])) * 100" }]
+      cold_starts   = [{ instant = true, expr = "sum(count_over_time(${q.request} | mcpColdStart=\"true\" [$__range])) or vector(0)" }]
+      route_counts  = [{ instant = true, expr = "topk(15, sum by (route) (count_over_time(${q.request} [$__range])))", legend = "{{route}}" }]
+      route_rows    = [{ instant = true, expr = "topk(15, sum by (route) (sum_over_time(${q.request} | unwrap rowsRead [$__range])))", legend = "{{route}}" }]
+      route_latency = [{ instant = true, expr = "topk(15, quantile_over_time(0.95, ${q.request} | unwrap durationMs [$__range]) by (route))", legend = "{{route}}" }]
+      route_cache   = [{ instant = true, expr = "sum by (route) (count_over_time(${q.request} | cache=\"hit\" [$__range])) / sum by (route) (count_over_time(${q.request} | cache=~\"hit|miss\" [$__range])) * 100 or 0 * sum by (route) (count_over_time(${q.request} | cache=~\"hit|miss\" [$__range]))", legend = "{{route}}" }]
+      cron_runs     = [{ expr = "sum by (operation, outcome) (count_over_time(${q.cron} [$__auto]))", legend = "{{operation}} {{outcome}}" }]
+      cron_rows     = [{ expr = "sum by (operation) (sum_over_time(${q.cron} | unwrap rowsWritten [$__auto]))", legend = "{{operation}}" }]
+      d1_reads      = [{ expr = "sum by (operation) (sum_over_time(${q.d1} | unwrap rowsRead [$__auto]))", legend = "{{operation}}" }]
+      problems      = [{ expr = q.problems }]
+    }
+  }
+  traffic_trace_queries = {
+    for name, roots in local.trace_roots : name => {
+      cpu_surface = [{ query = "${roots.http} | quantile_over_time(span.cpu_time_ms, .95) by (span.powdercrawl.surface)" }]
+      cpu_routes  = [{ instant = true, query = "${roots.http} | quantile_over_time(span.cpu_time_ms, .95) by (span.powdercrawl.route)" }]
+      cpu_clients = [{ instant = true, query = "${roots.http} | sum_over_time(span.cpu_time_ms) by (span.powdercrawl.client)" }]
+      cpu_mcp     = [{ instant = true, query = "${roots.mcp} | quantile_over_time(span.cpu_time_ms, .95) by (span.powdercrawl.rpc, span.powdercrawl.mcp_cold_start)" }]
+    }
+  }
+  traffic_targets = {
+    for name in keys(local.environments) : name => merge(
+      { for panel, queries in local.traffic_log_queries[name] : panel => [
+        for i, q in queries : {
+          refId        = ["A", "B", "C", "D"][i]
+          datasource   = local.loki
+          editorMode   = "code"
+          queryType    = try(q.instant, false) ? "instant" : "range"
+          expr         = q.expr
+          legendFormat = try(q.legend, "")
+        }
+      ] },
+      { for panel, queries in local.traffic_trace_queries[name] : panel => [
+        for i, q in queries : {
+          refId            = ["A", "B", "C", "D"][i]
+          datasource       = local.tempo
+          queryType        = "traceql"
+          metricsQueryType = try(q.instant, false) ? "instant" : "range"
+          query            = q.query
+        }
+      ] },
+    )
+  }
+}
+
+resource "grafana_dashboard" "traffic" {
+  for_each = local.environments
+  folder   = grafana_folder.powdercrawl.uid
+  config_json = templatefile("${path.module}/dashboards/traffic.json.tftpl", {
+    environment = each.key
+    loki        = local.loki
+    tempo       = local.tempo
+    targets     = local.traffic_targets[each.key]
+  })
+}

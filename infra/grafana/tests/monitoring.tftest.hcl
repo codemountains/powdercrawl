@@ -61,7 +61,9 @@ run "monitor_both_environments" {
       toset([
         "powdercrawl-freshness-production", "powdercrawl-freshness-staging",
         "powdercrawl-weather-freshness-production", "powdercrawl-weather-freshness-staging",
-        "powdercrawl-d1-budget", "powdercrawl-d1-budget-staging"
+        "powdercrawl-d1-budget", "powdercrawl-d1-budget-staging",
+        "powdercrawl-worker-errors-production", "powdercrawl-worker-errors-staging",
+        "powdercrawl-log-export-production", "powdercrawl-log-export-staging"
       ]) &&
       alltrue([for rule in grafana_rule_group.operations.rule :
         one(rule.notification_settings).contact_point == grafana_contact_point.operations.name &&
@@ -80,10 +82,41 @@ run "monitor_both_environments" {
           startswith(rule.uid, "powdercrawl-d1-budget") ?
           jsondecode(jsondecode(query.model).url_options.data).variables.account == (rule.labels.environment == "production" ? var.cloudflare_account_id : var.staging_cloudflare_account_id) :
           jsondecode(query.model).url == "/accounts/${rule.labels.environment == "production" ? var.cloudflare_account_id : var.staging_cloudflare_account_id}/d1/database/${var.d1_database_ids[rule.labels.environment]}/query"
-        ) if query.ref_id == "A"
+        ) if query.ref_id == "A" && query.datasource_uid != var.loki_datasource_uid
       ]
     ]))
     error_message = "Every alert query must target the Cloudflare account and data source of its labeled environment."
+  }
+
+  assert {
+    condition = (
+      length([for rule in grafana_rule_group.operations.rule : rule if anytrue([for query in rule.data : query.datasource_uid == var.loki_datasource_uid])]) == 4 &&
+      alltrue(flatten([
+        for rule in grafana_rule_group.operations.rule : [
+          for query in rule.data :
+          jsondecode(query.model).datasource.uid == query.datasource_uid &&
+          strcontains(jsondecode(query.model).expr, "{service_name=\"${local.environments[rule.labels.environment].worker_name}\"}") &&
+          !strcontains(jsondecode(query.model).expr, local.environments[rule.labels.environment == "production" ? "staging" : "production"].worker_name)
+          if query.datasource_uid == var.loki_datasource_uid
+        ]
+      ]))
+    )
+    error_message = "Each environment's log alerts must read only its own Worker's lines from Loki."
+  }
+
+  assert {
+    condition = alltrue([
+      for env, dashboard in grafana_dashboard.traffic : (
+        strcontains(dashboard.config_json, "{service_name=\\\"${local.environments[env].worker_name}\\\"}") &&
+        strcontains(dashboard.config_json, "resource.service.name = \\\"${local.environments[env].worker_name}\\\"") &&
+        !strcontains(dashboard.config_json, local.environments[env == "production" ? "staging" : "production"].worker_name) &&
+        alltrue([for panel in jsondecode(dashboard.config_json).panels :
+          contains([var.loki_datasource_uid, var.tempo_datasource_uid], panel.datasource.uid) &&
+          alltrue([for target in panel.targets : target.datasource.uid == panel.datasource.uid])
+        ])
+      )
+    ])
+    error_message = "Each traffic dashboard must read only its own Worker's logs and traces from Loki and Tempo."
   }
 }
 

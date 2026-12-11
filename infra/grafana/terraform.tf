@@ -74,8 +74,22 @@ variable "alert_email" {
   description = "Operations email address for Grafana alerts."
 }
 
+variable "loki_datasource_uid" {
+  type        = string
+  default     = "grafanacloud-logs"
+  description = "Grafana Cloud Loki data source that receives the Workers Logs export."
+}
+
+variable "tempo_datasource_uid" {
+  type        = string
+  default     = "grafanacloud-traces"
+  description = "Grafana Cloud Tempo data source that receives the Workers Traces export."
+}
+
 locals {
   datasources = { for env, ds in grafana_data_source.cloudflare : env => { type = ds.type, uid = ds.uid } }
+  loki        = { type = "loki", uid = var.loki_datasource_uid }
+  tempo       = { type = "tempo", uid = var.tempo_datasource_uid }
   wrangler    = jsondecode(file("${path.module}/../../wrangler.jsonc"))
   environments = {
     for name, id in var.d1_database_ids : name => {

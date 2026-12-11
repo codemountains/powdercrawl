@@ -202,7 +202,7 @@ Before the zone rate limit is first enabled, run `plan` and confirm the intended
 
 ### Grafana monitoring
 
-Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.github/workflows/grafana.yml) provisions the [Cloudflare data sources](../infra/grafana/terraform.tf), dashboards and email alerts for production and staging.
+Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.github/workflows/grafana.yml) provisions the [Cloudflare data sources](../infra/grafana/terraform.tf), dashboards and email alerts for production and staging. The traffic dashboards and log alerts read the stack's own Loki and Tempo data sources, which receive the [log and trace export](#log-and-trace-export).
 
 1. Create a Grafana service account in the stack with permissions to manage data sources, folders, dashboards, alert rules and contact points. Issue a token for Terraform. Infinity is [preinstalled on Grafana Cloud](https://grafana.com/docs/plugins/yesoreyeram-infinity-datasource/latest/installation/).
 2. Create a dedicated Grafana read token for each Cloudflare account. Scope each token to its account with **Account Analytics Read** and **D1 Read**. Store the Terraform state in a private R2 bucket in the production account with locking and access limited to the operator and workflow. The state and saved plans contain the data source credentials.
@@ -227,6 +227,11 @@ Create the destinations in each Cloudflare account (`powdercrawl-dev` for stagin
 3. Deploy, then open Grafana **Explore**. Check that Loki and Tempo both receive data for the Worker's service name, and that each destination in Cloudflare shows a recent export.
 
 To rotate the token, create a new one, replace the header in all four destinations, confirm that new data arrives, and delete the old token. During the first 72 hours after enabling the export, compare usage in Cloudflare **Billable Usage** and the Grafana Cloud usage dashboard with their allowances. If either grows toward its limit, lower `traces.head_sampling_rate` first.
+
+Each environment's [traffic dashboard](../infra/grafana/dashboards/traffic.json.tftpl) reads these copies. It shows requests by surface, status, client and route, Cron runs and D1 reads from the log lines, and CPU time from the root spans. Tempo limits trace metrics to 25 hours, so the CPU panels always cover the last 24 hours. Two [alerts](../infra/grafana/alerts.tf) watch the copies:
+
+- **Worker errors** fires when the Worker logs a handled error. Open the error panel of the traffic dashboard, then search Tempo for the line's `trace_id`.
+- **Log export stopped** fires when no Cron summary line reaches Loki for 30 minutes. Check that the Cron triggers ran in Cloudflare, that the `powdercrawl-grafana-logs` destination shows recent exports, and that its token is valid.
 
 ### Ingestion heartbeat
 

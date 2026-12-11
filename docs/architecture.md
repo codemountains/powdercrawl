@@ -41,6 +41,7 @@ The code is the source of truth. Look here, not in prose:
 | Execution log lines, trace attributes, and their export to Grafana Cloud | `apps/worker/src/observability.ts`, `observability` in the [Wrangler configuration](../wrangler.jsonc) |
 | Public traffic limits before the Worker | [Zone WAF rules](../infra/cloudflare/waf.tf) |
 | Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`index.ts`, `hourly/`, `daily.ts`, `season.ts`) |
+| Ingestion heartbeat to the external monitor | `apps/heartbeat/` (a separate Worker with tracing off, because it holds the monitor URL), called from `apps/worker/src/ingest/shared/heartbeat.ts` |
 | JMA file URLs and parsers | `packages/snow-data/src/jma/` |
 | JMA daily and season release times | `packages/snow-data/src/jma/release-slots.ts` |
 | Station master, regions, romanization | `packages/snow-data/src/stations/`, `migrations/`, [station master update workflow](../.github/workflows/propose-station-master-update.yml) |

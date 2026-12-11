@@ -201,5 +201,5 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
     },
   );
   // Only after the fetched files passed parsing and their rows were committed to D1.
-  if (usage.published) await sendHeartbeat(env.INGEST_HEARTBEAT_URL);
+  if (usage.published) await sendHeartbeat(env.HEARTBEAT);
 }

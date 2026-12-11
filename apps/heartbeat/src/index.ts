@@ -1,0 +1,18 @@
+import { WorkerEntrypoint } from 'cloudflare:workers';
+import { ping } from './ping';
+
+interface HeartbeatEnv {
+  /** Optional Worker secret: the external monitor's URL, a credential. */
+  INGEST_HEARTBEAT_URL?: string;
+}
+
+/**
+ * Sends the ingestion heartbeat for the main Worker, which calls `ping` through a service binding.
+ * It is a separate Worker with tracing and logs off, because Workers Traces record the full URL of
+ * every outbound fetch, and only this Worker holds the monitor URL.
+ */
+export default class Heartbeat extends WorkerEntrypoint<HeartbeatEnv> {
+  ping() {
+    return ping(this.env.INGEST_HEARTBEAT_URL);
+  }
+}

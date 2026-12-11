@@ -1,4 +1,4 @@
-import { areaByInput, areaOutline, areaSuggestions, broadArea } from '../stations/regions.ts';
+import { areaByInput, areaOutline, areaSuggestions } from '../stations/regions.ts';
 
 export const maxStationQueryLength = 100;
 export const maxRegionLength = 100;
@@ -30,20 +30,12 @@ export function resolveRegionFilter(region?: string | null) {
 export function unknownRegionMessage(region: string) {
   const input = region.slice(0, maxRegionLength);
   const parts = [`Unknown region ${JSON.stringify(input)}.`];
-  const broad = broadArea(input);
-  if (broad) {
-    parts.push(
-      `${broad.en} (${broad.ja}) is not an area. Pass one of its prefectures (${broad.prefectureIds.join(', ')}) or a region that contains them (${broad.regionIds.join(', ')}).`,
-    );
-  }
-  // The sentence above already names the areas of a multi-prefecture name.
-  const named = new Set([...(broad?.prefectureIds ?? []), ...(broad?.regionIds ?? [])]);
-  const suggestions = areaSuggestions(input).filter((area) => !named.has(area.id));
+  const suggestions = areaSuggestions(input);
   if (suggestions.length) {
     parts.push(`Did you mean ${suggestions.map((area) => `${area.id} (${area.ja})`).join(', ')}?`);
   }
   parts.push(
-    `Regions and their prefectures: ${areaOutline()}.`,
+    `Regions and multi-prefecture areas with their prefectures: ${areaOutline()}.`,
     'Japanese names such as 新潟県 or 新潟, English names and kana readings also work.',
     'Call list_regions for every value, or omit region for all Japan.',
   );

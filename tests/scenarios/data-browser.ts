@@ -376,9 +376,9 @@ test('guides, legal pages and error pages share the ranking layout on mobile and
   }
 });
 
-async function checkDataTable(page: Page, expectedValue: string) {
+async function checkDataTable(page: Page, expectedValue: string, name: string | RegExp = /\S/) {
   const main = page.getByRole('main');
-  const table = main.getByRole('table', { name: /\S/ }).filter({ hasText: expectedValue }).first();
+  const table = main.getByRole('table', { name }).filter({ hasText: expectedValue }).first();
   assert.ok(await table.isVisible(), page.url());
   assert.ok(await table.getByRole('columnheader').count());
   const markdown = main.getByRole('link', { name: /Markdown/i }).first();
@@ -605,8 +605,8 @@ test('national and regional rankings show real results and retain citation detai
   t.after(() => page.close());
   await serveData(page);
   await page.goto(origin + '/en/regions');
-  const regions = await checkDataTable(page, 'Nagano');
-  await regions.getByRole('link', { name: 'Nagano', exact: true }).click();
+  const prefectures = await checkDataTable(page, 'Nagano', 'Prefectures');
+  await prefectures.getByRole('link', { name: 'Nagano', exact: true }).click();
   const readings = await checkDataTable(page, '47 cm');
   const details = readings.locator('details').first();
   const source = details.getByRole('link', { includeHidden: true });

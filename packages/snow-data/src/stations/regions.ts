@@ -2,11 +2,12 @@ export type Language = 'ja' | 'en';
 
 type Area = { id: string; ja: string; en: string };
 type Prefecture = Area & { regionId: string };
+type MultiPrefectureArea = Area & { prefectureIds: readonly string[] };
 
-/** A region or prefecture as list_regions reports it. */
+/** An area as list_regions reports it. */
 export type AreaListing = Readonly<{
   id: string;
-  type: 'region' | 'prefecture';
+  type: 'region' | 'prefecture' | 'multi_prefecture';
   name: string;
   nameEn: string;
   kana: string;
@@ -69,6 +70,22 @@ const groups = [
   ],
 ] as const;
 
+const multiPrefectureGroups = [
+  ['hokuriku', '北陸', 'Hokuriku', 'ほくりく', 'niigata toyama ishikawa fukui'],
+  ['hokuriku-3', '北陸3県', 'Hokuriku (three prefectures)', 'ほくりくさんけん', 'toyama ishikawa fukui'],
+  ['koshin', '甲信', 'Koshin', 'こうしん', 'yamanashi nagano'],
+  ['shinetsu', '信越', 'Shinetsu', 'しんえつ', 'nagano niigata'],
+  ['koshinetsu', '甲信越', 'Koshinetsu', 'こうしんえつ', 'yamanashi nagano niigata'],
+  [
+    'kanto-koshin',
+    '関東甲信',
+    'Kanto-Koshin',
+    'かんとうこうしん',
+    'ibaraki tochigi gunma saitama chiba tokyo kanagawa yamanashi nagano',
+  ],
+  ['tokai', '東海', 'Tokai', 'とうかい', 'gifu shizuoka aichi mie'],
+] as const;
+
 /**
  * Folds the differences a region argument may carry: width, case, Latin diacritics (Tōhoku),
  * katakana against hiragana, and spaces, hyphens or underscores between words.
@@ -90,7 +107,7 @@ const katakana = (text: string) =>
 
 const regions = new Map<string, Area>();
 export const prefectures = new Map<string, Prefecture>();
-const prefectureById = new Map<string, Prefecture>();
+const multiPrefectureAreas = new Map<string, MultiPrefectureArea>();
 // Station search indexes these names, and search_stations matches a query against them.
 const aliases = new Map<string, Area>();
 // Readings and English spellings that a region argument also accepts.
@@ -98,6 +115,7 @@ const spellings: Array<[string, Area]> = [];
 // Normalized names that an unresolved region argument is compared with.
 const suggestionNames = new Map<Area, string[]>();
 const regionListings: AreaListing[] = [];
+const multiPrefectureListings: AreaListing[] = [];
 const prefectureListings: AreaListing[] = [];
 
 for (const [regionId, ja, en, reading, members] of groups) {
@@ -130,7 +148,6 @@ for (const [regionId, ja, en, reading, members] of groups) {
     const full = base + suffix;
     const pref = { id, ja: full, en: id[0].toUpperCase() + id.slice(1), regionId };
     prefectures.set(base, pref);
-    prefectureById.set(id, pref);
     prefectureIds.push(id);
     prefectureListings.push({
       id,
@@ -165,18 +182,63 @@ for (const name of ['かんさい', 'かんさいちほう', 'kansai region']) s
 suggestionNames.get(kyushu)!.push('九州', 'きゅうしゅう');
 suggestionNames.get(kinki)!.push('関西', 'kansai', 'かんさい');
 
+for (const [id, ja, en, reading, members] of multiPrefectureGroups) {
+  const prefectureIds = members.split(' ');
+  const area = { id, ja, en, prefectureIds };
+  multiPrefectureAreas.set(id, area);
+  multiPrefectureListings.push({
+    id,
+    type: 'multi_prefecture',
+    name: ja,
+    nameEn: en,
+    kana: katakana(reading),
+    prefectureIds,
+  });
+  const names = [id, ja, en.toLowerCase()];
+  const variants: string[] = [reading];
+  if (id === 'hokuriku-3') {
+    names.push('北陸三県');
+    variants.push('hokuriku 3 prefectures', 'hokuriku three prefectures');
+  } else {
+    names.push(ja + '地方');
+    variants.push(reading + 'ちほう', en + ' region');
+  }
+  if (id === 'hokuriku') {
+    names.push('北陸4県', '北陸四県');
+    variants.push('ほくりくよんけん', 'hokuriku 4 prefectures', 'hokuriku four prefectures');
+  }
+  if (id === 'kanto-koshin') variants.push('kantokoshin');
+  for (const name of names) aliases.set(name, area);
+  for (const name of variants) spellings.push([name, area]);
+  suggestionNames.set(area, [...names, ...variants].map(normalizeAreaInput));
+}
+
 // Aliases win over spellings, and a prefecture over its region of the same name (Hokkaido).
 const inputs = new Map<string, Area>();
 for (const [name, area] of [...spellings, ...aliases]) inputs.set(normalizeAreaInput(name), area);
 
 // list_regions returns these objects on every call, so no caller may change them.
-for (const listing of [...regionListings, ...prefectureListings]) {
+for (const listing of [...regionListings, ...multiPrefectureListings, ...prefectureListings]) {
   if (listing.prefectureIds) Object.freeze(listing.prefectureIds);
   Object.freeze(listing);
 }
 
 /** Region slugs in directory order. */
 export const regionIds: readonly string[] = Object.freeze([...regions.keys()]);
+export const multiPrefectureAreaIds: readonly string[] = Object.freeze([...multiPrefectureAreas.keys()]);
+
+export function multiPrefectureArea(id: string) {
+  return multiPrefectureAreas.get(id);
+}
+
+/** All directory entries that include stations in this prefecture, counting Hokkaido only once. */
+export function stationAreaIds(regionId: string, prefectureId: string) {
+  const ids = new Set([regionId, prefectureId]);
+  for (const area of multiPrefectureAreas.values()) {
+    if (area.prefectureIds.includes(prefectureId)) ids.add(area.id);
+  }
+  return ids;
+}
 
 export function areaByName(name: string): Area | undefined {
   return aliases.get(name.trim().normalize('NFKC').toLowerCase());
@@ -191,45 +253,29 @@ export function orderedRegionLists<T extends { id: string }>(areas: readonly T[]
   const byId = new Map(areas.map((area) => [area.id, area]));
   const listed = (definitions: Iterable<Area>) =>
     Array.from(definitions, (area) => byId.get(area.id)).filter((area) => area !== undefined);
-  return { regions: listed(regions.values()), prefectures: listed(prefectures.values()) };
+  return {
+    regions: listed(regions.values()),
+    multiPrefectureAreas: listed(multiPrefectureAreas.values()),
+    prefectures: listed(prefectures.values()),
+  };
 }
 
 export function areaSearchNames(id: string): string[] {
   return [...aliases].filter(([, area]) => area.id === id).map(([name]) => name);
 }
 
-/** Every region, then every prefecture, in directory order. */
+/** Every supported area, grouped as in the directory. */
 export function areaDirectory(): AreaListing[] {
-  return [...regionListings, ...prefectureListings];
+  return [...regionListings, ...multiPrefectureListings, ...prefectureListings];
 }
 
 /** Region slugs with the slugs of their prefectures, such as "tohoku: aomori, iwate, …". */
 export function areaOutline() {
-  return regionListings
+  return [...regionListings, ...multiPrefectureListings]
     .map(({ id, prefectureIds = [] }) =>
       prefectureIds.length === 1 && prefectureIds[0] === id ? id : id + ': ' + prefectureIds.join(', '),
     )
     .join('; ');
-}
-
-// Common names for groups of prefectures that are not areas here. An unresolved region argument
-// containing one is answered with its prefectures. List a name before any name it contains.
-const broadAreas = [
-  { ja: '甲信越', en: 'Koshinetsu', names: ['甲信越', 'koshinetsu', 'こうしんえつ'], ids: 'yamanashi nagano niigata' },
-  { ja: '信越', en: 'Shinetsu', names: ['信越', 'shinetsu', 'しんえつ'], ids: 'nagano niigata' },
-  { ja: '北陸', en: 'Hokuriku', names: ['北陸', 'hokuriku', 'ほくりく'], ids: 'niigata toyama ishikawa fukui' },
-  { ja: '甲信', en: 'Koshin', names: ['甲信', 'koshin', 'こうしん'], ids: 'yamanashi nagano' },
-  { ja: '東海', en: 'Tokai', names: ['東海', 'tokai', 'とうかい'], ids: 'gifu shizuoka aichi mie' },
-];
-
-/** The multi-prefecture name that an unresolved region argument contains, with its prefectures and regions. */
-export function broadArea(input: string) {
-  const text = normalizeAreaInput(input);
-  const found = broadAreas.find(({ names }) => names.some((name) => text.includes(name)));
-  if (!found) return undefined;
-  const prefectureIds = found.ids.split(' ');
-  const containing = [...new Set(prefectureIds.map((id) => prefectureById.get(id)!.regionId))];
-  return { ja: found.ja, en: found.en, prefectureIds, regionIds: containing };
 }
 
 function editDistance(a: string, b: string) {
@@ -245,8 +291,7 @@ function editDistance(a: string, b: string) {
 }
 
 /**
- * Areas close to an unresolved region argument: the prefectures and regions of a multi-prefecture
- * name, then names that start or end the input, then names sharing part of it, then romanized
+ * Suggest names that start or end the input, then names sharing part of it, then romanized
  * names within one or two typing errors.
  */
 export function areaSuggestions(input: string, max = 8): Area[] {
@@ -255,9 +300,6 @@ export function areaSuggestions(input: string, max = 8): Area[] {
   const add = (area: Area) => {
     if (found.size < max && !found.has(area.id)) found.set(area.id, area);
   };
-  const broad = broadArea(input);
-  for (const id of broad?.prefectureIds ?? []) add(prefectureById.get(id)!);
-  for (const id of broad?.regionIds ?? []) add(regions.get(id)!);
   if (!text) return [...found.values()];
   const tests = [
     (name: string) => name.startsWith(text) || text.startsWith(name),

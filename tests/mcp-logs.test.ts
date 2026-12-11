@@ -62,6 +62,8 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
     ['get_latest_observations', { station_id: '00000' }],
     // Rejected by input validation, so the error path is covered too.
     ['get_latest_observations', { station_id: 'ZZBADID' }],
+    // A name that no tool has is logged as unknown, never as sent.
+    ['ZZTOOL', { query: 'ZZQUERY' }],
   ];
   for (const [name, args] of calls) await call('tools/call', { name, arguments: args, _meta });
 
@@ -73,6 +75,24 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
     lines.filter((line) => /36\.123457|137\.654321|ZZ[A-Z]+/.test(line)),
     [],
   );
+  // Each request summary names the JSON-RPC method and a registered tool, and nothing from the arguments.
+  const summaries = lines
+    .map((line) => JSON.parse(line))
+    .filter((line) => line.operation === 'request')
+    .map(({ surface, route, status, rpc, tool, cache }) => ({ surface, route, status, rpc, tool, cache }));
+  // Calls that input validation rejects never reach the handler, so they have no cache status.
+  const reached = (name: string, args: Record<string, unknown>) => name !== 'ZZTOOL' && args.station_id !== 'ZZBADID';
+  assert.deepEqual(summaries, [
+    { surface: 'mcp', route: '/mcp', status: 200, rpc: 'initialize', tool: undefined, cache: undefined },
+    ...calls.map(([name, args]) => ({
+      surface: 'mcp',
+      route: '/mcp',
+      status: 200,
+      rpc: 'tools/call',
+      tool: name === 'ZZTOOL' ? 'unknown' : name,
+      cache: reached(name, args) ? 'bypass' : undefined,
+    })),
+  ]);
   assert.deepEqual(
     points.map(({ indexes, blobs }) => [indexes, blobs]),
     [

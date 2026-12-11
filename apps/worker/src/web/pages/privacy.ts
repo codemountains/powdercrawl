@@ -5,8 +5,8 @@ export function privacyPage(lang: Locale): Page {
   return {
     title: t('プライバシーポリシー', 'Privacy Policy'),
     description: t(
-      'PowdercrawlのWebサイトとMCPツールが扱う情報と、その利用目的です。2026年12月1日制定。',
-      'What information the Powdercrawl website and MCP tools handle, and why. Adopted December 1, 2026.',
+      'PowdercrawlのWebサイトとMCPツールが扱う情報と、その利用目的です。2026年12月1日制定、2026年12月11日改定。',
+      'What information the Powdercrawl website and MCP tools handle, and why. Adopted December 1, 2026, and revised December 11, 2026.',
     ),
     sections: [
       {
@@ -60,12 +60,16 @@ export function privacyPage(lang: Locale): Page {
             'Cloudflare hosts the website and MCP service. Powdercrawl uses the connecting IP address to limit bursts of requests and to respond to use prohibited by the Terms of Use. When you use an external client, this may be the IP address of the client’s server.',
           ),
           t(
-            '障害調査、稼働状況の確認、不正なアクセスや利用規約で禁止する利用への対応に使う実行ログには、アクセス日時、リクエストURL、IPアドレス、ブラウザやクライアントの種類、参照元のページ、IPアドレスから推定されるおおよその所在地、処理結果などが含まれます。WebページのURL（MCPツールが返す引用リンクを開いた場合を含みます）には、検索語や周辺検索の座標が含まれることがあります。MCPのリクエスト本文（ツール入力やクライアントが付加する情報）は実行ログに記録しません。',
-            'To investigate errors, monitor the service and respond to unauthorized access or use prohibited by the Terms of Use, Powdercrawl uses execution logs that include request times, URLs, IP addresses, browser or client types, referring pages, approximate locations inferred from IP addresses and outcomes. Web page URLs, including citation links returned by MCP tools when they are opened, may include search terms or the coordinates used in a nearby search. MCP request bodies, including tool inputs and information added by the client, are not recorded in execution logs.',
+            '障害調査、稼働状況の確認、不正なアクセスや利用規約で禁止する利用への対応に使う実行ログには、アクセス日時、リクエストURL、IPアドレス、ブラウザやクライアントの種類、参照元のページ、IPアドレスから推定されるおおよその所在地、処理結果、処理時間などが含まれます。リクエストURLからは、検索語や周辺検索の座標を含むクエリ文字列を除いて記録します。ただし、参照元のページのURLには、検索語や座標が含まれることがあります。',
+            'To investigate errors, monitor the service and respond to unauthorized access or use prohibited by the Terms of Use, Powdercrawl uses execution logs that include request times, URLs, IP addresses, browser or client types, referring pages, approximate locations inferred from IP addresses, outcomes and processing times. Request URLs are recorded without their query strings, which carry search terms and the coordinates used in a nearby search. The URL of a referring page may still include search terms or coordinates.',
           ),
           t(
-            '観測データベースに利用者別の検索履歴は保存しません。Cloudflare上の実行ログの保存期間は、制定時点の標準設定で7日間です。調査のために取り出した記録は、運営者がその目的に必要な期間に限って保管します。',
-            'Powdercrawl does not store individual search histories in its observations database. When this policy was adopted, Cloudflare’s default retention period for execution logs was seven days. The operator keeps records exported for an investigation only as long as needed for that purpose.',
+            'MCPのリクエスト本文のうち実行ログに記録するのは、JSON-RPCのメソッド名と、Powdercrawlのツールを呼び出したときのツール名だけです。ツール入力やクライアントが付加する情報は記録しません。',
+            'From MCP request bodies, execution logs record only the JSON-RPC method name and, when a Powdercrawl tool is called, the tool name. Tool inputs and information added by the client are not recorded.',
+          ),
+          t(
+            '観測データベースに利用者別の検索履歴は保存しません。Cloudflare上の実行ログの保存期間は、制定時点の標準設定で7日間です。運営者は稼働状況とエラーを確認するため、同じ範囲の実行ログと処理の内訳（トレース）の写しをGrafana Labsが提供するGrafana Cloudにも送り、14日間保存します。調査のために取り出した記録は、運営者がその目的に必要な期間に限って保管します。',
+            'Powdercrawl does not store individual search histories in its observations database. When this policy was adopted, Cloudflare’s default retention period for execution logs was seven days. To monitor the service and its errors, the operator also sends copies of the same execution logs and of processing breakdowns (traces) to Grafana Cloud, provided by Grafana Labs, which keeps them for 14 days. The operator keeps records exported for an investigation only as long as needed for that purpose.',
           ),
           t(
             'MCPツールの利用状況を確認するため、Cloudflareにツール名、実行結果の区分、所要時間を記録します。運営者はGrafanaでツール別の利用件数、成功率、応答時間を確認します。',
@@ -81,6 +85,10 @@ export function privacyPage(lang: Locale): Page {
             t('Cloudflareのログ保存期間', 'Cloudflare log retention periods'),
             'https://developers.cloudflare.com/observability/pricing/',
           ),
+          link(
+            t('Grafana Labsのプライバシーポリシー', 'Grafana Labs Privacy Policy'),
+            'https://grafana.com/legal/privacy-policy/',
+          ),
         ],
       },
       {
@@ -91,8 +99,8 @@ export function privacyPage(lang: Locale): Page {
             'Powdercrawl does not serve ads, use cookies for advertising or behavioural analytics, or sell user information.',
           ),
           t(
-            'サービスの配信と問い合わせメールの受信には、外部の事業者のサービスを利用しています。個人情報保護法その他の法令で認められる場合を除き、運営者が本人の同意なく個人情報を第三者に提供することはありません。',
-            'The operator uses external providers to host the service and receive enquiry emails. The operator does not provide personal information to third parties without your consent, except as permitted by the Act on the Protection of Personal Information or other laws.',
+            'サービスの配信と監視、問い合わせメールの受信には、外部の事業者のサービスを利用しています。個人情報保護法その他の法令で認められる場合を除き、運営者が本人の同意なく個人情報を第三者に提供することはありません。',
+            'The operator uses external providers to host and monitor the service and to receive enquiry emails. The operator does not provide personal information to third parties without your consent, except as permitted by the Act on the Protection of Personal Information or other laws.',
           ),
         ],
       },
@@ -148,6 +156,10 @@ export function privacyPage(lang: Locale): Page {
           t(
             'この方針を改定する際は、このページに変更内容と適用日を掲載します。',
             'When this policy changes, Powdercrawl will publish the changes and their effective date on this page.',
+          ),
+          t(
+            '2026年12月11日改定: 実行ログのリクエストURLからクエリ文字列を除くこと、MCPのメソッド名とツール名を記録すること、実行ログとトレースの写しをGrafana Cloudに14日間保存することを追記しました。',
+            'Revised December 11, 2026: Request URLs in execution logs no longer include query strings, MCP method and tool names are recorded, and copies of execution logs and traces are kept in Grafana Cloud for 14 days.',
           ),
         ],
       },

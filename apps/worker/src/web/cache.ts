@@ -21,23 +21,54 @@ export interface CacheScope {
   catalogOnly?: boolean;
   /** Results include the JMA season total, whose expected date moves once a day. */
   season?: boolean;
+  /**
+   * Input that identifies the result but must stay out of the key URL, which Workers Traces record.
+   * The key carries its HMAC under the database's cache secret instead.
+   */
+  privateInput?: string;
 }
 
-export async function cacheKey(env: Env, url: URL, now: number, { format, catalogOnly, season }: CacheScope) {
+let signing: { secret: string; key: Promise<CryptoKey> } | undefined;
+
+async function keyedDigest(secret: string, input: string) {
+  if (!secret) throw new Error('The cache secret is missing. Apply the D1 migrations.');
+  if (signing?.secret !== secret) {
+    const raw = new TextEncoder().encode(secret);
+    signing = { secret, key: crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']) };
+  }
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', await signing.key, new TextEncoder().encode(input)));
+  return Array.from(mac, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Builds the edge cache key. `reader` counts the D1 rows read for the current publication generation. */
+export async function cacheKey(
+  env: Env,
+  url: URL,
+  now: number,
+  { format, catalogOnly, season, privateInput }: CacheScope,
+  reader?: { rowsRead: number },
+) {
   const key = new URL(url);
   key.searchParams.set('__pc_format', format);
   key.searchParams.set('__pc_build', env.WORKER_VERSION?.id ?? 'local');
-  if (catalogOnly) return new Request(key);
+  if (catalogOnly) {
+    if (privateInput !== undefined) throw new Error('A private input needs the cache secret from D1.');
+    return new Request(key);
+  }
 
-  const { results, meta } = await env.DB.prepare('SELECT version FROM web_revision WHERE id=1').all<{
+  const { results, meta } = await env.DB.prepare('SELECT version, cache_secret FROM web_revision WHERE id=1').all<{
     version: number;
+    cache_secret: string;
   }>();
   console.log(JSON.stringify({ operation: 'web.cache_revision', rowsRead: meta.rows_read, rowsWritten: 0 }));
+  if (reader) reader.rowsRead += meta.rows_read;
   // Read the generation before querying or matching. A slow put after a concurrent
   // publication can only populate the previous generation, never the new one.
   key.searchParams.set('__pc_revision', String(results[0].version));
   key.searchParams.set('__pc_window', hourlyWindowKey(now));
   if (season) key.searchParams.set('__pc_season', expectedSeasonDate(now));
+  if (privateInput !== undefined)
+    key.searchParams.set('__pc_input', await keyedDigest(results[0].cache_secret, privateInput));
   return new Request(key);
 }
 

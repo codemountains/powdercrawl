@@ -1,10 +1,11 @@
 import { sha256Hex } from '@powdercrawl/snow-data/digest';
+import type { HeartbeatService } from './heartbeat';
 import { measureD1, type Usage } from './usage';
 
 export type IngestEnv = Pick<Env, 'DB' | 'RAW'> & {
   RAW_WRITES_ENABLED?: string;
-  /** Optional Worker secret. When set, hourly ingestion pings it after each publication. */
-  INGEST_HEARTBEAT_URL?: string;
+  /** The heartbeat Worker. Hourly ingestion asks it to ping the external monitor after each publication. */
+  HEARTBEAT?: HeartbeatService;
 };
 
 export function assertRawWrites(env: IngestEnv) {

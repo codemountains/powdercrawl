@@ -154,7 +154,8 @@ locals {
       problems      = [{ expr = q.problems }]
     }
   }
-  traffic_trace_queries = {
+  # Tempo answers trace metrics for at most 25 hours, so these panels have their own fixed-range dashboard.
+  cpu_queries = {
     for name, roots in local.trace_roots : name => {
       cpu_surface = [{ query = "${roots.http} | quantile_over_time(span.cpu_time_ms, .95) by (span.powdercrawl.surface)" }]
       cpu_routes  = [{ instant = true, query = "${roots.http} | quantile_over_time(span.cpu_time_ms, .95) by (span.powdercrawl.route)" }]
@@ -163,8 +164,8 @@ locals {
     }
   }
   traffic_targets = {
-    for name in keys(local.environments) : name => merge(
-      { for panel, queries in local.traffic_log_queries[name] : panel => [
+    for name in keys(local.environments) : name => {
+      for panel, queries in local.traffic_log_queries[name] : panel => [
         for i, q in queries : {
           refId        = ["A", "B", "C", "D"][i]
           datasource   = local.loki
@@ -173,8 +174,12 @@ locals {
           expr         = q.expr
           legendFormat = try(q.legend, "")
         }
-      ] },
-      { for panel, queries in local.traffic_trace_queries[name] : panel => [
+      ]
+    }
+  }
+  cpu_targets = {
+    for name in keys(local.environments) : name => {
+      for panel, queries in local.cpu_queries[name] : panel => [
         for i, q in queries : {
           refId            = ["A", "B", "C", "D"][i]
           datasource       = local.tempo
@@ -182,8 +187,8 @@ locals {
           metricsQueryType = try(q.instant, false) ? "instant" : "range"
           query            = q.query
         }
-      ] },
-    )
+      ]
+    }
   }
 }
 
@@ -193,7 +198,16 @@ resource "grafana_dashboard" "traffic" {
   config_json = templatefile("${path.module}/dashboards/traffic.json.tftpl", {
     environment = each.key
     loki        = local.loki
-    tempo       = local.tempo
     targets     = local.traffic_targets[each.key]
+  })
+}
+
+resource "grafana_dashboard" "cpu" {
+  for_each = local.environments
+  folder   = grafana_folder.powdercrawl.uid
+  config_json = templatefile("${path.module}/dashboards/cpu.json.tftpl", {
+    environment = each.key
+    tempo       = local.tempo
+    targets     = local.cpu_targets[each.key]
   })
 }

@@ -105,18 +105,31 @@ run "monitor_both_environments" {
   }
 
   assert {
+    condition = alltrue(flatten([
+      for kind, dashboards in { (var.loki_datasource_uid) = grafana_dashboard.traffic, (var.tempo_datasource_uid) = grafana_dashboard.cpu } : [
+        for env, dashboard in dashboards : (
+          strcontains(dashboard.config_json, local.environments[env].worker_name) &&
+          !strcontains(dashboard.config_json, local.environments[env == "production" ? "staging" : "production"].worker_name) &&
+          alltrue([for panel in jsondecode(dashboard.config_json).panels :
+            panel.datasource.uid == kind &&
+            alltrue([for target in panel.targets : target.datasource.uid == kind])
+          ])
+        )
+      ]
+    ]))
+    error_message = "Traffic dashboards must read only their own Worker's logs from Loki, and CPU dashboards only its traces from Tempo."
+  }
+
+  assert {
     condition = alltrue([
-      for env, dashboard in grafana_dashboard.traffic : (
-        strcontains(dashboard.config_json, "{service_name=\\\"${local.environments[env].worker_name}\\\"}") &&
-        strcontains(dashboard.config_json, "resource.service.name = \\\"${local.environments[env].worker_name}\\\"") &&
-        !strcontains(dashboard.config_json, local.environments[env == "production" ? "staging" : "production"].worker_name) &&
-        alltrue([for panel in jsondecode(dashboard.config_json).panels :
-          contains([var.loki_datasource_uid, var.tempo_datasource_uid], panel.datasource.uid) &&
-          alltrue([for target in panel.targets : target.datasource.uid == panel.datasource.uid])
-        ])
+      for env, dashboard in grafana_dashboard.cpu : (
+        jsondecode(dashboard.config_json).time.from == "now-24h" &&
+        jsondecode(dashboard.config_json).timepicker.hidden &&
+        !contains(jsondecode(dashboard.config_json).tags, "powdercrawl") &&
+        alltrue([for panel in jsondecode(dashboard.config_json).panels : !can(panel.timeFrom)])
       )
     ])
-    error_message = "Each traffic dashboard must read only its own Worker's logs and traces from Loki and Tempo."
+    error_message = "Tempo rejects trace metrics over 25 hours. Keep CPU dashboards on a fixed 24-hour range, out of the time-keeping dashboard links."
   }
 }
 

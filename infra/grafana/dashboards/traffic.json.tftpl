@@ -1,14 +1,15 @@
 {
   "uid": "powdercrawl-traffic-${environment}",
   "title": "Powdercrawl traffic · ${environment}",
-  "description": "Requests, Cron runs and CPU time from the Worker's log and trace copies in Grafana Cloud.",
+  "description": "Requests and Cron runs from the Worker's log copies in Grafana Cloud. CPU time is on the CPU dashboard, because Tempo limits its queries to 25 hours.",
   "tags": ["powdercrawl", "${environment}"],
   "schemaVersion": 39,
   "timezone": "Asia/Tokyo",
   "time": { "from": "now-24h", "to": "now" },
   "refresh": "5m",
   "links": [
-    { "title": "Dashboards", "type": "dashboards", "tags": ["powdercrawl"], "asDropdown": true, "keepTime": true }
+    { "title": "Dashboards", "type": "dashboards", "tags": ["powdercrawl"], "asDropdown": true, "keepTime": true },
+    { "title": "CPU", "type": "dashboards", "tags": ["powdercrawl-cpu", "${environment}"], "asDropdown": false, "keepTime": false }
   ],
   "panels": [
     {
@@ -88,61 +89,28 @@
       "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
     },
     {
-      "id": 11, "type": "timeseries", "title": "CPU time p95 by surface",
-      "description": "From the root spans in Workers Traces. Tempo approximates quantiles with power-of-two buckets and limits these queries to 25 hours, so the CPU panels always show the last 24 hours.",
-      "gridPos": { "x": 0, "y": 22, "w": 8, "h": 8 }, "timeFrom": "24h",
-      "datasource": ${jsonencode(tempo)}, "targets": ${jsonencode(targets.cpu_surface)},
-      "transformations": [{ "id": "renameByRegex", "options": { "regex": ".*surface=\"([^\"]*)\".*", "renamePattern": "$1" } }],
-      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
-    },
-    {
-      "id": 12, "type": "bargauge", "title": "CPU time p95 by route",
-      "gridPos": { "x": 8, "y": 22, "w": 8, "h": 8 }, "timeFrom": "24h",
-      "datasource": ${jsonencode(tempo)}, "targets": ${jsonencode(targets.cpu_routes)},
-      "transformations": [{ "id": "renameByRegex", "options": { "regex": ".*route=\"([^\"]*)\".*", "renamePattern": "$1" } }],
-      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
-      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
-    },
-    {
-      "id": 13, "type": "bargauge", "title": "CPU time by client",
-      "description": "Total CPU time that each client family used in the last 24 hours.",
-      "gridPos": { "x": 16, "y": 22, "w": 8, "h": 8 }, "timeFrom": "24h",
-      "datasource": ${jsonencode(tempo)}, "targets": ${jsonencode(targets.cpu_clients)},
-      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
-      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
-    },
-    {
-      "id": 14, "type": "bargauge", "title": "MCP CPU time p95 by method and cold start",
-      "description": "A cold start loads the MCP server module before handling the message.",
-      "gridPos": { "x": 0, "y": 30, "w": 8, "h": 8 }, "timeFrom": "24h",
-      "datasource": ${jsonencode(tempo)}, "targets": ${jsonencode(targets.cpu_mcp)},
-      "transformations": [{ "id": "renameByRegex", "options": { "regex": ".*mcp_cold_start=(\\w+)(?:, span\\.powdercrawl\\.rpc=\"([^\"]*)\")?.*", "renamePattern": "$2 (cold start: $1)" } }],
-      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
-      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
-    },
-    {
-      "id": 15, "type": "timeseries", "title": "Cron runs by operation and outcome",
-      "gridPos": { "x": 8, "y": 30, "w": 8, "h": 8 },
+      "id": 11, "type": "timeseries", "title": "Cron runs by operation and outcome",
+      "gridPos": { "x": 0, "y": 22, "w": 8, "h": 8 },
       "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.cron_runs)},
       "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
     },
     {
-      "id": 16, "type": "timeseries", "title": "Cron D1 rows written",
-      "gridPos": { "x": 16, "y": 30, "w": 8, "h": 8 },
+      "id": 12, "type": "timeseries", "title": "Cron D1 rows written",
+      "gridPos": { "x": 8, "y": 22, "w": 8, "h": 8 },
       "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.cron_rows)},
       "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
     },
     {
-      "id": 17, "type": "timeseries", "title": "D1 rows read by query",
+      "id": 13, "type": "timeseries", "title": "D1 rows read by query",
       "description": "Rows read by each query and cache check that serves a request. Cron reads are in the Cron runs.",
-      "gridPos": { "x": 0, "y": 38, "w": 8, "h": 10 },
+      "gridPos": { "x": 16, "y": 22, "w": 8, "h": 8 },
       "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.d1_reads)},
       "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
     },
     {
-      "id": 18, "type": "logs", "title": "Errors, failed Cron runs and heartbeat warnings",
+      "id": 14, "type": "logs", "title": "Errors, failed Cron runs and heartbeat warnings",
       "description": "Open a line's details to find its trace_id, then search for it in Tempo.",
-      "gridPos": { "x": 8, "y": 38, "w": 16, "h": 10 },
+      "gridPos": { "x": 0, "y": 30, "w": 24, "h": 10 },
       "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.problems)},
       "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true }
     }

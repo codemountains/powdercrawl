@@ -230,6 +230,7 @@ try {
     'get_observation_history',
     'get_rankings',
     'get_statistics',
+    'list_regions',
     'search_observations',
     'search_stations',
   ]);
@@ -536,6 +537,14 @@ try {
   assert.equal(ranking.rows[0].observation.snowfall24h.value, 23);
   assert.equal(ranking.observedAt, latest.observation.observedAt);
   await formats(ranking.url, ['長野', '白馬', '23 cm']);
+  for (const region of ['長野県', '長野', 'ながの', 'Nagano Prefecture']) {
+    assert.deepEqual(await call('get_rankings', { region }), ranking, region);
+  }
+  const { areas } = await call('list_regions', {});
+  assert.equal(areas.find(({ id, type }) => id === 'nagano' && type === 'prefecture').regionId, 'chubu');
+  const hokuriku = await client.callTool({ name: 'get_rankings', arguments: { region: '北陸' } });
+  assert.equal(hokuriku.isError, true);
+  assert.match(hokuriku.content[0].text, /niigata, toyama, ishikawa, fukui[\s\S]*list_regions/);
   for (const region of ['全国', '日本', 'Japan', 'ALL']) {
     const national = await call('get_rankings', { region, limit: 5, lang: 'en' });
     const alias = new URL('/en/rankings/snowfall/24h', origin);
@@ -749,7 +758,7 @@ try {
   );
   assert.equal(await db.prepare('SELECT count(*) AS n FROM observations').first('n'), snowDepths.size * count);
   console.log(
-    'Passed: scheduled hourly, daily and season ingestion, 8 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
+    'Passed: scheduled hourly, daily and season ingestion, 9 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
   );
 } finally {
   await client.close();

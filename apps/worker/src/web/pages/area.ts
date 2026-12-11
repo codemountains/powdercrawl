@@ -138,7 +138,9 @@ export async function rankingPage(
   const limit = overview ? rankingOverviewLimit : integerParam(query, 'limit', defaultResultLimit, maxResultLimit);
   const region = overview ? undefined : (ranking.region ?? query.get('region') ?? undefined);
   const hours = ranking?.hours ?? defaultSnowfallHours;
-  const area = resolveRegionFilter(region);
+  // A path takes only the names it took before, so no other spelling duplicates this page. The region
+  // query accepts every spelling of an area, and the app redirects one it resolves to the slug path.
+  const area = ranking?.region ? areaByName(ranking.region) : resolveRegionFilter(region);
   if (!area || (ranking?.region && !area.id)) return null;
   const [result, snowAreas] = await Promise.all([
     data.rankings({ region: area.id, hours, limit }),

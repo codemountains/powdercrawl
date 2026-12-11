@@ -6,6 +6,7 @@ import {
   snowfallHours,
 } from '@powdercrawl/snow-data/query';
 import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from '@powdercrawl/snow-data/query/filters';
+import { regionIds } from '@powdercrawl/snow-data/stations/regions';
 import * as z from 'zod';
 
 export const language = z
@@ -25,7 +26,13 @@ export const region = z
   .min(1)
   .max(maxRegionLength)
   .optional()
-  .describe('Region or prefecture name or slug. Omit for all Japan.');
+  .describe(
+    [
+      `Region or prefecture slug. Regions: ${regionIds.join(', ')}. Prefectures use their romanized names, such as niigata or nagano.`,
+      'Japanese names with or without 県, 府, 都 or 地方 (新潟県, 新潟, 中部), English names and kana readings also work, ignoring case and full-width characters.',
+      'Call list_regions for every value. Hokuriku (北陸) and Koshin (甲信) are not areas: pass a prefecture or chubu. Omit for all Japan.',
+    ].join(' '),
+  );
 const queryLength = `Up to ${maxStationQueryLength} UTF-16 code units after NFKC normalization and trimming.`;
 export const stationQuery = z
   .string()

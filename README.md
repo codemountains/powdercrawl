@@ -99,7 +99,7 @@ Powdercrawl runs on Cloudflare Workers with D1 and R2. The repository is an npm 
 | [`apps/worker`](apps/worker) | Worker: scheduled ingestion, web pages, and the MCP server |
 | [`packages/snow-data`](packages/snow-data) | JMA parsers, station master, and query logic |
 | [`migrations`](migrations) | D1 schema and the station master seed |
-| [`plugins/powdercrawl`](plugins/powdercrawl) | ChatGPT plugin manifest and the agent skill |
+| [`plugins/chatgpt/powdercrawl`](plugins/chatgpt/powdercrawl) | ChatGPT plugin manifest and the agent skill |
 | [`scripts`](scripts) | Build, backfill, station master update, packaging, pull request checks, and release measurement scripts |
 | [`tests`](tests) | Unit, end-to-end, and browser tests with JMA fixtures |
 | [`infra`](infra) | Terraform for the Cloudflare zone WAF and Grafana monitoring |

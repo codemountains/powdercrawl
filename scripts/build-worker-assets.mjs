@@ -21,7 +21,7 @@ if (!process.argv.includes('--production')) staticHeaders.push('/*', '  X-Robots
 await writeFile(new URL('../apps/worker/public/_headers', import.meta.url), staticHeaders.join('\n') + '\n');
 await syncOpenAIAppsChallenge(publicDir, process.env.OPENAI_APPS_CHALLENGE);
 await cp(
-  new URL('../plugins/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url),
+  new URL('../plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url),
   new URL('../apps/worker/public/agent-onboarding/SKILL.md', import.meta.url),
 );
 await writeAgentSkillsIndex(publicDir, [
@@ -32,6 +32,6 @@ await writeAgentSkillsIndex(publicDir, [
 ]);
 // Keep the public logo URL stable for marketplace listings.
 await cp(
-  new URL('../plugins/powdercrawl/assets/powdercrawl-logo.png', import.meta.url),
+  new URL('../plugins/chatgpt/powdercrawl/assets/powdercrawl-logo.png', import.meta.url),
   new URL('../apps/worker/public/brand/powdercrawl-logo.png', import.meta.url),
 );

@@ -5,7 +5,7 @@ import test from 'node:test';
 import { agentSkillsIndex } from '../scripts/agent-skills-index.mjs';
 
 test('the Agent Skills index lists the onboarding skill with its frontmatter and digest', async () => {
-  const bytes = await readFile(new URL('../plugins/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url));
+  const bytes = await readFile(new URL('../plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url));
   const index = agentSkillsIndex([{ url: '/agent-onboarding/SKILL.md', bytes }]);
   assert.equal(index.$schema, 'https://schemas.agentskills.io/discovery/0.2.0/schema.json');
   assert.equal(index.skills.length, 1);

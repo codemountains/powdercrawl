@@ -272,7 +272,7 @@ Use **Powdercrawl (Staging)** to try the staging tools in ChatGPT.
 
 ### Manual check
 
-Ask the questions in the review test cases in `plugins/powdercrawl/plugin.json`, in Japanese and in English. For each answer, open the Powdercrawl page it cites. Check that it matches the `url` the tool returned, and that English questions cite pages under `/en/`. If the web page's reference time differs from the MCP observation time, fetch again before comparing.
+Ask the questions in the review test cases in `plugins/chatgpt/powdercrawl/plugin.json`, in Japanese and in English. For each answer, open the Powdercrawl page it cites. Check that it matches the `url` the tool returned, and that English questions cite pages under `/en/`. If the web page's reference time differs from the MCP observation time, fetch again before comparing.
 
 ## Release measurements
 

@@ -11,8 +11,8 @@
       "scripts/openai-apps-challenge.mjs",
       "packages/snow-data/src/stations/regions.ts",
       "apps/worker/src/web/model.ts",
-      "plugins/powdercrawl/skills/powdercrawl/SKILL.md",
-      "plugins/powdercrawl/assets/powdercrawl-logo.png"
+      "plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md",
+      "plugins/chatgpt/powdercrawl/assets/powdercrawl-logo.png"
     ]
   },
   "assets": { "directory": "./apps/worker/public" },

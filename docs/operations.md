@@ -100,7 +100,7 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
    npx wrangler r2 bucket lifecycle list powdercrawl-staging-raw
    ```
 
-3. Check that the rate limit `namespace_id` in `wrangler.jsonc` is not used by anything else in the account. The limit is approximate and per Cloudflare location. Requests over it get HTTP 429 with `Retry-After`.
+3. Check that the `namespace_id` of each rate limit binding in `wrangler.jsonc` is not used by anything else in the account. Bindings that share a namespace share counters. See [Worker budgets](#worker-budgets).
 4. In GitHub **Settings → Environments**, create `staging` and `production`, each limited to the `main` branch, and add these **Environment secrets**:
 
 | Secret | Value |
@@ -155,6 +155,19 @@ Open the printed `summary.md` in `.tmp/release-verification/` and the adjacent `
 After the first deploy to an empty D1 database, observation checks may fail until the scheduled jobs collect hourly and daily data. Wait for collection or use the [staging backfill](#backfill-from-github-actions), then repeat the check against the same version.
 
 After the release check passes in `powdercrawl-dev`, confirm a scheduled collection has published fresh observations and point staging clients at the new host. In the old account, detach the WAF verification Custom Domain from the old staging Worker, disable its `workers.dev` route and Cron triggers, and retire that Worker. Follow the [Grafana setup](#grafana-monitoring) to point staging monitoring at the new account.
+
+### Worker budgets
+
+[`rate-limit.ts`](../apps/worker/src/rate-limit.ts) gives each client a request budget (`REQUEST_LIMIT`) and a D1 read budget (`READ_LIMIT`). The `ratelimits` in the [Wrangler configuration](../wrangler.jsonc) set their sizes. The counts are approximate and per Cloudflare location. A request over the request budget gets HTTP 429 with `Retry-After`, and MCP clients get a JSON-RPC error in the body. `READ_LIMIT_MODE` decides what happens when the read budget runs out: `shadow` serves the request and only logs it, and `enforce` answers HTTP 429 like the request budget.
+
+Start a new or smaller read budget in `shadow`:
+
+1. Deploy, and [apply the Grafana configuration](#grafana-monitoring) if the dashboards changed. Wait at least a week, so the logs cover a weekend.
+2. In the environment's [traffic dashboard](../infra/grafana/dashboards/traffic.json.tftpl), open **Requests over a budget by client**. Bars labeled `reads-shadow` are requests that `enforce` would refuse. Compare them with each client family's requests and D1 reads. If browsers, search engines or AI clients would be refused, raise the read budget and wait another week.
+3. The [end-to-end test](../tests/scenarios/e2e.mjs) and the [release probe](../scripts/release/probe.mjs) read many times one client's read budget from a single address, so `enforce` would refuse them. Make them fit the budget before enforcing it.
+4. When only abusive traffic would be refused, set `READ_LIMIT_MODE` to `enforce` for that environment in a pull request and deploy. Watch the panel, D1 rows read and MCP success for a day.
+
+To stop refusing, set `READ_LIMIT_MODE` back to `shadow` and deploy.
 
 ### Zone WAF
 
@@ -228,10 +241,11 @@ Create the destinations in each Cloudflare account (`powdercrawl-dev` for stagin
 
 To rotate the token, create a new one, replace the header in all four destinations, confirm that new data arrives, and delete the old token. During the first 72 hours after enabling the export, compare usage in Cloudflare **Billable Usage** and the Grafana Cloud usage dashboard with their allowances. If either grows toward its limit, lower `traces.head_sampling_rate` first.
 
-Each environment's [traffic dashboard](../infra/grafana/dashboards/traffic.json.tftpl) reads these copies. It shows requests by surface, status, client and route, Cron runs and D1 reads from the log lines. Its CPU link opens the [CPU dashboard](../infra/grafana/dashboards/cpu.json.tftpl), which shows CPU time from the root spans. Tempo answers trace metrics for at most 25 hours, and panel time overrides do not apply to absolute ranges. So the CPU dashboard has a fixed 24-hour range and no time picker. Two [alerts](../infra/grafana/alerts.tf) watch the copies:
+Each environment's [traffic dashboard](../infra/grafana/dashboards/traffic.json.tftpl) reads these copies. It shows requests by surface, status, client and route, requests over a [Worker budget](#worker-budgets), Cron runs and D1 reads from the log lines. Its CPU link opens the [CPU dashboard](../infra/grafana/dashboards/cpu.json.tftpl), which shows CPU time from the root spans. Tempo answers trace metrics for at most 25 hours, and panel time overrides do not apply to absolute ranges. So the CPU dashboard has a fixed 24-hour range and no time picker. Three [alerts](../infra/grafana/alerts.tf) watch the copies:
 
 - **Worker errors** fires when the Worker logs a handled error. Open the error panel of the traffic dashboard, then search Tempo for the line's `trace_id`.
 - **Log export stopped** fires when no Cron summary line reaches Loki for 30 minutes. Check that the Cron triggers ran in Cloudflare, that the `powdercrawl-grafana-logs` destination shows recent exports, and that its token is valid.
+- **AI clients over a budget** fires when an MCP request, or a ChatGPT or Claude fetch for a user, finds a [Worker budget](#worker-budgets) used up, even in `shadow` mode. These clients send many users' requests from shared addresses. Compare the budget panel with their usage, and raise the budget if the traffic is legitimate.
 
 ### Ingestion heartbeat
 

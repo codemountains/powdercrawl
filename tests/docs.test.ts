@@ -189,6 +189,7 @@ test('the README lists exactly the MCP tools the server registers', async () => 
   const env = {
     DB: {},
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
+    READ_LIMIT: { limit: async () => ({ success: true }) },
     MCP_USAGE: { writeDataPoint() {} },
   } as unknown as Env;
   const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;

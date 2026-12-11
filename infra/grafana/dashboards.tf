@@ -142,6 +142,7 @@ locals {
       clients       = [{ expr = "sum by (client) (count_over_time(${q.request} [$__auto]))", legend = "{{client}}" }]
       server_errors = [{ instant = true, expr = "(sum(count_over_time(${q.request} | status >= 500 [$__range])) or vector(0)) / sum(count_over_time(${q.request} [$__range])) * 100" }]
       rate_limited  = [{ instant = true, expr = "(sum(count_over_time(${q.request} | status = 429 [$__range])) or vector(0)) / sum(count_over_time(${q.request} [$__range])) * 100" }]
+      limits        = [{ expr = "sum by (client, limit) (count_over_time(${q.request} | limit!=\"\" [$__auto]))", legend = "{{client}} {{limit}}" }]
       cache_hits    = [{ instant = true, expr = "(sum(count_over_time(${q.request} | cache=\"hit\" [$__range])) or vector(0)) / sum(count_over_time(${q.request} | cache=~\"hit|miss\" [$__range])) * 100" }]
       cold_starts   = [{ instant = true, expr = "sum(count_over_time(${q.request} | mcpColdStart=\"true\" [$__range])) or vector(0)" }]
       route_counts  = [{ instant = true, expr = "topk(15, sum by (route) (count_over_time(${q.request} [$__range])))", legend = "{{route}}" }]

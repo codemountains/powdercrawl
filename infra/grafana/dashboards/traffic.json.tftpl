@@ -108,9 +108,16 @@
       "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
     },
     {
+      "id": 15, "type": "timeseries", "title": "Requests over a budget by client",
+      "description": "Requests that found a Worker budget used up: answered with 429 for the request budget (requests) or the D1 read budget (reads), or served over the read budget while READ_LIMIT_MODE is shadow (reads-shadow). Zone WAF blocks never reach the Worker.",
+      "gridPos": { "x": 0, "y": 30, "w": 24, "h": 8 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.limits)},
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
+    },
+    {
       "id": 14, "type": "logs", "title": "Errors, failed Cron runs and heartbeat warnings",
       "description": "Open a line's details to find its trace_id, then search for it in Tempo.",
-      "gridPos": { "x": 0, "y": 30, "w": 24, "h": 10 },
+      "gridPos": { "x": 0, "y": 38, "w": 24, "h": 10 },
       "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.problems)},
       "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true }
     }

@@ -7,6 +7,7 @@ import worker from '../apps/worker/src/index';
 const env = {
   DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [], meta: { rows_read: 0 } }) }) }) },
   REQUEST_LIMIT: { limit: async () => ({ success: true }) },
+  READ_LIMIT: { limit: async () => ({ success: true }) },
 } as unknown as Env;
 const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
 const browserOrigin = 'https://client.example';

@@ -16,6 +16,7 @@ function fixture() {
   const env = {
     DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [], meta: { rows_read: 0 } }) }) }) },
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
+    READ_LIMIT: { limit: async () => ({ success: true }) },
     MCP_USAGE: { writeDataPoint: (point: AnalyticsEngineDataPoint) => points.push(point) },
   } as unknown as Env;
   return { env, points };

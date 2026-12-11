@@ -8,6 +8,11 @@ import { RequestInputError } from '@powdercrawl/snow-data/query/filters';
 
 export type Surface = 'web' | 'mcp' | 'limit';
 export type CacheStatus = 'hit' | 'miss' | 'bypass';
+/**
+ * The budget that a request found used up (`apps/worker/src/rate-limit.ts`). `reads-shadow`
+ * marks a request served over the D1 read budget while that budget only logs.
+ */
+export type Limit = 'requests' | 'reads' | 'reads-shadow';
 
 /** Crawlers and agents that the operator compares, with catch-all groups for the rest. */
 const clientFamilies = [
@@ -58,6 +63,11 @@ export function requestRecord(request: Request): RequestRecord {
   return record;
 }
 
+/** The D1 rows that the queries and cache checks of a request have read so far. */
+export function rowsReadBy(request: Request) {
+  return requestRecord(request).readers.reduce((sum, reader) => sum + reader.rowsRead, 0);
+}
+
 /** The part of an execution context that tracing needs. Tests and Hono contexts may lack it. */
 export type TracingContext = Partial<Pick<ExecutionContext, 'tracing'>>;
 
@@ -95,6 +105,7 @@ export interface RequestSummary {
   startedAt: number;
   isolateFirst: boolean;
   mcpColdStart?: boolean;
+  limit?: Limit;
 }
 
 /** Writes the one summary line of an HTTP request and puts the same fields on the trace. */
@@ -112,10 +123,11 @@ export function logRequest(summary: RequestSummary, ctx?: TracingContext) {
       rpc: record.rpc,
       tool: record.tool,
       client: clientFamily(summary.request.headers.get('User-Agent')),
-      rowsRead: record.readers.reduce((sum, reader) => sum + reader.rowsRead, 0),
+      rowsRead: rowsReadBy(summary.request),
       durationMs: Date.now() - summary.startedAt,
       isolateFirst: summary.isolateFirst,
       mcpColdStart: summary.mcpColdStart,
+      limit: summary.limit,
     };
     console.log(JSON.stringify({ operation: 'request', ...fields }));
     annotate(ctx, fields);

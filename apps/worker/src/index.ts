@@ -1,7 +1,8 @@
 import type { Env } from './env';
 import { runScheduled } from './ingest';
 import type { createMcpApp } from './mcp';
-import { logRequest, type Surface } from './observability';
+import { logError, logRequest, rowsReadBy, type Surface } from './observability';
+import { chargeReads, checkBudgets, clientKey, tooManyRequests } from './rate-limit';
 import { createWebApp } from './web';
 import { routeName } from './web/route-name';
 
@@ -19,23 +20,26 @@ export default {
     const pathname = new URL(request.url).pathname;
     const isMcp = pathname === '/mcp';
     const mcpColdStart = isMcp ? !mcp : undefined;
-    const key = request.headers.get('CF-Connecting-IP') || (isMcp ? 'mcp:unknown' : '');
+    const key = clientKey(request.headers.get('CF-Connecting-IP')) ?? (isMcp ? 'mcp:unknown' : undefined);
+    const limit = key ? await checkBudgets(env, key) : undefined;
     let surface: Surface = isMcp ? 'mcp' : 'web';
     let response: Response;
-    if (key && !(await env.REQUEST_LIMIT.limit({ key })).success) {
+    if (limit === 'requests' || limit === 'reads') {
       surface = 'limit';
-      response = new Response('Too many requests', {
-        status: 429,
-        headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' },
-      });
-    } else if (isMcp) {
-      mcp ??= import('./mcp').then((module) => module.createMcpApp());
-      response = await (await mcp).fetch(request, env, ctx);
+      response = tooManyRequests(isMcp);
     } else {
-      response = await web.fetch(request, env, ctx);
+      if (isMcp) {
+        mcp ??= import('./mcp').then((module) => module.createMcpApp());
+        response = await (await mcp).fetch(request, env, ctx);
+      } else {
+        response = await web.fetch(request, env, ctx);
+      }
+      // Both apps finish their queries before they return, as the summary line below relies on.
+      const charge = key && chargeReads(env, key, rowsReadBy(request));
+      if (charge) ctx.waitUntil(charge.catch((error: unknown) => logError('limit', error, ctx)));
     }
     const route = isMcp ? '/mcp' : routeName(pathname);
-    logRequest({ surface, route, request, status: response.status, startedAt, isolateFirst, mcpColdStart }, ctx);
+    logRequest({ surface, route, request, status: response.status, startedAt, isolateFirst, mcpColdStart, limit }, ctx);
     return response;
   },
   async scheduled({ cron, scheduledTime }, env) {

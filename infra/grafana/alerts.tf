@@ -99,6 +99,14 @@ locals {
       expr = "sum(count_over_time(${stream} |= `\"elapsedMs\":` [30m])) or vector(0)"
     })
   }
+
+  # MCP requests and ChatGPT or Claude fetches for a user that found a Worker budget used up
+  # (rate-limit.ts), including requests served over the read budget while it only logs.
+  ai_limit_log_targets = {
+    for env, stream in local.log_streams : env => merge(local.log_target, {
+      expr = "sum(count_over_time(${stream} |= `\"operation\":\"request\"` |= `\"limit\":` | json | __error__=\"\" | route=\"/mcp\" or client=~\"chatgpt-user|openai-mcp|claude-user\" [1h])) or vector(0)"
+    })
+  }
 }
 
 # The replacement App Platform receiver requires Grafana 13.4. The existing
@@ -158,6 +166,15 @@ resource "grafana_rule_group" "operations" {
         expression = "$A < 1"
         no_data    = "Alerting"
         range      = 1800
+      } },
+      { for env, target in local.ai_limit_log_targets : "ai-rate-limit-${env}" => {
+        title      = "AI clients over a budget (${env})"
+        summary    = "MCP requests or ChatGPT and Claude fetches found a ${env} Worker budget used up in the last hour, refused or in shadow mode. Compare the budget panel of the traffic dashboard with their usage, and raise that budget if the traffic is legitimate."
+        labels     = { environment = env }
+        target     = target
+        expression = "$A > 0"
+        no_data    = "NoData"
+        range      = 3600
       } }
     )
     content {

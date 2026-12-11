@@ -120,7 +120,7 @@ test('JSON-RPC summaries name only known methods and registered tools', () => {
 test('each request writes one summary line and span attributes without its query, address or agent', async (t) => {
   const logs = captureLogs(t);
   const db = await database(t);
-  const env = { DB: db, REQUEST_LIMIT: allow } as unknown as Env;
+  const env = { DB: db, REQUEST_LIMIT: allow, READ_LIMIT: allow } as unknown as Env;
   const { ctx, attributes } = tracedContext();
   const response = await worker.fetch(
     new Request('https://powder.example/en/stations/nearby.md?latitude=36.123457&longitude=137.654321', {
@@ -159,19 +159,30 @@ test('each request writes one summary line and span attributes without its query
   assert.equal(attributes['powdercrawl.rows_read'], summary.rowsRead);
 });
 
-test('rate-limited requests are summarized as limit responses', async (t) => {
+test('requests over a budget are summarized with the budget they used up', async (t) => {
   const logs = captureLogs(t);
-  const env = { DB: {}, REQUEST_LIMIT: { limit: async () => ({ success: false }) } } as unknown as Env;
+  const deny = { limit: async () => ({ success: false }) };
   const { ctx } = tracedContext();
   const headers = { 'CF-Connecting-IP': '203.0.113.77' };
-  const page = await worker.fetch(new Request('https://powder.example/stations/48141', { headers }), env, ctx);
-  const mcp = await worker.fetch(new Request('https://powder.example/mcp', { method: 'POST', headers }), env, ctx);
-  assert.deepEqual([page.status, mcp.status], [429, 429]);
+  const send = (env: Env, path: string, method = 'GET') =>
+    worker.fetch(new Request('https://powder.example' + path, { method, headers }), env, ctx);
+  const requests = { DB: {}, REQUEST_LIMIT: deny, READ_LIMIT: allow } as unknown as Env;
+  const reads = { DB: {}, REQUEST_LIMIT: allow, READ_LIMIT: deny, READ_LIMIT_MODE: 'enforce' } as unknown as Env;
+  const shadow = { DB: await database(t), REQUEST_LIMIT: allow, READ_LIMIT: deny, READ_LIMIT_MODE: 'shadow' };
+  const statuses = [
+    (await send(requests, '/stations/48141')).status,
+    (await send(requests, '/mcp', 'POST')).status,
+    (await send(reads, '/stations/48141')).status,
+    (await send(shadow as unknown as Env, '/stations')).status,
+  ];
+  assert.deepEqual(statuses, [429, 429, 429, 200]);
   assert.deepEqual(
-    logs.of('request').map(({ surface, route, status }) => ({ surface, route, status })),
+    logs.of('request').map(({ surface, route, status, limit }) => ({ surface, route, status, limit })),
     [
-      { surface: 'limit', route: '/stations/:id', status: 429 },
-      { surface: 'limit', route: '/mcp', status: 429 },
+      { surface: 'limit', route: '/stations/:id', status: 429, limit: 'requests' },
+      { surface: 'limit', route: '/mcp', status: 429, limit: 'requests' },
+      { surface: 'limit', route: '/stations/:id', status: 429, limit: 'reads' },
+      { surface: 'web', route: '/stations', status: 200, limit: 'reads-shadow' },
     ],
   );
 });
@@ -183,7 +194,7 @@ test('server errors are logged with the failed request', async (t) => {
       throw new Error('D1_ERROR: database unavailable');
     },
   };
-  const env = { DB: failing, REQUEST_LIMIT: allow } as unknown as Env;
+  const env = { DB: failing, REQUEST_LIMIT: allow, READ_LIMIT: allow } as unknown as Env;
   const { ctx, exceptions } = tracedContext();
   const response = await worker.fetch(new Request('https://powder.example/stations'), env, ctx);
   assert.equal(response.status, 500);

@@ -17,6 +17,7 @@ const required = {
   A5: 'Observation freshness and staging visibility',
 };
 const releasePath = '/.well-known/powdercrawl-release';
+const releaseUserAgent = 'powdercrawl-release-verification/1.0';
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const commit = /^[a-f\d]{40}$/i;
 
@@ -208,6 +209,8 @@ export async function runVerification({
         const headers = new Headers(init.headers);
         headers.set('CF-Access-Client-Id', env.CF_ACCESS_CLIENT_ID);
         headers.set('CF-Access-Client-Secret', env.CF_ACCESS_CLIENT_SECRET);
+        // The Worker logs this as the release-check client, which the AI budget alert leaves out.
+        headers.set('User-Agent', releaseUserAgent);
         const entry = {
           case: stage,
           method: init.method ?? 'GET',

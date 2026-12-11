@@ -711,6 +711,27 @@ test('Tab leaves the mobile menu unobscured and Escape restores the toggle focus
   assert.equal(await toggle.evaluate((element) => element === document.activeElement), true);
 });
 
+test('a tap outside the mobile menu closes it, and a tap inside keeps it open', async (t) => {
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 667 } });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const menu = page.locator('.site-mobile-nav');
+  await menu.locator('summary').tap();
+  assert.notEqual(await menu.getAttribute('open'), null);
+
+  // A real tap on the panel's padding snaps to the nearest link, so press the panel itself.
+  await menu.locator('nav').dispatchEvent('pointerdown');
+  assert.notEqual(await menu.getAttribute('open'), null);
+
+  // Plain heading text takes no focus, so only the outside-tap handler can close the menu here.
+  await page
+    .locator('h1')
+    .first()
+    .tap({ position: { x: 4, y: 4 } });
+  assert.equal(await menu.getAttribute('open'), null);
+});
+
 for (const width of [320, 1308]) {
   test(`the opening composer sits at the top of a stable chat window at ${width}px`, async (t) => {
     const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: 'no-preference' });

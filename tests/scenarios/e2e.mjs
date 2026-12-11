@@ -542,9 +542,27 @@ try {
   }
   const { areas } = await call('list_regions', {});
   assert.equal(areas.find(({ id, type }) => id === 'nagano' && type === 'prefecture').regionId, 'chubu');
-  const hokuriku = await client.callTool({ name: 'get_rankings', arguments: { region: '北陸' } });
-  assert.equal(hokuriku.isError, true);
-  assert.match(hokuriku.content[0].text, /niigata, toyama, ishikawa, fukui[\s\S]*list_regions/);
+  assert.equal(areas.filter(({ type }) => type === 'multi_prefecture').length, 7);
+  const hokuriku = await call('get_rankings', { region: '北陸' });
+  const three = await call('get_rankings', { region: '北陸三県' });
+  assert.ok(hokuriku.total > three.total && three.total > 0);
+  const koshinStations = await call('search_stations', { query: 'Hakuba', region: '甲信', lang: 'en' });
+  const koshinSnow = await call('search_observations', { region: '甲信', lang: 'en' });
+  for (const [result, path, label] of [
+    [three, '/regions/hokuriku-3/rankings/snowfall/24h', '北陸3県'],
+    [koshinStations, '/en/stations?q=Hakuba&region=koshin', 'Hakuba'],
+    [koshinSnow, '/en/observations/search?region=koshin', 'Hakuba'],
+  ]) {
+    assert.equal(result.url, origin + path);
+    // Open this scenario's citations with its own browser request budget.
+    for (const accept of ['text/html', 'text/markdown']) {
+      const response = await runtime.dispatchFetch(result.url, {
+        headers: { accept, 'cf-connecting-ip': '192.0.2.4' },
+      });
+      assert.equal(response.status, 200);
+      assert.ok((await response.text()).includes(label));
+    }
+  }
   for (const region of ['全国', '日本', 'Japan', 'ALL']) {
     const national = await call('get_rankings', { region, limit: 5, lang: 'en' });
     const alias = new URL('/en/rankings/snowfall/24h', origin);

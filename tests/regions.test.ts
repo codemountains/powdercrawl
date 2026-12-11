@@ -48,6 +48,13 @@ test('a region argument accepts slugs, Japanese and English names and readings i
       'Kyushu-Okinawa',
       'きゅうしゅう',
     ],
+    hokuriku: ['北陸', '北陸地方', '北陸４県', 'ホクリク', 'Hokuriku'],
+    'hokuriku-3': ['北陸3県', '北陸３県', '北陸三県', 'ほくりくさんけん', 'hokuriku-3'],
+    'kanto-koshin': ['関東甲信', '関東甲信地方', 'Kantō Kōshin'],
+    koshin: ['甲信', 'コウシン'],
+    koshinetsu: ['甲信越', 'Kōshinetsu'],
+    shinetsu: ['信越', 'シンエツ'],
+    tokai: ['東海', 'Tōkai'],
     hokkaido: ['hokkaido', '北海道', 'ほっかいどう', 'Hokkaido Prefecture'],
   };
   for (const [id, inputs] of Object.entries(expected)) {
@@ -56,7 +63,7 @@ test('a region argument accepts slugs, Japanese and English names and readings i
   for (const input of ['全国', '日本', 'Japan', 'ALL', undefined]) {
     assert.deepEqual(resolveRegionFilter(input), { id: undefined, ja: '全国', en: 'Japan' });
   }
-  for (const input of ['北陸', '甲信', 'hokuriku', 'nigata', 'x'.repeat(101)]) {
+  for (const input of ['関東甲信越', 'nigata', 'x'.repeat(101)]) {
     assert.equal(resolveRegionFilter(input), undefined, input);
   }
 });
@@ -80,6 +87,17 @@ test('the area directory lists every region and prefecture with consistent membe
   );
   assert.equal(regions.length, 8);
   assert.equal(prefectures.length, 47);
+  const groups = areas.filter((area) => area.type === 'multi_prefecture');
+  assert.equal(groups.length, 7);
+  assert.deepEqual(Object.fromEntries(groups.map((group) => [group.id, [...group.prefectureIds!].sort()])), {
+    hokuriku: ['fukui', 'ishikawa', 'niigata', 'toyama'],
+    'hokuriku-3': ['fukui', 'ishikawa', 'toyama'],
+    koshin: ['nagano', 'yamanashi'],
+    shinetsu: ['nagano', 'niigata'],
+    koshinetsu: ['nagano', 'niigata', 'yamanashi'],
+    'kanto-koshin': ['chiba', 'gunma', 'ibaraki', 'kanagawa', 'nagano', 'saitama', 'tochigi', 'tokyo', 'yamanashi'],
+    tokai: ['aichi', 'gifu', 'mie', 'shizuoka'],
+  });
   assert.deepEqual(
     areas.find(({ id, type }) => id === 'niigata' && type === 'prefecture'),
     {
@@ -102,6 +120,7 @@ test('the area directory lists every region and prefecture with consistent membe
     assert.equal(areaByInput(area.id)?.id, area.id);
     assert.equal(areaByInput(area.name)?.id, area.id);
     assert.equal(areaByInput(area.kana)?.id, area.id);
+    assert.equal(areaByInput(area.nameEn)?.id, area.id);
     assert.match(area.kana, /^[ァ-ヶー・]+$/);
   }
   // list_regions returns the same objects on every call.
@@ -111,36 +130,20 @@ test('the area directory lists every region and prefecture with consistent membe
   assert.ok(Object.isFrozen(regionIds));
 });
 
-test('an unknown region explains multi-prefecture names and suggests close areas', () => {
+test('an unknown region suggests close areas without expanding a partial match', () => {
   const ids = (input: string) => areaSuggestions(input).map(({ id }) => id);
-  assert.deepEqual(ids('北陸'), ['niigata', 'toyama', 'ishikawa', 'fukui', 'chubu']);
-  assert.deepEqual(ids('hokuriku'), ids('北陸'));
-  assert.deepEqual(ids('ホクリク'), ids('北陸'));
-  assert.deepEqual(ids('甲信'), ['yamanashi', 'nagano', 'chubu']);
-  assert.deepEqual(ids('甲信越'), ['yamanashi', 'nagano', 'niigata', 'chubu']);
-  assert.deepEqual(ids('信越'), ['nagano', 'niigata', 'chubu']);
-  assert.deepEqual(ids('東海'), ['gifu', 'shizuoka', 'aichi', 'mie', 'chubu', 'kinki']);
+  assert.ok(ids('関東甲信越').includes('kanto-koshin'));
+  assert.ok(ids('関東甲信越').includes('koshinetsu'));
   assert.deepEqual(ids('nigata'), ['niigata']);
   assert.deepEqual(ids('hokaido'), ['hokkaido']);
   assert.deepEqual(ids('長'), ['nagano', 'nagasaki']);
   assert.deepEqual(ids('新潟市'), ['niigata']);
   assert.deepEqual(ids('ZZREGION'), []);
 
-  const message = unknownRegionMessage('北陸');
-  assert.match(message, /^Unknown region "北陸"\. Hokuriku \(北陸\) is not an area\./);
-  assert.match(
-    message,
-    /Pass one of its prefectures \(niigata, toyama, ishikawa, fukui\) or a region that contains them \(chubu\)\./,
-  );
-  // The areas of a multi-prefecture name are listed once.
-  assert.doesNotMatch(message, /Did you mean/);
-  assert.match(
-    unknownRegionMessage('関東甲信'),
-    /Koshin \(甲信\) is not an area\. .* Did you mean kanto \(関東地方\)\?/,
-  );
-  assert.match(message, /Regions and their prefectures: hokkaido; tohoku: aomori, .*; kyushu: .*okinawa\./);
+  const message = unknownRegionMessage('関東甲信越');
+  assert.match(message, /^Unknown region "関東甲信越"/);
+  assert.match(message, /Did you mean/);
   assert.match(message, /Call list_regions for every value/);
-  assert.match(unknownRegionMessage('甲信'), /\(yamanashi, nagano\)/);
   assert.doesNotMatch(unknownRegionMessage('ZZREGION'), /Did you mean/);
   assert.ok(unknownRegionMessage('x'.repeat(500)).includes(JSON.stringify('x'.repeat(100)) + '.'));
 });
@@ -148,13 +151,13 @@ test('an unknown region explains multi-prefecture names and suggests close areas
 test('queries reject an unknown region with the explanation', async () => {
   const data = new SnowData({} as D1Database, origin);
   for (const read of [
-    () => data.rankings({ region: '北陸' }),
-    () => data.search({ region: '北陸' }),
-    () => data.searchObservations({ region: '北陸' }),
+    () => data.rankings({ region: '関東甲信越' }),
+    () => data.search({ region: '関東甲信越' }),
+    () => data.searchObservations({ region: '関東甲信越' }),
   ]) {
     await assert.rejects(
       read,
-      (error) => error instanceof RangeError && error.message === unknownRegionMessage('北陸'),
+      (error) => error instanceof RangeError && error.message === unknownRegionMessage('関東甲信越'),
     );
   }
 });
@@ -172,17 +175,95 @@ test('every spelling of a prefecture returns the same rankings and stations as i
   }
 });
 
+test('rankings and searches use the combined prefectures at one reference hour', async (t) => {
+  const db = await database(t);
+  const now = Date.UTC(2026, 11, 10);
+  const data = new SnowData(db, origin, 'en', now);
+  // One reading per prefecture. Niigata leads in four-prefecture Hokuriku,
+  // while Toyama and Ishikawa share first place in the three-prefecture area.
+  const insert = db.prepare(`INSERT INTO observations
+    SELECT id,?1,0,8,?2,8,'observed','observed','{}',?1,?1 FROM stations
+    WHERE prefecture_id=?3 AND is_active=1 AND snow_id IS NOT NULL ORDER BY id LIMIT 1`);
+  const amounts = { niigata: 35, toyama: 20, ishikawa: 20, fukui: 12, gunma: 24, nagano: 14, yamanashi: 8 };
+  await db.batch(Object.entries(amounts).map(([prefecture, amount]) => insert.bind(now, amount, prefecture)));
+
+  const four = await data.rankings({ region: '北陸４県' });
+  const three = await data.rankings({ region: '北陸三県' });
+  assert.equal(four.url, origin + '/en/regions/hokuriku/rankings/snowfall/24h');
+  assert.equal(three.url, origin + '/en/regions/hokuriku-3/rankings/snowfall/24h');
+  assert.equal(four.observedAt, new Date(now).toISOString());
+  assert.deepEqual(
+    four.rows.map(({ rank }) => rank),
+    [1, 2, 2, 4],
+  );
+  assert.deepEqual(
+    three.rows.map(({ rank }) => rank),
+    [1, 1, 3],
+  );
+  assert.equal(four.rows[0].station.prefectureId, 'niigata');
+  assert.deepEqual(
+    new Set(three.rows.slice(0, 2).map(({ station }) => station.prefectureId)),
+    new Set(['toyama', 'ishikawa']),
+  );
+  for (const result of [three, four]) {
+    assert.equal(result.eligible, result.rows.length);
+    assert.equal(result.excluded, result.total - result.eligible);
+  }
+  const niigata = await data.search({ region: 'niigata', element: 'snow_depth' });
+  assert.equal(four.total - three.total, niigata.total);
+  const detail = await data.region('hokuriku-3');
+  assert.equal(detail?.url, origin + '/en/regions/hokuriku-3');
+  assert.deepEqual(
+    new Set(detail.stations.map(({ station }) => station.prefectureId)),
+    new Set(['toyama', 'ishikawa', 'fukui']),
+  );
+
+  const filtered = await data.searchObservations({ region: '関東甲信' });
+  assert.equal(filtered.url, origin + '/en/observations/search?region=kanto-koshin');
+  assert.deepEqual(
+    filtered.rows.map(({ station }) => [station.prefectureId, station.regionId]),
+    [
+      ['gunma', 'kanto'],
+      ['nagano', 'chubu'],
+      ['yamanashi', 'chubu'],
+    ],
+  );
+
+  const tokai = await data.listStations({ region: '東海' });
+  assert.deepEqual(
+    new Set(tokai.map((station) => station.prefectureId)),
+    new Set(['gifu', 'shizuoka', 'aichi', 'mie']),
+  );
+  assert.ok(tokai.some((station) => station.prefectureId === 'mie' && station.regionId === 'kinki'));
+  const page = await data.search({ region: '東海', limit: 3, offset: 2 });
+  assert.equal(page.url, origin + '/en/stations?region=tokai');
+  assert.equal(page.total, tokai.length);
+  assert.deepEqual(page.stations, tokai.slice(2, 5));
+  const match = await data.search({ query: '白馬', region: '関東甲信' });
+  assert.deepEqual(
+    match.stations.map(({ id }) => id),
+    ['48141'],
+  );
+});
+
 test('Web pages redirect any accepted spelling to the region slug', async () => {
   const app = createWebApp();
-  for (const region of ['にいがた', 'Niigata Prefecture']) {
+  for (const [region, slug] of [
+    ['にいがた', 'niigata'],
+    ['Niigata Prefecture', 'niigata'],
+    ['北陸三県', 'hokuriku-3'],
+  ]) {
     const query = new URLSearchParams({ region, limit: '100' });
     const response = await app.request(origin + '/en/rankings/snowfall/24h.md?' + query, {}, { DB: {} });
     assert.equal(response.status, 308, region);
-    assert.equal(response.headers.get('location'), origin + '/en/regions/niigata/rankings/snowfall/24h.md?limit=100');
+    assert.equal(
+      response.headers.get('location'),
+      origin + '/en/regions/' + slug + '/rankings/snowfall/24h.md?limit=100',
+    );
   }
 });
 
-test('a ranking path accepts only the area names it accepted before', async (t) => {
+test('ranking paths accept canonical slugs and established aliases', async (t) => {
   t.mock.method(SnowData.prototype, 'rankings', async ({ region }: { region?: string }) => ({
     rows: [],
     observedAt: null,
@@ -196,7 +277,9 @@ test('a ranking path accepts only the area names it accepted before', async (t) 
   const app = createWebApp();
   const status = async (area: string) =>
     (await app.request(origin + '/regions/' + area + '/rankings/snowfall/24h', {}, { DB: {} })).status;
-  for (const area of ['niigata', 'chubu', 'hokkaido', 'kansai']) assert.equal(await status(area), 200, area);
+  for (const area of ['niigata', 'chubu', 'hokkaido', 'kansai', 'hokuriku-3', 'kanto-koshin']) {
+    assert.equal(await status(area), 200, area);
+  }
   for (const area of ['niigata-ken', 'niigata-', 'niigata---', 'niigata-prefecture', 'chubu-region', 'all', 'japan']) {
     assert.equal(await status(area), 404, area);
   }
@@ -236,8 +319,8 @@ test('MCP lists the regions and explains an unknown region', async () => {
   assert.deepEqual(listed.structuredContent, { areas: areaDirectory(), url: origin + '/en/regions' });
   assert.equal((await call('list_regions', {})).structuredContent?.url, origin + '/regions');
 
-  const unknown = await call('get_rankings', { region: '北陸' });
+  const unknown = await call('get_rankings', { region: '関東甲信越' });
   assert.equal(unknown.isError, true);
   assert.equal(unknown.structuredContent, undefined);
-  assert.equal(unknown.content[0].text, unknownRegionMessage('北陸'));
+  assert.equal(unknown.content[0].text, unknownRegionMessage('関東甲信越'));
 });

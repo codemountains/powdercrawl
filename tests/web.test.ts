@@ -708,6 +708,8 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
     listStations: async () => [station, { id: '11001', elements: ['precipitation'] }],
     regions: async () => [
       { id: 'nagano', snowCount: 1 },
+      { id: 'koshin', snowCount: 1 },
+      { id: 'tokai', snowCount: 0 },
       { id: 'okinawa', snowCount: 0 },
     ],
   } as unknown as SnowData;
@@ -738,8 +740,12 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
   }
   const expected: Record<string, string[]> = {
     '/sitemap-pages.xml': [...guidePaths, '/stations', '/regions', '/rankings'],
-    '/sitemap-regions.xml': ['/regions/nagano', '/regions/okinawa'],
-    '/sitemap-rankings.xml': ['/rankings/snowfall/72h', '/regions/nagano/rankings/snowfall/3h'],
+    '/sitemap-regions.xml': ['/regions/nagano', '/regions/koshin', '/regions/tokai', '/regions/okinawa'],
+    '/sitemap-rankings.xml': [
+      '/rankings/snowfall/72h',
+      '/regions/nagano/rankings/snowfall/3h',
+      '/regions/koshin/rankings/snowfall/72h',
+    ],
     '/sitemap-stations.xml': ['/stations/48141', '/stations/11001'],
     '/sitemap-stations-hourly.xml': ['/stations/48141/hourly', '/stations/11001/hourly'],
     '/sitemap-stations-daily.xml': ['/stations/48141/daily', '/stations/11001/daily'],
@@ -752,6 +758,7 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
   }
   assert.ok(!listed.has(origin + '/stations/11001/statistics'));
   assert.ok(!listed.has(origin + '/regions/okinawa/rankings/snowfall/24h'));
+  assert.ok(!listed.has(origin + '/regions/tokai/rankings/snowfall/24h'));
   assert.equal(await discovery('/sitemap-unknown.xml', origin, data), null);
   for (const path of ['/llms.txt', '/robots.txt']) {
     assert.ok((await (await discovery(path, origin, data))!.text()).includes(origin + '/sitemap.xml'));
@@ -763,9 +770,10 @@ test('indexes describe collections and reproduce station search conditions in bo
   t.mock.method(SnowData.prototype, 'listStations', async () => []);
   t.mock.method(SnowData.prototype, 'regions', async () => [
     { id: 'chubu', name: '中部地方', count: 1, snowCount: 1 },
+    { id: 'koshin', name: '甲信', count: 1, snowCount: 1 },
     { id: 'nagano', name: '長野県', count: 1, snowCount: 1 },
   ]);
-  t.mock.method(SnowData.prototype, 'snowAreas', async () => new Set(['chubu', 'nagano']));
+  t.mock.method(SnowData.prototype, 'snowAreas', async () => new Set(['chubu', 'nagano', 'koshin']));
   t.mock.method(SnowData.prototype, 'rankings', async () => ({
     observedAt: null,
     total: 1,
@@ -785,11 +793,13 @@ test('indexes describe collections and reproduce station search conditions in bo
         const md = await (await get(prefix + path + '.md')).text();
         const message = prefix ? 'There are no eligible snowfall readings' : '順位付けできる降雪量はありません';
         assert.ok(html.includes(message) && md.includes(message));
-        for (const area of ['', '/regions/chubu', '/regions/nagano']) {
+        for (const area of ['', '/regions/chubu', '/regions/nagano', '/regions/koshin']) {
           const ranking = prefix + area + '/rankings/snowfall/24h';
           assert.ok(html.includes('href="' + ranking + '"'), ranking);
           assert.ok(md.includes('](' + origin + ranking + ')'), ranking);
         }
+        const members = prefix ? 'Yamanashi, Nagano' : '山梨県、長野県';
+        assert.ok(html.includes(members) && md.includes(members));
       }
     }
     const path = prefix + '/stations';

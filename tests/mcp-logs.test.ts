@@ -24,6 +24,7 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
   const env = {
     DB: db,
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
+    READ_LIMIT: { limit: async () => ({ success: true }) },
     MCP_USAGE: { writeDataPoint: (point: AnalyticsEngineDataPoint) => points.push(point) },
   } as unknown as Env;
   const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;

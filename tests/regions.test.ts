@@ -206,6 +206,7 @@ test('MCP lists the regions and explains an unknown region', async () => {
   const env = {
     DB: {},
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
+    READ_LIMIT: { limit: async () => ({ success: true }) },
     MCP_USAGE: { writeDataPoint() {} },
   } as unknown as Env;
   const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;

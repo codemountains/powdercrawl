@@ -26,6 +26,7 @@ import {
 export async function regionObservations(q: QueryContext, id: string) {
   const area = areaByName(id);
   if (!area) return null;
+  const filter = areaFilter(area.id, 3);
   const rows = await q.read<
     Joined & { rain_cells: string | null; rain_fetched_at: number | null; rain_published_at: number | null }
   >(
@@ -36,8 +37,8 @@ export async function regionObservations(q: QueryContext, id: string) {
       p.fetched_at AS rain_fetched_at,p.published_at AS rain_published_at FROM stations s CROSS JOIN ref
     LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour
     LEFT JOIN hourly_precipitation p ON p.station_group=substr(s.id,1,2) AND p.observed_at=ref.hour AND o.observed_at IS NULL
-    WHERE s.is_active=1 AND (s.region_id=?3 OR s.prefecture_id=?3) ORDER BY s.id`,
-    [retainedAfter(q.now), q.now, area.id],
+    WHERE s.is_active=1${filter.sql} ORDER BY s.id`,
+    [retainedAfter(q.now), q.now, ...filter.params],
   );
   if (!rows.length) return null;
   const stations = rows.map((row) => {
@@ -55,7 +56,12 @@ export async function regionObservations(q: QueryContext, id: string) {
   return { stations, observedAt: stamp(rows[0].hour), name: area[q.lang], source, url: q.base + '/regions/' + area.id };
 }
 
-function snapshot(q: QueryContext, operation: string, hours: SnowfallHours, where: string, params: unknown[]) {
+function snapshot(
+  q: QueryContext,
+  operation: string,
+  hours: SnowfallHours,
+  filter: { sql: string; params: readonly string[] },
+) {
   const offset = snowfallOffset(hours);
   const columns =
     hours === 24
@@ -68,8 +74,8 @@ function snapshot(q: QueryContext, operation: string, hours: SnowfallHours, wher
     SELECT s.id,s.elements,s.name,s.name_en,s.kana,s.address,s.latitude,s.longitude,s.elevation,
       s.prefecture_id,s.region_id,${observedColumns},${columns},(SELECT hour FROM ref) AS hour
     FROM stations s LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=(SELECT hour FROM ref)
-    WHERE s.is_active=1 AND s.snow_id IS NOT NULL ${where}`,
-    [retainedAfter(q.now), q.now, ...params],
+    WHERE s.is_active=1 AND s.snow_id IS NOT NULL${filter.sql}`,
+    [retainedAfter(q.now), q.now, ...filter.params],
   );
 }
 
@@ -83,13 +89,10 @@ export async function compare(q: QueryContext, stationIds: string[], hours: Snow
   if (new Set(stationIds).size !== stationIds.length || stationIds.some((id) => !/^\d{5}$/.test(id))) {
     throw new RangeError('Station IDs must be distinct five-digit numbers');
   }
-  const rows = await snapshot(
-    q,
-    'compare',
-    hours,
-    `AND s.id IN (${stationIds.map((_, index) => '?' + (index + 3)).join(',')})`,
-    stationIds,
-  );
+  const rows = await snapshot(q, 'compare', hours, {
+    sql: ` AND s.id IN (${stationIds.map((_, index) => '?' + (index + 3)).join(',')})`,
+    params: stationIds,
+  });
   const byId = new Map(rows.map((row) => [row.id, row]));
   const ordered = stationIds.flatMap((id) => {
     const row = byId.get(id);
@@ -130,7 +133,7 @@ export async function searchObservations(q: QueryContext, filters: ObservationFi
   if (!['snowfall', 'snow_depth'].includes(sort) || !['asc', 'desc'].includes(order))
     throw new RangeError('Invalid ordering');
   const id = areaId(region);
-  const rows = await snapshot(q, 'searchObservations', hours, areaFilter(id, 3), id ? [id] : []);
+  const rows = await snapshot(q, 'searchObservations', hours, areaFilter(id, 3));
   const hour = rows[0]?.hour ?? null;
   const requiresSnowfall = sort === 'snowfall' || minSnowfall !== undefined || maxSnowfall !== undefined;
   const requiresDepth = sort === 'snow_depth' || minSnowDepth !== undefined || maxSnowDepth !== undefined;
@@ -196,7 +199,7 @@ export async function rankings(
   integer(limit, 1, maxResultLimit, 'limit');
   const id = areaId(region);
   // Window functions re-read temporary tables several times in D1. Rank one shared snapshot in memory.
-  const rows = await snapshot(q, 'rankings', hours, areaFilter(id, 3), id ? [id] : []);
+  const rows = await snapshot(q, 'rankings', hours, areaFilter(id, 3));
   const total = rows.length;
   const hour = rows[0]?.hour ?? null;
   const candidates =

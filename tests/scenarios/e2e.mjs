@@ -542,9 +542,27 @@ try {
   }
   const { areas } = await call('list_regions', {});
   assert.equal(areas.find(({ id, type }) => id === 'nagano' && type === 'prefecture').regionId, 'chubu');
-  const hokuriku = await client.callTool({ name: 'get_rankings', arguments: { region: '北陸' } });
-  assert.equal(hokuriku.isError, true);
-  assert.match(hokuriku.content[0].text, /niigata, toyama, ishikawa, fukui[\s\S]*list_regions/);
+  assert.equal(areas.filter(({ type }) => type === 'multi_prefecture').length, 7);
+  const hokuriku = await call('get_rankings', { region: '北陸' });
+  const three = await call('get_rankings', { region: '北陸三県' });
+  assert.ok(hokuriku.total > three.total && three.total > 0);
+  assert.equal(three.url, origin + '/regions/hokuriku-3/rankings/snowfall/24h');
+  await formats(three.url, ['北陸3県', '降雪量']);
+  const koshinStations = await call('search_stations', { query: 'Hakuba', region: '甲信', lang: 'en' });
+  const koshinSnow = await call('search_observations', { region: '甲信', lang: 'en' });
+  for (const [result, path] of [
+    [koshinStations, '/en/stations'],
+    [koshinSnow, '/en/observations/search'],
+  ]) {
+    const url = new URL(result.url);
+    assert.equal(url.pathname, path);
+    assert.equal(url.searchParams.get('region'), 'koshin');
+    for (const accept of ['text/html', 'text/markdown']) {
+      const response = await runtime.dispatchFetch(url.href, { headers: { accept } });
+      assert.equal(response.status, 200);
+      assert.ok((await response.text()).includes('Hakuba'));
+    }
+  }
   for (const region of ['全国', '日本', 'Japan', 'ALL']) {
     const national = await call('get_rankings', { region, limit: 5, lang: 'en' });
     const alias = new URL('/en/rankings/snowfall/24h', origin);

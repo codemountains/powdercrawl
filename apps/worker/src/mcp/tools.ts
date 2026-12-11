@@ -119,22 +119,25 @@ export function registerTools(registerTool: RegisterTool) {
   registerTool(
     'list_regions',
     {
-      title: 'List regions and prefectures',
+      title: 'List regions, prefectures and multi-prefecture areas',
       description: [
-        'List every region and prefecture that the region argument of search_stations, search_observations and get_rankings accepts. Pass areas[].id as region.',
-        'Each region lists its prefectureIds and each prefecture its regionId. hokkaido is both a region and a prefecture. Multi-prefecture names such as Hokuriku (北陸) or Koshin (甲信) are not areas: query each prefecture or the region that contains them.',
+        'List the areas accepted by the region argument of search_stations, search_observations and get_rankings. Pass areas[].id as region.',
+        'Regions and multi-prefecture areas list their prefectureIds. Multi-prefecture areas can overlap or span regions. Each prefecture lists its regionId. hokkaido is both a region and a prefecture.',
       ].join(' '),
       inputSchema: z.object({ lang: language }),
       outputSchema: z.object({
         areas: z.array(
           z.object({
             id: z.string().describe('Slug to pass as region.'),
-            type: z.enum(['region', 'prefecture']),
+            type: z.enum(['region', 'prefecture', 'multi_prefecture']),
             name: z.string(),
             nameEn: z.string(),
             kana: z.string(),
             regionId: z.string().optional().describe('Region that contains this prefecture.'),
-            prefectureIds: z.array(z.string()).optional().describe('Prefectures in this region.'),
+            prefectureIds: z
+              .array(z.string())
+              .optional()
+              .describe('Member prefectures of a region or multi-prefecture area.'),
           }),
         ),
         url: z.url().describe('Cite this Powdercrawl page of stations by area.'),
@@ -343,7 +346,7 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Rank stations by snowfall',
       description: [
-        'Find where the most snow fell across Japan or within a region or prefecture. Set period_hours for the JMA rolling snowfall total and limit for the number of stations. Use search_observations for depth or elevation filters.',
+        'Find where the most snow fell across Japan or within a region, prefecture or multi-prefecture area. Set period_hours for the JMA rolling snowfall total and limit for the number of stations. Use search_observations for depth or elevation filters.',
         `Cite rows[].rank and rows[].reading.value (cm) at the common observedAt in JST, with url. Keep tied ranks and flag CSV quality 5. eligible and excluded count stations before limit. An empty ranking means no qualifying readings. The reference hour must be within the last ${comparisonWindowHours} hours.`,
       ].join(' '),
       inputSchema: z.object({

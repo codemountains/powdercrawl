@@ -1,5 +1,5 @@
 import type { StationRecord } from '../stations/master.ts';
-import type { Language } from '../stations/regions.ts';
+import { type Language, multiPrefectureArea } from '../stations/regions.ts';
 import { RequestInputError, resolveRegionFilter, unknownRegionMessage } from './filters.ts';
 import type { Station } from './readings.ts';
 
@@ -31,5 +31,11 @@ export function areaId(region?: string) {
   return area.id;
 }
 export function areaFilter(regionId: string | undefined, param: number) {
-  return regionId ? ` AND (s.region_id=?${param} OR s.prefecture_id=?${param})` : '';
+  if (!regionId) return { sql: '', params: [] };
+  const area = multiPrefectureArea(regionId);
+  if (area) {
+    const placeholders = area.prefectureIds.map((_, index) => '?' + (param + index));
+    return { sql: ` AND s.prefecture_id IN (${placeholders.join(',')})`, params: area.prefectureIds };
+  }
+  return { sql: ` AND (s.region_id=?${param} OR s.prefecture_id=?${param})`, params: [regionId] };
 }

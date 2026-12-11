@@ -79,11 +79,11 @@ test('snow areas match the regional counts and scan only active snow stations', 
   assert.ok(areas.rowsRead <= snowStations!, `snow areas read ${areas.rowsRead} rows`);
 });
 
-test('the region directory lists active regions and prefectures separately in geographic order', async (t) => {
+test('the region directory counts active stations in regions, overlapping areas and prefectures', async (t) => {
   const db = await database(t);
   await db
     .prepare(`UPDATE stations SET is_active = id IN (
-    SELECT MIN(id) FROM stations WHERE prefecture_id IN ('hokkaido', 'aomori', 'akita', 'aichi') GROUP BY prefecture_id
+    SELECT MIN(id) FROM stations WHERE prefecture_id IN ('hokkaido', 'aomori', 'akita', 'aichi', 'mie') GROUP BY prefecture_id
   )`)
     .run();
   const app = createWebApp();
@@ -92,17 +92,20 @@ test('the region directory lists active regions and prefectures separately in ge
       ['hokkaido', '1'],
       ['tohoku', '2'],
       ['chubu', '1'],
+      ['kinki', '1'],
     ],
+    [['tokai', '2']],
     [
       ['hokkaido', '1'],
       ['aomori', '1'],
       ['akita', '1'],
       ['aichi', '1'],
+      ['mie', '1'],
     ],
   ];
   for (const [prefix, headings] of [
-    ['', ['地方', '都道府県']],
-    ['/en', ['Regions', 'Prefectures']],
+    ['', ['地方', '広域エリア', '都道府県']],
+    ['/en', ['Regions', 'Multi-prefecture areas', 'Prefectures']],
   ] as const) {
     for (const extension of ['', '.md']) {
       const response = await app.request('https://powder.example' + prefix + '/regions' + extension, {}, { DB: db });
@@ -116,12 +119,13 @@ test('the region directory lists active regions and prefectures separately in ge
       const row = extension
         ? /\/regions\/([a-z]+)\) \| (\d+) \|/g
         : /\/regions\/([a-z]+)">[^<]+<\/a><\/th><td>(\d+)<\/td>/g;
-      for (const [index, section] of [sections[2], sections[4]].entries()) {
+      for (const [index, section] of [sections[2], sections[4], sections[6]].entries()) {
         assert.deepEqual(
           Array.from(section.matchAll(row), (match) => match.slice(1)),
           expected[index],
         );
       }
+      assert.ok(sections[4].includes(prefix ? 'Gifu, Shizuoka, Aichi, Mie' : '岐阜県、静岡県、愛知県、三重県'));
     }
   }
 });

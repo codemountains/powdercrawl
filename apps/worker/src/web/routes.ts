@@ -1,13 +1,14 @@
 import {
-  dailyHistoryDayChoices,
-  historyHourChoices,
-  resultLimitChoices,
+  dailyHistoryLimitDays,
+  maxResultLimit,
   type SnowData,
   type SnowfallHours,
   snowfallHours,
 } from '@powdercrawl/snow-data/query';
+import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import { type Locale, localPath, type Page, type PageContext } from './model';
 import { rankingPage, regionPage, regionsPage } from './pages/area';
+import { integerSpelling, wholeNumberSpelling } from './pages/params';
 import { comparePage, nearbyPage, searchPage } from './pages/query';
 import {
   stationDailyPage,
@@ -17,26 +18,39 @@ import {
   stationStatisticsPage,
 } from './pages/station';
 
+/** The canonical spelling of a query value, or null when the edge cache does not store the page with it. */
+type QueryValue = (value: string) => string | null;
+
+/** A parameter whose value keeps the page out of the edge cache, as a search term does. */
+const uncached: QueryValue = () => null;
+
 interface Route {
   /** The path template that logs and traces record for the route's URLs, a bounded set of names. */
-  name: string | ((match: RegExpExecArray) => string);
+  name: string;
   pattern: RegExp;
   page: (context: PageContext, match: RegExpExecArray) => Promise<Page | null>;
   /**
-   * The edge cache stores the page without a query. With `param`, it also stores
-   * a query that selects one of the choices that page controls link to.
+   * The edge cache stores the page. Its URL keeps only the query parameters listed here, every one the
+   * page reads (`true` for none). The app redirects other parameters, repeated ones and other spellings
+   * of a value to that URL, so a query cannot bypass the cache.
    */
-  cache?: true | { param: string; choices: number[] };
+  cache?: true | Record<string, QueryValue>;
   /** The query selects what the page shows, so its canonical URL keeps the query. */
   queryDefinesView?: true;
 }
 
 const station = '\\/stations\\/(\\d{5})';
 const area = '[a-z][a-z0-9-]*';
+const snowfallRanking = '\\/rankings\\/snowfall\\/(' + snowfallHours.join('|') + ')h$';
 
 /** Every data page. Guide pages and discovery files are served before these. */
 const routes: Route[] = [
-  { name: '/stations', pattern: /^\/stations$/, page: stationDirectoryPage, cache: true },
+  {
+    name: '/stations',
+    pattern: /^\/stations$/,
+    page: stationDirectoryPage,
+    cache: { q: uncached, region: uncached, element: uncached },
+  },
   {
     name: '/stations/:id',
     pattern: new RegExp('^' + station + '$'),
@@ -47,19 +61,19 @@ const routes: Route[] = [
     name: '/stations/:id/hourly',
     pattern: new RegExp('^' + station + '\\/hourly$'),
     page: (c, [, id]) => stationHourlyPage(c, id),
-    cache: { param: 'hours', choices: historyHourChoices },
+    cache: { hours: integerSpelling(historyLimitHours) },
   },
   {
     name: '/stations/:id/daily',
     pattern: new RegExp('^' + station + '\\/daily$'),
     page: (c, [, id]) => stationDailyPage(c, id),
-    cache: { param: 'days', choices: dailyHistoryDayChoices },
+    cache: { days: integerSpelling(dailyHistoryLimitDays) },
   },
   {
     name: '/stations/:id/statistics',
     pattern: new RegExp('^' + station + '\\/statistics$'),
     page: (c, [, id]) => stationStatisticsPage(c, id),
-    cache: true,
+    cache: { hours: wholeNumberSpelling(historyLimitHours) },
     queryDefinesView: true,
   },
   { name: '/regions', pattern: /^\/regions$/, page: regionsPage, cache: true },
@@ -71,12 +85,17 @@ const routes: Route[] = [
   },
   { name: '/rankings', pattern: /^\/rankings$/, page: (c) => rankingPage(c, null), cache: true },
   {
-    name: ([, region]) => (region ? '/regions/:area' : '') + '/rankings/snowfall/:hours',
-    pattern: new RegExp(
-      '^(?:\\/regions\\/(' + area + '))?\\/rankings\\/snowfall\\/(' + snowfallHours.join('|') + ')h$',
-    ),
+    name: '/rankings/snowfall/:hours',
+    pattern: new RegExp('^' + snowfallRanking),
+    page: (c, [, hours]) => rankingPage(c, { hours: Number(hours) as SnowfallHours }),
+    // The app redirects an area it resolves to the area's path, so a region left here is not found.
+    cache: { limit: integerSpelling(maxResultLimit), region: uncached },
+  },
+  {
+    name: '/regions/:area/rankings/snowfall/:hours',
+    pattern: new RegExp('^\\/regions\\/(' + area + ')' + snowfallRanking),
     page: (c, [, region, hours]) => rankingPage(c, { region, hours: Number(hours) as SnowfallHours }),
-    cache: { param: 'limit', choices: resultLimitChoices },
+    cache: { limit: integerSpelling(maxResultLimit) },
   },
   { name: '/stations/nearby', pattern: /^\/stations\/nearby$/, page: nearbyPage, queryDefinesView: true },
   { name: '/stations/compare', pattern: /^\/stations\/compare$/, page: comparePage, queryDefinesView: true },
@@ -93,10 +112,7 @@ export function findRoute(path: string) {
 
 /** The path template of the data page at a path without its language prefix. */
 export function dataRouteName(path: string) {
-  const found = findRoute(path);
-  if (!found) return null;
-  const { name } = found.route;
-  return typeof name === 'string' ? name : name(found.match);
+  return findRoute(path)?.route.name ?? null;
 }
 
 /** The data page at a path without its language prefix, or null when no page exists there. */

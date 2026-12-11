@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { Env } from '../env';
 import { executionContextOf, logError, requestRecord } from '../observability';
-import { cacheable, cacheKey, edgeCacheControl, pageCacheScope } from './cache';
+import { cacheKey, cacheQuery, edgeCacheControl, pageCacheScope } from './cache';
 import { apiCatalogPath, ardManifest, ardPaths, discovery, isSitemap, serverCard, serverCardPaths } from './discovery';
 import { conditional, preferredFormat, representation } from './http';
 import {
@@ -95,11 +95,20 @@ export function createWebApp() {
     const ranking = matchSnowfallRanking(path);
     const area = region !== null && ranking && !ranking.region ? resolveRegionFilter(region) : undefined;
     if (area && ranking) {
-      url.pathname = localPath(snowfallRankingPath(ranking.hours, area.id), lang) + (explicitMd ? '.md' : '');
+      const target = snowfallRankingPath(ranking.hours, area.id);
+      url.pathname = localPath(target, lang) + (explicitMd ? '.md' : '');
       url.searchParams.delete('region');
+      url.search = cacheQuery(target, url) ?? url.search;
       return c.redirect(url.href, 308);
     }
-    const edge = typeof caches !== 'undefined' && cacheable(path, url) ? caches.default : undefined;
+    // Redirect parameters the page does not read, repeats and other spellings of a value to the one URL
+    // that the edge cache stores, so a query cannot bypass the cache.
+    const query = cacheQuery(path, url);
+    if (query !== null && query !== url.search) {
+      url.search = query;
+      return c.redirect(url.href, 308);
+    }
+    const edge = typeof caches !== 'undefined' && query !== null ? caches.default : undefined;
     const key = edge ? await cacheKey(c.env, url, now, pageCacheScope(path, format), generation) : null;
     record.cache = edge && key ? 'miss' : 'bypass';
     if (edge && key) {

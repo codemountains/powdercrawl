@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Metric, SnowData } from '@powdercrawl/snow-data/query';
 import { createWebApp } from '../apps/worker/src/web';
-import { cacheable } from '../apps/worker/src/web/cache';
+import { cacheable, cacheQuery } from '../apps/worker/src/web/cache';
 import { discovery } from '../apps/worker/src/web/discovery';
 import { preferredFormat } from '../apps/worker/src/web/http';
 import { link, localPath } from '../apps/worker/src/web/model';
@@ -657,20 +657,50 @@ test('data representation escapes JMA text and query text in markup and JSON-LD'
   assert.ok(md.includes('\\| \\*\\*'));
 });
 
-test('edge cache admits only supported data paths and query variants', () => {
+test('edge cache admits only supported data paths and canonical query variants', () => {
   const canCache = (path: string) => {
     const url = new URL(path, origin);
     return cacheable(url.pathname, url);
   };
   assert.ok(canCache('/stations/48141/hourly?hours=336'));
+  assert.ok(canCache('/stations/48141/hourly?hours=100'));
   assert.ok(canCache('/rankings'));
   assert.ok(canCache('/stations/48141/daily?days=30'));
   assert.ok(!canCache('/stations/48141/daily?days=31'));
+  assert.ok(canCache('/stations/48141/statistics?hours=18'));
   assert.ok(canCache('/rankings/snowfall/24h?limit=10'));
   assert.ok(canCache('/regions/nagano/rankings/snowfall/24h?limit=100'));
   assert.ok(!canCache('/stations?q=Hakuba'));
   assert.ok(!canCache('/stations/48141/hourly?hours=1234'));
+  assert.ok(!canCache('/stations/48141/hourly?hours=0336'));
   assert.ok(!canCache('/stations/48141?__pc_format=markdown'));
+});
+
+test('each cached page query has one canonical URL, read as the page reads it', () => {
+  const canonical = (path: string) => {
+    const url = new URL(path, origin);
+    return cacheQuery(url.pathname, url);
+  };
+  for (const [path, query] of [
+    ['/rankings?utm_source=share', ''],
+    ['/stations?x=1', ''],
+    ['/stations/48141/hourly?x=1&hours=0100&hours=24', '?hours=100'],
+    ['/stations/48141/daily?days=07', '?days=7'],
+    ['/stations/48141/statistics?hours=2.4e1', '?hours=24'],
+    ['/stations/48141/statistics?hours=%2B18.0', '?hours=18'],
+    ['/rankings/snowfall/24h?limit=007', '?limit=7'],
+    ['/regions/nagano/rankings/snowfall/24h?region=tokyo&limit=05', '?limit=5'],
+    // Values the page rejects, search terms and unresolved areas keep the page out of the cache.
+    ['/stations/48141/hourly?hours=337', null],
+    ['/stations/48141/hourly?hours=24.0', null],
+    ['/stations/48141/statistics?hours=24.5', null],
+    ['/rankings/snowfall/24h?limit=5&region=atlantis', null],
+    ['/stations?element=snow_depth&x=1', null],
+    ['/stations/nearby?latitude=36.7&longitude=137.85', null],
+    ['/docs?x=1', null],
+  ] as const) {
+    assert.equal(canonical(path), query, path);
+  }
 });
 
 test('the sitemap index lists each fixed localized URL once, in the sitemap for its kind of page', async () => {

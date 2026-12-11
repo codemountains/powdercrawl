@@ -6,12 +6,28 @@ import { findRoute } from './routes';
 /** How long the edge keeps a stored copy. */
 export const edgeCacheControl = 'public, max-age=1800';
 
-/** Whether the edge cache may store this page, as its route declares. */
-export function cacheable(path: string, url: URL) {
+/**
+ * The query of the one URL under which the edge cache stores this page: the parameters its route reads,
+ * in the route's order, each once and in canonical spelling. Null when the page is not stored.
+ */
+export function cacheQuery(path: string, url: URL) {
   const cache = findRoute(path)?.route.cache;
-  if (!cache) return false;
-  if (!url.search) return true;
-  return cache !== true && new RegExp('^\\?' + cache.param + '=(' + cache.choices.join('|') + ')$').test(url.search);
+  if (!cache) return null;
+  const query = new URLSearchParams();
+  for (const [name, canonical] of Object.entries(cache === true ? {} : cache)) {
+    const value = url.searchParams.get(name);
+    if (value === null) continue;
+    const spelling = canonical(value);
+    if (spelling === null) return null;
+    query.set(name, spelling);
+  }
+  const search = query.toString();
+  return search && '?' + search;
+}
+
+/** Whether the edge cache may store this page: its route allows it and the URL is the canonical one. */
+export function cacheable(path: string, url: URL) {
+  return cacheQuery(path, url) === url.search;
 }
 
 export interface CacheScope {

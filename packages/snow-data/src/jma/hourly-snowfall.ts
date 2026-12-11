@@ -94,8 +94,14 @@ export function weatherFromMap(data: Record<string, unknown>, stations: readonly
     if (row === undefined) continue;
     if (!isObject(row)) throw new Error('Invalid AMeDAS station row for ' + id);
     if (!weatherKeys.some((key) => Object.hasOwn(row, key))) continue;
-    const cells = weatherKeys.flatMap((key) => {
-      if (!Object.hasOwn(row, key)) return [null, null];
+    // Push each pair onto the cells of a station. The national map has over 1,000 stations, and
+    // building a pair array per element only to flatten it costs measurable CPU on every collection.
+    const cells: (number | null)[] = [];
+    for (const key of weatherKeys) {
+      if (!Object.hasOwn(row, key)) {
+        cells.push(null, null);
+        continue;
+      }
       const tuple = row[key];
       if (!Array.isArray(tuple) || tuple.length !== 2) throw new Error('Invalid AMeDAS ' + key + ' tuple for ' + id);
       const [value, quality] = tuple;
@@ -105,8 +111,8 @@ export function weatherFromMap(data: Record<string, unknown>, stations: readonly
       if (value !== null && !validWeatherValue(key, value)) {
         throw new Error('Invalid AMeDAS ' + key + ' value for ' + id);
       }
-      return [value, quality];
-    });
+      cells.push(value, quality);
+    }
     while (cells.length && cells.at(-1) === null && cells.at(-2) === null) cells.length -= 2;
     group[id] = cells;
     found = true;

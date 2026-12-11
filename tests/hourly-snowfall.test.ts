@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
   hourlySnowfallSourceUrl,
   parseHourlySnowfall,
+  readStationMap,
   weatherFromMap,
 } from '@powdercrawl/snow-data/jma/hourly-snowfall';
 
@@ -77,4 +79,18 @@ test('weather groups preserve a partial station, a calm wind and independent AQC
   assert.throws(() => weatherFromMap({ '48141': { temp: [11, 8] } }, ids), /temp quality/);
   assert.throws(() => weatherFromMap({ '48141': { wind: ['bad', 0] } }, ids), /wind value/);
   assert.throws(() => weatherFromMap({}, ids), /No matching/);
+});
+
+test('the nationwide map keeps every station weather reading in order', async () => {
+  const fixture = await readFile(new URL('./fixtures/jma/202612060700-amedas.json', import.meta.url));
+  const map = readStationMap(Uint8Array.from(fixture).buffer);
+  const groups = weatherFromMap(map, Object.keys(map));
+  // A digest of the stored JSON catches a moved, dropped or added cell at any of the 1,286 stations.
+  assert.equal(
+    createHash('sha256').update(groups).digest('hex'),
+    '9ea86e026c419670e430d99eceb331eca7edbb9b046ced55111c17844b0f9d5b',
+  );
+  const parsed = JSON.parse(groups);
+  assert.deepEqual(parsed['35']['35426'], [6.2, 0, 0, 0, 0, 0, 98, 0, 0, 0, 7, 0, 2760, 0]);
+  assert.deepEqual(parsed['50']['50066'], [-2.1, 0, null, null, null, null, 100, 0, null, 5]);
 });

@@ -701,7 +701,7 @@ test('Tab leaves the mobile menu unobscured and Escape restores the toggle focus
   const menu = page.locator('.site-mobile-nav');
   const toggle = menu.locator('summary');
   await toggle.press('Enter');
-  await menu.getByRole('link', { name: /GitHub/ }).press('Tab');
+  await menu.getByRole('link').last().press('Tab');
   assert.equal(await menu.getAttribute('open'), null);
   assert.equal(await page.locator('.connect-trigger').evaluate((button) => button === document.activeElement), true);
 

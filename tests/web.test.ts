@@ -223,13 +223,9 @@ test('the footer opens the policies and contact section in both languages and fo
 
 test('both usage guides link to the WebMCP instructions in HTML and Markdown', async () => {
   const instructions = 'https://learn.chatgpt.com/docs/webmcp';
-  for (const [path, menuOption] of [
-    ['/docs', 'WebMCP で接続'],
-    ['/en/docs', 'Connect with WebMCP'],
-  ]) {
+  for (const path of ['/docs', '/en/docs']) {
     const html = await (await get(path)).text();
     const markdown = await (await get(path + '.md')).text();
-    assert.ok(html.includes(menuOption) && markdown.includes(menuOption));
     assert.ok(html.includes('href="' + instructions + '"'));
     assert.ok(markdown.includes('](' + instructions + ')'));
   }
@@ -439,7 +435,7 @@ test('both landing pages expose the headline, title, localized station search an
   }
 });
 
-test('connection menus omit invalid URLs and only use the Muse URL for the page language', async () => {
+test('connection menus and usage guides omit invalid URLs and only use the Muse URL for the page language', async () => {
   const chatgpt = 'https://chatgpt.example/plugins/powdercrawl';
   const claude = 'https://claude.example/connectors/powdercrawl';
   const museJa = 'https://muse.example/?prompt=%E9%9B%AA&from=menu';
@@ -478,6 +474,75 @@ test('connection menus omit invalid URLs and only use the Muse URL for the page 
       const hrefs = [...menu.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map((match) => match[1]);
       assert.deepEqual(hrefs, expected.map(escapeHtml));
     }
+    // The usage guide links straight to the same clients.
+    for (const [path, expected] of [
+      ['/docs', ja],
+      ['/en/docs', en],
+    ] as const) {
+      const response = await app.request(origin + path, {}, { DB: {}, ...vars });
+      assert.equal(response.status, 200);
+      const section = (await response.text()).match(/<section><h3>ChatGPT[\s\S]*?<\/section>/)?.[0];
+      assert.ok(section, 'client section on ' + path);
+      const hrefs = [...section.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map((match) => match[1]);
+      assert.deepEqual(hrefs, expected.map(escapeHtml));
+    }
+  }
+});
+
+test('the usage guide shows the home page prompts as copyable cards in HTML and code blocks in Markdown', async () => {
+  const skill = origin + '/agent-onboarding/SKILL.md';
+  for (const [prefix, title, agent, webmcp] of [
+    [
+      '',
+      'Powdercrawl の使い方',
+      '次の手順書を読み、記載の手順に従ってください。',
+      '次の手順書を読み、WebMCP の手順に従ってください。',
+    ],
+    [
+      '/en',
+      'Using Powdercrawl',
+      'Read the guide below and follow its instructions.',
+      'Read the guide below and follow the WebMCP instructions.',
+    ],
+  ] as const) {
+    const prompts = [agent, webmcp].map((instruction) => instruction + '\n' + skill);
+    const docs = await (await get(prefix + '/docs')).text();
+    assert.ok(docs.includes('<h1>' + title + '</h1>'));
+    // The same prompts the home page copies, in the same order: any AI agent, then a WebMCP browser agent.
+    const cards = [...docs.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)].map((match) => match[1]);
+    assert.deepEqual(cards, prompts.map(escapeHtml));
+    const home = await (await get(prefix || '/')).text();
+    for (const prompt of prompts) assert.ok(home.includes(escapeHtml(prompt)));
+    assert.equal(docs.match(/<button class="prompt-copy" type="button"[^>]*hidden>/g)?.length, 2);
+    for (const asset of ['<link rel="stylesheet" href="/connect.css">', '<script defer src="/connect.js"></script>']) {
+      assert.ok(docs.includes(asset), asset);
+    }
+    const markdown = await (await get(prefix + '/docs.md')).text();
+    for (const prompt of prompts) assert.ok(markdown.includes('\n```text\n' + prompt + '\n```\n'));
+  }
+  // Data pages have nothing to copy, so they skip the shared assets.
+  assert.doesNotMatch(await (await get('/methodology')).text(), /connect\.(css|js)/);
+});
+
+test('the guide leads the site navigation, which leaves out the methodology page, and GETTING STARTED links to it', async () => {
+  for (const prefix of ['', '/en']) {
+    const html = await (await get(prefix || '/')).text();
+    const nav = html.match(/<nav class="site-desktop-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    assert.ok(nav);
+    assert.match(nav, new RegExp('^<a href="' + prefix + '/docs">'));
+    // Metrics and quality is linked where readings appear, not from the header.
+    assert.ok(
+      !html.match(/<header\b[\s\S]*?<\/header>/)?.[0].includes('/methodology'),
+      'no header link to the methodology page',
+    );
+    const section = html.match(/<section\b[^>]*class="getting-started"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.ok(section?.includes('<a href="' + prefix + '/docs">'));
+    const markdown = await (await get(prefix + '/.md')).text();
+    const gettingStarted = markdown.slice(
+      markdown.indexOf('\n## GETTING STARTED\n'),
+      markdown.indexOf('\n## STATION SEARCH\n'),
+    );
+    assert.ok(gettingStarted.includes('](' + origin + prefix + '/docs)'));
   }
 });
 
@@ -1019,9 +1084,13 @@ test('station pages name the methodology page, each data source and the weather 
       },
     ],
   ] as const) {
-    const header = (await (await get(prefix + '/stations/48141')).text()).match(/<header\b[\s\S]*?<\/header>/)?.[0];
-    assert.ok(header?.includes('>' + labels.page + '</a>'), labels.page);
-    assert.ok(!header.includes('Methodology'));
+    // The page links to the methodology from its facts, beside the readings; the header leaves it out.
+    const html = await (await get(prefix + '/stations/48141')).text();
+    const header = html.match(/<header\b[\s\S]*?<\/header>/)?.[0];
+    assert.ok(header && !header.includes('/methodology'), 'no header link to the methodology page');
+    const main = html.match(/<main\b[\s\S]*?<\/main>/)?.[0];
+    assert.ok(main?.includes('>' + labels.page + '</a>'), labels.page);
+    assert.ok(!main.includes('Methodology'));
 
     const latest = await (await get(prefix + '/stations/48141.md')).text();
     for (const text of [

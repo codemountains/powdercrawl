@@ -1,4 +1,5 @@
 import { type Link, type Locale, type Section, type Table, translator } from '../model';
+import { renderClientCard, renderPromptSnippet } from './connect';
 import { renderHistoryTable } from './history-table';
 import { anchor, escapeHtml, renderCell } from './html';
 import { renderRankingTable } from './ranking-table';
@@ -25,6 +26,12 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
     ? '<h' + level + (hideHeading ? ' class="visually-hidden"' : '') + '>' + title + '</h' + level + '>'
     : '';
   const paragraphs = (section.paragraphs ?? []).map((p) => '<p>' + escapeHtml(p) + '</p>').join('');
+  const prompt = section.prompt ? renderPromptSnippet(section.prompt, lang) : '';
+  const clients = section.clients?.length
+    ? '<ul class="client-cards">' +
+      section.clients.map((card) => '<li>' + renderClientCard(card) + '</li>').join('') +
+      '</ul>'
+    : '';
   let table = '';
   if (history && section.table) {
     table = renderHistoryTable(section.table, section.heading ?? pageTitle, lang);
@@ -81,6 +88,8 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
     '>' +
     heading +
     paragraphs +
+    prompt +
+    clients +
     controls +
     table +
     (section.links?.length ? linkList(section.links) : '') +

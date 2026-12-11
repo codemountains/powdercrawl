@@ -42,6 +42,15 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
   for (const section of page.sections) {
     if (section.heading) lines.push('#'.repeat(section.headingLevel ?? 2) + ' ' + mdText(section.heading), '');
     for (const p of section.paragraphs ?? []) lines.push(mdText(p), '');
+    // The prompt keeps its line breaks so it can be copied as is.
+    if (section.prompt) lines.push('```text', section.prompt, '```', '');
+    if (section.clients?.length)
+      lines.push(
+        ...section.clients.map(
+          ({ title, href, description }) => '- ' + mdLink({ label: title, href }) + ': ' + mdText(description),
+        ),
+        '',
+      );
     if (section.controls) lines.push(inlineLinks(section.controls), '');
     if (section.table) {
       const { headers, rows } = section.table;

@@ -56,6 +56,48 @@ export function link(label: string, href: string): Link {
   return { label, href };
 }
 
+/** A configured AI client URL, or undefined unless it is an absolute https URL. */
+export function clientUrl(url: string | undefined) {
+  const href = url?.trim();
+  return href && /^https:\/\//i.test(href) && URL.canParse(href) ? href : undefined;
+}
+
+export type AgentUrls = { chatgpt?: string; claude?: string; muse?: string };
+
+export interface AgentClient {
+  name: string;
+  /** The logo file in /clients. */
+  asset: string;
+  /** Alt text when the logo stands alone, if it differs from the name. */
+  logoLabel?: string;
+  /** The OpenAI mark has built-in padding, so it is drawn larger than the others. */
+  size: number;
+}
+
+/** A client link with the text its card shows in the usage guide. */
+export interface ClientCard extends AgentClient {
+  href: string;
+  title: string;
+  description: string;
+  /** Names where the link opens, at the foot of the card. */
+  action: string;
+}
+
+/** AI clients that open Powdercrawl from a link, in menu order. */
+export const agentClients: Record<keyof AgentUrls, AgentClient> = {
+  chatgpt: { name: 'ChatGPT', asset: 'openai', logoLabel: 'OpenAI', size: 40 },
+  claude: { name: 'Claude', asset: 'claude', size: 20 },
+  muse: { name: 'Muse', asset: 'muse', size: 20 },
+};
+
+/** The clients whose configured URL is usable, with that URL. */
+export function linkedAgentClients(urls: AgentUrls) {
+  return (Object.keys(agentClients) as Array<keyof AgentUrls>).flatMap((key) => {
+    const href = clientUrl(urls[key]);
+    return href ? [{ key, ...agentClients[key], href }] : [];
+  });
+}
+
 export function elementControls(path: string, query: URLSearchParams, lang: Locale): Link[] {
   const t = translator(lang);
   const elements = [
@@ -128,6 +170,10 @@ export interface Section {
   heading?: string;
   headingLevel?: 2 | 3 | 4;
   paragraphs?: string[];
+  /** Text to paste into an AI agent, shown with a copy button. */
+  prompt?: string;
+  /** AI clients to open Powdercrawl in, shown as cards with their logos. */
+  clients?: ClientCard[];
   links?: Link[];
   controls?: Link[];
   table?: Table;
@@ -142,11 +188,13 @@ export interface HomeSectionHeading {
 export interface HomeContent {
   titleLines: [string, string];
   descriptionLines: string[][];
-  agentUrls: { chatgpt?: string; claude?: string; muse?: string };
+  agentUrls: AgentUrls;
   webMcpPrompt: string;
   gettingStarted: HomeSectionHeading & {
     instructionSteps: string[][];
     prompt: string;
+    /** The usage guide, for other ways to connect and what to ask. */
+    guide: Link;
   };
   stationSearch: HomeSectionHeading & {
     descriptionPhrases: string[];

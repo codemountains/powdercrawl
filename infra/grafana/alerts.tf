@@ -101,10 +101,11 @@ locals {
   }
 
   # MCP requests and ChatGPT or Claude fetches for a user that found a Worker budget used up
-  # (rate-limit.ts), including requests served over the read budget while it only logs.
+  # (rate-limit.ts), including requests served over the read budget while it only logs. The
+  # release verification and probe (release-check) read many budgets' worth on purpose.
   ai_limit_log_targets = {
     for env, stream in local.log_streams : env => merge(local.log_target, {
-      expr = "sum(count_over_time(${stream} |= `\"operation\":\"request\"` |= `\"limit\":` | json | __error__=\"\" | route=\"/mcp\" or client=~\"chatgpt-user|openai-mcp|claude-user\" [1h])) or vector(0)"
+      expr = "sum(count_over_time(${stream} |= `\"operation\":\"request\"` |= `\"limit\":` | json | __error__=\"\" | route=\"/mcp\" or client=~\"chatgpt-user|openai-mcp|claude-user\" | client!=\"release-check\" [1h])) or vector(0)"
     })
   }
 }

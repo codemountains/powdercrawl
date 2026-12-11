@@ -19,7 +19,7 @@ The files here always point to production. [`scripts/package-chatgpt-plugin.mjs`
 npm run package:chatgpt
 ```
 
-The command writes `plugins-zip/powdercrawl.zip` at the repository root. The ZIP contains only the files that the packaging script lists, so this README and the agent instructions stay out of it. For staging packages, domain verification, uploading, and the manual check, see [Operations](../../../docs/operations.md#chatgpt-plugin).
+The command writes `plugins/dist/chatgpt/powdercrawl.zip`. The ZIP contains only the files that the packaging script lists, so this README and the agent instructions stay out of it. For staging packages, domain verification, uploading, and the manual check, see [Operations](../../../docs/operations.md#chatgpt-plugin).
 
 ## Tests
 

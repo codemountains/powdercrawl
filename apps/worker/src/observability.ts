@@ -30,6 +30,8 @@ const clientFamilies = [
   ['ahrefsbot', /AhrefsBot/i],
   ['mj12bot', /MJ12bot/i],
   ['uptime-monitor', /Better ?Uptime|BetterStack/i],
+  // The release verification and probe scripts (`scripts/release`), so alerts can leave them out.
+  ['release-check', /powdercrawl-release-(?:verification|probe)/i],
   ['other-bot', /bot\b|bot\/|crawl|spider|slurp/i],
   ['browser', /^Mozilla\/5\.0 /],
 ] as const;

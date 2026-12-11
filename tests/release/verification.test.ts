@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
+import { clientFamily } from '../../apps/worker/src/observability';
 import { createWebApp } from '../../apps/worker/src/web';
 import { runVerification } from '../../scripts/release/verification.mjs';
 
@@ -108,6 +109,7 @@ test('a credentialed request stops at redirects and rejects any other origin', a
       assert.equal(url.origin, env.POWDERCRAWL_URL);
       assert.equal(init.redirect, 'manual');
       assert.equal(init.headers.get('cf-access-client-secret'), env.CF_ACCESS_CLIENT_SECRET);
+      assert.equal(clientFamily(init.headers.get('user-agent')), 'release-check');
       return url.pathname === '/redirect' ? Response.redirect('https://external.example/') : identity();
     },
     checks: {

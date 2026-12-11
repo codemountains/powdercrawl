@@ -245,7 +245,7 @@ Each environment's [traffic dashboard](../infra/grafana/dashboards/traffic.json.
 
 - **Worker errors** fires when the Worker logs a handled error. Open the error panel of the traffic dashboard, then search Tempo for the line's `trace_id`.
 - **Log export stopped** fires when no Cron summary line reaches Loki for 30 minutes. Check that the Cron triggers ran in Cloudflare, that the `powdercrawl-grafana-logs` destination shows recent exports, and that its token is valid.
-- **AI clients over a budget** fires when an MCP request, or a ChatGPT or Claude fetch for a user, finds a [Worker budget](#worker-budgets) used up, even in `shadow` mode. These clients send many users' requests from shared addresses. Compare the budget panel with their usage, and raise the budget if the traffic is legitimate.
+- **AI clients over a budget** fires when an MCP request, or a ChatGPT or Claude fetch for a user, finds a [Worker budget](#worker-budgets) used up, even in `shadow` mode. These clients send many users' requests from shared addresses. Compare the budget panel with their usage, and raise the budget if the traffic is legitimate. The [release verification](#verify-a-staging-release) and the [release probe](../scripts/release/probe.mjs) are logged as the `release-check` client and do not fire it.
 
 ### Ingestion heartbeat
 

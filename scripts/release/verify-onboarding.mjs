@@ -13,7 +13,7 @@ export async function verifyOnboarding(ctx) {
     return res;
   };
   const file = await readFile(new URL('../../apps/worker/public' + skillPath, import.meta.url));
-  const source = execFileSync('git', ['show', 'HEAD:plugins/powdercrawl/skills/powdercrawl/SKILL.md']);
+  const source = execFileSync('git', ['show', 'HEAD:plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md']);
   const skill = Buffer.from(await (await response(skillPath, 'text/markdown')).arrayBuffer());
   ctx.check('A1 published asset matches checkout', digest(source), digest(file));
   ctx.check('A1 deployed skill SHA-256', digest(file), digest(skill));

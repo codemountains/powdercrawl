@@ -115,7 +115,7 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 ## Licensing
 
 - The source code, including page text and design, is licensed under the [Apache License 2.0](../LICENSE). Copyright notices are in [NOTICE](../NOTICE).
-- The Powdercrawl name and logo are not licensed, except for use in attribution. This covers `apps/worker/public/powdercrawl-icon.svg`, `apps/worker/public/powdercrawl-icon.png`, and the logos in [the plugin assets directory](../plugins/powdercrawl/assets/).
+- The Powdercrawl name and logo are not licensed, except for use in attribution. This covers `apps/worker/public/powdercrawl-icon.svg`, `apps/worker/public/powdercrawl-icon.png`, and the logos in [the plugin assets directory](../plugins/chatgpt/powdercrawl/assets/).
 - Bundled third-party assets keep their own licenses:
 
 | Asset | License |

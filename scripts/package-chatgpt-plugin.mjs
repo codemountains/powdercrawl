@@ -16,7 +16,7 @@ export function buildPluginArchive(
   if (appId && environment === 'production') {
     throw new Error('The production plugin must declare its own MCP server.');
   }
-  const source = new URL('../plugins/powdercrawl/', import.meta.url);
+  const source = new URL('../plugins/chatgpt/powdercrawl/', import.meta.url);
   const icon = 'assets/powdercrawl-icon.png';
   const logo = 'assets/powdercrawl-logo.png';
   const skill = 'skills/powdercrawl/SKILL.md';

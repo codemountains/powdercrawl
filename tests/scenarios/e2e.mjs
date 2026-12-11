@@ -169,7 +169,9 @@ const assetsDirectory = fileURLToPath(new URL('../../apps/worker/public/', impor
 const { runtime, db, scheduled } = await localWorker(jma, assetsDirectory, { upstream: origin });
 const client = new Client({ name: 'powdercrawl-acceptance', version: '1.0' });
 try {
-  const skill = await readFile(new URL('../../plugins/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url));
+  const skill = await readFile(
+    new URL('../../plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url),
+  );
   const webSkill = await readFile(new URL('../../apps/worker/public/agent-onboarding/SKILL.md', import.meta.url));
   assert.deepEqual(webSkill, skill, 'The built Web asset contains the bundled plugin skill');
   const skillsIndex = await runtime.dispatchFetch(origin + '/.well-known/agent-skills/index.json', {
@@ -190,7 +192,9 @@ try {
         .digest('hex'),
     'The Agent Skills index digest matches the served SKILL.md',
   );
-  const logo = await readFile(new URL('../../plugins/powdercrawl/assets/powdercrawl-logo.png', import.meta.url));
+  const logo = await readFile(
+    new URL('../../plugins/chatgpt/powdercrawl/assets/powdercrawl-logo.png', import.meta.url),
+  );
   const webLogo = await runtime.dispatchFetch(origin + '/brand/powdercrawl-logo.png', { redirect: 'manual' });
   assert.equal(webLogo.status, 200);
   assert.equal(webLogo.headers.get('content-type'), 'image/png');

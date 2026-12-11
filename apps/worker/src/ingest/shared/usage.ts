@@ -1,3 +1,5 @@
+import { errorFields } from '../../observability';
+
 export interface Usage {
   usageComplete?: false;
   d1Statements: number;
@@ -53,13 +55,17 @@ export async function measureCron<T>(operation: string, work: (usage: CronUsage)
   const started = Date.now();
   const usage: CronUsage = { operation, ...emptyUsage() };
   let outcome = 'failed';
+  let error: ReturnType<typeof errorFields> | undefined;
   try {
     const result = await work(usage);
     outcome = 'ok';
     return result;
+  } catch (thrown) {
+    error = errorFields(thrown);
+    throw thrown;
   } finally {
     try {
-      console.log(JSON.stringify({ ...usage, outcome, elapsedMs: Date.now() - started }));
+      console.log(JSON.stringify({ ...usage, outcome, elapsedMs: Date.now() - started, error }));
     } catch {
       // A logging failure must preserve the job's result and its original error.
     }

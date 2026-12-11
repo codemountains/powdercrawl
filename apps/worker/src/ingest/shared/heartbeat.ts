@@ -7,8 +7,12 @@ export async function sendHeartbeat(url: string | undefined) {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
     await response.body?.cancel();
-    if (!response.ok) console.warn(JSON.stringify({ heartbeat: 'rejected', status: response.status }));
+    if (!response.ok) {
+      console.warn(JSON.stringify({ operation: 'heartbeat', outcome: 'rejected', status: response.status }));
+    }
   } catch (error) {
-    console.warn(JSON.stringify({ heartbeat: 'unreachable', error: error instanceof Error ? error.name : 'unknown' }));
+    // The message of a network error can contain the URL, so only the error's name is logged.
+    const name = error instanceof Error ? error.name : 'unknown';
+    console.warn(JSON.stringify({ operation: 'heartbeat', outcome: 'unreachable', error: { name } }));
   }
 }

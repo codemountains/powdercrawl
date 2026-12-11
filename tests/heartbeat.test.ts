@@ -20,4 +20,11 @@ test('a monitor outage never fails ingestion or logs the secret URL', async (t) 
   await sendHeartbeat(url);
   assert.equal(warn.mock.callCount(), 2);
   for (const call of warn.mock.calls) assert.doesNotMatch(String(call.arguments[0]), /secret-token/);
+  assert.deepEqual(
+    warn.mock.calls.map((call) => JSON.parse(String(call.arguments[0]))),
+    [
+      { operation: 'heartbeat', outcome: 'rejected', status: 503 },
+      { operation: 'heartbeat', outcome: 'unreachable', error: { name: 'TypeError' } },
+    ],
+  );
 });

@@ -40,7 +40,12 @@
       "17 18 * * *"
     ]
   },
-  "observability": { "enabled": true },
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": true, "destinations": ["powdercrawl-grafana-logs"] },
+    "traces": { "enabled": true, "head_sampling_rate": 1, "destinations": ["powdercrawl-grafana-traces"] }
+  },
   "env": {
     "production": {
       "name": "powdercrawl-production",

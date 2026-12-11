@@ -38,6 +38,7 @@ The code is the source of truth. Look here, not in prose:
 | Topic | Source of truth |
 | --- | --- |
 | Worker Cron schedules, bindings, environments | [Wrangler configuration](../wrangler.jsonc) |
+| Execution log lines, trace attributes, and their export to Grafana Cloud | `apps/worker/src/observability.ts`, `observability` in the [Wrangler configuration](../wrangler.jsonc) |
 | Public traffic limits before the Worker | [Zone WAF rules](../infra/cloudflare/waf.tf) |
 | Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`index.ts`, `hourly/`, `daily.ts`, `season.ts`) |
 | JMA file URLs and parsers | `packages/snow-data/src/jma/` |

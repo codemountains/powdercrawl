@@ -216,6 +216,18 @@ Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.g
 
 When upgrading the Grafana provider, run `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64` in `infra/grafana` and commit the lock file so both local development and CI verify the installed package.
 
+### Log and trace export
+
+Workers Logs and Workers Traces keep seven days in Cloudflare, where the [release report](#match-queries-to-worker-traces) reads them. The Worker also exports both to the operator's Grafana Cloud stack through the OpenTelemetry destinations named in the [Wrangler configuration](../wrangler.jsonc). [`observability.ts`](../apps/worker/src/observability.ts) defines the request summary line, the error lines and the trace attributes. Request URLs in both are recorded without query strings because the copies leave Cloudflare.
+
+Create the destinations in each Cloudflare account (`powdercrawl-dev` for staging, and the production account) before deploying a configuration that names them.
+
+1. In Grafana Cloud, open the stack's **OpenTelemetry** tile and create an access policy token limited to `logs:write` and `traces:write`. Note the OTLP endpoint and the `Authorization` header value it shows.
+2. In the Cloudflare account, open **Observability → Destinations → Add destination**. Create `powdercrawl-grafana-logs` with type **Logs** and the endpoint followed by `/v1/logs`, and `powdercrawl-grafana-traces` with type **Traces** and the endpoint followed by `/v1/traces`. Add the `Authorization` header to both. See [Cloudflare's Grafana Cloud guide](https://developers.cloudflare.com/observability/export/opentelemetry/grafana-cloud/).
+3. Deploy, then open Grafana **Explore**. Check that Loki and Tempo both receive data for the Worker's service name, and that each destination in Cloudflare shows a recent export.
+
+To rotate the token, create a new one, replace the header in all four destinations, confirm that new data arrives, and delete the old token. During the first 72 hours after enabling the export, compare usage in Cloudflare **Billable Usage** and the Grafana Cloud usage dashboard with their allowances. If either grows toward its limit, lower `traces.head_sampling_rate` first.
+
 ### Ingestion heartbeat
 
 An external heartbeat monitor confirms that hourly ingestion keeps succeeding. The Worker pings it only after fetched JMA files pass parsing and their rows are committed to D1 ([`heartbeat.ts`](../apps/worker/src/ingest/shared/heartbeat.ts)). This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.

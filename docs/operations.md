@@ -277,12 +277,12 @@ export POWDERCRAWL_URL='https://<hostname>'
 
 ```sh
 npm run package:chatgpt
-unzip -Z1 plugins-zip/powdercrawl.zip
+unzip -Z1 plugins/dist/chatgpt/powdercrawl.zip
 ```
 
 The ZIP contains `plugin.json` (listing and review test cases), `mcp.json` (pointing to `https://powdercrawl.com/mcp`), the icons, and the agent skill. Submission progress is tracked in [#11](https://github.com/codemountains/powdercrawl/issues/11).
 
-To test the production package format against staging, run `npm run package:chatgpt -- --staging` with `POWDERCRAWL_URL` set. This writes `plugins-zip/powdercrawl-staging.zip`.
+To test the production package format against staging, run `npm run package:chatgpt -- --staging` with `POWDERCRAWL_URL` set. This writes `plugins/dist/chatgpt/powdercrawl-staging.zip`.
 
 ### Staging personal plugin
 
@@ -295,7 +295,7 @@ Use **Powdercrawl (Staging)** to try the staging tools in ChatGPT.
    ```sh
    export POWDERCRAWL_APP_ID='<id>'
    node scripts/package-chatgpt-plugin.mjs --app-id "$POWDERCRAWL_APP_ID"
-   unzip -Z1 plugins-zip/powdercrawl-staging-personal.zip
+   unzip -Z1 plugins/dist/chatgpt/powdercrawl-staging-personal.zip
    ```
 
 4. In Plugin Creator, upload it as the personal plugin **Powdercrawl (Staging)**, or update the existing release. When updating from an older ZIP that contained the URL, remove the leftover `mcp.json` and `.mcp.json` so that only one server remains.

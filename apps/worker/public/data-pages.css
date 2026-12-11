@@ -3,6 +3,9 @@
   --muted: #62666a;
   --line: #e0e2e3;
   --accent: #116582;
+  /* Headings use the home page's display face and deep ink. */
+  --deep: #0b3a4a;
+  --display: Geist, Arial, "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
   font-family: Arial, "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -17,12 +20,19 @@ html {
 .data-page {
   padding-top: clamp(1.25rem, 3vw, 2.5rem);
 }
+.data-page > h1,
+.data-sections :is(h2, h3) {
+  color: var(--deep);
+  font-family: var(--display);
+}
+/* The page title matches the home page section headings. */
 .data-page > h1 {
   margin: 0;
-  font-size: clamp(1.3rem, 2.3vw, 1.8rem);
-  line-height: 1.4;
-  letter-spacing: -0.035em;
-  font-weight: 600;
+  font-size: clamp(1.5rem, 1rem + 1.5vw, 2.1rem);
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+  font-weight: 500;
+  text-wrap: balance;
 }
 .data-controls {
   display: flex;
@@ -116,31 +126,40 @@ html {
   text-decoration: none;
 }
 .data-sections section {
-  margin-top: 2.4rem;
+  margin-top: 3rem;
 }
 .data-sections section:first-child {
   margin-top: 1.25rem;
 }
 .data-sections h2 {
-  margin: 0 0 0.4rem;
-  font-size: 1.05rem;
-  line-height: 1.5;
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
   font-weight: 600;
 }
 .guide-page .data-sections h3 {
   margin: 0 0 0.35rem;
-  font-size: 0.95rem;
+  font-size: 1rem;
   line-height: 1.5;
+  letter-spacing: -0.01em;
   font-weight: 600;
 }
 .guide-page section:has(> h3) {
   margin-top: 1.4rem;
 }
-.guide-page section:has(> h2:only-child) {
-  border-bottom: 1px solid var(--line);
+/* Text pages separate major sections with a rule, like the home page. Data tables draw their own rules. */
+.guide-page .data-sections section:has(> h2):not(:first-child) {
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--line);
 }
 .guide-page p {
   overflow-wrap: anywhere;
+}
+/* In the guide the prompt card spans the column, like the client cards above it. */
+.guide-page .prompt-snippet {
+  max-width: none;
+  margin-top: 0.75rem;
 }
 .data-sections p {
   margin: 0.35rem 0;

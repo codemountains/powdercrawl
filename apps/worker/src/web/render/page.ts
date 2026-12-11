@@ -111,6 +111,8 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
       : {}),
   };
   const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
+  // The home page and the usage guide offer prompts to copy and AI clients to open.
+  const connect = page.home || page.sections.some((section) => section.prompt || section.clients?.length);
   const title = escapeHtml(
     page.home ? 'Powdercrawl | ' + page.title.replace(/\.$/, '') : page.title + ' | Powdercrawl',
   );
@@ -163,12 +165,14 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '"><style>' +
     css +
     '</style><link rel="stylesheet" href="/site-header.css">' +
+    (connect ? '<link rel="stylesheet" href="/connect.css">' : '') +
     (page.home
       ? '<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css">'
       : '<link rel="stylesheet" href="/data-pages.css">') +
     '<script defer src="/site-header.js"></script>' +
+    (connect ? '<script defer src="/connect.js"></script>' : '') +
     (page.home
-      ? '<script defer src="/home-setup.js"></script><script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script><script type="module" fetchpriority="low" src="/home-scene.js"></script>'
+      ? '<script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script><script type="module" fetchpriority="low" src="/home-scene.js"></script>'
       : '') +
     '<script type="application/ld+json">' +
     json +

@@ -16,7 +16,8 @@ test('period rankings keep the format, region and limit when resolving URL alias
     assert.equal(response.status, 308);
     assert.equal(response.headers.get('location'), origin + '/en' + regional + '.md?limit=100');
     assert.equal(cacheable(regional, new URL(regional + '?limit=100', origin)), true);
-    assert.equal(cacheable(regional, new URL(regional + '?limit=7', origin)), false);
+    assert.equal(cacheable(regional, new URL(regional + '?limit=7', origin)), true);
+    assert.equal(cacheable(regional, new URL(regional + '?limit=07', origin)), false);
   }
   assert.equal((await get('/rankings/snowfall/5h')).status, 404);
 });

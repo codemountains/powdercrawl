@@ -30,7 +30,8 @@ after(async () => {
 async function serveHome(page: Page, siteOrigin = origin) {
   await page.route(siteOrigin + '/**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === '/' || url.pathname === '/en') {
+    // The usage guide shares the home page's prompt card and AI client links.
+    if (['/', '/en', '/docs', '/en/docs'].includes(url.pathname)) {
       const response = await app.request(url.href, {}, { DB: {}, ...agentUrls });
       assert.equal(response.status, 200);
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: await response.text() });
@@ -144,6 +145,89 @@ test('GETTING STARTED copies the displayed prompt for the AI agent', async (t) =
   await page.evaluate(() => navigator.clipboard.writeText(''));
   await button.click();
   await page.waitForFunction(async (prompt) => (await navigator.clipboard.readText()) === prompt, expected);
+});
+
+test('the usage guide copies the home page prompts and opens each AI client from a card', async (t) => {
+  const siteOrigin = 'https://powdercrawl.com';
+  const expected = [
+    expectedAgentPrompt('ja', siteOrigin),
+    `次の手順書を読み、WebMCP の手順に従ってください。\n${siteOrigin}/agent-onboarding/SKILL.md`,
+  ];
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 568 },
+    permissions: ['clipboard-read', 'clipboard-write'],
+  });
+  t.after(() => page.close());
+  await serveHome(page, siteOrigin);
+  await page.goto(siteOrigin + '/docs');
+  // Each card copies its own prompt.
+  const snippets = page.locator('.prompt-snippet');
+  assert.deepEqual(await snippets.locator('code').allInnerTexts(), expected);
+  for (const [index, prompt] of expected.entries()) {
+    const button = snippets.nth(index).getByRole('button', { name: 'コピー', exact: true });
+    await button.waitFor();
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await button.click();
+    await page.waitForFunction(async (text) => (await navigator.clipboard.readText()) === text, prompt);
+  }
+
+  const cards = page.locator('.client-cards a');
+  assert.deepEqual(
+    await cards.evaluateAll((links) => links.map((link) => [link.getAttribute('href'), link.getAttribute('target')])),
+    [agentUrls.CHATGPT_URL, agentUrls.CLAUDE_URL, agentUrls.MUSE_URL_JA].map((href) => [href, '_blank']),
+  );
+  // Every logo, including the padded OpenAI mark, is centred in its box.
+  const offsets = await page.locator('.client-logo').evaluateAll((boxes) =>
+    boxes.map((box) => {
+      const outer = box.getBoundingClientRect();
+      const logo = box.querySelector('img')!.getBoundingClientRect();
+      const dx = outer.x + outer.width / 2 - (logo.x + logo.width / 2);
+      const dy = outer.y + outer.height / 2 - (logo.y + logo.height / 2);
+      return Math.round(Math.abs(dx) + Math.abs(dy));
+    }),
+  );
+  assert.deepEqual(offsets, [0, 0, 0]);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scroll');
+});
+
+test('the usage guide prompt cards span their column with the same copy button as GETTING STARTED', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  t.after(() => page.close());
+  await serveHome(page);
+  // The data pages style plain buttons and links, so the shared card must not pick those styles up.
+  const buttonStyle = () =>
+    page
+      .locator('.prompt-copy')
+      .first()
+      .evaluate((button) => {
+        const style = getComputedStyle(button);
+        const { width, height } = button.getBoundingClientRect();
+        return {
+          width,
+          height,
+          padding: style.padding,
+          border: style.border,
+          borderRadius: style.borderRadius,
+          background: style.backgroundColor,
+          color: style.color,
+        };
+      });
+  await page.goto(origin);
+  await page.locator('.prompt-copy').waitFor();
+  const home = await buttonStyle();
+  await page.goto(origin + '/docs');
+  await page.locator('.prompt-copy').first().waitFor();
+  assert.deepEqual(await buttonStyle(), home);
+  const widths = await page
+    .locator('.prompt-snippet')
+    .evaluateAll((cards) =>
+      cards.map((card) => card.getBoundingClientRect().width - card.parentElement!.getBoundingClientRect().width),
+    );
+  assert.deepEqual(widths, [0, 0], 'each prompt card fills its section');
+  // An underline set on the link draws under all of its text, so check the link itself while hovered.
+  const card = page.locator('.client-card').first();
+  await card.hover();
+  assert.equal(await card.evaluate((link) => getComputedStyle(link).textDecorationLine), 'none');
 });
 
 for (const { reducedMotion, behavior, animation } of [
@@ -410,7 +494,7 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
     }
     await serveHome(page);
     for (const [lang, path, connect, agentName, webmcpName] of [
-      ['ja', '/', 'Powdercrawl に接続', 'AI エージェント接続用の指示文', 'WebMCP 観測所検索用の指示文'],
+      ['ja', '/', 'Powdercrawl に接続', 'AI エージェント接続用のプロンプト', 'WebMCP 観測所検索用のプロンプト'],
       ['en', '/en', 'Connect Powdercrawl', 'AI agent connection prompt', 'WebMCP station search prompt'],
     ] as const) {
       const home = origin + path;

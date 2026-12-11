@@ -17,6 +17,7 @@ import { homeFaqContent } from '../home/faq';
 import {
   type Locale,
   link,
+  linkedAgentClients,
   localPath,
   type Page,
   rankingPath,
@@ -41,6 +42,21 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
   const mcp = l('MCPの接続手順', 'MCP connection guide', '/docs/mcp');
   const amedas = link(t('気象庁「アメダス」', 'JMA AMeDAS observations'), 'https://www.jma.go.jp/bosai/amedas/');
   const methodology = l('指標と品質', 'Metrics and quality', '/methodology');
+  const usage = l('ほかの接続方法と質問の例', 'Other ways to connect and example questions', '/docs');
+  const agentSkillUrl = origin + agentSkillPath;
+  const agentUrls = {
+    chatgpt: env.CHATGPT_URL,
+    claude: env.CLAUDE_URL,
+    muse: lang === 'ja' ? env.MUSE_URL_JA : env.MUSE_URL_EN,
+  };
+  const agentPrompt =
+    t('次の手順書を読み、記載の手順に従ってください。', 'Read the guide below and follow its instructions.') +
+    '\n' +
+    agentSkillUrl;
+  const webMcpPrompt =
+    t('次の手順書を読み、WebMCP の手順に従ってください。', 'Read the guide below and follow the WebMCP instructions.') +
+    '\n' +
+    agentSkillUrl;
   switch (path) {
     case '/': {
       const chat = homeChatContent(lang);
@@ -53,12 +69,6 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               ['How many centimeters of fresh snow fell, and where?'],
               ['Ask your AI agent to quickly find a spot you’ll want to ski or ride.'],
             ];
-      const agentSkillUrl = origin + agentSkillPath;
-      const agentUrls = {
-        chatgpt: env.CHATGPT_URL,
-        claude: env.CLAUDE_URL,
-        muse: lang === 'ja' ? env.MUSE_URL_JA : env.MUSE_URL_EN,
-      };
       const gettingStarted = {
         label: 'GETTING STARTED',
         headline: ['Find fresh snow', 'with your', 'AI agent.'] as const,
@@ -69,18 +79,9 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 ['AI エージェントに', '貼り付けてください。'],
               ]
             : [['Copy the text below and paste it into your AI agent.']],
-        prompt:
-          t('次の手順書を読み、記載の手順に従ってください。', 'Read the guide below and follow its instructions.') +
-          '\n' +
-          agentSkillUrl,
+        prompt: agentPrompt,
+        guide: usage,
       };
-      const webMcpPrompt =
-        t(
-          '次の手順書を読み、WebMCP の手順に従ってください。',
-          'Read the guide below and follow the WebMCP instructions.',
-        ) +
-        '\n' +
-        agentSkillUrl;
       const stationSearch = {
         label: 'STATION SEARCH',
         headline: ['Look up snow data', 'for any', 'station.'] as const,
@@ -112,6 +113,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               gettingStarted.instructionSteps.flat().join(''),
               gettingStarted.prompt,
             ],
+            links: [gettingStarted.guide],
           },
           {
             heading: stationSearch.label,
@@ -131,61 +133,90 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         ],
       };
     }
-    case '/docs':
+    case '/docs': {
+      // Each card says what the link does: ChatGPT and Claude add Powdercrawl, and Muse opens with the onboarding prompt.
+      const cardText = {
+        chatgpt: {
+          title: t('ChatGPT に追加', 'Add to ChatGPT'),
+          description: t(
+            'Powdercrawl を ChatGPT のプラグインとして追加します。',
+            'Add Powdercrawl to ChatGPT as a plugin.',
+          ),
+        },
+        claude: {
+          title: t('Claude に追加', 'Add to Claude'),
+          description: t(
+            'Powdercrawl を Claude のコネクタとして追加します。',
+            'Add Powdercrawl to Claude as a connector.',
+          ),
+        },
+        muse: {
+          title: t('Muse で使う', 'Use in Muse'),
+          description: t(
+            'Powdercrawl の手順書を読むプロンプトが入った状態で、Muse を開きます。',
+            'Open Muse with a prompt to read the Powdercrawl guide.',
+          ),
+        },
+      };
+      const clients = linkedAgentClients(agentUrls).map(({ key, ...client }) => ({
+        ...client,
+        ...cardText[key],
+        action: t(client.name + ' で開く', 'Open in ' + client.name),
+      }));
       return {
-        title: t('Powdercrawlの使い方', 'Using Powdercrawl'),
+        title: t('Powdercrawl の使い方', 'Using Powdercrawl'),
         description: t(
-          '行き先の近くにある観測所を探し、積雪深の推移や周辺の降雪量を調べられます。',
-          'Find a station near your destination and check how snow depth and snowfall have changed.',
+          'AI エージェントに Powdercrawl をつなぐと、どこにどれだけ新雪が降ったかを聞くだけで調べられます。Web サイトでも、観測所ごとの積雪深と降雪量を確認できます。',
+          'Connect Powdercrawl to your AI agent, then ask where fresh snow has fallen and how much. You can also check snow depth and snowfall for each station on this website.',
         ),
         sections: [
           {
-            heading: t('観測所から調べる', 'Start with a station'),
+            heading: t('AI エージェントにつなぐ', 'Connect your AI agent'),
             paragraphs: [
               t(
-                'トップページでは観測所名や番号、地域名、所在地から観測所を検索できます。たとえば「妙高」で検索すると、妙高市にある関山が見つかります。降水量を観測する地点では、期間ごとの降水量と当日の累計を確認できます。積雪観測所では最新の積雪深とその3日前・7日前からの変化、直近1・3・6・12・24・48・72時間の降雪量を確認できます。気温・風の観測地点では各正時の観測値と、対象日の最高・最低気温、最大風速・最大瞬間風速も確認できます。シーズン累積降雪量には気象庁の起算日と集計終了日を添えます。毎時履歴は最大' +
-                  historyLimitDays +
-                  '日、日別履歴は最大' +
-                  dailyHistoryLimitDays +
-                  '日まで確認できます。',
-                'Use the homepage to search by station name, number, region or Japanese address. Precipitation stations show rolling totals and the accumulation for the reporting day. Snow stations show the latest snow depth, how it has changed over 3 and 7 days, and snowfall over the preceding 1, 3, 6, 12, 24, 48 and 72 hours. Temperature and wind stations also show hourly readings and reporting-day extremes. Season totals include JMA’s reporting dates. Browse up to ' +
-                  historyLimitDays +
-                  ' days of hourly readings or ' +
-                  dailyHistoryLimitDays +
-                  ' days of daily observations.',
+                'Powdercrawl は無料で、登録やログインは不要です。使っている AI エージェントに合わせて、次のいずれかの方法でつないでください。',
+                'Powdercrawl is free, with no sign-up or login. Connect it in whichever way suits your AI agent.',
               ),
             ],
-            links: [stations, regions],
           },
           {
-            heading: t('降雪量を比べる', 'Compare snowfall'),
+            heading: t('ChatGPT・Claude・Muse', 'ChatGPT, Claude and Muse'),
+            headingLevel: 3,
             paragraphs: [
-              t(
-                '全国または地域のランキングから、同じ基準時刻の降雪量を比較できます。',
-                'Use national and regional rankings to compare snowfall at the same reference time.',
-              ),
+              clients.length
+                ? t(
+                    '使っているサービスを選び、開いた画面の案内に従ってください。ホームの「Powdercrawl に接続」からも選べます。',
+                    'Choose your service below and follow the steps on the screen that opens. You can also choose it under “Connect Powdercrawl” on the home page.',
+                  )
+                : t(
+                    'ホームの「Powdercrawl に接続」で使っているサービスを選び、開いた画面の案内に従ってください。',
+                    'Choose your service under “Connect Powdercrawl” on the home page and follow the steps on the screen that opens.',
+                  ),
             ],
-            links: [rankings, methodology],
+            clients,
           },
           {
-            heading: t('AIで読む', 'Read with AI'),
+            heading: t('そのほかの AI エージェント', 'Other AI agents'),
+            headingLevel: 3,
             paragraphs: [
               t(
-                '観測所を探すには、ホームの「Powdercrawl に接続」で「WebMCP で接続」を選びます。コピーした指示文を WebMCP 対応のブラウザエージェントに貼り付けてください。ホームを開いたまま「白馬の観測所を探して」と頼むと、候補と観測所ページへのリンクが返ります。',
-                'To find a station, choose “Connect Powdercrawl” on the home page, then “Connect with WebMCP”. Paste the prompt into a browser agent that supports WebMCP. Keep the home page open and ask “Find stations in Hakuba” for a list of matches and links to their pages.',
-              ),
-              t(
-                'AIクライアントから最新の観測値や履歴を調べたり、降雪量を比較したりするには、PowdercrawlのリモートMCPサーバーに接続してください。',
-                'Connect your AI client to the Powdercrawl remote MCP server to look up current observations, explore station history or compare snowfall.',
-              ),
-              t(
-                '特定のデータページをAIに渡すには、ページ末尾の「このページの Markdown 版」のリンクを使います。URLのパスに .md を付けるか、Accept: text/markdown を指定しても取得できます。観測値を引用するときは、観測所名、観測時刻または対象日、値と単位、出典、該当ページのURLを添えてください。',
-                'To share a specific data page with an AI, use the “Markdown version of this page” link at its end. You can also append .md to the URL path or send Accept: text/markdown. When citing a reading, include the station, observation time or reporting date, value and unit, source and page URL.',
+                '次のプロンプトをコピーして、AI エージェントに貼り付けてください。エージェントが手順書を読み、接続の手順を進めます。',
+                'Copy the text below and paste it into your AI agent. The agent reads the guide and works through the connection steps.',
               ),
             ],
+            prompt: agentPrompt,
+          },
+          {
+            heading: t('WebMCP 対応のブラウザエージェント', 'Browser agents with WebMCP'),
+            headingLevel: 3,
+            paragraphs: [
+              t(
+                '次のプロンプトをコピーして、WebMCP 対応のブラウザエージェントに貼り付けてください。エージェントが手順書を読み、ホームで観測所を探します。続けて「白馬の観測所を探して」と頼むと、候補と観測所ページへのリンクが返ります。',
+                'Copy the text below and paste it into a browser agent that supports WebMCP. The agent reads the guide and searches for stations on the home page. Then ask “Find stations in Hakuba” for a list of matches and links to their pages.',
+              ),
+            ],
+            prompt: webMcpPrompt,
             links: [
-              l('ホームで観測所を探す', 'Find a station on the home page', '/'),
-              mcp,
               link(
                 t(
                   'ChatGPT デスクトップで Site tools を使う（OpenAI）',
@@ -195,8 +226,118 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               ),
             ],
           },
+          {
+            heading: t('MCP クライアント', 'MCP clients'),
+            headingLevel: 3,
+            paragraphs: [
+              t(
+                'MCP に対応したクライアントには、リモート MCP サーバーとして自分で追加できます。接続先の URL と設定は「MCPの接続手順」にまとめています。',
+                'Add Powdercrawl to any MCP client as a remote MCP server. The MCP connection guide lists the URL and settings.',
+              ),
+            ],
+            links: [mcp],
+          },
+          {
+            heading: t('質問する', 'Ask about the snow'),
+            paragraphs: [
+              t(
+                'つないだら、ふだんの言葉で質問してください。地点と期間を入れると、答えが具体的になります。',
+                'Once connected, ask in your own words. Name a place and a period for a more specific answer.',
+              ),
+              t(
+                '「過去24時間で新雪が多かったのはどこ？」',
+                '“Where has the most fresh snow fallen in the past 24 hours?”',
+              ),
+              t(
+                '「北海道で過去72時間の降雪量が多い観測所を3つ教えて」',
+                '“Which three stations in Hokkaido had the most snowfall in the past 72 hours?”',
+              ),
+              t(
+                '「倶知安の直近3時間の降雪量を1時間ごとに教えて」',
+                '“How much snow fell in each of the last three hours at Kutchan?”',
+              ),
+              t(
+                '「肘折と只見の過去24時間の降雪量を比べて」',
+                '“Compare snowfall over the past 24 hours at Hijiori and Tadami.”',
+              ),
+              t(
+                '「白馬の積雪深は3日前からどれだけ変わった？」',
+                '“How much has the snow depth at Hakuba changed over three days?”',
+              ),
+              t(
+                '「長野県の標高1,000 m以上で、過去24時間に5 cm以上降った観測所は？」',
+                '“Which stations in Nagano Prefecture at or above 1,000 m had at least 5 cm of snowfall in the past 24 hours?”',
+              ),
+              t(
+                'Powdercrawl が返すのは、観測値とそこから計算した値です。予報や行き先のおすすめが欲しいときは、天気予報と合わせて考えるよう AI に頼んでください。',
+                'Powdercrawl returns observations and values calculated from them. For a forecast or a suggestion of where to go, ask your AI to weigh them against a weather forecast.',
+              ),
+            ],
+          },
+          {
+            heading: t('答えを確かめる', 'Check the answer'),
+            paragraphs: [
+              t(
+                'Powdercrawl が AI に渡すデータには、観測所名、観測時刻、値と単位、出典のページが付いています。回答の数値は、そのページで確かめられます。ページが示されていなければ、AI に出典を尋ねてください。',
+                'The data Powdercrawl gives your AI includes the station, observation time, value and unit, and a source page. Open that page to check a figure in the answer. If the answer does not link to it, ask your AI for the source.',
+              ),
+              t(
+                '値は気象庁の観測所で測ったもので、スキー場のゲレンデや山頂の値ではありません。観測所の標高と、行き先からの距離もあわせて確かめてください。',
+                'Readings come from JMA stations, not from ski slopes or summits. Check each station’s elevation and how far it is from where you plan to ride.',
+              ),
+              t(
+                '積雪深と降雪量の違いや、観測時刻と品質情報の見方は「指標と品質」で説明しています。',
+                'Metrics and quality explains the difference between snow depth and snowfall, and how to read observation times and quality information.',
+              ),
+            ],
+            links: [methodology],
+          },
+          {
+            heading: t('Web サイトで調べる', 'Browse the website'),
+            paragraphs: [
+              t(
+                'AI を使わなくても、ホームの検索や観測所一覧から観測所を探せます。観測所名や番号、地域名、所在地で検索できます。',
+                'You can also find stations without an AI. Search on the home page or in the station directory by station name, number, region or Japanese address.',
+              ),
+              t(
+                '観測所ページでは、最新の積雪深と3日前・7日前からの変化、直近72時間までの降雪量を確認できます。毎時の値は最大' +
+                  historyLimitDays +
+                  '日分、日別の値は最大' +
+                  dailyHistoryLimitDays +
+                  '日分さかのぼれます。降水量や気温、風を観測している地点では、それらの値も表示します。',
+                'Station pages show the latest snow depth, how it has changed over 3 and 7 days, and snowfall over periods of up to 72 hours. Browse up to ' +
+                  historyLimitDays +
+                  ' days of hourly readings or ' +
+                  dailyHistoryLimitDays +
+                  ' days of daily observations. Stations that measure precipitation, temperature or wind show those readings too.',
+              ),
+              t(
+                '降雪量ランキングでは、全国や地域ごとに同じ基準時刻の降雪量で観測所を比べられます。',
+                'Snowfall rankings compare stations nationwide or by area at the same reference time.',
+              ),
+              t(
+                '観測所ページを AI に読ませたいときは、ページ末尾の「このページの Markdown 版」のリンクを渡してください。',
+                'To have an AI read a station page, give it the “Markdown version of this page” link at the end of the page.',
+              ),
+            ],
+            links: [stations, regions, rankings],
+          },
+          {
+            heading: t('うまくいかないとき', 'If something goes wrong'),
+            paragraphs: [
+              t(
+                '接続できないときや観測値が更新されないときは、ステータスページで稼働状況を確認してください。よくある質問はホームにまとめています。',
+                'If you cannot connect or readings stop updating, check the status page for service availability. The home page answers common questions.',
+              ),
+            ],
+            links: [
+              link(t('ステータス', 'Status'), statusPageUrl),
+              link(t('よくある質問', 'FAQ'), localPath('/', lang) + '#faq-heading'),
+            ],
+          },
         ],
       };
+    }
     case '/docs/mcp':
       return {
         title: t('MCP接続手順', 'Connect via MCP'),
@@ -333,16 +474,16 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             heading: t('質問の例', 'Example questions'),
             paragraphs: [
               t(
-                '白馬の直近3時間の降雪量を1時間ごとに教えて。',
-                'How much snow fell in each of the last three hours at Hakuba?',
+                '倶知安の直近3時間の降雪量を1時間ごとに教えて。',
+                'How much snow fell in each of the last three hours at Kutchan?',
               ),
               t(
-                '白馬と関山の過去6時間の降雪量を比べて。',
-                'Compare snowfall over the past six hours at Hakuba and Sekiyama.',
+                '肘折と只見の過去6時間の降雪量を比べて。',
+                'Compare snowfall over the past six hours at Hijiori and Tadami.',
               ),
               t(
-                '長野県の標高1,000 m以上の観測所で、過去24時間の降雪量が5 cm以上の地点は？',
-                'Which stations in Nagano Prefecture at or above 1,000 m recorded at least 5 cm of snowfall over the past 24 hours?',
+                '青森県で、積雪深が100 cm以上の観測所は？',
+                'Which stations in Aomori Prefecture have at least 100 cm of snow on the ground?',
               ),
             ],
             links: [stations, rankings],

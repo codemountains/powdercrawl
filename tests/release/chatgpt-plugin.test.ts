@@ -19,7 +19,7 @@ import { buildPluginArchive } from '../../scripts/package-chatgpt-plugin.mjs';
 const skillPath = 'skills/powdercrawl/SKILL.md';
 const composerIconPath = 'assets/powdercrawl-icon.png';
 const logoPath = 'assets/powdercrawl-logo.png';
-const pluginRoot = new URL('../../plugins/powdercrawl/', import.meta.url);
+const pluginRoot = new URL('../../plugins/chatgpt/powdercrawl/', import.meta.url);
 const production = 'https://powdercrawl.com';
 const staging = 'https://staging.example';
 const supportURL = production + '/en/privacy#contact';

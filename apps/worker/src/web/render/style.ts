@@ -38,6 +38,8 @@ footer{border-top:1px solid var(--line);background:var(--paper);color:var(--mute
 .foot a{display:inline-flex;align-items:center;gap:.25rem;padding:.375rem .625rem;border-radius:.5rem;color:var(--muted);font-size:.875rem;font-weight:500;line-height:1.25rem;white-space:nowrap;text-decoration:none}
 .foot a:hover{background:#00000008;color:var(--ink)}
 .foot a .icon{width:.875rem;height:.875rem}
+.foot a img{opacity:.7}
+.foot a:hover img{opacity:1}
 footer :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:63.99rem){.foot{padding-inline:clamp(1rem,7vw,2rem)}}
 @media(max-width:47.99rem){:root{--frame:calc(100% - 1.25rem)}.foot{flex-direction:column;align-items:flex-start;padding-block:1.5rem}.foot .pills{display:grid;grid-template-columns:repeat(2,max-content);gap:.25rem .5rem;margin-inline-start:-.625rem}}

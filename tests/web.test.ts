@@ -153,7 +153,8 @@ test('every HTML page renders the landing page header and footer', async () => {
     ['header', 'footer'].map((tag) => html.match(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`))?.[0]);
   for (const prefix of ['', '/en']) {
     const [header, footer] = chrome(await (await get(prefix || '/')).text());
-    assert.ok(header?.includes('https://github.com/codemountains/powdercrawl'));
+    assert.ok(header && !header.includes('github.com'));
+    assert.ok(footer?.includes('https://github.com/codemountains/powdercrawl'));
     for (const path of [
       ...guidePaths.filter((path) => path !== '/'),
       '/unknown-page',

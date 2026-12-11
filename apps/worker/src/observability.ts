@@ -4,6 +4,8 @@
  * raw User-Agent, query string, tool argument or client metadata.
  */
 
+import { RequestInputError } from '@powdercrawl/snow-data/query/filters';
+
 export type Surface = 'web' | 'mcp' | 'limit';
 export type CacheStatus = 'hit' | 'miss' | 'bypass';
 
@@ -122,8 +124,12 @@ export function logRequest(summary: RequestSummary, ctx?: TracingContext) {
   }
 }
 
-/** Describes an error without its stack. Error messages in this code base never include request input. */
+/**
+ * Describes an error without its stack. Error messages in this code base include request input only
+ * in a RequestInputError, which quotes it for the client and is described here by its summary.
+ */
 export function errorFields(error: unknown) {
+  if (error instanceof RequestInputError) return { name: error.name, message: error.summary };
   return error instanceof Error
     ? { name: error.name, message: error.message.slice(0, 300) }
     : { name: typeof error, message: String(error).slice(0, 300) };

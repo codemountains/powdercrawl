@@ -353,6 +353,7 @@ test('guides, legal pages and error pages share the ranking layout on mobile and
           const tools = page.getByRole('table', { name: prefix ? 'Read-only tools' : '読み取り専用ツール' });
           assert.deepEqual(await tools.getByRole('rowheader').allTextContents(), [
             'search_stations',
+            'list_regions',
             'find_nearby_stations',
             'get_latest_observations',
             'get_observation_history',

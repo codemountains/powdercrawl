@@ -43,6 +43,8 @@ To set up a new remote MCP connection, follow these steps.
 
 Use `search_stations` for a place name or region and `find_nearby_stations` for coordinates. Both tools accept an `element` filter. Set it to `"snow_depth"` for snow depth, `"precipitation"` for precipitation, `"temperature"` for air temperature, or `"wind"` for wind direction and speed. For example, `search_stations({"region":"nagano","element":"wind"})` finds stations that measure wind in Nagano Prefecture.
 
+For `region` in `search_stations`, `search_observations` and `get_rankings`, pass a region or prefecture slug such as `chubu` or `niigata`. Japanese names such as `新潟県` or `新潟` also work. Call `list_regions` for every accepted value and each prefecture's region. Hokuriku (`北陸`), Koshin (`甲信`) and other multi-prefecture names are not regions, so query each prefecture or the region that contains them, such as `chubu`.
+
 Use `search_observations` to filter by criteria such as elevation and snow depth. Use `compare_stations` to compare several stations at the same observation time. For the minimum, maximum, and mean snow depth and the number of valid observations at one station, use `get_statistics`.
 
 ## Report readings and cite sources

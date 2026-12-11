@@ -117,6 +117,33 @@ export function registerTools(registerTool: RegisterTool) {
   );
 
   registerTool(
+    'list_regions',
+    {
+      title: 'List regions and prefectures',
+      description: [
+        'List every region and prefecture that the region argument of search_stations, search_observations and get_rankings accepts. Pass areas[].id as region.',
+        'Each region lists its prefectureIds and each prefecture its regionId. hokkaido is both a region and a prefecture. Multi-prefecture names such as Hokuriku (北陸) or Koshin (甲信) are not areas: query each prefecture or the region that contains them.',
+      ].join(' '),
+      inputSchema: z.object({ lang: language }),
+      outputSchema: z.object({
+        areas: z.array(
+          z.object({
+            id: z.string().describe('Slug to pass as region.'),
+            type: z.enum(['region', 'prefecture']),
+            name: z.string(),
+            nameEn: z.string(),
+            kana: z.string(),
+            regionId: z.string().optional().describe('Region that contains this prefecture.'),
+            prefectureIds: z.array(z.string()).optional().describe('Prefectures in this region.'),
+          }),
+        ),
+        url: z.url().describe('Cite this Powdercrawl page of stations by area.'),
+      }),
+    },
+    async (data) => data.areas(),
+  );
+
+  registerTool(
     'find_nearby_stations',
     {
       title: 'Find nearby observation stations',

@@ -20,6 +20,7 @@ const comparisonIds = ['48141', '54816'];
 const requestAttempt = new AsyncLocalStorage();
 const inputs = {
   search_stations: Object.keys(searchArgs),
+  list_regions: ['lang'],
   get_latest_observations: ['station_id', 'lang'],
   get_observation_history: ['station_id', 'hours', 'days', 'interval', 'lang'],
   find_nearby_stations: [
@@ -178,6 +179,18 @@ export async function verifyMcp(ctx) {
   ctx.check('Station URL from search', englishUrl(ctx, stationPath), station.url);
   ctx.shared.station = station;
   ctx.shared.onboardingSearch = { args: searchArgs, result: search };
+
+  const { areas, url: areasUrl } = await callTool(ctx, 'list_regions', { lang });
+  ctx.check(
+    'Regions and prefectures listed for the region argument',
+    [8, 47, 'chubu'],
+    [
+      areas.filter(({ type }) => type === 'region').length,
+      areas.filter(({ type }) => type === 'prefecture').length,
+      areas.find(({ id, type }) => id === station.prefectureId && type === 'prefecture')?.regionId,
+    ],
+  );
+  ctx.check('Area directory URL', englishUrl(ctx, '/regions'), areasUrl);
 
   // Pass the ID and coordinates discovered above to the remaining reads.
   const stationArgs = { station_id: station.id, lang };
@@ -472,6 +485,7 @@ export async function verifyInvalid(ctx) {
     { latitude: 91, longitude: 138 },
     /Invalid arguments for tool find_nearby_stations[\s\S]*latitude/i,
   );
+  await expectToolError(ctx, 'get_rankings', { region: '北陸', lang }, /niigata[\s\S]*list_regions/);
   // No catalog name, address or number can match this ASCII sentinel.
   const query = 'powdercrawl-no-such-station-00000';
   const empty = await callTool(ctx, 'search_stations', { query, lang });

@@ -1,0 +1,49 @@
+{
+  "uid": "powdercrawl-cpu-${environment}",
+  "title": "Powdercrawl CPU · ${environment}",
+  "description": "CPU time from the root spans in Workers Traces. Tempo answers trace metrics for at most 25 hours, and panel time overrides do not apply to absolute ranges, so this dashboard has a fixed 24-hour range and no time picker. Its tags keep it out of the dashboard links that carry a time range.",
+  "tags": ["powdercrawl-cpu", "${environment}"],
+  "schemaVersion": 39,
+  "timezone": "Asia/Tokyo",
+  "time": { "from": "now-24h", "to": "now" },
+  "timepicker": { "hidden": true },
+  "refresh": "15m",
+  "links": [
+    { "title": "Dashboards", "type": "dashboards", "tags": ["powdercrawl"], "asDropdown": true, "keepTime": false }
+  ],
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "CPU time p95 by surface",
+      "description": "Tempo approximates quantiles with power-of-two buckets, so compare these values rather than reading them as exact.",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 9 },
+      "datasource": ${jsonencode(tempo)}, "targets": ${jsonencode(targets.cpu_surface)},
+      "transformations": [{ "id": "renameByRegex", "options": { "regex": ".*surface=\"([^\"]*)\".*", "renamePattern": "$1" } }],
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 2, "type": "bargauge", "title": "CPU time p95 by route",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 9 },
+      "datasource": ${jsonencode(tempo)}, "targets": ${jsonencode(targets.cpu_routes)},
+      "transformations": [{ "id": "renameByRegex", "options": { "regex": ".*route=\"([^\"]*)\".*", "renamePattern": "$1" } }],
+      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 3, "type": "bargauge", "title": "CPU time by client",
+      "description": "Total CPU time that each client family used in the last 24 hours.",
+      "gridPos": { "x": 0, "y": 9, "w": 12, "h": 9 },
+      "datasource": ${jsonencode(tempo)}, "targets": ${jsonencode(targets.cpu_clients)},
+      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 4, "type": "bargauge", "title": "MCP CPU time p95 by method and cold start",
+      "description": "A cold start loads the MCP server module before handling the message.",
+      "gridPos": { "x": 12, "y": 9, "w": 12, "h": 9 },
+      "datasource": ${jsonencode(tempo)}, "targets": ${jsonencode(targets.cpu_mcp)},
+      "transformations": [{ "id": "renameByRegex", "options": { "regex": ".*mcp_cold_start=(\\w+)(?:, span\\.powdercrawl\\.rpc=\"([^\"]*)\")?.*", "renamePattern": "$2 (cold start: $1)" } }],
+      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
+    }
+  ]
+}

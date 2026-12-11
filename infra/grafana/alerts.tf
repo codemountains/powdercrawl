@@ -83,6 +83,24 @@ locals {
   }
 }
 
+locals {
+  log_target = { refId = "A", datasource = local.loki, editorMode = "code", queryType = "instant" }
+
+  # Handled errors from observability.ts. Unhandled exceptions are counted in the operations dashboard.
+  error_log_targets = {
+    for env, stream in local.log_streams : env => merge(local.log_target, {
+      expr = "sum(count_over_time(${stream} |= `\"operation\":\"error\"` [15m])) or vector(0)"
+    })
+  }
+
+  # Every Cron invocation writes a summary line, and the triggers run at least every 10 minutes.
+  export_log_targets = {
+    for env, stream in local.log_streams : env => merge(local.log_target, {
+      expr = "sum(count_over_time(${stream} |= `\"elapsedMs\":` [30m])) or vector(0)"
+    })
+  }
+}
+
 # The replacement App Platform receiver requires Grafana 13.4. The existing
 # Cloud stack can also run 13.3, which supports this provisioning API.
 resource "grafana_contact_point" "operations" {
@@ -122,6 +140,24 @@ resource "grafana_rule_group" "operations" {
         target     = target
         expression = "$A >= 80"
         no_data    = "NoData"
+      } },
+      { for env, target in local.error_log_targets : "worker-errors-${env}" => {
+        title      = "Worker errors (${env})"
+        summary    = "The ${env} Worker logged a handled error in the last 15 minutes. Open the error panel of its traffic dashboard, then the trace with the same trace_id."
+        labels     = { environment = env }
+        target     = target
+        expression = "$A > 0"
+        no_data    = "NoData"
+        range      = 900
+      } },
+      { for env, target in local.export_log_targets : "log-export-${env}" => {
+        title      = "Log export stopped (${env})"
+        summary    = "No Cron summary line from the ${env} Worker reached Grafana in 30 minutes. Check the Cron triggers in Cloudflare, then the powdercrawl-grafana-logs destination and its token."
+        labels     = { environment = env }
+        target     = target
+        expression = "$A < 1"
+        no_data    = "Alerting"
+        range      = 1800
       } }
     )
     content {
@@ -139,7 +175,7 @@ resource "grafana_rule_group" "operations" {
         datasource_uid = rule.value.target.datasource.uid
         model          = jsonencode(rule.value.target)
         relative_time_range {
-          from = 300
+          from = try(rule.value.range, 300)
           to   = 0
         }
       }

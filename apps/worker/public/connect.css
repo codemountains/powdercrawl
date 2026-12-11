@@ -1,0 +1,134 @@
+/* Ways to connect an AI agent, shared by the home page and the usage guide (render/connect.ts). */
+
+/* The prompt to paste into an agent: a white card with a copy button that connect.js reveals. Selectors are scoped
+   to the card or list so the data pages' own button and link styles do not override them. */
+.prompt-snippet {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 32rem;
+  padding: 1rem;
+  border: 1px solid #d6e6ec;
+  border-radius: 0.75rem;
+  background: white;
+  box-shadow: 0 10px 24px -18px #0b3a4a40;
+  text-align: start;
+}
+.prompt-snippet pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.prompt-snippet code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.prompt-snippet .prompt-copy {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid #d5dde0;
+  border-radius: 0.5rem;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.prompt-snippet .prompt-copy:hover {
+  background: #f3f9fb;
+}
+.prompt-snippet .prompt-copy > span:not([hidden]) {
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 38rem) {
+  .prompt-snippet {
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+}
+
+/* One card per AI client: the logo and an outbound arrow, what the link does, and where it opens. */
+.client-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.client-cards li {
+  display: flex;
+}
+.client-cards .client-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 1rem 1rem 0.9rem;
+  border: 1px solid #d6e6ec;
+  border-radius: 0.75rem;
+  background: white;
+  color: #0b3a4a;
+  text-decoration: none;
+  box-shadow: 0 10px 24px -18px #0b3a4a40;
+}
+.client-cards .client-card:hover {
+  border-color: var(--accent);
+  background: #f3f9fb;
+  text-decoration: none;
+}
+.client-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+/* The logos are shown unaltered. The OpenAI mark has built-in padding, so it is drawn larger and centred on
+   this box, overflowing it evenly. */
+.client-logo {
+  position: relative;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.client-logo img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  transform: translate(-50%, -50%);
+}
+.client-card-top > .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: #656565;
+}
+.client-card strong {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.client-card-description {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+.client-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.client-card-action > .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  transform: rotate(-90deg);
+}

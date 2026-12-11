@@ -1,6 +1,7 @@
 import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
-import { type HomeContent, type Locale, localPath, translator } from '../model';
-import { escapeHtml } from '../render/html';
+import { agentClients, type HomeContent, type Locale, linkedAgentClients, localPath, translator } from '../model';
+import { clientLink, clientLogo, renderPromptSnippet } from '../render/connect';
+import { anchor, escapeHtml } from '../render/html';
 import { icon } from '../render/icons';
 import { renderHomeChat } from './chat';
 import { renderHomeFaq } from './faq';
@@ -10,28 +11,16 @@ function renderPhrases(phrases: string[]) {
   return phrases.map((phrase) => `<span>${escapeHtml(phrase)}</span>`).join('');
 }
 
-function clientLogo(asset: string, size: number, alt = '') {
-  return `<img src="/clients/${asset}.svg" alt="${alt}" width="${size}" height="${size}">`;
-}
-
 export function renderHome(home: HomeContent, lang: Locale) {
   const t = translator(lang);
   const path = (route: string) => localPath(route, lang);
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl');
-  const clients = [
-    { name: 'ChatGPT', asset: 'openai', logoLabel: 'OpenAI', size: 40, url: home.agentUrls.chatgpt },
-    { name: 'Claude', asset: 'claude', size: 20, url: home.agentUrls.claude },
-    { name: 'Muse', asset: 'muse', size: 20, url: home.agentUrls.muse },
-  ];
-  const logos = clients
-    .map((client) => clientLogo(client.asset, client.size, client.logoLabel ?? client.name))
+  // The trigger shows every client's logo; the menu lists only the clients with a usable link.
+  const logos = Object.values(agentClients)
+    .map((client) => clientLogo(client, client.logoLabel ?? client.name))
     .join('');
-  const clientLinks = clients
-    .map(({ name, asset, size, url }) => {
-      const href = url?.trim();
-      if (!href || !/^https:\/\//i.test(href) || !URL.canParse(href)) return '';
-      return `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener" lang="en">${clientLogo(asset, size)}${name}${icon('external')}</a></li>`;
-    })
+  const clientLinks = linkedAgentClients(home.agentUrls)
+    .map((client) => `<li>${clientLink(client)}</li>`)
     .join('');
   const description = home.descriptionLines.map(renderPhrases).join('<br>');
   const { instructionSteps, prompt } = home.gettingStarted;
@@ -42,15 +31,15 @@ export function renderHome(home: HomeContent, lang: Locale) {
     {
       id: 'agent',
       label: t('AI エージェントで接続', 'Connect with your AI agent'),
-      promptLabel: t('AI エージェント接続用の指示文', 'AI agent connection prompt'),
+      promptLabel: t('AI エージェント接続用のプロンプト', 'AI agent connection prompt'),
       instructions,
       prompt,
     },
     {
       id: 'webmcp',
       label: t('WebMCP で接続', 'Connect with WebMCP'),
-      promptLabel: t('WebMCP 観測所検索用の指示文', 'WebMCP station search prompt'),
-      instructions: `<p>${t('次の指示文をコピーして、WebMCP 対応のブラウザエージェントに貼り付けてください。', 'Copy this prompt and paste it into a browser agent that supports WebMCP.')}</p>`,
+      promptLabel: t('WebMCP 観測所検索用のプロンプト', 'WebMCP station search prompt'),
+      instructions: `<p>${t('次のプロンプトをコピーして、WebMCP 対応のブラウザエージェントに貼り付けてください。', 'Copy this prompt and paste it into a browser agent that supports WebMCP.')}</p>`,
       prompt: home.webMcpPrompt,
     },
   ];
@@ -97,14 +86,8 @@ export function renderHome(home: HomeContent, lang: Locale) {
     <section class="getting-started" aria-labelledby="getting-started-heading">
       ${renderSectionHeading('getting-started-heading', home.gettingStarted)}
       ${instructions}
-      <div class="prompt-snippet">
-        <pre><code id="getting-started-prompt">${escapeHtml(prompt)}</code></pre>
-        <button id="copy-prompt" type="button" aria-live="polite" aria-atomic="true" hidden>
-          <span data-copy-ready>${icon('copy')}<span class="visually-hidden">${t('コピー', 'Copy')}</span></span>
-          <span data-copy-done hidden>${icon('check')}<span class="visually-hidden">${t('コピー済み', 'Copied')}</span></span>
-        </button>
-      </div>
-      <p id="copy-help" role="status" hidden>${t('指示文を選択しました。手動でコピーしてください。', 'The text is selected. Copy it manually.')}</p>
+      ${renderPromptSnippet(prompt, lang, { prompt: 'getting-started-prompt', button: 'copy-prompt', help: 'copy-help' })}
+      <p class="getting-started-guide">${anchor(home.gettingStarted.guide)}</p>
     </section>
     <section class="station-finder" aria-labelledby="station-finder-heading">
       ${renderSectionHeading('station-finder-heading', home.stationSearch)}

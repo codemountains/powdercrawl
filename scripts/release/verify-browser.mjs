@@ -255,7 +255,8 @@ export async function verifyHome(ctx) {
       const assets = [
         '/site-header.css',
         '/home.css',
-        '/home-setup.js',
+        '/connect.css',
+        '/connect.js',
         '/home-search.js',
         '/home-scene.js',
         '/pagefind/pagefind.js',

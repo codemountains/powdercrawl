@@ -1,3 +1,4 @@
+// Copy buttons for the prompts that connect an AI agent, on the home page and the usage guide.
 function enablePromptCopy(button, prompt, handleFailure) {
   if (!navigator.clipboard?.writeText) return;
   const readyLabel = button.querySelector('[data-copy-ready]');
@@ -41,10 +42,14 @@ for (const button of document.querySelectorAll('#connect-options button[popovert
   });
 }
 
-const copyButton = document.getElementById('copy-prompt');
-const snippet = document.getElementById('getting-started-prompt');
-enablePromptCopy(copyButton, snippet, () => {
-  window.getSelection().selectAllChildren(snippet);
-  document.getElementById('copy-help').hidden = false;
-  copyButton.hidden = true;
-});
+// Each prompt card is followed by the status that asks for a manual copy when the clipboard is unavailable.
+for (const card of document.querySelectorAll('.prompt-snippet')) {
+  const copyButton = card.querySelector('.prompt-copy');
+  const snippet = card.querySelector('code');
+  const help = card.nextElementSibling;
+  enablePromptCopy(copyButton, snippet, () => {
+    window.getSelection().selectAllChildren(snippet);
+    help.hidden = false;
+    copyButton.hidden = true;
+  });
+}

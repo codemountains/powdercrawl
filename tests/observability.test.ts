@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { SnowData } from '@powdercrawl/snow-data/query';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 import { measureCron } from '../apps/worker/src/ingest/shared/usage';
-import { clientFamily, describeRpc } from '../apps/worker/src/observability';
+import { clientFamily, describeRpc, errorFields } from '../apps/worker/src/observability';
 import { routeName } from '../apps/worker/src/web/route-name';
 import { database } from './support/database';
 
@@ -64,6 +65,17 @@ test('client families name crawlers and agents without keeping the User-Agent', 
     [null, 'other'],
   ];
   for (const [userAgent, family] of cases) assert.equal(clientFamily(userAgent), family, String(userAgent));
+});
+
+test('error logs describe an unknown region without the region it quotes', async () => {
+  const error = await new SnowData({} as D1Database, 'https://powder.example')
+    .rankings({ region: 'ZZREGION' })
+    .catch((thrown: unknown) => thrown);
+  // MCP clients and Web pages still treat it as an invalid argument, and the client sees the value.
+  assert.ok(error instanceof RangeError);
+  assert.match(error.message, /"ZZREGION"/);
+  assert.deepEqual(errorFields(error), { name: 'RangeError', message: 'Unknown region' });
+  assert.deepEqual(errorFields(new RangeError('Invalid limit')), { name: 'RangeError', message: 'Invalid limit' });
 });
 
 test('route names keep paths to a bounded set of templates', () => {

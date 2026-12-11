@@ -319,7 +319,7 @@ node scripts/release/traces.mjs "$POWDERCRAWL_WORKER" "$FROM" "$TO" > .tmp/relea
 node scripts/release/report.mjs .tmp/release/traces.jsonl .tmp/release/probes.jsonl > .tmp/release/report.json
 ```
 
-- The probe covers station search, latest observations, 336-hour hourly and 30-day daily history, 100-row national rankings, nearby search, comparison, statistics, and observation search. It fetches each web URL twice in both languages as HTML and Markdown, and lists and calls all MCP tools. It writes one line per HTTP request and exits with 1 on any failure.
+- The probe covers station search, latest observations, 336-hour hourly and 30-day daily history, 100-row national rankings, nearby search, comparison, statistics, and observation search. It fetches each web URL twice in both languages as HTML and Markdown. It lists the MCP tools and calls each tool that reads station or observation data, which excludes `list_regions` and its fixed list of areas. It writes one line per HTTP request and exits with 1 on any failure.
 - The report matches probes to traces by Ray ID. In `groups`, `cpuMs` and `wallMs` are Worker time and `probeElapsedMs` is time to response headers. If a `miss` sample is missing, measure again after the next publication.
 - Check `coverage` for failures, unmatched probes, and missing CPU data. A group whose `usageSamples` is lower than `samples` is partial.
 - For a 15-day run, export logs daily within the retention period and name the files by UTC date. Free logs are limited to 0.5 GB/day per account and kept for 7 days. Use full UTC days for normal and recovery days, and compare `cronDays` with the dashboard.

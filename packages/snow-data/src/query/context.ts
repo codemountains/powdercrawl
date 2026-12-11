@@ -1,6 +1,6 @@
 import type { StationRecord } from '../stations/master.ts';
 import type { Language } from '../stations/regions.ts';
-import { resolveRegionFilter } from './filters.ts';
+import { RequestInputError, resolveRegionFilter, unknownRegionMessage } from './filters.ts';
 import type { Station } from './readings.ts';
 
 /** The connection, language and clock one SnowData instance queries with. */
@@ -27,7 +27,7 @@ export function integer(value: number, min: number, max: number, field: string) 
 }
 export function areaId(region?: string) {
   const area = resolveRegionFilter(region);
-  if (!area) throw new RangeError('Unknown region');
+  if (!area) throw new RequestInputError(unknownRegionMessage(region ?? ''), 'Unknown region');
   return area.id;
 }
 export function areaFilter(regionId: string | undefined, param: number) {

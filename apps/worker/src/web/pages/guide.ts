@@ -375,6 +375,13 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                   ),
                 ],
                 [
+                  'list_regions',
+                  t(
+                    'region に指定できる地方と都道府県の slug・名称・読み・所属を一覧する',
+                    'List the regions and prefectures that region accepts, with their slugs, names, readings and membership',
+                  ),
+                ],
+                [
                   'find_nearby_stations',
                   t(
                     '指定した緯度・経度から近い順に観測所を探す。検索半径は既定' +

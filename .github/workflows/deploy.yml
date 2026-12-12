@@ -49,7 +49,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_CUSTOM_DOMAIN: ${{ secrets.CLOUDFLARE_CUSTOM_DOMAIN }}
-          STAGING_HOSTNAME: ${{ vars.STAGING_HOSTNAME }}
+          STAGING_HOSTNAME: ${{ secrets.STAGING_HOSTNAME }}
           OPENAI_APPS_CHALLENGE: ${{ secrets.OPENAI_APPS_CHALLENGE }}
           INGEST_HEARTBEAT_URL: ${{ secrets.INGEST_HEARTBEAT_URL }}
           CHATGPT_URL: ${{ vars.CHATGPT_URL }}
@@ -66,15 +66,7 @@ jobs:
             --var "MUSE_URL_EN:$MUSE_URL_EN"
           )
           if [[ -z "$CLOUDFLARE_ENV" ]]; then
-            # Check the selected account before writing to its D1 or replacing its Worker.
-            : "${STAGING_HOSTNAME:?Set STAGING_HOSTNAME in the staging environment}"
-            subdomain=$(curl --fail --silent --show-error --max-time 30 \
-              --header @- "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
-              <<< "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -er '.result.subdomain | strings | select(length > 0)')
-            if [[ "$STAGING_HOSTNAME" != "powdercrawl-staging.$subdomain.workers.dev" ]]; then
-              echo "STAGING_HOSTNAME does not match the staging Worker's hostname in the selected Cloudflare account."
-              exit 1
-            fi
+            bash scripts/release/mask-staging-hostname.sh
             export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/deploy.jsonl"
           elif [[ -n "$CLOUDFLARE_CUSTOM_DOMAIN" ]]; then
             deploy_args+=(--domain="$CLOUDFLARE_CUSTOM_DOMAIN")
@@ -95,8 +87,7 @@ jobs:
         timeout-minutes: 6
         env:
           EXPECTED_RELEASE_SHA: ${{ github.sha }}
-          STAGING_HOSTNAME: ${{ vars.STAGING_HOSTNAME }}
-          POWDERCRAWL_URL: https://${{ vars.STAGING_HOSTNAME }}
+          STAGING_HOSTNAME: ${{ secrets.STAGING_HOSTNAME }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.STAGING_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.STAGING_ACCESS_CLIENT_SECRET }}
           CHATGPT_URL: ${{ vars.CHATGPT_URL }}
@@ -104,6 +95,7 @@ jobs:
           MUSE_URL_JA: ${{ vars.MUSE_URL_JA }}
           MUSE_URL_EN: ${{ vars.MUSE_URL_EN }}
         run: |
+          export POWDERCRAWL_URL="https://$STAGING_HOSTNAME"
           # Only pass a version from a unique deploy record for this Worker and origin.
           export EXPECTED_WORKER_VERSION
           EXPECTED_WORKER_VERSION=$(jq -ers --arg origin "$POWDERCRAWL_URL" '

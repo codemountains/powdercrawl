@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { unstable_readConfig as readConfig } from 'wrangler';
+
+test('tracked files use only fixture account names in literal staging hostnames', () => {
+  const paths = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const privateHost = /powdercrawl-staging\.(?!(?:example|other-account|test-account)\.)[a-z0-9-]+\.workers\.dev\b/i;
+  // Report only paths so a private hostname never appears in the failure output.
+  const files = paths.filter((path) => existsSync(path) && privateHost.test(readFileSync(path, 'utf8')));
+  assert.deepEqual(files, []);
+});
+
+for (const [file, remoteCommand] of [
+  ['deploy.yml', 'npx wrangler deploy'],
+  ['backfill.yml', 'node --import tsx scripts/backfill/run.mjs'],
+]) {
+  test(`${file} masks the staging account before using remote resources`, () => {
+    const workflow = readFileSync(new URL('../../.github/workflows/' + file, import.meta.url), 'utf8');
+    assert.ok(workflow.includes('secrets.STAGING_HOSTNAME'));
+    assert.ok(!workflow.includes('vars.STAGING_HOSTNAME'));
+    const mask = workflow.indexOf('bash scripts/release/mask-staging-hostname.sh');
+    assert.ok(mask >= 0 && workflow.indexOf(remoteCommand) > mask);
+  });
+}
 
 for (const [env, worker, requests, reads] of [
   ['', 'powdercrawl-staging', '843072', '843074'],

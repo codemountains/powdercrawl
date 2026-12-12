@@ -108,11 +108,14 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 | `CLOUDFLARE_ACCOUNT_ID` | ID of the Cloudflare account that holds the D1 database and R2 bucket |
 | `CLOUDFLARE_API_TOKEN` | Token for that account that can deploy Workers, edit D1, and read R2 buckets. The first deploy also needs permission to create Workers. See [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/). |
 | `CLOUDFLARE_CUSTOM_DOMAIN` (production only, optional) | Hostname only, with no scheme, path, or wildcard |
+| `STAGING_HOSTNAME` (staging only) | Full `powdercrawl-staging.<registered-subdomain>.workers.dev` hostname from **Workers & Pages → Settings → Domains & Routes** |
 | `STAGING_ACCESS_CLIENT_ID`, `STAGING_ACCESS_CLIENT_SECRET` (staging only) | Access service token for release verification on the staging Worker |
 | `OPENAI_APPS_CHALLENGE` (optional) | ChatGPT domain verification token ([steps](#chatgpt-domain-verification)) |
 | `INGEST_HEARTBEAT_URL` (optional) | Secret URL of the environment's hourly Worker ingestion monitor, uploaded only to the heartbeat Worker ([steps](#ingestion-heartbeat)) |
 
-In the GitHub `staging` environment, set the variable `STAGING_HOSTNAME` to `powdercrawl-staging.<registered-subdomain>.workers.dev`. Use the subdomain from **Workers & Pages** in `powdercrawl-dev`. In that account, protect this hostname with Cloudflare Access and add a **Service Auth** policy for the staging token before the first deploy. For a public ChatGPT connection, configure an exact public path exception for `/mcp`. Check that anonymous requests to the homepage and release marker require authentication. [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path)
+Protect the staging hostname with Cloudflare Access in `powdercrawl-dev` and add a **Service Auth** policy for the staging token before the first deploy. For a public ChatGPT connection, configure an exact public path exception for `/mcp`. Check that anonymous requests to the homepage and release marker require authentication. [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path)
+
+If the staging environment still has a `STAGING_HOSTNAME` variable, copy its current value to the environment secret of the same name. Once the workflows on `main` use the secret, remove the variable. When rotating the account's `workers.dev` subdomain, update the Access policy and this secret before running a staging deploy or backfill, then update the staging clients with the new URL.
 
 To publish an agent link, open **Settings → Environments** in GitHub, select `staging` or `production`, and add its HTTPS URL under **Environment variables**.
 
@@ -138,7 +141,7 @@ The workflow runs the type check, tests, dry runs for both environments, and the
 
 ### Verify a staging release
 
-The [Deploy workflow](../.github/workflows/deploy.yml) verifies staging after Wrangler deploys. Open the run summary for the verdict and download its staging verification artifact for the assertions, HTTP status and Ray IDs, observation times, and available browser failure screenshots. The report masks the private hostname and fingerprints the configured origin with SHA-256.
+The [Deploy workflow](../.github/workflows/deploy.yml) verifies staging after Wrangler deploys. Open the run summary for the verdict and download its staging verification artifact for the assertions, HTTP status and Ray IDs, observation times, and available browser failure screenshots. Use the Worker version ID in the report to identify the deployment.
 
 To repeat the check against the same deployment, check out its full Git SHA, install Google Chrome, run `npm ci` and `npm run build:assets`, and load the staging Access service token into `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Export the same optional agent link variables used by that deployment. Use the expected Worker version from the deploy job or its run summary.
 
@@ -259,7 +262,7 @@ The heartbeat is optional and set per environment. Without the secret, the Worke
 
 ### Staging URL
 
-Copy the `workers.dev` hostname from the staging Worker's **Settings → Domains & Routes** in `powdercrawl-dev`. It should match the GitHub staging variable.
+Copy the `workers.dev` hostname from the staging Worker's **Settings → Domains & Routes** in `powdercrawl-dev`. Use the same hostname as the `STAGING_HOSTNAME` environment secret.
 
 ```sh
 export POWDERCRAWL_URL='https://<hostname>'

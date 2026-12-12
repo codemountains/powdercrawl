@@ -26,10 +26,17 @@ async function harness(t: TestContext, overrides: Record<string, unknown>) {
     outputDir,
     env,
     gitSha: () => env.EXPECTED_RELEASE_SHA,
-    fetchImpl: async () => identity(),
     sleep: async () => {},
     checks: {},
     ...overrides,
+    fetchImpl(url, init) {
+      if (!new Headers(init.headers).has('cf-access-client-secret')) {
+        return (
+          (overrides.anonymousFetch as typeof fetch | undefined)?.(url, init) ?? new Response(null, { status: 403 })
+        );
+      }
+      return ((overrides.fetchImpl as typeof fetch | undefined) ?? (() => identity()))(url, init);
+    },
   });
   const json = await readFile(join(outputDir, 'report.json'), 'utf8');
   const summary = await readFile(join(outputDir, 'summary.md'), 'utf8');
@@ -90,10 +97,33 @@ test('missing credentials, wrong checkout or unsafe targets block before the fir
   }
 });
 
+test('both protected endpoints must deny anonymous reads before credentialed checks', async (t) => {
+  for (const exposed of ['/', '/.well-known/powdercrawl-release']) {
+    for (const response of [
+      Response.json({}),
+      new Response(null, { status: 503 }),
+      Response.redirect('https://external.example/'),
+    ]) {
+      const report = await harness(t, {
+        anonymousFetch(url, init) {
+          assert.equal(init.redirect, 'manual');
+          assert.ok(!new Headers(init.headers).has('cf-access-client-id'));
+          return url.pathname === exposed
+            ? response
+            : Response.redirect('https://team.cloudflareaccess.com/cdn-cgi/access/login/app');
+        },
+      });
+      assert.equal(report.status, 'FAIL');
+      assert.equal(report.release.access[exposed], response.status);
+      assert.ok(report.requests.every((r) => r.case === 'release.access'));
+    }
+  }
+});
+
 test('a stale rollout times out, and a version switch after propagation fails the run', async (t) => {
   const stale = await harness(t, { fetchImpl: () => identity(otherVersion) });
   assert.equal(stale.status, 'FAIL');
-  assert.equal(stale.requests.length, 8);
+  assert.equal(stale.requests.filter((r) => r.case === 'release.before').length, 8);
   assert.equal(stale.cases.F3.executed, false);
   const sequence = [otherVersion, env.EXPECTED_WORKER_VERSION, otherVersion];
   const changed = await harness(t, { fetchImpl: () => identity(sequence.shift()) });

@@ -4,6 +4,7 @@ import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util';
+import { isAccessDenial } from './access-denial.mjs';
 
 // Keep the required inventory independent of the handlers that actually run.
 const required = {
@@ -181,7 +182,7 @@ export async function runVerification({
   const close = [];
   let rateLimited = false;
   let current;
-  let stage = 'release.before';
+  let stage = 'release.access';
   await checkpoint();
   try {
     report.gitSha = gitSha();
@@ -213,8 +214,11 @@ export async function runVerification({
         if (url.origin !== origin || url.username || url.password)
           throw new Error('Request escaped the configured origin.');
         const headers = new Headers(init.headers);
-        headers.set('CF-Access-Client-Id', env.CF_ACCESS_CLIENT_ID);
-        headers.set('CF-Access-Client-Secret', env.CF_ACCESS_CLIENT_SECRET);
+        const anonymous = init.credentials === 'omit';
+        if (!anonymous) {
+          headers.set('CF-Access-Client-Id', env.CF_ACCESS_CLIENT_ID);
+          headers.set('CF-Access-Client-Secret', env.CF_ACCESS_CLIENT_SECRET);
+        }
         // The Worker logs this as the release-check client, which the AI budget alert leaves out.
         headers.set('User-Agent', releaseUserAgent);
         const entry = {
@@ -250,13 +254,14 @@ export async function runVerification({
             entry.retryAfter = response.headers.get('retry-after');
           }
           if (
-            response.status === 429 ||
-            response.status === 401 ||
-            response.status === 403 ||
-            (response.status >= 300 &&
-              response.status < 400 &&
-              response.headers.get('location') &&
-              new URL(response.headers.get('location'), url).origin !== origin)
+            !anonymous &&
+            (response.status === 429 ||
+              response.status === 401 ||
+              response.status === 403 ||
+              (response.status >= 300 &&
+                response.status < 400 &&
+                response.headers.get('location') &&
+                new URL(response.headers.get('location'), url).origin !== origin))
           ) {
             await response.body?.cancel();
             throw new Blocked(
@@ -272,6 +277,15 @@ export async function runVerification({
         }
       },
     };
+    // Probe without a token, cookies or redirects before sending credentials.
+    report.release.access = {};
+    for (const path of ['/', releasePath]) {
+      const response = await ctx.request(path, { credentials: 'omit', headers: { Accept: 'text/html' } });
+      await response.body?.cancel();
+      report.release.access[path] = response.status;
+      if (!isAccessDenial(response)) throw new Error('Anonymous ' + path + ' must be denied by Access.');
+    }
+    stage = 'release.before';
     await identify(ctx, report, 'before', 8, sleep);
     for (const [id, verify] of Object.entries(checks)) {
       signal.throwIfAborted();

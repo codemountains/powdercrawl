@@ -8,6 +8,22 @@ on:
       - flake.lock
       - wrangler.jsonc
       - .github/workflows/grafana.yml
+      - scripts/release/grafana-plan.sh
+      - scripts/release/check-rerun-sha.sh
+  workflow_call:
+    inputs:
+      operation:
+        type: string
+        required: true
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID: {}
+      R2_STATE_ACCESS_KEY_ID: {}
+      R2_STATE_SECRET_ACCESS_KEY: {}
+      GRAFANA_CLOUDFLARE_READ_TOKEN: {}
+      GRAFANA_STAGING_CLOUDFLARE_ACCOUNT_ID: {}
+      GRAFANA_STAGING_CLOUDFLARE_READ_TOKEN: {}
+      GRAFANA_ALERT_EMAIL: {}
+      GRAFANA_SERVICE_ACCOUNT_TOKEN: {}
   workflow_dispatch:
     inputs:
       operation:
@@ -48,12 +64,19 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     environment: production
-    concurrency: powdercrawl-grafana
+    concurrency:
+      group: powdercrawl-grafana
+      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Check main before repeating a deployment
+        if: github.run_attempt != '1' && inputs.operation == 'apply'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash "$GITHUB_WORKSPACE/scripts/release/check-rerun-sha.sh"
       - name: Plan or apply Grafana resources
         env:
           OPERATION: ${{ inputs.operation }}
@@ -82,8 +105,7 @@ jobs:
           : "${TF_VAR_d1_database_ids:?Set GRAFANA_D1_DATABASE_IDS}"
           export AWS_ENDPOINT_URL_S3="https://${TF_VAR_cloudflare_account_id}.r2.cloudflarestorage.com"
           terraform init -lockfile=readonly -backend-config="bucket=$STATE_BUCKET"
-          plan="$RUNNER_TEMP/grafana.tfplan"
-          terraform plan -lock-timeout=5m -out="$plan"
-          if [[ "$OPERATION" == "apply" ]]; then
-            terraform apply -lock-timeout=5m "$plan"
-          fi
+          bash "$GITHUB_WORKSPACE/scripts/release/grafana-plan.sh"
+      - name: Summarize Grafana failure
+        if: failure()
+        run: echo "Grafana configuration failed. Check the job log before retrying." >> "$GITHUB_STEP_SUMMARY"

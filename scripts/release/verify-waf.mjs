@@ -1,20 +1,9 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { isAccessDenial } from './access-denial.mjs';
 
 const hostnamePattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.powdercrawl\.com$/;
 const burstSize = 12;
 const maxBursts = 8;
-
-function isAccessDenial(response) {
-  if ([401, 403].includes(response.status)) return true;
-  const location = response.headers.get('location');
-  if (response.status !== 302 || !location || !URL.canParse(location)) return false;
-  const login = new URL(location);
-  return (
-    login.protocol === 'https:' &&
-    login.hostname.endsWith('.cloudflareaccess.com') &&
-    login.pathname.startsWith('/cdn-cgi/access/login/')
-  );
-}
 
 export async function verifyWaf(env, fetchImpl = fetch, sleep = delay, log = console.log) {
   const { WAF_VERIFY_HOSTNAME: hostname, CF_ACCESS_CLIENT_ID: id, CF_ACCESS_CLIENT_SECRET: secret } = env;

@@ -13,7 +13,7 @@ test('tracked files use only fixture account names in literal staging hostnames'
 });
 
 for (const [file, remoteCommand] of [
-  ['deploy.yml', 'npx wrangler deploy'],
+  ['deploy-workers.yml', 'npx wrangler deploy'],
   ['backfill.yml', 'node --import tsx scripts/backfill/run.mjs'],
 ]) {
   test(`${file} masks the staging account before using remote resources`, () => {

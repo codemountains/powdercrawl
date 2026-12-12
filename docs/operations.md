@@ -65,7 +65,7 @@ When citing observations, include the target date and the Powdercrawl station pa
 
 Review the migration proposed by the [station master workflow](../.github/workflows/propose-station-master-update.yml), especially newly active or retired stations. If GitHub prompts for approval to run CI on the automated PR, select **Approve workflows to run**. After merging, use the [normal deployment procedure](#deploying) to apply the migration to D1 and publish the search index built from the same station data.
 
-If the migration succeeds but the Worker deployment fails, the previous Worker can still serve cached copies of the unfiltered `/stations` and `/regions` directories for the rest of their 30-minute lifetime. Retry the deployment in the affected environment. The new Worker uses its build ID in the [cache key](../apps/worker/src/web/cache.ts), so the first request for each directory representation rebuilds it from the updated master.
+If the migration succeeds but the Worker deployment fails, the previous Worker can still serve cached copies of the unfiltered `/stations` and `/regions` directories for the rest of their 30-minute lifetime. Re-run the failed deployment job. The new Worker uses its build ID in the [cache key](../apps/worker/src/web/cache.ts), so the first request for each directory representation rebuilds it from the updated master.
 
 To run a check on demand, open the workflow in **Actions** and select **Run workflow** on `main`. The repository must allow GitHub Actions to create pull requests under **Settings → Actions → General → Workflow permissions**.
 
@@ -122,7 +122,7 @@ To publish an agent link, open **Settings → Environments** in GitHub, select `
 - `CHATGPT_URL` points to the Powdercrawl plugin listing. `CLAUDE_URL` points to the Powdercrawl connector listing. Both apply to the Japanese and English pages.
 - `MUSE_URL_JA` and `MUSE_URL_EN` each take a complete Muse URL, including the encoded prompt in the corresponding language. You can configure either language independently.
 
-Redeploy that environment to apply changes. To remove a link, delete its variable and redeploy.
+Run the release workflow to apply changes. To remove a link, delete its variable and redeploy.
 
 ### Cron trigger limit
 
@@ -133,11 +133,12 @@ When running staging and production in one account, count the [configured trigge
 Deploy only when asked, from `main` after merging:
 
 ```sh
-gh workflow run deploy.yml --ref main -f environment=staging
-gh workflow run deploy.yml --ref main -f environment=production
+gh workflow run deploy.yml --ref main
 ```
 
-The workflow runs the type check, tests, dry runs for both environments, and the local end-to-end test. It then applies pending D1 migrations and deploys the Worker and its Cron triggers. Check the `deploy` job log, and the Worker's **Settings → Domains & Routes** for the URL.
+Open the [Deploy workflow](../.github/workflows/deploy.yml) in Actions to follow the release. Starting it authorizes the same commit to advance from CI through staging verification to production. Check migration compatibility with the previous Worker during review because D1 migrations take effect before traffic switches to the new Worker.
+
+Open the run summary for the deployed Worker versions and staging evidence. After production passes its public homepage and MCP checks, the run reconciles Grafana. If a job fails, correct the cause and select **Re-run failed jobs**. A failed production smoke check can be repeated against the deployed Worker. If Grafana fails, production is already deployed. If `main` has advanced, start a new release to deploy or apply configuration. Use the [ingestion heartbeat](#ingestion-heartbeat) and [Grafana monitoring](#grafana-monitoring) to check scheduled collection after release.
 
 ### Verify a staging release
 
@@ -153,7 +154,7 @@ export EXPECTED_WORKER_VERSION='<deployed Worker version ID>'
 npm run verify:release
 ```
 
-Open the printed `summary.md` in `.tmp/release-verification/` and the adjacent `report.json`. A PASS requires both release checks and all [required cases](../scripts/release/verify-release.mjs). For FAIL, inspect the case's expected and actual values. For BLOCKED, check its reason and `executed` flag, then resolve the missing prerequisite or wait for a current observation and rerun the command. A newer deployment needs its own checkout and expected version. Production deployment remains a separate manual operation.
+Open the printed `summary.md` in `.tmp/release-verification/` and the adjacent `report.json`. A PASS requires anonymous Access denial on the homepage and release marker, matching Worker versions before and after verification, and all [required cases](../scripts/release/verify-release.mjs). For FAIL, inspect the case's expected and actual values. For BLOCKED, check its reason and `executed` flag, then resolve the missing prerequisite or wait for a current observation and rerun the command. A newer deployment needs its own checkout and expected version. To resume promotion, repeat the failed verification job in Actions.
 
 After the first deploy to an empty D1 database, observation checks may fail until the scheduled jobs collect hourly and daily data. Wait for collection or use the [staging backfill](#backfill-from-github-actions), then repeat the check against the same version.
 
@@ -226,7 +227,7 @@ Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.g
    - Set `GRAFANA_URL` and `GRAFANA_STATE_BUCKET`, and the secrets `GRAFANA_SERVICE_ACCOUNT_TOKEN` and `GRAFANA_ALERT_EMAIL`. The R2 backend uses the production account ID and bucket credentials from [WAF state and credentials](#waf-state-and-credentials).
    - Keep the production account ID in `CLOUDFLARE_ACCOUNT_ID` and its Grafana token in `GRAFANA_CLOUDFLARE_READ_TOKEN`. Add the `powdercrawl-dev` account ID and its Grafana token as secrets `GRAFANA_STAGING_CLOUDFLARE_ACCOUNT_ID` and `GRAFANA_STAGING_CLOUDFLARE_READ_TOKEN`.
    - Set the variable `GRAFANA_D1_DATABASE_IDS` to a JSON object mapping `production` and `staging` to their D1 UUIDs. For the migration, update only the `staging` entry using the D1 dashboard in `powdercrawl-dev`.
-4. After merging, run **Actions → Grafana → Run workflow** on `main` with `plan`. For the staging migration, verify that Terraform moves the existing data source to the production resource address and adds a staging data source. Check that each account has its own D1 quota rule and the existing production rule keeps its UID. Then run `apply`. For existing resources outside Terraform state, import them before applying. Rotate API tokens by replacing the GitHub secret, applying, verifying a query, and revoking the old token.
+4. A normal release applies Grafana changes after the production checks. For standalone maintenance, run **Actions → Grafana → Run workflow** on `main` with `plan`. For the staging migration, verify that Terraform moves the existing data source to the production resource address and adds a staging data source. Check that each account has its own D1 quota rule and the existing production rule keeps its UID. Then run `apply`. For existing resources outside Terraform state, import them before applying. Rotate API tokens by replacing the GitHub secret, applying, verifying a query, and revoking the old token.
 5. Open each dashboard and compare the Worker and D1 panels with the corresponding Cloudflare account over the same period. Confirm the account quota panel and alert evaluation show that account's usage for the same UTC day. Compare the latest observation hour and one station's history with its Powdercrawl page. After the Worker is deployed in that environment, call an MCP tool and check its row in Grafana. Analytics Engine creates the dataset on its first write. Initialization, tool listing and requests rejected before a tool handler runs are excluded from tool usage.
 6. Send a test message from the Grafana contact point and confirm receipt. On staging, compare the alert evaluation with the displayed observation age and check that fresh data clears a stale alert. During the first 72 hours, check D1 reads on the normal collection and recovery paths against the [release budget](#release-measurements). Use the Cloudflare dashboard or D1 query metadata to measure monitoring overhead before increasing refresh frequency.
 
@@ -257,7 +258,7 @@ An external heartbeat monitor confirms that hourly ingestion keeps succeeding. O
 The heartbeat is optional and set per environment. Without the secret, the Worker sends nothing.
 
 1. In Better Stack, create a [heartbeat monitor](https://betterstack.com/docs/uptime/cron-and-heartbeat-monitor/) for each environment you want to watch. Expect a heartbeat every hour, and allow a grace period of about one hour so the incident aligns with the Grafana alert.
-2. Store the monitor's secret URL as the `INGEST_HEARTBEAT_URL` environment secret in GitHub, then redeploy that environment. The deploy workflow uploads it as a secret of the heartbeat Worker, so GitHub stays the source of truth. A value set directly with `wrangler secret put` is overwritten by the next deploy.
+2. Store the monitor's secret URL as the `INGEST_HEARTBEAT_URL` environment secret in GitHub, then run the release workflow. The deploy workflow uploads it as a secret of the heartbeat Worker, so GitHub stays the source of truth. A value set directly with `wrangler secret put` is overwritten by the next deploy.
 3. After the next hourly publication, confirm that the monitor leaves **Pending**. To stop sending, delete the GitHub secret and redeploy. To rotate a leaked URL, reset it in Better Stack, update the secret and redeploy.
 
 ### Staging URL
@@ -273,7 +274,7 @@ export POWDERCRAWL_URL='https://<hostname>'
 ### ChatGPT domain verification
 
 1. Add `OPENAI_APPS_CHALLENGE` to the environment's secrets. Any dummy value works for staging. For production, use the token from the OpenAI submission portal, with no spaces or line breaks. The value becomes publicly readable.
-2. Redeploy that environment. The token is read at build time, so updates also need a redeploy. Deleting the secret and redeploying makes the URL return 404 again.
+2. Run the release workflow. The token is read at build time, so updates also need a redeploy. Deleting the secret and redeploying makes the URL return 404 again.
 3. To check the staging build, request `$POWDERCRAWL_URL/.well-known/openai-apps-challenge` with the staging Access token. For submission, open <https://powdercrawl.com/.well-known/openai-apps-challenge> and select **Verify Domain** in the portal. See [OpenAI's domain verification](https://developers.openai.com/plugins/deploy/submission#domain-verification-details).
 
 ### Production package

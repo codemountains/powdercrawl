@@ -255,7 +255,8 @@ test('every page shares the home header and footer, but only the home page draws
     };
   };
   const transparent = 'rgba(0, 0, 0, 0)';
-  for (const width of [1280, 375]) {
+  // 1000px sits between the menu breakpoint and the desktop width, where the inline header links still fit.
+  for (const width of [1280, 1000, 375]) {
     await page.setViewportSize({ width, height: 800 });
     for (const [home, paths] of [
       ['/', ['/stations', '/rankings', '/docs', '/unknown-page']],
@@ -281,17 +282,21 @@ test('every page shares the home header and footer, but only the home page draws
     }
     // The header stays at the top, so linked sections must start below it.
     await page.goto(origin + '/terms#liability');
-    const { scrolled, header, section } = await page.evaluate(() => {
+    const { scrolled, header, section, insets } = await page.evaluate(() => {
       const { top, bottom } = document.querySelector('header')!.getBoundingClientRect();
       return {
         scrolled: scrollY,
         header: { top, bottom },
         section: document.getElementById('liability')!.getBoundingClientRect().top,
+        insets: ['.site-header-frame', '.foot'].map(
+          (selector) => getComputedStyle(document.querySelector(selector)!).paddingLeft,
+        ),
       };
     });
     assert.ok(scrolled > 0, 'the fragment scrolls the terms at ' + width + 'px');
     assert.equal(header.top, 0);
     assert.ok(section >= header.bottom, `#liability starts at ${section}px under a ${header.bottom}px header`);
+    assert.equal(insets[1], insets[0], 'the footer content lines up with the header at ' + width + 'px');
   }
 });
 

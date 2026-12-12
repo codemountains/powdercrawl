@@ -200,7 +200,7 @@ test('server errors are logged with the failed request', async (t) => {
   const { ctx, exceptions } = tracedContext();
   const response = await worker.fetch(new Request('https://powder.example/stations'), env, ctx);
   assert.equal(response.status, 500);
-  assert.equal(await response.text(), 'Internal Server Error');
+  assert.match(await response.text(), /<h1>ページを表示できませんでした<\/h1>/);
   assert.deepEqual(logs.of('error'), [
     { operation: 'error', surface: 'web', error: { name: 'Error', message: 'D1_ERROR: database unavailable' } },
   ]);

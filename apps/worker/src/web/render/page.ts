@@ -72,15 +72,16 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
         link: link(name + t('（Markdown）', ' (Markdown)'), mdPath),
       };
   // The methodology link closes the facts, so the page explains its figures before showing them.
-  const shown: Page = page.dataView
-    ? {
-        ...page,
-        dataView: {
-          ...page.dataView,
-          facts: [...(page.dataView.facts ?? []), { label: t('指標の見方', 'Reading the figures'), value: method }],
-        },
-      }
-    : page;
+  const shown: Page =
+    page.dataView && !page.status
+      ? {
+          ...page,
+          dataView: {
+            ...page.dataView,
+            facts: [...(page.dataView.facts ?? []), { label: t('指標の見方', 'Reading the figures'), value: method }],
+          },
+        }
+      : page;
   if (markdown) return renderMarkdown(shown, url, lang, closing);
 
   const schemaType = page.dataView?.schemaType ?? (page.dataset ? 'Dataset' : page.home ? 'WebSite' : 'WebPage');
@@ -98,7 +99,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
             ' Source: Japan Meteorological Agency (JMA), edited and processed by Powdercrawl.',
           )
         : page.description,
-    url: page.dataView ? url.origin + here + url.search : canonical,
+    url: page.dataView && !page.status ? url.origin + here + url.search : canonical,
     inLanguage: lang,
     ...(page.dataset
       ? {

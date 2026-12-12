@@ -664,6 +664,11 @@ try {
     fetchImpl: async (url, init) => {
       assert.equal(url.hostname, host);
       const headers = new Headers(init.headers);
+      if (!headers.has('cf-access-client-id') && !headers.has('cf-access-client-secret')) {
+        assert.ok(['/', '/.well-known/powdercrawl-release'].includes(url.pathname));
+        return Response.redirect('https://team.cloudflareaccess.com/cdn-cgi/access/login/' + url.hostname, 302);
+      }
+      assert.equal(headers.get('cf-access-client-id'), 'fixture-id');
       assert.equal(headers.get('cf-access-client-secret'), 'fixture-secret');
       headers.set('cf-connecting-ip', '192.0.2.3');
       const response = await runtime.dispatchFetch(url.href, { ...init, headers });
@@ -689,6 +694,7 @@ try {
     'HTTP requests',
   );
   assert.equal(verification.report.status, 'PASS', 'Inspect ' + verification.outputDir + '/summary.md');
+  assert.deepEqual(verification.report.release.access, { '/': 302, '/.well-known/powdercrawl-release': 302 });
   for (const id of ['F1', 'F2']) {
     assert.ok(verification.report.cases[id].evidence.some(({ label }) => label.endsWith(' blocked Cloudflare beacon')));
   }

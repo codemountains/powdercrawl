@@ -7,6 +7,7 @@ on:
       - flake.nix
       - flake.lock
       - .github/workflows/waf.yml
+      - scripts/release/access-denial.mjs
       - scripts/release/verify-waf.mjs
       - tests/release/verify-waf.test.ts
   workflow_dispatch:

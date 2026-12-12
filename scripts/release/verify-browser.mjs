@@ -130,7 +130,7 @@ async function inspectPage(ctx, name, options, inspect) {
     ctx.check(name + ' browser and resource errors', [], failures);
   } catch (error) {
     ctx.evidence(name + ' browser and resource errors', failures);
-    // Only photograph Powdercrawl UI. Mask the private hostname in rendered prompts.
+    // Only photograph Powdercrawl UI. A preview URL can reveal the same account as the main hostname.
     if (
       page &&
       (await page
@@ -140,9 +140,10 @@ async function inspectPage(ctx, name, options, inspect) {
     ) {
       const file = name + '.png';
       try {
+        const accountDomain = new URL(ctx.origin).hostname.split('.').slice(1).join('.');
         await page.screenshot({
           path: join(ctx.outputDir, file),
-          mask: [page.getByText(new URL(ctx.origin).hostname, { exact: false }), page.locator('input, textarea')],
+          mask: [page.getByText(accountDomain, { exact: false }), page.locator('input, textarea')],
           timeout: 3000,
         });
         ctx.evidence(name + ' screenshot', file);

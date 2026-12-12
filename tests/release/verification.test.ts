@@ -36,6 +36,7 @@ async function harness(t: TestContext, overrides: Record<string, unknown>) {
   for (const privateValue of [env.CF_ACCESS_CLIENT_SECRET, env.CF_ACCESS_CLIENT_ID, env.STAGING_HOSTNAME]) {
     assert.ok(!json.includes(privateValue) && !summary.includes(privateValue));
   }
+  for (const artifact of [json, summary]) assert.ok(!artifact.toLowerCase().includes('test-account.workers.dev'));
   const saved = JSON.parse(json);
   assert.equal(saved.status, report.status);
   assert.ok(summary.includes('**' + saved.status + '**'));
@@ -123,6 +124,20 @@ test('a credentialed request stops at redirects and rejects any other origin', a
   assert.equal(visited.length, 3);
   assert.equal(report.cases.F1.status, 'BLOCKED');
   assert.equal(report.cases.F2.status, 'FAIL');
+});
+
+test('public evidence conceals the staging account in preview URLs and omits the origin fingerprint', async (t) => {
+  const report = await harness(t, {
+    checks: {
+      F1(ctx) {
+        ctx.evidence('origin', env.POWDERCRAWL_URL.toUpperCase());
+        throw new Error('Redirect from https://preview.TeSt-Account.workers.dev/path to https://other.workers.dev/');
+      },
+    },
+  });
+  assert.ok(!('originSha256' in report));
+  assert.equal(report.cases.F1.evidence[0].value, 'HTTPS://<staging-host>');
+  assert.equal(report.cases.F1.reason, 'Redirect from https://<staging-host>/path to https://other.workers.dev/');
 });
 
 test('an interrupted case keeps prior results and accounts for all pending cases', async (t) => {

@@ -18,6 +18,8 @@ const env = {
 const otherVersion = '87654321-1234-4000-8000-123456789abc';
 const identity = (versionId = env.EXPECTED_WORKER_VERSION) =>
   Response.json({ environment: 'staging', versionId }, { headers: { 'cache-control': 'no-store' } });
+const accessLogin = () =>
+  Response.redirect('https://team.cloudflareaccess.com/cdn-cgi/access/login/' + env.STAGING_HOSTNAME);
 
 async function harness(t: TestContext, overrides: Record<string, unknown>) {
   const outputDir = await mkdtemp(join(tmpdir(), 'release-verification-'));
@@ -31,9 +33,7 @@ async function harness(t: TestContext, overrides: Record<string, unknown>) {
     ...overrides,
     fetchImpl(url, init) {
       if (!new Headers(init.headers).has('cf-access-client-secret')) {
-        return (
-          (overrides.anonymousFetch as typeof fetch | undefined)?.(url, init) ?? new Response(null, { status: 403 })
-        );
+        return (overrides.anonymousFetch as typeof fetch | undefined)?.(url, init) ?? accessLogin();
       }
       return ((overrides.fetchImpl as typeof fetch | undefined) ?? (() => identity()))(url, init);
     },
@@ -97,26 +97,47 @@ test('missing credentials, wrong checkout or unsafe targets block before the fir
   }
 });
 
-test('both protected endpoints must deny anonymous reads before credentialed checks', async (t) => {
+test('both protected endpoints must redirect anonymous reads to the Access login before credentialed checks', async (t) => {
   for (const exposed of ['/', '/.well-known/powdercrawl-release']) {
     for (const response of [
       Response.json({}),
-      new Response(null, { status: 503 }),
-      Response.redirect('https://external.example/'),
+      new Response(null, { status: 401 }),
+      new Response(null, { status: 403 }),
+      Response.redirect('https://external.example/cdn-cgi/access/login/app'),
+      Response.redirect('https://team.cloudflareaccess.com/unrelated'),
     ]) {
       const report = await harness(t, {
         anonymousFetch(url, init) {
           assert.equal(init.redirect, 'manual');
           assert.ok(!new Headers(init.headers).has('cf-access-client-id'));
-          return url.pathname === exposed
-            ? response
-            : Response.redirect('https://team.cloudflareaccess.com/cdn-cgi/access/login/app');
+          return url.pathname === exposed ? response : accessLogin();
         },
       });
       assert.equal(report.status, 'FAIL');
+      assert.match(report.error, /Cloudflare Access login/);
       assert.equal(report.release.access[exposed], response.status);
       assert.ok(report.requests.every((r) => r.case === 'release.access'));
     }
+  }
+});
+
+test('a rate limit or server error blocks the anonymous probe and reports where to retry', async (t) => {
+  const path = '/.well-known/powdercrawl-release';
+  for (const status of [429, 503]) {
+    const report = await harness(t, {
+      anonymousFetch(url) {
+        return url.pathname === path ? new Response(null, { status }) : accessLogin();
+      },
+    });
+    assert.equal(report.status, 'BLOCKED');
+    assert.ok(report.error.includes(path));
+    assert.ok(report.error.includes('HTTP ' + status));
+    assert.match(report.error, /retry/i);
+    assert.deepEqual(report.release.access, { '/': 302, [path]: status });
+    assert.deepEqual(
+      report.requests.map((entry) => entry.path),
+      ['/', path],
+    );
   }
 });
 

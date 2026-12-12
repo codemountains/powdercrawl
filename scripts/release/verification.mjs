@@ -4,7 +4,7 @@ import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util';
-import { isAccessDenial } from './access-denial.mjs';
+import { isAccessLoginRedirect } from './access-denial.mjs';
 
 // Keep the required inventory independent of the handlers that actually run.
 const required = {
@@ -283,7 +283,12 @@ export async function runVerification({
       const response = await ctx.request(path, { credentials: 'omit', headers: { Accept: 'text/html' } });
       await response.body?.cancel();
       report.release.access[path] = response.status;
-      if (!isAccessDenial(response)) throw new Error('Anonymous ' + path + ' must be denied by Access.');
+      if (response.status === 429 || response.status >= 500)
+        throw new Blocked(`Anonymous ${path} returned HTTP ${response.status}. Retry the Access check after recovery.`);
+      if (!isAccessLoginRedirect(response))
+        throw new Error(
+          `Anonymous ${path} returned HTTP ${response.status}. Expected a Cloudflare Access login redirect.`,
+        );
     }
     stage = 'release.before';
     await identify(ctx, report, 'before', 8, sleep);

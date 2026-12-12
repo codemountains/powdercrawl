@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { isAccessDenial } from './access-denial.mjs';
+import { isAccessLoginRedirect } from './access-denial.mjs';
 
 const hostnamePattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.powdercrawl\.com$/;
 const burstSize = 12;
@@ -48,7 +48,9 @@ export async function verifyWaf(env, fetchImpl = fetch, sleep = delay, log = con
   ]) {
     const response = await request(path, init, false);
     await response.body?.cancel();
-    if (!isAccessDenial(response)) throw new Error(`Unauthenticated ${path} must be denied by Access.`);
+    // The dedicated WAF verification host also supports direct Service Auth denials.
+    if (![401, 403].includes(response.status) && !isAccessLoginRedirect(response))
+      throw new Error(`Unauthenticated ${path} must be denied by Access.`);
   }
 
   const page = await request('/', homepage);

@@ -154,8 +154,8 @@ jobs:
       - name: Check the public homepage and MCP ping
         id: smoke
         run: node scripts/release/verify-production.mjs
-      - name: Summarize production verification
+      - name: Summarize production availability
         if: always()
         env:
           SMOKE_RESULT: ${{ steps.smoke.outcome }}
-        run: echo "Production deployed. Public homepage and MCP verification — $SMOKE_RESULT." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Production availability only (public homepage and MCP ping) — $SMOKE_RESULT." >> "$GITHUB_STEP_SUMMARY"

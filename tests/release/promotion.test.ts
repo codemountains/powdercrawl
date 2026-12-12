@@ -8,11 +8,22 @@ import { verifyProduction } from '../../scripts/release/verify-production.mjs';
 
 test('production smoke requires the public homepage and a successful JSON-RPC ping', async () => {
   const success = () => Response.json({ jsonrpc: '2.0', id: 1, result: {} });
-  for (const [html, ping, ok] of [
-    [200, success, true],
-    [503, success, false],
-    [200, () => Response.json({ jsonrpc: '2.0', id: 1, error: {} }), false],
-    [200, () => Response.json({ jsonrpc: '2.0', id: 7, result: {} }), false],
+  for (const [html, ping, error] of [
+    [200, success, null],
+    [503, success, /homepage.*HTTP 503/],
+    [
+      200,
+      () => new Response('<html>Limited</html>', { status: 429, headers: { 'Content-Type': 'text/html' } }),
+      /MCP ping.*HTTP 429.*text\/html/,
+    ],
+    [200, () => new Response(null, { status: 502 }), /MCP ping.*HTTP 502/],
+    [
+      200,
+      () => new Response(null, { headers: { 'Content-Type': 'application/json' } }),
+      /MCP ping.*HTTP 200.*JSON-RPC/,
+    ],
+    [200, () => Response.json({ jsonrpc: '2.0', id: 1, error: {} }), /MCP ping.*JSON-RPC/],
+    [200, () => Response.json({ jsonrpc: '2.0', id: 7, result: {} }), /MCP ping.*JSON-RPC/],
   ] as const) {
     const paths: string[] = [];
     const verify = () =>
@@ -26,8 +37,8 @@ test('production smoke requires the public homepage and a successful JSON-RPC pi
         assert.equal(JSON.parse(init.body).method, 'ping');
         return ping();
       });
-    if (ok) await verify();
-    else await assert.rejects(verify);
+    if (error) await assert.rejects(verify, error);
+    else await verify();
     assert.deepEqual(paths, html === 200 ? ['/', '/mcp'] : ['/']);
   }
 });

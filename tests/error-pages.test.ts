@@ -23,7 +23,7 @@ test('error pages share the data page layout and state the status as facts', asy
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
     const html = await response.text();
-    assert.match(html, /<div class="wrap data-page"><h1>/);
+    assert.match(html, /<div class="wrap data-page guide-page"><h1>/);
     assert.ok(html.includes('<h1>' + title + '</h1>'), path);
     assert.match(html, /<dl class="data-facts">/);
     assert.ok(html.includes('<dd>' + statusText + '</dd>'), path);

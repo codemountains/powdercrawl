@@ -32,7 +32,8 @@ function renderMain(page: Page, lang: Locale, closing: Closing) {
       linkList(navigation, 'data-controls') +
       '</nav>'
     : '';
-  const pageClass = page.dataView ? 'wrap data-page' : 'wrap data-page guide-page';
+  // Error pages list facts about the request but keep the guide's narrow column.
+  const pageClass = page.dataView && !page.status ? 'wrap data-page' : 'wrap data-page guide-page';
   return (
     '<div class="' +
     pageClass +

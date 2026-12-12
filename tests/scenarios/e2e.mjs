@@ -230,6 +230,7 @@ try {
     'get_observation_history',
     'get_rankings',
     'get_statistics',
+    'list_regions',
     'search_observations',
     'search_stations',
   ]);
@@ -536,6 +537,32 @@ try {
   assert.equal(ranking.rows[0].observation.snowfall24h.value, 23);
   assert.equal(ranking.observedAt, latest.observation.observedAt);
   await formats(ranking.url, ['長野', '白馬', '23 cm']);
+  for (const region of ['長野県', '長野', 'ながの', 'Nagano Prefecture']) {
+    assert.deepEqual(await call('get_rankings', { region }), ranking, region);
+  }
+  const { areas } = await call('list_regions', {});
+  assert.equal(areas.find(({ id, type }) => id === 'nagano' && type === 'prefecture').regionId, 'chubu');
+  assert.equal(areas.filter(({ type }) => type === 'multi_prefecture').length, 7);
+  const hokuriku = await call('get_rankings', { region: '北陸' });
+  const three = await call('get_rankings', { region: '北陸三県' });
+  assert.ok(hokuriku.total > three.total && three.total > 0);
+  const koshinStations = await call('search_stations', { query: 'Hakuba', region: '甲信', lang: 'en' });
+  const koshinSnow = await call('search_observations', { region: '甲信', lang: 'en' });
+  for (const [result, path, label] of [
+    [three, '/regions/hokuriku-3/rankings/snowfall/24h', '北陸3県'],
+    [koshinStations, '/en/stations?q=Hakuba&region=koshin', 'Hakuba'],
+    [koshinSnow, '/en/observations/search?region=koshin', 'Hakuba'],
+  ]) {
+    assert.equal(result.url, origin + path);
+    // Open this scenario's citations with its own browser request budget.
+    for (const accept of ['text/html', 'text/markdown']) {
+      const response = await runtime.dispatchFetch(result.url, {
+        headers: { accept, 'cf-connecting-ip': '192.0.2.4' },
+      });
+      assert.equal(response.status, 200);
+      assert.ok((await response.text()).includes(label));
+    }
+  }
   for (const region of ['全国', '日本', 'Japan', 'ALL']) {
     const national = await call('get_rankings', { region, limit: 5, lang: 'en' });
     const alias = new URL('/en/rankings/snowfall/24h', origin);
@@ -669,6 +696,7 @@ try {
   const probe = await runReleaseProbe(origin, async (url, init) => {
     // The release probe is a separate client from the acceptance-test browser.
     const probeHeaders = new Headers(init.headers);
+    assert.equal(probeHeaders.get('user-agent'), 'powdercrawl-release-probe/1.0');
     probeHeaders.set('cf-connecting-ip', '192.0.2.2');
     const response = await runtime.dispatchFetch(url.href, { ...init, headers: probeHeaders });
     const headers = new Headers(response.headers);
@@ -749,7 +777,7 @@ try {
   );
   assert.equal(await db.prepare('SELECT count(*) AS n FROM observations').first('n'), snowDepths.size * count);
   console.log(
-    'Passed: scheduled hourly, daily and season ingestion, 8 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
+    'Passed: scheduled hourly, daily and season ingestion, 9 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
   );
 } finally {
   await client.close();

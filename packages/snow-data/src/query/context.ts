@@ -1,6 +1,6 @@
 import type { StationRecord } from '../stations/master.ts';
-import type { Language } from '../stations/regions.ts';
-import { resolveRegionFilter } from './filters.ts';
+import { type Language, multiPrefectureArea } from '../stations/regions.ts';
+import { RequestInputError, resolveRegionFilter, unknownRegionMessage } from './filters.ts';
 import type { Station } from './readings.ts';
 
 /** The connection, language and clock one SnowData instance queries with. */
@@ -27,9 +27,15 @@ export function integer(value: number, min: number, max: number, field: string) 
 }
 export function areaId(region?: string) {
   const area = resolveRegionFilter(region);
-  if (!area) throw new RangeError('Unknown region');
+  if (!area) throw new RequestInputError(unknownRegionMessage(region ?? ''), 'Unknown region');
   return area.id;
 }
 export function areaFilter(regionId: string | undefined, param: number) {
-  return regionId ? ` AND (s.region_id=?${param} OR s.prefecture_id=?${param})` : '';
+  if (!regionId) return { sql: '', params: [] };
+  const area = multiPrefectureArea(regionId);
+  if (area) {
+    const placeholders = area.prefectureIds.map((_, index) => '?' + (param + index));
+    return { sql: ` AND s.prefecture_id IN (${placeholders.join(',')})`, params: area.prefectureIds };
+  }
+  return { sql: ` AND (s.region_id=?${param} OR s.prefecture_id=?${param})`, params: [regionId] };
 }

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { SnowData } from '@powdercrawl/snow-data/query';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 import { measureCron } from '../apps/worker/src/ingest/shared/usage';
-import { clientFamily, describeRpc } from '../apps/worker/src/observability';
+import { clientFamily, describeRpc, errorFields } from '../apps/worker/src/observability';
 import { routeName } from '../apps/worker/src/web/route-name';
 import { database } from './support/database';
 
@@ -58,12 +59,25 @@ test('client families name crawlers and agents without keeping the User-Agent', 
     ['Claude-User (claude-code/2.0; +https://support.anthropic.com/)', 'claude-user'],
     ['Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)', 'ahrefsbot'],
     ['Better Stack Better Uptime Bot Mozilla/5.0', 'uptime-monitor'],
+    ['powdercrawl-release-verification/1.0', 'release-check'],
+    ['powdercrawl-release-probe/1.0', 'release-check'],
     ['Mozilla/5.0 (compatible; SomeNewBot/1.0)', 'other-bot'],
     ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15', 'browser'],
     ['node', 'other'],
     [null, 'other'],
   ];
   for (const [userAgent, family] of cases) assert.equal(clientFamily(userAgent), family, String(userAgent));
+});
+
+test('error logs describe an unknown region without the region it quotes', async () => {
+  const error = await new SnowData({} as D1Database, 'https://powder.example')
+    .rankings({ region: 'ZZREGION' })
+    .catch((thrown: unknown) => thrown);
+  // MCP clients and Web pages still treat it as an invalid argument, and the client sees the value.
+  assert.ok(error instanceof RangeError);
+  assert.match(error.message, /"ZZREGION"/);
+  assert.deepEqual(errorFields(error), { name: 'RangeError', message: 'Unknown region' });
+  assert.deepEqual(errorFields(new RangeError('Invalid limit')), { name: 'RangeError', message: 'Invalid limit' });
 });
 
 test('route names keep paths to a bounded set of templates', () => {
@@ -108,7 +122,7 @@ test('JSON-RPC summaries name only known methods and registered tools', () => {
 test('each request writes one summary line and span attributes without its query, address or agent', async (t) => {
   const logs = captureLogs(t);
   const db = await database(t);
-  const env = { DB: db, REQUEST_LIMIT: allow } as unknown as Env;
+  const env = { DB: db, REQUEST_LIMIT: allow, READ_LIMIT: allow } as unknown as Env;
   const { ctx, attributes } = tracedContext();
   const response = await worker.fetch(
     new Request('https://powder.example/en/stations/nearby.md?latitude=36.123457&longitude=137.654321', {
@@ -147,19 +161,30 @@ test('each request writes one summary line and span attributes without its query
   assert.equal(attributes['powdercrawl.rows_read'], summary.rowsRead);
 });
 
-test('rate-limited requests are summarized as limit responses', async (t) => {
+test('requests over a budget are summarized with the budget they used up', async (t) => {
   const logs = captureLogs(t);
-  const env = { DB: {}, REQUEST_LIMIT: { limit: async () => ({ success: false }) } } as unknown as Env;
+  const deny = { limit: async () => ({ success: false }) };
   const { ctx } = tracedContext();
   const headers = { 'CF-Connecting-IP': '203.0.113.77' };
-  const page = await worker.fetch(new Request('https://powder.example/stations/48141', { headers }), env, ctx);
-  const mcp = await worker.fetch(new Request('https://powder.example/mcp', { method: 'POST', headers }), env, ctx);
-  assert.deepEqual([page.status, mcp.status], [429, 429]);
+  const send = (env: Env, path: string, method = 'GET') =>
+    worker.fetch(new Request('https://powder.example' + path, { method, headers }), env, ctx);
+  const requests = { DB: {}, REQUEST_LIMIT: deny, READ_LIMIT: allow } as unknown as Env;
+  const reads = { DB: {}, REQUEST_LIMIT: allow, READ_LIMIT: deny, READ_LIMIT_MODE: 'enforce' } as unknown as Env;
+  const shadow = { DB: await database(t), REQUEST_LIMIT: allow, READ_LIMIT: deny, READ_LIMIT_MODE: 'shadow' };
+  const statuses = [
+    (await send(requests, '/stations/48141')).status,
+    (await send(requests, '/mcp', 'POST')).status,
+    (await send(reads, '/stations/48141')).status,
+    (await send(shadow as unknown as Env, '/stations')).status,
+  ];
+  assert.deepEqual(statuses, [429, 429, 429, 200]);
   assert.deepEqual(
-    logs.of('request').map(({ surface, route, status }) => ({ surface, route, status })),
+    logs.of('request').map(({ surface, route, status, limit }) => ({ surface, route, status, limit })),
     [
-      { surface: 'limit', route: '/stations/:id', status: 429 },
-      { surface: 'limit', route: '/mcp', status: 429 },
+      { surface: 'limit', route: '/stations/:id', status: 429, limit: 'requests' },
+      { surface: 'limit', route: '/mcp', status: 429, limit: 'requests' },
+      { surface: 'limit', route: '/stations/:id', status: 429, limit: 'reads' },
+      { surface: 'web', route: '/stations', status: 200, limit: 'reads-shadow' },
     ],
   );
 });
@@ -171,7 +196,7 @@ test('server errors are logged with the failed request', async (t) => {
       throw new Error('D1_ERROR: database unavailable');
     },
   };
-  const env = { DB: failing, REQUEST_LIMIT: allow } as unknown as Env;
+  const env = { DB: failing, REQUEST_LIMIT: allow, READ_LIMIT: allow } as unknown as Env;
   const { ctx, exceptions } = tracedContext();
   const response = await worker.fetch(new Request('https://powder.example/stations'), env, ctx);
   assert.equal(response.status, 500);

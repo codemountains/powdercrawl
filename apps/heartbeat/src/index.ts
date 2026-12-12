@@ -12,6 +12,14 @@ interface HeartbeatEnv {
  * every outbound fetch, and only this Worker holds the monitor URL.
  */
 export default class Heartbeat extends WorkerEntrypoint<HeartbeatEnv> {
+  /**
+   * Cloudflare rejects a Worker without an event handler, and RPC methods do not count. The Worker
+   * has no public URL, so only a service binding's `fetch` could reach this.
+   */
+  fetch() {
+    return new Response(null, { status: 404 });
+  }
+
   ping() {
     return ping(this.env.INGEST_HEARTBEAT_URL);
   }

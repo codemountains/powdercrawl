@@ -9,4 +9,4 @@ These instructions apply to the ChatGPT plugin in this directory, in addition to
 - Changes to the skill also change the public `/agent-onboarding/SKILL.md` and the digest in the Agent Skills index, so check them as website changes too.
 - Write the listing in English, and update the `ja-JP` translation whenever the English description changes. Default prompts and review prompts may be in Japanese or English, matching the questions users ask.
 - When the submitted listing changes, update `publication.release_notes` and ask the user whether to bump `version`.
-- Verify with `npm test` and `npm run package:chatgpt`. Do not commit `plugins-zip/` or a personal ZIP. Ask the user to run the [manual check](../../../docs/operations.md#manual-check) in ChatGPT, which an agent cannot do.
+- Verify with `npm test` and `npm run package:chatgpt`. Do not commit `plugins/dist/chatgpt/` or a personal ZIP. Ask the user to run the [manual check](../../../docs/operations.md#manual-check) in ChatGPT, which an agent cannot do.

@@ -101,12 +101,13 @@ test('the CLI writes each package to its own output path', (t) => {
   mkdirSync(join(root, 'scripts'));
   const script = join(root, 'scripts', 'package-chatgpt-plugin.mjs');
   copyFileSync(new URL('../../scripts/package-chatgpt-plugin.mjs', import.meta.url), script);
-  symlinkSync(new URL('../../plugins', import.meta.url), join(root, 'plugins'), 'dir');
+  mkdirSync(join(root, 'plugins'));
+  symlinkSync(new URL('../../plugins/chatgpt', import.meta.url), join(root, 'plugins', 'chatgpt'), 'dir');
 
   const appId = 'asdk_app_fixture';
   const env = { ...process.env };
   delete env.POWDERCRAWL_URL;
-  const outputDir = join(root, 'plugins-zip');
+  const outputDir = join(root, 'plugins', 'dist', 'chatgpt');
   for (const [args, filename, expected] of [
     [[], 'powdercrawl.zip', buildPluginArchive(undefined, 'production')],
     [['--staging'], 'powdercrawl-staging.zip', buildPluginArchive(undefined, 'staging', staging)],

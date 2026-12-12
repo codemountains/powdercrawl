@@ -1,6 +1,6 @@
 import { jma as source } from '../jma/source.ts';
 import { masterSource, type StationRecord } from '../stations/master.ts';
-import { areaByName } from '../stations/regions.ts';
+import { areaByName, stationAreaIds } from '../stations/regions.ts';
 import { areaFilter, areaId, integer, type QueryContext } from './context.ts';
 import { defaultNearbyRadiusKm, defaultResultLimit, maxNearbyRadiusKm, maxResultLimit } from './defaults.ts';
 import { citationUrl, distanceKm, within } from './discovery.ts';
@@ -35,11 +35,8 @@ function stationFilter({ query = '', region, element }: StationFilters) {
       OR instr(lower(s.name_en),lower(?1))>0 OR instr(s.address,?1)>0
       OR s.prefecture_id=?3 OR s.region_id=?3)`;
   }
-  if (regionId) {
-    params.push(regionId);
-    where += areaFilter(regionId, params.length);
-  }
-  return { where, params, text, regionId };
+  const area = areaFilter(regionId, params.length + 1);
+  return { where: where + area.sql, params: [...params, ...area.params], text, regionId };
 }
 
 export async function listStations(q: QueryContext, filters: StationFilters = {}) {
@@ -91,7 +88,7 @@ export async function regions(q: QueryContext) {
   );
   const counts = new Map<string, { count: number; snowCount: number }>();
   for (const row of rows) {
-    for (const id of new Set([row.region_id, row.prefecture_id])) {
+    for (const id of stationAreaIds(row.region_id, row.prefecture_id)) {
       const previous = counts.get(id);
       counts.set(id, { count: (previous?.count ?? 0) + row.count, snowCount: (previous?.snowCount ?? 0) + row.snow });
     }
@@ -99,14 +96,14 @@ export async function regions(q: QueryContext) {
   return [...counts].map(([id, count]) => ({ id, name: areaByName(id)![q.lang], ...count }));
 }
 
-/** IDs of the regions and prefectures with at least one active snow station. */
+/** IDs of the areas with at least one active snow station. */
 export async function snowAreas(q: QueryContext) {
   // ORDER BY id lets SQLite scan only the partial index of active snow stations.
   const rows = await q.read<{ region_id: string; prefecture_id: string }>(
     'snowAreas',
     'SELECT DISTINCT region_id,prefecture_id FROM stations WHERE is_active=1 AND snow_id IS NOT NULL ORDER BY id',
   );
-  return new Set(rows.flatMap((row) => [row.region_id, row.prefecture_id]));
+  return new Set(rows.flatMap((row) => [...stationAreaIds(row.region_id, row.prefecture_id)]));
 }
 
 export async function nearby(

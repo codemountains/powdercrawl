@@ -375,6 +375,13 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                   ),
                 ],
                 [
+                  'list_regions',
+                  t(
+                    'region に指定できる地方・広域エリア・都道府県の slug、名称、読み、各エリアに含まれる都道府県を確認する',
+                    'List regions, multi-prefecture areas and prefectures, with their slugs, names, readings and the prefectures each area covers',
+                  ),
+                ],
+                [
                   'find_nearby_stations',
                   t(
                     '指定した緯度・経度から近い順に観測所を探す。検索半径は既定' +
@@ -422,14 +429,14 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 [
                   'get_rankings',
                   t(
-                    '全国・地方・都道府県で降雪量の順位を調べる。期間は3・6・12・24・48・72時間から選択（既定' +
+                    '全国・地方・広域エリア・都道府県で降雪量の順位を調べる。期間は3・6・12・24・48・72時間から選択（既定' +
                       defaultSnowfallHours +
                       '時間）。既定' +
                       defaultResultLimit +
                       '件、最大' +
                       maxResultLimit +
                       '件',
-                    'Rank stations nationwide or by region or prefecture using snowfall for 3, 6, 12, 24, 48 or 72 hours (default ' +
+                    'Rank stations nationwide or by region, multi-prefecture area or prefecture using snowfall for 3, 6, 12, 24, 48 or 72 hours (default ' +
                       defaultSnowfallHours +
                       ' hours, ' +
                       defaultResultLimit +

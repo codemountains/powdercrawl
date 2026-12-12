@@ -4,8 +4,15 @@
  * raw User-Agent, query string, tool argument or client metadata.
  */
 
+import { RequestInputError } from '@powdercrawl/snow-data/query/filters';
+
 export type Surface = 'web' | 'mcp' | 'limit';
 export type CacheStatus = 'hit' | 'miss' | 'bypass';
+/**
+ * The budget that a request found used up (`apps/worker/src/rate-limit.ts`). `reads-shadow`
+ * marks a request served over the D1 read budget while that budget only logs.
+ */
+export type Limit = 'requests' | 'reads' | 'reads-shadow';
 
 /** Crawlers and agents that the operator compares, with catch-all groups for the rest. */
 const clientFamilies = [
@@ -23,6 +30,8 @@ const clientFamilies = [
   ['ahrefsbot', /AhrefsBot/i],
   ['mj12bot', /MJ12bot/i],
   ['uptime-monitor', /Better ?Uptime|BetterStack/i],
+  // The release verification and probe scripts (`scripts/release`), so alerts can leave them out.
+  ['release-check', /powdercrawl-release-(?:verification|probe)/i],
   ['other-bot', /bot\b|bot\/|crawl|spider|slurp/i],
   ['browser', /^Mozilla\/5\.0 /],
 ] as const;
@@ -54,6 +63,11 @@ export function requestRecord(request: Request): RequestRecord {
   let record = records.get(request);
   if (!record) records.set(request, (record = { readers: [] }));
   return record;
+}
+
+/** The D1 rows that the queries and cache checks of a request have read so far. */
+export function rowsReadBy(request: Request) {
+  return requestRecord(request).readers.reduce((sum, reader) => sum + reader.rowsRead, 0);
 }
 
 /** The part of an execution context that tracing needs. Tests and Hono contexts may lack it. */
@@ -93,6 +107,7 @@ export interface RequestSummary {
   startedAt: number;
   isolateFirst: boolean;
   mcpColdStart?: boolean;
+  limit?: Limit;
 }
 
 /** Writes the one summary line of an HTTP request and puts the same fields on the trace. */
@@ -110,10 +125,11 @@ export function logRequest(summary: RequestSummary, ctx?: TracingContext) {
       rpc: record.rpc,
       tool: record.tool,
       client: clientFamily(summary.request.headers.get('User-Agent')),
-      rowsRead: record.readers.reduce((sum, reader) => sum + reader.rowsRead, 0),
+      rowsRead: rowsReadBy(summary.request),
       durationMs: Date.now() - summary.startedAt,
       isolateFirst: summary.isolateFirst,
       mcpColdStart: summary.mcpColdStart,
+      limit: summary.limit,
     };
     console.log(JSON.stringify({ operation: 'request', ...fields }));
     annotate(ctx, fields);
@@ -122,8 +138,12 @@ export function logRequest(summary: RequestSummary, ctx?: TracingContext) {
   }
 }
 
-/** Describes an error without its stack. Error messages in this code base never include request input. */
+/**
+ * Describes an error without its stack. Error messages in this code base include request input only
+ * in a RequestInputError, which quotes it for the client and is described here by its summary.
+ */
 export function errorFields(error: unknown) {
+  if (error instanceof RequestInputError) return { name: error.name, message: error.summary };
   return error instanceof Error
     ? { name: error.name, message: error.message.slice(0, 300) }
     : { name: typeof error, message: String(error).slice(0, 300) };

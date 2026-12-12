@@ -9,10 +9,17 @@ import {
 } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { masterSource } from '@powdercrawl/snow-data/stations/master';
-import { areaByName, orderedRegionLists, prefectures } from '@powdercrawl/snow-data/stations/regions';
+import {
+  areaByName,
+  multiPrefectureArea,
+  multiPrefectureAreaIds,
+  orderedRegionLists,
+  prefectures,
+} from '@powdercrawl/snow-data/stations/regions';
 import { dataFormat, schema } from '../data-format';
 import {
   type Cell,
+  type Locale,
   link,
   type Page,
   type PageContext,
@@ -24,18 +31,37 @@ import {
 } from '../model';
 import { integerParam } from './params';
 
+function memberNames(id: string | undefined, lang: Locale) {
+  return id
+    ? multiPrefectureArea(id)
+        ?.prefectureIds.map((prefecture) => areaByName(prefecture)![lang])
+        .join(lang === 'ja' ? '、' : ', ')
+    : undefined;
+}
+
 export async function regionsPage({ data, lang }: PageContext): Promise<Page> {
   const { t, labels, href } = dataFormat(lang);
   const all = await data.regions();
   const snowyAreas = new Set(all.filter((area) => area.snowCount > 0).map((area) => area.id));
-  const { regions, prefectures } = orderedRegionLists(all);
-  const areaSection = (heading: string, nameColumn: string, areas: typeof regions): Section => ({
+  const { regions, multiPrefectureAreas, prefectures } = orderedRegionLists(all);
+  const areaSection = (
+    heading: string,
+    nameColumn: string,
+    areas: typeof regions,
+    includeMembers = false,
+  ): Section => ({
     heading,
     table: {
-      headers: [nameColumn, t('観測所数', 'Station count'), t('ランキング', 'Ranking')],
+      headers: [
+        nameColumn,
+        t('観測所数', 'Station count'),
+        ...(includeMembers ? [t('対象の都道府県', 'Prefectures covered')] : []),
+        t('ランキング', 'Ranking'),
+      ],
       rows: areas.map((area) => [
         link(area.name, href('/regions/' + area.id)),
         String(area.count),
+        ...(includeMembers ? [memberNames(area.id, lang)!] : []),
         snowyAreas.has(area.id) ? link(t('24時間降雪量', '24-hour snowfall'), href(regionRanking(area.id))) : '—',
       ]),
     },
@@ -43,20 +69,22 @@ export async function regionsPage({ data, lang }: PageContext): Promise<Page> {
   return {
     title: t('地域別の観測所', 'Observation stations by area'),
     description: t(
-      '地方ごとの観測所数は、都道府県別の観測所数の合計です。',
-      'Each regional count is the sum of its prefectural station counts.',
+      '地方と広域エリアの観測所数は、それぞれに含まれる都道府県の合計です。複数のエリアに含まれる観測所もあります。',
+      'Station counts for each region and multi-prefecture area are the sum of its prefectural counts. A station can belong to several areas.',
     ),
     dataset: { isBasedOn: masterSource },
     dataView: {
       schemaType: 'CollectionPage',
       facts: [
         { label: t('掲載地方数', 'Regions listed'), value: String(regions.length) },
+        { label: t('掲載広域エリア数', 'Multi-prefecture areas listed'), value: String(multiPrefectureAreas.length) },
         { label: t('掲載都道府県数', 'Prefectures listed'), value: String(prefectures.length) },
         { label: labels.source, value: link(labels.stationDirectory, masterSource) },
       ],
     },
     sections: [
       areaSection(t('地方', 'Regions'), t('地方名', 'Region'), regions),
+      areaSection(t('広域エリア', 'Multi-prefecture areas'), t('エリア名', 'Area'), multiPrefectureAreas, true),
       areaSection(t('都道府県', 'Prefectures'), t('都道府県名', 'Prefecture'), prefectures),
     ],
   };
@@ -68,6 +96,7 @@ export async function regionPage({ data, path, lang }: PageContext, id: string):
   if (!result) return null;
   const hasSnow = result.stations.some(({ station }) => station.elements.includes('snow_depth'));
   const hasRain = result.stations.some(({ station }) => station.elements.includes('precipitation'));
+  const members = memberNames(id, lang);
   return {
     title: result.name + t('の観測値', ' observations'),
     description: t(
@@ -82,6 +111,7 @@ export async function regionPage({ data, path, lang }: PageContext, id: string):
     ),
     dataView: {
       facts: [
+        ...(members ? [{ label: t('対象の都道府県', 'Prefectures covered'), value: members }] : []),
         { label: t('観測所数', 'Station count'), value: String(result.stations.length) },
         { label: labels.observed, value: timestamp(result.observedAt) },
       ],
@@ -138,8 +168,11 @@ export async function rankingPage(
   const limit = overview ? rankingOverviewLimit : integerParam(query, 'limit', defaultResultLimit, maxResultLimit);
   const region = overview ? undefined : (ranking.region ?? query.get('region') ?? undefined);
   const hours = ranking?.hours ?? defaultSnowfallHours;
-  const area = resolveRegionFilter(region);
+  // A path takes only the names it took before, so no other spelling duplicates this page. The region
+  // query accepts every spelling of an area, and the app redirects one it resolves to the slug path.
+  const area = ranking?.region ? areaByName(ranking.region) : resolveRegionFilter(region);
   if (!area || (ranking?.region && !area.id)) return null;
+  const members = memberNames(area.id, lang);
   const [result, snowAreas] = await Promise.all([
     data.rankings({ region: area.id, hours, limit }),
     overview ? data.snowAreas() : new Set<string>(),
@@ -212,11 +245,17 @@ export async function rankingPage(
       link(areaByName(id)![lang], href(regionRanking(id))),
       parts.length ? { kind: 'parts', parts } : '—',
     ]);
+    const multiPrefectureRows = multiPrefectureAreaIds
+      .filter((id) => snowAreas.has(id))
+      .map((id) => [link(areaByName(id)![lang], href(regionRanking(id))), memberNames(id, lang)!]);
     return {
       title: t('24時間降雪量ランキング', '24-hour snowfall rankings'),
       description:
         description +
-        t('地方・都道府県別のランキングも選べます。', ' Rankings by region and prefecture are also available.'),
+        t(
+          '地方・広域エリア・都道府県別のランキングも選べます。',
+          ' Rankings by region, multi-prefecture area and prefecture are also available.',
+        ),
       dataset: { isBasedOn: [jma, masterSource] },
       dataView: { schemaType: 'CollectionPage', facts: [observed], navigation: [chooseArea] },
       sections: [
@@ -228,6 +267,17 @@ export async function rankingPage(
             ? { table: { headers: [t('地方', 'Region'), labels.prefecture], rows } }
             : { paragraphs: [t('掲載できる地域はありません。', 'There are no areas with active stations.')] }),
         },
+        ...(multiPrefectureRows.length
+          ? [
+              {
+                heading: t('広域エリア別のランキング', 'Rankings by multi-prefecture area'),
+                table: {
+                  headers: [t('エリア名', 'Area'), t('対象の都道府県', 'Prefectures covered')],
+                  rows: multiPrefectureRows,
+                },
+              },
+            ]
+          : []),
       ],
     };
   }
@@ -238,6 +288,7 @@ export async function rankingPage(
     dataView: {
       facts: [
         observed,
+        ...(members ? [{ label: t('対象の都道府県', 'Prefectures covered'), value: members }] : []),
         {
           label: t('表示地点数', 'Stations shown'),
           value: t(result.rows.length + '地点（上限' + limit + '件）', result.rows.length + ' (limit ' + limit + ')'),

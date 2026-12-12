@@ -7,6 +7,7 @@ import { masterSource } from '@powdercrawl/snow-data/stations/master';
 const lang = 'en';
 const searchArgs = { query: 'Hakuba', region: 'nagano', lang };
 const rankArgs = { region: 'nagano', period_hours: 24, limit: 3, lang };
+const hokurikuPrefectures = ['niigata', 'toyama', 'ishikawa', 'fukui'];
 const filterArgs = {
   region: 'nagano',
   min_elevation: 500,
@@ -20,6 +21,7 @@ const comparisonIds = ['48141', '54816'];
 const requestAttempt = new AsyncLocalStorage();
 const inputs = {
   search_stations: Object.keys(searchArgs),
+  list_regions: ['lang'],
   get_latest_observations: ['station_id', 'lang'],
   get_observation_history: ['station_id', 'hours', 'days', 'interval', 'lang'],
   find_nearby_stations: [
@@ -178,6 +180,33 @@ export async function verifyMcp(ctx) {
   ctx.check('Station URL from search', englishUrl(ctx, stationPath), station.url);
   ctx.shared.station = station;
   ctx.shared.onboardingSearch = { args: searchArgs, result: search };
+
+  const { areas, url: areasUrl } = await callTool(ctx, 'list_regions', { lang });
+  ctx.check(
+    'Regions, prefectures and multi-prefecture areas listed for the region argument',
+    [8, 47, 7, 'chubu'],
+    [
+      areas.filter(({ type }) => type === 'region').length,
+      areas.filter(({ type }) => type === 'prefecture').length,
+      areas.filter(({ type }) => type === 'multi_prefecture').length,
+      areas.find(({ id, type }) => id === station.prefectureId && type === 'prefecture')?.regionId,
+    ],
+  );
+  ctx.check(
+    'Hokuriku member prefectures',
+    hokurikuPrefectures,
+    areas.find(({ id, type }) => id === 'hokuriku' && type === 'multi_prefecture')?.prefectureIds,
+  );
+  ctx.check('Area directory URL', englishUrl(ctx, '/regions'), areasUrl);
+  const hokuriku = await callTool(ctx, 'get_rankings', { ...rankArgs, region: '北陸' });
+  ctx.check(
+    'Hokuriku ranking covers active snow stations in its member prefectures',
+    true,
+    hokuriku.total > 0 && hokuriku.rows.every(({ station }) => hokurikuPrefectures.includes(station.prefectureId)),
+  );
+  await citation(ctx, hokuriku, '/regions/hokuriku/rankings/snowfall/24h', { limit: 3 }, [
+    'Hokuriku 24-hour snowfall ranking',
+  ]);
 
   // Pass the ID and coordinates discovered above to the remaining reads.
   const stationArgs = { station_id: station.id, lang };
@@ -471,6 +500,12 @@ export async function verifyInvalid(ctx) {
     'find_nearby_stations',
     { latitude: 91, longitude: 138 },
     /Invalid arguments for tool find_nearby_stations[\s\S]*latitude/i,
+  );
+  await expectToolError(
+    ctx,
+    'get_rankings',
+    { region: 'unknown', lang },
+    /Unknown region "unknown"[\s\S]*list_regions/,
   );
   // No catalog name, address or number can match this ASCII sentinel.
   const query = 'powdercrawl-no-such-station-00000';

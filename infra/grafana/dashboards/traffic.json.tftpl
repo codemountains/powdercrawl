@@ -1,0 +1,125 @@
+{
+  "uid": "powdercrawl-traffic-${environment}",
+  "title": "Powdercrawl traffic · ${environment}",
+  "description": "Requests and Cron runs from the Worker's log copies in Grafana Cloud. CPU time is on the CPU dashboard, because Tempo limits its queries to 25 hours.",
+  "tags": ["powdercrawl", "${environment}"],
+  "schemaVersion": 39,
+  "timezone": "Asia/Tokyo",
+  "time": { "from": "now-24h", "to": "now" },
+  "refresh": "5m",
+  "links": [
+    { "title": "Dashboards", "type": "dashboards", "tags": ["powdercrawl"], "asDropdown": true, "keepTime": true },
+    { "title": "CPU", "type": "dashboards", "tags": ["powdercrawl-cpu", "${environment}"], "asDropdown": false, "keepTime": false }
+  ],
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Requests by surface and status",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.requests)},
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Requests by client",
+      "description": "Clients are grouped by User-Agent into the families defined in the Worker. The User-Agent itself is not in the summary line.",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.clients)},
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Server error rate",
+      "description": "Share of requests answered with a 5xx status in the selected range.",
+      "gridPos": { "x": 0, "y": 8, "w": 6, "h": 4 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.server_errors)},
+      "options": { "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2 }, "overrides": [] }
+    },
+    {
+      "id": 4, "type": "stat", "title": "Rate-limited requests",
+      "description": "Share of requests answered with 429 in the selected range.",
+      "gridPos": { "x": 6, "y": 8, "w": 6, "h": 4 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.rate_limited)},
+      "options": { "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2 }, "overrides": [] }
+    },
+    {
+      "id": 5, "type": "stat", "title": "Edge cache hit rate",
+      "description": "Hits among requests that looked up the edge cache. Requests that bypass the cache, such as searches, are excluded.",
+      "gridPos": { "x": 12, "y": 8, "w": 6, "h": 4 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.cache_hits)},
+      "options": { "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 }, "overrides": [] }
+    },
+    {
+      "id": 6, "type": "stat", "title": "MCP module cold starts",
+      "description": "Requests that loaded the MCP server module in a new isolate.",
+      "gridPos": { "x": 18, "y": 8, "w": 6, "h": 4 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.cold_starts)},
+      "options": { "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 }, "overrides": [] }
+    },
+    {
+      "id": 7, "type": "bargauge", "title": "Requests by route",
+      "description": "The 15 busiest route templates in the selected range.",
+      "gridPos": { "x": 0, "y": 12, "w": 6, "h": 10 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.route_counts)},
+      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 8, "type": "bargauge", "title": "Edge cache hit rate by route",
+      "gridPos": { "x": 6, "y": 12, "w": 6, "h": 10 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.route_cache)},
+      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "decimals": 0 }, "overrides": [] }
+    },
+    {
+      "id": 9, "type": "bargauge", "title": "D1 rows read by route",
+      "description": "Rows read by the queries and cache checks of each request, for the 15 routes that read the most.",
+      "gridPos": { "x": 12, "y": 12, "w": 6, "h": 10 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.route_rows)},
+      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 10, "type": "bargauge", "title": "Response time p95 by route",
+      "description": "Time from receiving a request to returning its response in the Worker, for the 15 slowest routes.",
+      "gridPos": { "x": 18, "y": 12, "w": 6, "h": 10 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.route_latency)},
+      "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "fieldConfig": { "defaults": { "unit": "ms", "min": 0 }, "overrides": [] }
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Cron runs by operation and outcome",
+      "gridPos": { "x": 0, "y": 22, "w": 8, "h": 8 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.cron_runs)},
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
+    },
+    {
+      "id": 12, "type": "timeseries", "title": "Cron D1 rows written",
+      "gridPos": { "x": 8, "y": 22, "w": 8, "h": 8 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.cron_rows)},
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
+    },
+    {
+      "id": 13, "type": "timeseries", "title": "D1 rows read by query",
+      "description": "Rows read by each query and cache check that serves a request. Cron reads are in the Cron runs.",
+      "gridPos": { "x": 16, "y": 22, "w": 8, "h": 8 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.d1_reads)},
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
+    },
+    {
+      "id": 15, "type": "timeseries", "title": "Requests over a budget by client",
+      "description": "Requests that found a Worker budget used up: answered with 429 for the request budget (requests) or the D1 read budget (reads), or served over the read budget while READ_LIMIT_MODE is shadow (reads-shadow). Zone WAF blocks never reach the Worker.",
+      "gridPos": { "x": 0, "y": 30, "w": 24, "h": 8 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.limits)},
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
+    },
+    {
+      "id": 14, "type": "logs", "title": "Errors, failed Cron runs and heartbeat warnings",
+      "description": "Open a line's details to find its trace_id, then search for it in Tempo.",
+      "gridPos": { "x": 0, "y": 38, "w": 24, "h": 10 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.problems)},
+      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true }
+    }
+  ]
+}

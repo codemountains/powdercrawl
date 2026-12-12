@@ -6,6 +6,7 @@ import {
   snowfallHours,
 } from '@powdercrawl/snow-data/query';
 import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from '@powdercrawl/snow-data/query/filters';
+import { multiPrefectureAreaIds, regionIds } from '@powdercrawl/snow-data/stations/regions';
 import * as z from 'zod';
 
 export const language = z
@@ -25,7 +26,13 @@ export const region = z
   .min(1)
   .max(maxRegionLength)
   .optional()
-  .describe('Region or prefecture name or slug. Omit for all Japan.');
+  .describe(
+    [
+      `Region (${regionIds.join(', ')}), prefecture (e.g. niigata) or multi-prefecture area (${multiPrefectureAreaIds.join(', ')}).`,
+      'Japanese names with or without 県, 府, 都 or 地方 (新潟県, 新潟, 中部), English names and kana readings also work, ignoring case and full-width characters.',
+      'Call list_regions for slugs and membership. The result URL identifies the selected area. Omit for all Japan.',
+    ].join(' '),
+  );
 const queryLength = `Up to ${maxStationQueryLength} UTF-16 code units after NFKC normalization and trimming.`;
 export const stationQuery = z
   .string()
@@ -53,7 +60,7 @@ export const station = z.object({
   prefecture: z.string(),
   prefectureId: z.string(),
   region: z.string(),
-  regionId: z.string(),
+  regionId: z.string().describe('The station’s region in the eight-region directory.'),
   address: z.string(),
   latitude: z.number(),
   longitude: z.number(),

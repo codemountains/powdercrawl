@@ -1,6 +1,6 @@
 import type { SnowfallHours } from '../jma/snowfall-periods.ts';
 import type { StationRecord } from '../stations/master.ts';
-import { areaByName, type Language } from '../stations/regions.ts';
+import { areaByName, areaDirectory, type Language } from '../stations/regions.ts';
 import type { QueryContext } from './context.ts';
 import type { ObservationFilters } from './discovery.ts';
 import { dailyHistory, history, statistics } from './history.ts';
@@ -91,6 +91,10 @@ export class SnowData implements QueryContext {
   }
   regions() {
     return regions(this);
+  }
+  /** Every area a region filter accepts, citing the directory of stations by area. */
+  areas() {
+    return { areas: areaDirectory(), url: this.base + '/regions' };
   }
   snowAreas() {
     return snowAreas(this);

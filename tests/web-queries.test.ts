@@ -16,9 +16,18 @@ test('period rankings keep the format, region and limit when resolving URL alias
     assert.equal(response.status, 308);
     assert.equal(response.headers.get('location'), origin + '/en' + regional + '.md?limit=100');
     assert.equal(cacheable(regional, new URL(regional + '?limit=100', origin)), true);
-    assert.equal(cacheable(regional, new URL(regional + '?limit=7', origin)), false);
+    assert.equal(cacheable(regional, new URL(regional + '?limit=7', origin)), true);
+    assert.equal(cacheable(regional, new URL(regional + '?limit=07', origin)), false);
   }
   assert.equal((await get('/rankings/snowfall/5h')).status, 404);
+  const hokuriku = '/regions/hokuriku-3/rankings/snowfall/24h';
+  for (const prefix of ['', '/en']) {
+    const query = new URLSearchParams({ region: '北陸3県', limit: '7' });
+    const response = await get(prefix + '/rankings/snowfall/24h.md?' + query);
+    assert.equal(response.status, 308);
+    assert.equal(response.headers.get('location'), origin + prefix + hokuriku + '.md?limit=7');
+    assert.ok(cacheable(hokuriku, new URL(hokuriku + '?limit=7', origin)));
+  }
 });
 
 test('nearby empty results retain the coordinates in HTML, Markdown, and language links', async (t) => {

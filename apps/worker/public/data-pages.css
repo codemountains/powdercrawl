@@ -493,7 +493,7 @@ html {
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 63.99rem) {
+@media (max-width: 39.99rem) {
   html {
     scroll-padding-top: calc(4.5rem + 1.25rem);
   }

@@ -55,10 +55,12 @@ export function chargeReads(env: Env, key: string, rowsRead: number) {
   return units > 0 ? env.READ_LIMIT.limit({ key, delta: units }) : undefined;
 }
 
-/** The answer to a request over a budget. MCP clients get a JSON-RPC error that they can show. */
-export function tooManyRequests(mcp: boolean) {
+/**
+ * The answer to an MCP request over a budget: a JSON-RPC error that the client can show.
+ * Website requests get the error page instead (`errorResponse` in web/respond.ts).
+ */
+export function tooManyRequests() {
   const headers = new Headers({ 'Retry-After': String(limitPeriodSeconds), 'Cache-Control': 'no-store' });
-  if (!mcp) return new Response('Too many requests', { status: 429, headers });
   // Browser-based MCP clients on any origin may connect, so they must be able to read the refusal.
   headers.set('Access-Control-Allow-Origin', '*');
   headers.set('Access-Control-Expose-Headers', 'Retry-After');

@@ -96,6 +96,8 @@ locals {
       account_id  = name == "production" ? var.cloudflare_account_id : var.staging_cloudflare_account_id
       database_id = id
       worker_name = name == "production" ? local.wrangler.env.production.name : local.wrangler.name
+      # Production runs on Workers Paid and staging on Workers Free.
+      workers_plan = name == "production" ? "paid" : "free"
       analytics_dataset = one([
         for binding in(name == "production" ? local.wrangler.env.production.analytics_engine_datasets : local.wrangler.analytics_engine_datasets) :
         binding.dataset if binding.binding == "MCP_USAGE"

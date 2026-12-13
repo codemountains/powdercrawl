@@ -22,7 +22,7 @@ flowchart LR
 
 | Choice | Reason |
 | --- | --- |
-| Cloudflare Workers, D1, R2 (Free plan) | One deployable unit for collection and serving, at no cost for the expected load. The release decision depends on measuring that load; see [Operations](operations.md#release-measurements). |
+| Cloudflare Workers, D1, R2 (Workers Paid in production, Free in staging) | One deployable unit for collection and serving, within the plans' included usage for the expected load. The release decision depends on measuring that load; see [Operations](operations.md#release-measurements). |
 | TypeScript everywhere | Parsing, calculation, and serving share one implementation in `packages/snow-data`. |
 | Raw files in R2, normalized rows in D1 | Lets an interrupted job resume or a correction be reprocessed without fetching from JMA again. |
 | Stateless Streamable HTTP MCP (`createMcpHandler` from the MCP TypeScript SDK) | No session state to store, so any client can connect without authentication. |

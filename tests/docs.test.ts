@@ -157,18 +157,19 @@ test('numbers restated in Markdown match the code that defines them', () => {
   assert.deepEqual(wrong, []);
 });
 
-test('Workers plans are named only in the plans file and the architecture summary', () => {
+test('Cloudflare plans are named only in the plans file and the architecture summary', () => {
   // Plan facts live in infra/cloudflare-plans.json. Everything else links to it, so a plan change
   // cannot leave a stale mention behind.
-  const plans = JSON.parse(read('infra/cloudflare-plans.json'));
+  const { workers: plans } = JSON.parse(read('infra/cloudflare-plans.json'));
   const summary = Object.entries(plans.environments as Record<string, string>)
     .map(([env, plan]) => `${plans.plans[plan].name} in ${env}`)
     .join(', ');
   const summaryRow = `| Cloudflare Workers, D1, R2 (${summary}) |`;
   assert.ok(read('docs/architecture.md').includes(summaryRow), `docs/architecture.md must state “${summaryRow}”`);
 
+  // Workers plans, and the zone plan that the WAF rules depend on.
   const planName =
-    /\bWorkers (?:Free|Paid)\b|\bfree[- ]tier\b|\bfree allowance\b|\bCloudflare Free\b|\((?:Workers )?(?:Free|Paid) plan\)/gi;
+    /\bWorkers (?:Free|Paid)\b|\bfree[- ]tier\b|\bfree allowance\b|\bCloudflare Free\b|\bFree[- ]plan\b|\bFree (?:zone|rate limit)|\b(?:Pro|Business|Enterprise) plan\b/gi;
   const exempt = new Set([
     'infra/cloudflare-plans.json',
     'tests/docs.test.ts',

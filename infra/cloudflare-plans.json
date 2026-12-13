@@ -1,34 +1,57 @@
 {
   "sources": [
     "https://developers.cloudflare.com/workers/platform/pricing/",
-    "https://developers.cloudflare.com/d1/platform/pricing/"
+    "https://developers.cloudflare.com/d1/platform/pricing/",
+    "https://developers.cloudflare.com/waf/rate-limiting-rules/#availability",
+    "https://developers.cloudflare.com/waf/custom-rules/#availability"
   ],
-  "environments": {
-    "production": "paid",
-    "staging": "free"
-  },
-  "releaseMeasurement": "staging",
-  "plans": {
-    "free": {
-      "name": "Workers Free",
-      "workers": {
-        "period": "day",
-        "requests": 100000
-      },
-      "d1": {
-        "period": "day",
-        "rowsRead": 5000000,
-        "rowsWritten": 100000,
-        "databaseBytes": 500000000,
-        "accountBytes": 5000000000
-      }
+  "workers": {
+    "environments": {
+      "production": "paid",
+      "staging": "free"
     },
-    "paid": {
-      "name": "Workers Paid",
-      "d1": {
-        "period": "month",
-        "rowsRead": 25000000000,
-        "rowsWritten": 50000000
+    "releaseMeasurement": "staging",
+    "plans": {
+      "free": {
+        "name": "Workers Free",
+        "workers": {
+          "period": "day",
+          "requests": 100000
+        },
+        "d1": {
+          "period": "day",
+          "rowsRead": 5000000,
+          "rowsWritten": 100000,
+          "databaseBytes": 500000000,
+          "accountBytes": 5000000000
+        }
+      },
+      "paid": {
+        "name": "Workers Paid",
+        "d1": {
+          "period": "month",
+          "rowsRead": 25000000000,
+          "rowsWritten": 50000000
+        }
+      }
+    }
+  },
+  "zone": {
+    "plan": "free",
+    "plans": {
+      "free": {
+        "name": "Free zone plan",
+        "rateLimiting": {
+          "rules": 1,
+          "periodSeconds": 10,
+          "mitigationTimeoutSeconds": 10,
+          "characteristics": ["cf.colo.id", "ip.src"],
+          "fields": ["path", "verifiedBot"]
+        },
+        "customRules": {
+          "rules": 5,
+          "regex": false
+        }
       }
     }
   }

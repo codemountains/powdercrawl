@@ -3,7 +3,8 @@ import { pathToFileURL } from 'node:url';
 import plans from '../../infra/cloudflare-plans.json' with { type: 'json' };
 
 // Releases are measured in the environment named by releaseMeasurement, against its plan's daily limits.
-const releasePlan = plans.plans[plans.environments[plans.releaseMeasurement]];
+const { workers } = plans;
+const releasePlan = workers.plans[workers.environments[workers.releaseMeasurement]];
 if (releasePlan.workers?.period !== 'day' || releasePlan.d1.period !== 'day') {
   throw new Error(`The release budget needs daily limits, but ${releasePlan.name} has none`);
 }

@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - infra/cloudflare/**
+      - infra/cloudflare-plans.json
       # The infra shell pins the Terraform version.
       - flake.nix
       - flake.lock

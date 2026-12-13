@@ -213,7 +213,7 @@ Before the zone rate limit is first enabled, run `plan` and confirm the intended
 
 - For an already active zone rate limit, run `plan` after merge. A hostname-only rollout should update the existing skip expression in place. Compare the threshold with normal MCP sessions and release probes, including clients sharing an outbound IP. Run `apply` to start enforcement on the added host. To roll back production independently, remove its hostname, update the test, then plan and apply the reviewed change.
 - After applying a WAF change, [verify it with a temporary Worker](#verify-a-waf-change). For a production Worker release, run the [release probe](../scripts/release/probe.mjs) against the production origin after deployment and check the next scheduled observation.
-- The two hosts share one Free-plan rate limiting rule and a counter for each source IP at a Cloudflare location. Use the Terraform plan to review proposed rule changes. Live verification exercises the active rule. To test a different threshold before it applies to production, use a separate Cloudflare zone.
+- The two hosts share the zone plan's single rate limiting rule (see [`infra/cloudflare-plans.json`](../infra/cloudflare-plans.json)) and a counter for each source IP at a Cloudflare location. Use the Terraform plan to review proposed rule changes. Live verification exercises the active rule. To test a different threshold before it applies to production, use a separate Cloudflare zone.
 - During rollout, compare Security Events for the rule with Worker invocations, D1 rows read, and MCP success. If legitimate traffic is blocked, raise the threshold or disable the rate limit and apply the change.
 - During an incident, narrow the affected host's emergency rule to the necessary paths, enable it, and apply. Disable it after recovery, then verify public reads and the latest observation time.
 
@@ -311,7 +311,7 @@ Ask the questions in the review test cases in `plugins/chatgpt/powdercrawl/plugi
 
 ## Release measurements
 
-The release is approved only when measurements in the environment that `releaseMeasurement` names in [`infra/cloudflare-plans.json`](../infra/cloudflare-plans.json) show:
+The release is approved only when measurements in the environment that `releaseMeasurement` names under `workers` in [`infra/cloudflare-plans.json`](../infra/cloudflare-plans.json) show:
 
 - CPU p95 of 8 ms or less for each kind of execution, with no failures from the CPU limit
 - every quota at 80% or less of its daily or monthly allowance in that environment's plan, on both a normal day and a recovery day

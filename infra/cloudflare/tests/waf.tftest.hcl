@@ -17,7 +17,7 @@ run "preview_public_rules" {
       toset(cloudflare_ruleset.rate_limit.rules[0].ratelimit.characteristics) == toset(["cf.colo.id", "ip.src"]) &&
       cloudflare_ruleset.rate_limit.rules[0].ratelimit.mitigation_timeout == 10
     )
-    error_message = "Preserve the workflow rule references and the Free zone's per-IP ten-second rate limit settings."
+    error_message = "Preserve the workflow rule references and the zone plan's per-IP ten-second rate limit settings."
   }
 
   assert {

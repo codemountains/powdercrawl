@@ -29,6 +29,8 @@ const clientFamilies = [
   ['reflectionbot', /Reflectionbot/i],
   ['ahrefsbot', /AhrefsBot/i],
   ['mj12bot', /MJ12bot/i],
+  ['semrushbot', /SemrushBot/i],
+  ['exabot', /Exa(?:SearchBot|User)\//i],
   ['uptime-monitor', /Better ?Uptime|BetterStack/i],
   // The release verification and probe scripts (`scripts/release`), so alerts can leave them out.
   ['release-check', /powdercrawl-release-(?:verification|probe)/i],

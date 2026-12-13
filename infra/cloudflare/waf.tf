@@ -17,6 +17,43 @@ locals {
   RULE
   )
 
+  # Data pages read D1. The home page, /mcp, robots.txt and the discovery files stay open, so
+  # uptime monitors, MCP clients and crawlers reading robots.txt are never challenged.
+  data_paths = join("\n", [
+    for path in ["/stations*", "/regions*", "/rankings*", "/observations*"] :
+    "or http.request.uri.path strict wildcard ${jsonencode(path)} or http.request.uri.path strict wildcard ${jsonencode("/en${path}")}"
+  ])
+
+  # Start on the WAF verification host. Add "powdercrawl.com" after verify-zone passes.
+  bot_challenge_hosts = [var.waf_verify_hostname]
+
+  # Networks whose browser-like clients scraped data pages without a verified identity.
+  # Review the list against the ASNs in Worker traces when new scrapers appear.
+  hosting_asns = [
+    24940,  # Hetzner
+    8560,   # IONOS
+    45102,  # Alibaba Cloud
+    14061,  # DigitalOcean
+    132203, # Tencent Cloud
+    36352,  # ColoCrossing
+    18779,  # EGIHosting
+  ]
+
+  # The wildcard operator ignores case. "crawler", not "crawl", so the release probes'
+  # powdercrawl-* user agents still pass.
+  unverified_bot_challenge = trimspace(<<-RULE
+    http.host in {${join(" ", [for host in local.bot_challenge_hosts : jsonencode(host)])}}
+    and not cf.client.bot
+    and (${trimprefix(local.data_paths, "or ")})
+    and (
+      http.user_agent wildcard "*bot*"
+      or http.user_agent wildcard "*crawler*"
+      or http.user_agent wildcard "*spider*"
+      or ip.src.asnum in {${join(" ", local.hosting_asns)}}
+    )
+  RULE
+  )
+
   rate_limit_rules = [{
     ref         = "powdercrawl_public_burst_limit"
     description = "Rate limit bursts on MCP, observation search, and hourly history"
@@ -57,6 +94,13 @@ locals {
       expression  = "http.host eq ${jsonencode(var.waf_verify_hostname)} and (${local.protected_paths})"
       action      = "block"
       enabled     = false
+    },
+    {
+      ref         = "powdercrawl_unverified_bot_challenge"
+      description = "Challenge unverified bots and hosting-network clients on data pages"
+      expression  = local.unverified_bot_challenge
+      action      = "managed_challenge"
+      enabled     = true
     },
   ]
 }

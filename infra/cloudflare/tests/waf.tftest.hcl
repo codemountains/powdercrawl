@@ -39,6 +39,28 @@ run "preview_public_rules" {
     )
     error_message = "Each emergency rule must block only its own host's selected paths."
   }
+
+  assert {
+    condition = (
+      cloudflare_ruleset.custom.rules[3].ref == "powdercrawl_unverified_bot_challenge" &&
+      cloudflare_ruleset.custom.rules[3].enabled &&
+      cloudflare_ruleset.custom.rules[3].action == "managed_challenge" &&
+      startswith(cloudflare_ruleset.custom.rules[3].expression, "http.host in {${jsonencode(var.waf_verify_hostname)}}\nand not cf.client.bot\n") &&
+      strcontains(cloudflare_ruleset.custom.rules[3].expression, "http.request.uri.path strict wildcard \"/en/stations*\"") &&
+      strcontains(cloudflare_ruleset.custom.rules[3].expression, "http.user_agent wildcard \"*crawler*\"") &&
+      strcontains(cloudflare_ruleset.custom.rules[3].expression, "ip.src.asnum in {24940 ")
+    )
+    error_message = "Challenge unverified bots and hosting networks only on data pages of the hosts in rollout."
+  }
+
+  assert {
+    # Uptime monitors call / and /mcp, and the release probes send powdercrawl-* user agents.
+    condition = alltrue([
+      for excluded in ["\"/mcp", "\"/\"", "robots", "well-known", "*crawl*"] :
+      !strcontains(cloudflare_ruleset.custom.rules[3].expression, excluded)
+    ])
+    error_message = "Keep the home page, MCP, discovery files and the release probes out of the bot challenge."
+  }
 }
 
 run "reject_production_as_verification_host" {

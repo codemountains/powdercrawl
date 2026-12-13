@@ -8,7 +8,8 @@ locals {
   }
   json_post = { method = "POST", body_type = "raw", body_content_type = "application/json" }
 
-  # D1 rows per UTC day. Workers Free limits each day. Workers Paid includes a monthly amount,
+  # D1 rows per UTC day (https://developers.cloudflare.com/d1/platform/pricing/). Workers Free limits
+  # each day. Workers Paid includes a monthly amount that resets on the subscription renewal date,
   # so its daily share is a thirtieth: a day over 80% of it is on pace to exceed the month.
   d1_daily_allowances = {
     free = { reads = 5000000, writes = 100000, summary = "its daily Workers Free D1 {{ $labels.quota }} allowance" }

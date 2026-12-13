@@ -1,0 +1,4 @@
+interface:
+  display_name: "Powdercrawl Promo"
+  short_description: "添付動画の見どころを使って、Powdercrawlの縦横プロモーション動画を作成"
+  default_prompt: "$powdercrawl-promo で、添付した動画から Powdercrawl の短いプロモーション動画を作成してください。"

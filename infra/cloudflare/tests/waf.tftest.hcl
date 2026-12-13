@@ -45,7 +45,7 @@ run "preview_public_rules" {
       cloudflare_ruleset.custom.rules[3].ref == "powdercrawl_unverified_bot_challenge" &&
       cloudflare_ruleset.custom.rules[3].enabled &&
       cloudflare_ruleset.custom.rules[3].action == "managed_challenge" &&
-      startswith(cloudflare_ruleset.custom.rules[3].expression, "http.host in {${jsonencode(var.waf_verify_hostname)}}\nand not cf.client.bot\n") &&
+      startswith(cloudflare_ruleset.custom.rules[3].expression, "http.host in {\"powdercrawl.com\" ${jsonencode(var.waf_verify_hostname)}}\nand not cf.client.bot\n") &&
       strcontains(cloudflare_ruleset.custom.rules[3].expression, "http.request.uri.path strict wildcard \"/en/stations*\"") &&
       strcontains(cloudflare_ruleset.custom.rules[3].expression, "http.user_agent wildcard \"*crawler*\"") &&
       strcontains(cloudflare_ruleset.custom.rules[3].expression, "ip.src.asnum in {24940 ")

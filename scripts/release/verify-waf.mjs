@@ -66,6 +66,23 @@ export async function verifyWaf(env, fetchImpl = fetch, sleep = delay, log = con
   }
   log('Access denied anonymous requests and accepted the authenticated Web and MCP probes.');
 
+  // An unverified, self-declared bot keeps the home page, which uptime monitors call, but is
+  // challenged on data pages. The challenge comes from the zone edge, before the Worker.
+  const bot = { headers: { Accept: 'text/html', 'User-Agent': 'powdercrawl-waf-verification-bot/1.0' } };
+  const botHome = await request('/', bot);
+  await botHome.body?.cancel();
+  if (!botHome.ok || botHome.headers.has('cf-mitigated')) {
+    throw new Error('A self-declared bot must reach the homepage without a challenge.');
+  }
+  const botData = await request('/stations', bot);
+  await botData.body?.cancel();
+  if (botData.status !== 403 || botData.headers.get('cf-mitigated') !== 'challenge') {
+    throw new Error(
+      `Expected a Cloudflare challenge for a self-declared bot on a data page, received HTTP ${botData.status}.`,
+    );
+  }
+  log('Cloudflare challenged the unverified bot on a data page and left the homepage open.');
+
   async function sampleRateLimit() {
     // The protected path rejects this media type before looking up any observations.
     const response = await request('/observations/search', { headers: { Accept: 'application/json' } });

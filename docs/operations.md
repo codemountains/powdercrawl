@@ -206,7 +206,7 @@ Before the zone rate limit is first enabled, run `plan` and confirm the intended
 #### Verify a WAF change
 
 1. Create a temporary Worker in the account that owns the `powdercrawl.com` zone. Serve a homepage with `X-Robots-Tag: noindex`, a successful MCP ping, and HTTP 406 for the unsupported search format used by the [verification probes](../scripts/release/verify-waf.mjs). Leave D1, R2 and Cron unconfigured and disable the Worker's `workers.dev` route and preview URLs.
-2. Under **Settings → Domains & Routes**, attach the hostname in `WAF_VERIFY_HOSTNAME` as a Custom Domain. Once the domain is active and the WAF change has been applied, run **Actions → WAF → Run workflow → verify-zone** on `main`. The probe checks anonymous Access denial, authenticated responses, and rate limiting and recovery at the zone edge.
+2. Under **Settings → Domains & Routes**, attach the hostname in `WAF_VERIFY_HOSTNAME` as a Custom Domain. Once the domain is active and the WAF change has been applied, run **Actions → WAF → Run workflow → verify-zone** on `main`. The probe checks anonymous Access denial, authenticated responses, the challenge for an unverified bot on a data page, and rate limiting and recovery at the zone edge.
 3. At the end of the check, including a failed or cancelled run, detach the Custom Domain and delete the temporary Worker. Keep the [verification access settings](#waf-verification-access) and zone rules for the next change.
 
 #### Production rollout and recovery

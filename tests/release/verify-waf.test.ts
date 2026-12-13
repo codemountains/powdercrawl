@@ -8,7 +8,12 @@ const env = {
   CF_ACCESS_CLIENT_SECRET: 'test-access-secret',
 };
 
-function verification(rateResponse: (samples: number, recovered: boolean) => Response) {
+const challenge = () => new Response('Just a moment...', { status: 403, headers: { 'cf-mitigated': 'challenge' } });
+
+function verification(
+  rateResponse: (samples: number, recovered: boolean) => Response,
+  botDataResponse: () => Response = challenge,
+) {
   let samples = 0;
   let recovered = false;
   const sleepTimes: number[] = [];
@@ -29,6 +34,10 @@ function verification(rateResponse: (samples: number, recovered: boolean) => Res
     assert.equal(id, env.CF_ACCESS_CLIENT_ID);
     assert.equal(secret, env.CF_ACCESS_CLIENT_SECRET);
     if (url.pathname === '/') return new Response('Powdercrawl', { headers: { 'X-Robots-Tag': 'noindex, follow' } });
+    if (url.pathname === '/stations') {
+      assert.match(headers.get('User-Agent') ?? '', /bot/);
+      return botDataResponse();
+    }
     if (url.pathname === '/mcp') {
       assert.equal(init.method, 'POST');
       assert.equal(JSON.parse(init.body as string).method, 'ping');
@@ -65,6 +74,15 @@ test('WAF probe checks Access, requires the Cloudflare block and confirms recove
   await probe.run();
   assert.ok(probe.samples() > 61 && probe.samples() < 98);
   assert.deepEqual(probe.sleepTimes, [15_000]);
+});
+
+test('WAF probe requires the zone challenge for an unverified bot on a data page', async () => {
+  const probe = verification(
+    () => new Response(null, { status: 406 }),
+    () => new Response('Not found', { status: 404 }),
+  );
+  await assert.rejects(probe.run(), /challenge for a self-declared bot on a data page, received HTTP 404/);
+  assert.equal(probe.samples(), 0);
 });
 
 test('WAF probe rejects a Worker rate limit without passing it off as a WAF block', async () => {

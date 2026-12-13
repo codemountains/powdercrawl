@@ -24,8 +24,8 @@ locals {
     "or http.request.uri.path strict wildcard ${jsonencode(path)} or http.request.uri.path strict wildcard ${jsonencode("/en${path}")}"
   ])
 
-  # Start on the WAF verification host. Add "powdercrawl.com" after verify-zone passes.
-  bot_challenge_hosts = [var.waf_verify_hostname]
+  # The same hosts as the rate limit, listed apart so either rule can be rolled back on its own.
+  bot_challenge_hosts = ["powdercrawl.com", var.waf_verify_hostname]
 
   # Networks whose browser-like clients scraped data pages without a verified identity.
   # Review the list against the ASNs in Worker traces when new scrapers appear.

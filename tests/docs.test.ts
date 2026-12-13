@@ -157,6 +157,39 @@ test('numbers restated in Markdown match the code that defines them', () => {
   assert.deepEqual(wrong, []);
 });
 
+test('Workers plans are named only in the plans file and the architecture summary', () => {
+  // Plan facts live in infra/cloudflare-plans.json. Everything else links to it, so a plan change
+  // cannot leave a stale mention behind.
+  const plans = JSON.parse(read('infra/cloudflare-plans.json'));
+  const summary = Object.entries(plans.environments as Record<string, string>)
+    .map(([env, plan]) => `${plans.plans[plan].name} in ${env}`)
+    .join(', ');
+  const summaryRow = `| Cloudflare Workers, D1, R2 (${summary}) |`;
+  assert.ok(read('docs/architecture.md').includes(summaryRow), `docs/architecture.md must state “${summaryRow}”`);
+
+  const planName =
+    /\bWorkers (?:Free|Paid)\b|\bfree[- ]tier\b|\bfree allowance\b|\bCloudflare Free\b|\((?:Workers )?(?:Free|Paid) plan\)/gi;
+  const exempt = new Set([
+    'infra/cloudflare-plans.json',
+    'tests/docs.test.ts',
+    'worker-configuration.d.ts',
+    'package-lock.json',
+  ]);
+  const files = git('ls-files', '*.md', '*.ts', '*.mjs', '*.js', '*.tf', '*.hcl', '*.json', '*.jsonc', '*.yml', '*.sh')
+    .split('\n')
+    .filter((path) => path && !exempt.has(path) && existsSync(join(root, path)));
+  const stray: string[] = [];
+  for (const path of files) {
+    const text = read(path);
+    for (const match of text.matchAll(planName)) {
+      const line = text.split('\n')[lineOf(text, match.index) - 1];
+      if (path === 'docs/architecture.md' && line.startsWith(summaryRow)) continue;
+      stray.push(`${path}:${lineOf(text, match.index)} “${match[0]}”`);
+    }
+  }
+  assert.deepEqual(stray, [], 'Link to infra/cloudflare-plans.json instead of naming the plan');
+});
+
 test('npm scripts named in Markdown exist', () => {
   const scripts = Object.keys(JSON.parse(read('package.json')).scripts);
   const unknown: string[] = [];

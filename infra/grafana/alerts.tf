@@ -8,12 +8,15 @@ locals {
   }
   json_post = { method = "POST", body_type = "raw", body_content_type = "application/json" }
 
-  # D1 rows per UTC day (https://developers.cloudflare.com/d1/platform/pricing/). Workers Free limits
-  # each day. Workers Paid includes a monthly amount that resets on the subscription renewal date,
-  # so its daily share is a thirtieth: a day over 80% of it is on pace to exceed the month.
+  # D1 rows per UTC day. A daily plan limit applies as is. A monthly allowance resets on the
+  # subscription renewal date, so its daily share is a thirtieth: a day over 80% of it is on pace
+  # to exceed the month.
   d1_daily_allowances = {
-    free = { reads = 5000000, writes = 100000, summary = "its daily Workers Free D1 {{ $labels.quota }} allowance" }
-    paid = { reads = floor(25000000000 / 30), writes = floor(50000000 / 30), summary = "a thirtieth of its monthly Workers Paid D1 {{ $labels.quota }} allowance in one UTC day" }
+    for key, plan in local.cloudflare_plans.plans : key => {
+      reads   = plan.d1.period == "month" ? floor(plan.d1.rowsRead / 30) : plan.d1.rowsRead
+      writes  = plan.d1.period == "month" ? floor(plan.d1.rowsWritten / 30) : plan.d1.rowsWritten
+      summary = plan.d1.period == "month" ? "a thirtieth of its monthly ${plan.name} D1 {{ $labels.quota }} allowance in one UTC day" : "its daily ${plan.name} D1 {{ $labels.quota }} allowance"
+    }
   }
 
   freshness_targets = {

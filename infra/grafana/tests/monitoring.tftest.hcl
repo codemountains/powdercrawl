@@ -99,7 +99,7 @@ run "monitor_both_environments" {
         ) if query.ref_id == "A"
       ] if startswith(rule.uid, "powdercrawl-d1-budget")
     ]))
-    error_message = "Measure production D1 use against a thirtieth of the Workers Paid monthly allowance and staging against the Workers Free daily limit."
+    error_message = "Measure D1 use against the daily limit or a thirtieth of the monthly allowance of each environment's plan in infra/cloudflare-plans.json."
   }
 
   assert {

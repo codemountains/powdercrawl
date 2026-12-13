@@ -311,10 +311,10 @@ Ask the questions in the review test cases in `plugins/chatgpt/powdercrawl/plugi
 
 ## Release measurements
 
-The release is approved only when measurements on Cloudflare Free show:
+The release is approved only when measurements in the environment that `releaseMeasurement` names in [`infra/cloudflare-plans.json`](../infra/cloudflare-plans.json) show:
 
 - CPU p95 of 8 ms or less for each kind of execution, with no failures from the CPU limit
-- every quota at 80% or less of its daily or monthly free allowance, on both a normal day and a recovery day
+- every quota at 80% or less of its daily or monthly allowance in that environment's plan, on both a normal day and a recovery day
 - values matching the JMA files, and gaps recovered within 24 hours
 
 Record the date, sample count, median, p95, maximum, failures, other usage in the account, and the assumptions behind 30-day projections. Post the results to the [release issue](https://github.com/codemountains/powdercrawl/issues). Keep working files in `.tmp/`.
@@ -340,9 +340,9 @@ node scripts/release/report.mjs .tmp/release/traces.jsonl .tmp/release/probes.js
 - The probe covers station search, latest observations, 336-hour hourly and 30-day daily history, 100-row national rankings, nearby search, comparison, statistics, and observation search. It fetches each web URL twice in both languages as HTML and Markdown. It lists the MCP tools and calls each tool that reads station or observation data, which excludes `list_regions` and its fixed list of areas. It writes one line per HTTP request and exits with 1 on any failure.
 - The report matches probes to traces by Ray ID. In `groups`, `cpuMs` and `wallMs` are Worker time and `probeElapsedMs` is time to response headers. If a `miss` sample is missing, measure again after the next publication.
 - Check `coverage` for failures, unmatched probes, and missing CPU data. A group whose `usageSamples` is lower than `samples` is partial.
-- For a 15-day run, export logs daily within the retention period and name the files by UTC date. Free logs are limited to 0.5 GB/day per account and kept for 7 days. Use full UTC days for normal and recovery days, and compare `cronDays` with the dashboard.
+- For a 15-day run, export logs daily within the retention period and name the files by UTC date. Logs in that environment's account are limited to 0.5 GB/day and kept for 7 days. Use full UTC days for normal and recovery days, and compare `cronDays` with the dashboard.
 
-### Project the free-tier budget
+### Project the release budget
 
 Copy [`scripts/release/budget.example.json`](../scripts/release/budget.example.json) to `.tmp/release/budget-input.json` and replace the placeholder values with measurements:
 

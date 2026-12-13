@@ -7,6 +7,7 @@ on:
       - flake.nix
       - flake.lock
       - wrangler.jsonc
+      - infra/cloudflare-plans.json
       - .github/workflows/grafana.yml
       - scripts/release/grafana-plan.sh
       - scripts/release/check-rerun-sha.sh

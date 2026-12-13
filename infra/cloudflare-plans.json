@@ -1,0 +1,35 @@
+{
+  "sources": [
+    "https://developers.cloudflare.com/workers/platform/pricing/",
+    "https://developers.cloudflare.com/d1/platform/pricing/"
+  ],
+  "environments": {
+    "production": "paid",
+    "staging": "free"
+  },
+  "releaseMeasurement": "staging",
+  "plans": {
+    "free": {
+      "name": "Workers Free",
+      "workers": {
+        "period": "day",
+        "requests": 100000
+      },
+      "d1": {
+        "period": "day",
+        "rowsRead": 5000000,
+        "rowsWritten": 100000,
+        "databaseBytes": 500000000,
+        "accountBytes": 5000000000
+      }
+    },
+    "paid": {
+      "name": "Workers Paid",
+      "d1": {
+        "period": "month",
+        "rowsRead": 25000000000,
+        "rowsWritten": 50000000
+      }
+    }
+  }
+}

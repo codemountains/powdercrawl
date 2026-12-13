@@ -1,7 +1,7 @@
 /**
  * Per-client budgets that the Worker checks before it serves a request. REQUEST_LIMIT counts
  * requests. READ_LIMIT counts the D1 rows that each request read, because rows read are the
- * scarcest free allowance and one page can read a thousand times more than another. Both
+ * scarcest plan allowance and one page can read a thousand times more than another. Both
  * bindings count per Cloudflare location and approximately, which is enough to stop abuse.
  */
 

@@ -41,7 +41,7 @@ footer{border-top:1px solid var(--line);background:var(--paper);color:var(--mute
 .foot a img{opacity:.7}
 .foot a:hover img{opacity:1}
 footer :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-@media(max-width:63.99rem){.foot{padding-inline:clamp(1rem,7vw,2rem)}}
+@media(max-width:39.99rem){.foot{padding-inline:clamp(1rem,7vw,2rem)}}
 @media(max-width:47.99rem){:root{--frame:calc(100% - 1.25rem)}.foot{flex-direction:column;align-items:flex-start;padding-block:1.5rem}.foot .pills{display:grid;grid-template-columns:repeat(2,max-content);gap:.25rem .5rem;margin-inline-start:-.625rem}}
 @media(max-width:40rem){.wrap{width:calc(100% - 2rem)}nav{gap:.4rem .8rem}.scroll{margin-right:-.25rem}th,td{padding:.55rem .65rem}td{min-width:4rem}}
 `;

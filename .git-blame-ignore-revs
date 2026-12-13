@@ -2,4 +2,4 @@
 # Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 # Add Biome for linting and formatting (#121)
-8cc7e0e75acd79d9fc475849a19a781b76494f90
+f2dcbadc38bb3e9ba7a26bece959f950b6e7fe4f

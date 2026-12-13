@@ -389,7 +389,7 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     lang: 'ja',
   },
   {
-    siteOrigin: 'https://powdercrawl-staging.devpowdercrawl.workers.dev',
+    siteOrigin: origin,
     path: '/en?source=agent#setup',
     viewport: { width: 1280, height: 720 },
     connectLabel: 'Connect Powdercrawl',

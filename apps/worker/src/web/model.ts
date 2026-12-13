@@ -243,6 +243,8 @@ export interface Page {
   title: string;
   description: string;
   sections: Section[];
+  /** The HTTP status of an error page. Its facts describe the request, so they skip the link to the metrics guide. */
+  status?: number;
   dataset?: Record<string, unknown>;
   dataView?: {
     facts?: Array<{ label: string; value: Cell }>;

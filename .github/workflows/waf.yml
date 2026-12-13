@@ -3,10 +3,12 @@ on:
   pull_request:
     paths:
       - infra/cloudflare/**
+      - infra/cloudflare-plans.json
       # The infra shell pins the Terraform version.
       - flake.nix
       - flake.lock
       - .github/workflows/waf.yml
+      - scripts/release/access-denial.mjs
       - scripts/release/verify-waf.mjs
       - tests/release/verify-waf.test.ts
   workflow_dispatch:

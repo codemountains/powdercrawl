@@ -79,7 +79,9 @@
   display: none;
 }
 
-@media (max-width: 63.99rem) {
+/* Keep the inline links while they fit. They need about 37.6rem in Japanese and 37.5rem in English with
+   the bundled fonts; the extra space covers system fallback fonts for the labels. */
+@media (max-width: 39.99rem) {
   .site-header .site-header-frame {
     grid-template-columns: 1fr auto;
     min-height: 4.5rem;

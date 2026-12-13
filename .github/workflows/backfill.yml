@@ -59,6 +59,11 @@ jobs:
           BACKFILL_END: ${{ inputs.end }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          STAGING_HOSTNAME: ${{ inputs.environment == 'staging' && secrets.STAGING_HOSTNAME || '' }}
           CLOUDFLARE_ACCESS_CLIENT_ID: ${{ inputs.environment == 'staging' && secrets.STAGING_ACCESS_CLIENT_ID || '' }}
           CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ inputs.environment == 'staging' && secrets.STAGING_ACCESS_CLIENT_SECRET || '' }}
-        run: node --import tsx scripts/backfill/run.mjs
+        run: |
+          if [[ "$BACKFILL_ENVIRONMENT" == "staging" ]]; then
+            bash scripts/release/mask-staging-hostname.sh
+          fi
+          node --import tsx scripts/backfill/run.mjs

@@ -4,6 +4,7 @@ import type { createMcpApp } from './mcp';
 import { logError, logRequest, rowsReadBy, type Surface } from './observability';
 import { chargeReads, checkBudgets, clientKey, tooManyRequests } from './rate-limit';
 import { createWebApp } from './web';
+import { errorResponse } from './web/respond';
 import { routeName } from './web/route-name';
 
 const web = createWebApp();
@@ -26,7 +27,7 @@ export default {
     let response: Response;
     if (limit === 'requests' || limit === 'reads') {
       surface = 'limit';
-      response = tooManyRequests(isMcp);
+      response = isMcp ? tooManyRequests() : await errorResponse(request, 429);
     } else {
       if (isMcp) {
         mcp ??= import('./mcp').then((module) => module.createMcpApp());

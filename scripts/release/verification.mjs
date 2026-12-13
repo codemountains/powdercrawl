@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util';
+import { isAccessLoginRedirect } from './access-denial.mjs';
 
 // Keep the required inventory independent of the handlers that actually run.
 const required = {
@@ -20,6 +21,7 @@ const releasePath = '/.well-known/powdercrawl-release';
 const releaseUserAgent = 'powdercrawl-release-verification/1.0';
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const commit = /^[a-f\d]{40}$/i;
+const stagingHost = /^powdercrawl-staging\.([a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.workers\.dev)$/;
 
 class Blocked extends Error {}
 
@@ -39,7 +41,7 @@ async function withinDeadline(work, signal) {
 
 function configuration(env, gitSha) {
   const host = env.STAGING_HOSTNAME;
-  if (!/^powdercrawl-staging\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.workers\.dev$/.test(host ?? ''))
+  if (!stagingHost.test(host ?? ''))
     throw new Blocked('Set STAGING_HOSTNAME to the workers.dev hostname of the deployed staging Worker.');
   const origin = 'https://' + host;
   if (env.POWDERCRAWL_URL !== origin && env.POWDERCRAWL_URL !== origin + '/')
@@ -76,11 +78,18 @@ function summary(report) {
   return lines.join('\n');
 }
 
-function redact(env, text) {
-  for (const value of [env.CF_ACCESS_CLIENT_SECRET, env.CF_ACCESS_CLIENT_ID, env.STAGING_HOSTNAME]) {
-    if (value) text = text.replaceAll(value, value === env.STAGING_HOSTNAME ? '<staging-host>' : '[redacted]');
-  }
-  return stripVTControlCharacters(text).slice(0, 1800);
+function reportRedactor(env) {
+  const credentials = [env.CF_ACCESS_CLIENT_SECRET, env.CF_ACCESS_CLIENT_ID].filter(Boolean);
+  // A preview or sibling Worker's URL identifies the account hosting staging too.
+  const domain = stagingHost.exec(env.STAGING_HOSTNAME?.toLowerCase())?.[1];
+  const privateHost = domain && new RegExp(`(?<![a-z\\d-])(?:[a-z\\d-]+\\.)?${RegExp.escape(domain)}\\b`, 'gi');
+  return (_, value) => {
+    if (typeof value !== 'string') return value;
+    let text = stripVTControlCharacters(value);
+    for (const credential of credentials) text = text.replaceAll(credential, '[redacted]');
+    if (privateHost) text = text.replace(privateHost, '<staging-host>');
+    return text.slice(0, 1800);
+  };
 }
 
 async function identify(ctx, report, phase, attempts, sleep) {
@@ -131,7 +140,6 @@ export async function runVerification({
     runId,
     environment: 'staging',
     target: 'https://<staging-host>',
-    originSha256: null,
     gitSha: null,
     actionsSha: env.GITHUB_SHA ?? null,
     expectedSha: env.EXPECTED_RELEASE_SHA ?? null,
@@ -156,7 +164,7 @@ export async function runVerification({
       ]),
     ),
   };
-  const scrub = (_, value) => (typeof value === 'string' ? redact(env, value) : value);
+  const scrub = reportRedactor(env);
   async function checkpoint() {
     report.elapsedMs = Date.now() - started;
     const json = JSON.stringify(report, scrub, 2);
@@ -174,12 +182,11 @@ export async function runVerification({
   const close = [];
   let rateLimited = false;
   let current;
-  let stage = 'release.before';
+  let stage = 'release.access';
   await checkpoint();
   try {
     report.gitSha = gitSha();
     const origin = configuration(env, report.gitSha);
-    report.originSha256 = createHash('sha256').update(origin).digest('hex');
     const ctx = {
       origin,
       env,
@@ -207,8 +214,11 @@ export async function runVerification({
         if (url.origin !== origin || url.username || url.password)
           throw new Error('Request escaped the configured origin.');
         const headers = new Headers(init.headers);
-        headers.set('CF-Access-Client-Id', env.CF_ACCESS_CLIENT_ID);
-        headers.set('CF-Access-Client-Secret', env.CF_ACCESS_CLIENT_SECRET);
+        const anonymous = init.credentials === 'omit';
+        if (!anonymous) {
+          headers.set('CF-Access-Client-Id', env.CF_ACCESS_CLIENT_ID);
+          headers.set('CF-Access-Client-Secret', env.CF_ACCESS_CLIENT_SECRET);
+        }
         // The Worker logs this as the release-check client, which the AI budget alert leaves out.
         headers.set('User-Agent', releaseUserAgent);
         const entry = {
@@ -244,13 +254,14 @@ export async function runVerification({
             entry.retryAfter = response.headers.get('retry-after');
           }
           if (
-            response.status === 429 ||
-            response.status === 401 ||
-            response.status === 403 ||
-            (response.status >= 300 &&
-              response.status < 400 &&
-              response.headers.get('location') &&
-              new URL(response.headers.get('location'), url).origin !== origin)
+            !anonymous &&
+            (response.status === 429 ||
+              response.status === 401 ||
+              response.status === 403 ||
+              (response.status >= 300 &&
+                response.status < 400 &&
+                response.headers.get('location') &&
+                new URL(response.headers.get('location'), url).origin !== origin))
           ) {
             await response.body?.cancel();
             throw new Blocked(
@@ -266,6 +277,20 @@ export async function runVerification({
         }
       },
     };
+    // Probe without a token, cookies or redirects before sending credentials.
+    report.release.access = {};
+    for (const path of ['/', releasePath]) {
+      const response = await ctx.request(path, { credentials: 'omit', headers: { Accept: 'text/html' } });
+      await response.body?.cancel();
+      report.release.access[path] = response.status;
+      if (response.status === 429 || response.status >= 500)
+        throw new Blocked(`Anonymous ${path} returned HTTP ${response.status}. Retry the Access check after recovery.`);
+      if (!isAccessLoginRedirect(response))
+        throw new Error(
+          `Anonymous ${path} returned HTTP ${response.status}. Expected a Cloudflare Access login redirect.`,
+        );
+    }
+    stage = 'release.before';
     await identify(ctx, report, 'before', 8, sleep);
     for (const [id, verify] of Object.entries(checks)) {
       signal.throwIfAborted();

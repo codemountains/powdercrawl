@@ -8,6 +8,17 @@ locals {
   }
   json_post = { method = "POST", body_type = "raw", body_content_type = "application/json" }
 
+  # D1 rows per UTC day. A daily plan limit applies as is. A monthly allowance resets on the
+  # subscription renewal date, so its daily share is a thirtieth: a day over 80% of it is on pace
+  # to exceed the month.
+  d1_daily_allowances = {
+    for key, plan in local.workers_plans.plans : key => {
+      reads   = plan.d1.period == "month" ? floor(plan.d1.rowsRead / 30) : plan.d1.rowsRead
+      writes  = plan.d1.period == "month" ? floor(plan.d1.rowsWritten / 30) : plan.d1.rowsWritten
+      summary = plan.d1.period == "month" ? "a thirtieth of its monthly ${plan.name} D1 {{ $labels.quota }} allowance in one UTC day" : "its daily ${plan.name} D1 {{ $labels.quota }} allowance"
+    }
+  }
+
   freshness_targets = {
     for env, config in local.environments : env => merge(local.alert_target, {
       datasource = local.datasources[env]
@@ -70,8 +81,8 @@ locals {
           | if (.rowsRead | type) != "number" or (.rowsWritten | type) != "number" then
               error("Missing D1 row counts")
             else
-              {quota: "reads", used_pct: (.rowsRead * 100 / 5000000)},
-              {quota: "writes", used_pct: (.rowsWritten * 100 / 100000)}
+              {quota: "reads", used_pct: (.rowsRead * 100 / ${local.d1_daily_allowances[config.workers_plan].reads})},
+              {quota: "writes", used_pct: (.rowsWritten * 100 / ${local.d1_daily_allowances[config.workers_plan].writes})}
             end
         end
       JQ
@@ -143,8 +154,8 @@ resource "grafana_rule_group" "operations" {
         no_data    = "Alerting"
       } },
       { for env, target in local.d1_budget_targets : (env == "production" ? "d1-budget" : "d1-budget-${env}") => {
-        title      = "D1 daily free allowance (${env})"
-        summary    = "The ${env} Cloudflare account has consumed at least 80% of its daily D1 {{ $labels.quota }} allowance."
+        title      = "D1 daily allowance (${env})"
+        summary    = "The ${env} Cloudflare account has consumed at least 80% of ${local.d1_daily_allowances[local.environments[env].workers_plan].summary}."
         labels     = { scope = "account", environment = env }
         target     = target
         expression = "$A >= 80"

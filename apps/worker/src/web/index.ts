@@ -6,25 +6,17 @@ import type { Env } from '../env';
 import { executionContextOf, logError, requestRecord } from '../observability';
 import { cacheKey, cacheQuery, edgeCacheControl, pageCacheScope } from './cache';
 import { apiCatalogPath, ardManifest, ardPaths, discovery, isSitemap, serverCard, serverCardPaths } from './discovery';
-import { conditional, preferredFormat, representation } from './http';
-import {
-  type Locale,
-  link,
-  localPath,
-  matchSnowfallRanking,
-  type Page,
-  snowfallRankingPath,
-  translator,
-} from './model';
+import { conditional } from './http';
+import { localPath, matchSnowfallRanking, snowfallRankingPath } from './model';
 import { guide } from './pages/guide';
-import { renderPage } from './render/page';
-import { canonicalPageUrl, dataPage, markdownPath } from './routes';
+import { errorResponse, pageResponse, requestView } from './respond';
+import { dataPage } from './routes';
 
 export function createWebApp() {
   const app = new Hono<{ Bindings: Env }>();
   app.onError((error, c) => {
     logError('web', error, executionContextOf(c));
-    return c.text('Internal Server Error', 500);
+    return errorResponse(c.req.raw, 500);
   });
   app.use('*', async (c, next) => {
     await next();
@@ -55,8 +47,7 @@ export function createWebApp() {
   for (const path of ardPaths) app.get(path, (c) => ardManifest(c.req.raw));
   app.get('*', async (c) => {
     const url = new URL(c.req.url);
-    const en = url.pathname === '/en' || url.pathname.startsWith('/en/');
-    const lang: Locale = en ? 'en' : 'ja';
+    const { lang, path, explicitMd, format } = requestView(url, c.req.header('Accept') ?? null);
     const now = Date.now();
     const data = new SnowData(c.env.DB, url.origin, lang, now);
     const record = requestRecord(c.req.raw);
@@ -83,12 +74,8 @@ export function createWebApp() {
     if (['/llms.txt', '/robots.txt', apiCatalogPath].includes(url.pathname) || isSitemap(url.pathname)) {
       return (await discovery(url.pathname, url.origin, data))!;
     }
-    const localizedPath = (en ? url.pathname.slice(3) : url.pathname) || '/';
-    const explicitMd = localizedPath.endsWith('.md');
-    const path = explicitMd ? localizedPath.slice(0, -3) || '/' : localizedPath;
-    const format = explicitMd ? 'markdown' : preferredFormat(c.req.header('Accept') ?? null);
     if (format) record.format = format;
-    if (!format) return new Response(null, { status: 406, headers: { Vary: 'Accept', 'Cache-Control': 'no-store' } });
+    if (!format) return errorResponse(c.req.raw, 406);
 
     // Redirect the optional query spelling to the same citation URL used by MCP.
     const region = url.searchParams.get('region');
@@ -123,53 +110,16 @@ export function createWebApp() {
     }
 
     let page = guide(path, lang, url.origin, c.env);
-    let status = 200;
     if (!page) {
       try {
         page = await dataPage(data, path, url, lang);
-        if (!page) status = 404;
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
-        status = 400;
+        return errorResponse(c.req.raw, 400, { detail: error.message });
       }
     }
-    if (page === null) {
-      const bad = status === 400;
-      const t = translator(lang);
-      const errorPage: Page = {
-        title: bad ? t('検索条件を確認してください', 'Invalid query') : t('ページが見つかりません', 'Page not found'),
-        description: bad
-          ? t(
-              '地域名、観測所番号、対象期間、検索条件の範囲をご確認ください。',
-              'Check the area, station numbers, time window and filter bounds.',
-            )
-          : t('観測所一覧から地点を選べます。', 'Choose a station from the station directory.'),
-        sections: [{ links: [link(t('観測所一覧', 'Station directory'), localPath('/stations', lang))] }],
-      };
-      page = errorPage;
-    }
-    const headers = new Headers({
-      'Content-Type': (format === 'markdown' ? 'text/markdown' : 'text/html') + '; charset=utf-8',
-      'Content-Language': lang,
-      'X-Content-Type-Options': 'nosniff',
-      Vary: 'Accept',
-      'Cache-Control':
-        status !== 200 ? 'no-store' : page.dataset ? 'public, no-cache, must-revalidate' : 'public, max-age=300',
-      // Agents that strip <head> still learn the other representation of this view from the response.
-      Link:
-        '<' +
-        canonicalPageUrl(path, url, lang) +
-        '>; rel="canonical", <' +
-        url.origin +
-        (format === 'markdown' ? localPath(path, lang) : markdownPath(path, lang)) +
-        url.search +
-        '>; rel="alternate"; type="' +
-        (format === 'markdown' ? 'text/html' : 'text/markdown') +
-        '"',
-    });
-    if (url.search || status !== 200 || format === 'markdown') headers.set('X-Robots-Tag', 'noindex, follow');
-    const body = renderPage(page, path, url, lang, format === 'markdown');
-    const response = await representation(body, headers, c.req.raw, status);
+    if (!page) return errorResponse(c.req.raw, 404);
+    const response = await pageResponse(page, { path, url, lang, format, request: c.req.raw });
     if (edge && key && response.status === 200) {
       // Keep browser copies revalidating. The edge copy has a short, bounded life
       // and is addressable only through a versioned, representation-specific key.

@@ -65,7 +65,7 @@ When citing observations, include the target date and the Powdercrawl station pa
 
 Review the migration proposed by the [station master workflow](../.github/workflows/propose-station-master-update.yml), especially newly active or retired stations. If GitHub prompts for approval to run CI on the automated PR, select **Approve workflows to run**. After merging, use the [normal deployment procedure](#deploying) to apply the migration to D1 and publish the search index built from the same station data.
 
-If the migration succeeds but the Worker deployment fails, the previous Worker can still serve cached copies of the unfiltered `/stations` and `/regions` directories for the rest of their 30-minute lifetime. Retry the deployment in the affected environment. The new Worker uses its build ID in the [cache key](../apps/worker/src/web/cache.ts), so the first request for each directory representation rebuilds it from the updated master.
+If the migration succeeds but the Worker deployment fails, the previous Worker can still serve cached copies of the unfiltered `/stations` and `/regions` directories for the rest of their 30-minute lifetime. Re-run the failed deployment job. The new Worker uses its build ID in the [cache key](../apps/worker/src/web/cache.ts), so the first request for each directory representation rebuilds it from the updated master.
 
 To run a check on demand, open the workflow in **Actions** and select **Run workflow** on `main`. The repository must allow GitHub Actions to create pull requests under **Settings → Actions → General → Workflow permissions**.
 
@@ -108,18 +108,21 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 | `CLOUDFLARE_ACCOUNT_ID` | ID of the Cloudflare account that holds the D1 database and R2 bucket |
 | `CLOUDFLARE_API_TOKEN` | Token for that account that can deploy Workers, edit D1, and read R2 buckets. The first deploy also needs permission to create Workers. See [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/). |
 | `CLOUDFLARE_CUSTOM_DOMAIN` (production only, optional) | Hostname only, with no scheme, path, or wildcard |
+| `STAGING_HOSTNAME` (staging only) | Full `powdercrawl-staging.<registered-subdomain>.workers.dev` hostname from **Workers & Pages → Settings → Domains & Routes** |
 | `STAGING_ACCESS_CLIENT_ID`, `STAGING_ACCESS_CLIENT_SECRET` (staging only) | Access service token for release verification on the staging Worker |
 | `OPENAI_APPS_CHALLENGE` (optional) | ChatGPT domain verification token ([steps](#chatgpt-domain-verification)) |
 | `INGEST_HEARTBEAT_URL` (optional) | Secret URL of the environment's hourly Worker ingestion monitor, uploaded only to the heartbeat Worker ([steps](#ingestion-heartbeat)) |
 
-In the GitHub `staging` environment, set the variable `STAGING_HOSTNAME` to `powdercrawl-staging.<registered-subdomain>.workers.dev`. Use the subdomain from **Workers & Pages** in `powdercrawl-dev`. In that account, protect this hostname with Cloudflare Access and add a **Service Auth** policy for the staging token before the first deploy. For a public ChatGPT connection, configure an exact public path exception for `/mcp`. Check that anonymous requests to the homepage and release marker require authentication. [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path)
+Protect the staging hostname with Cloudflare Access in `powdercrawl-dev` and add a **Service Auth** policy for the staging token before the first deploy. For a public ChatGPT connection, configure an exact public path exception for `/mcp`. On the staging application, leave **401 Response for Service Auth policies** off and check that anonymous HTML requests to the homepage and release marker redirect to the Access login page. [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path) · [Access application settings](https://developers.cloudflare.com/learning-paths/clientless-access/access-application/create-access-app/)
+
+If the staging environment still has a `STAGING_HOSTNAME` variable, copy its current value to the environment secret of the same name. Once the workflows on `main` use the secret, remove the variable. When rotating the account's `workers.dev` subdomain, update the Access policy and this secret before running a staging deploy or backfill, then update the staging clients with the new URL.
 
 To publish an agent link, open **Settings → Environments** in GitHub, select `staging` or `production`, and add its HTTPS URL under **Environment variables**.
 
 - `CHATGPT_URL` points to the Powdercrawl plugin listing. `CLAUDE_URL` points to the Powdercrawl connector listing. Both apply to the Japanese and English pages.
 - `MUSE_URL_JA` and `MUSE_URL_EN` each take a complete Muse URL, including the encoded prompt in the corresponding language. You can configure either language independently.
 
-Redeploy that environment to apply changes. To remove a link, delete its variable and redeploy.
+Run the release workflow to apply changes. To remove a link, delete its variable and redeploy.
 
 ### Cron trigger limit
 
@@ -130,15 +133,16 @@ When running staging and production in one account, count the [configured trigge
 Deploy only when asked, from `main` after merging:
 
 ```sh
-gh workflow run deploy.yml --ref main -f environment=staging
-gh workflow run deploy.yml --ref main -f environment=production
+gh workflow run deploy.yml --ref main
 ```
 
-The workflow runs the type check, tests, dry runs for both environments, and the local end-to-end test. It then applies pending D1 migrations and deploys the Worker and its Cron triggers. Check the `deploy` job log, and the Worker's **Settings → Domains & Routes** for the URL.
+Open the [Deploy workflow](../.github/workflows/deploy.yml) in Actions to follow the release. Starting it authorizes the same commit to advance from CI through staging verification to production. Check migration compatibility with the previous Worker during review because D1 migrations take effect before traffic switches to the new Worker.
+
+Open the run summary for the Worker version IDs reported by Wrangler and the version observed on staging. The production smoke check measures public availability only. Once the homepage and MCP ping pass, the run reconciles Grafana. If a job fails, correct the cause and select **Re-run failed jobs**. A failed production smoke check can be repeated against the public endpoints. If Grafana fails, production is already deployed. If `main` has advanced, start a new release to deploy or apply configuration. Use the [ingestion heartbeat](#ingestion-heartbeat) and [Grafana monitoring](#grafana-monitoring) to check scheduled collection after release.
 
 ### Verify a staging release
 
-The [Deploy workflow](../.github/workflows/deploy.yml) verifies staging after Wrangler deploys. Open the run summary for the verdict and download its staging verification artifact for the assertions, HTTP status and Ray IDs, observation times, and available browser failure screenshots. The report masks the private hostname and fingerprints the configured origin with SHA-256.
+The [Deploy Workers workflow](../.github/workflows/deploy-workers.yml) verifies staging after Wrangler deploys. Open the run summary for the verdict and download its staging verification artifact for the assertions, HTTP status and Ray IDs, observation times, and available browser failure screenshots. Use the Worker version ID in the report to identify the deployment.
 
 To repeat the check against the same deployment, check out its full Git SHA, install Google Chrome, run `npm ci` and `npm run build:assets`, and load the staging Access service token into `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`. Export the same optional agent link variables used by that deployment. Use the expected Worker version from the deploy job or its run summary.
 
@@ -150,7 +154,7 @@ export EXPECTED_WORKER_VERSION='<deployed Worker version ID>'
 npm run verify:release
 ```
 
-Open the printed `summary.md` in `.tmp/release-verification/` and the adjacent `report.json`. A PASS requires both release checks and all [required cases](../scripts/release/verify-release.mjs). For FAIL, inspect the case's expected and actual values. For BLOCKED, check its reason and `executed` flag, then resolve the missing prerequisite or wait for a current observation and rerun the command. A newer deployment needs its own checkout and expected version. Production deployment remains a separate manual operation.
+Open the printed `summary.md` in `.tmp/release-verification/` and the adjacent `report.json`. A PASS requires Access login redirects on the anonymous homepage and release marker requests, matching Worker versions before and after verification, and all [required cases](../scripts/release/verify-release.mjs). For FAIL, inspect the run error or the case's expected and actual values. For BLOCKED, check the reported reason and the case's `executed` flag, then resolve the missing prerequisite or wait for recovery before rerunning the command. A newer deployment needs its own checkout and expected version. To resume promotion, repeat the failed verification job in Actions.
 
 After the first deploy to an empty D1 database, observation checks may fail until the scheduled jobs collect hourly and daily data. Wait for collection or use the [staging backfill](#backfill-from-github-actions), then repeat the check against the same version.
 
@@ -202,14 +206,15 @@ Before the zone rate limit is first enabled, run `plan` and confirm the intended
 #### Verify a WAF change
 
 1. Create a temporary Worker in the account that owns the `powdercrawl.com` zone. Serve a homepage with `X-Robots-Tag: noindex`, a successful MCP ping, and HTTP 406 for the unsupported search format used by the [verification probes](../scripts/release/verify-waf.mjs). Leave D1, R2 and Cron unconfigured and disable the Worker's `workers.dev` route and preview URLs.
-2. Under **Settings → Domains & Routes**, attach the hostname in `WAF_VERIFY_HOSTNAME` as a Custom Domain. Once the domain is active and the WAF change has been applied, run **Actions → WAF → Run workflow → verify-zone** on `main`. The probe checks anonymous Access denial, authenticated responses, and rate limiting and recovery at the zone edge.
+2. Under **Settings → Domains & Routes**, attach the hostname in `WAF_VERIFY_HOSTNAME` as a Custom Domain. Once the domain is active and the WAF change has been applied, run **Actions → WAF → Run workflow → verify-zone** on `main`. The probe checks anonymous Access denial, authenticated responses, the challenge for an unverified bot on a data page, and rate limiting and recovery at the zone edge.
 3. At the end of the check, including a failed or cancelled run, detach the Custom Domain and delete the temporary Worker. Keep the [verification access settings](#waf-verification-access) and zone rules for the next change.
 
 #### Production rollout and recovery
 
 - For an already active zone rate limit, run `plan` after merge. A hostname-only rollout should update the existing skip expression in place. Compare the threshold with normal MCP sessions and release probes, including clients sharing an outbound IP. Run `apply` to start enforcement on the added host. To roll back production independently, remove its hostname, update the test, then plan and apply the reviewed change.
+- For the bot challenge on a host, request a data page such as `/stations` and the home page with a user agent containing `bot`. The data page returns HTTP 403 with `cf-mitigated: challenge`, the home page succeeds, and the data page succeeds without that user agent. Check in Security Events which clients the rule matches. To roll back production independently, remove its hostname from `bot_challenge_hosts`, update the test, then plan and apply the reviewed change.
 - After applying a WAF change, [verify it with a temporary Worker](#verify-a-waf-change). For a production Worker release, run the [release probe](../scripts/release/probe.mjs) against the production origin after deployment and check the next scheduled observation.
-- The two hosts share one Free-plan rate limiting rule and a counter for each source IP at a Cloudflare location. Use the Terraform plan to review proposed rule changes. Live verification exercises the active rule. To test a different threshold before it applies to production, use a separate Cloudflare zone.
+- The two hosts share the zone plan's single rate limiting rule (see [`infra/cloudflare-plans.json`](../infra/cloudflare-plans.json)) and a counter for each source IP at a Cloudflare location. Use the Terraform plan to review proposed rule changes. Live verification exercises the active rule. To test a different threshold before it applies to production, use a separate Cloudflare zone.
 - During rollout, compare Security Events for the rule with Worker invocations, D1 rows read, and MCP success. If legitimate traffic is blocked, raise the threshold or disable the rate limit and apply the change.
 - During an incident, narrow the affected host's emergency rule to the necessary paths, enable it, and apply. Disable it after recovery, then verify public reads and the latest observation time.
 
@@ -223,7 +228,7 @@ Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.g
    - Set `GRAFANA_URL` and `GRAFANA_STATE_BUCKET`, and the secrets `GRAFANA_SERVICE_ACCOUNT_TOKEN` and `GRAFANA_ALERT_EMAIL`. The R2 backend uses the production account ID and bucket credentials from [WAF state and credentials](#waf-state-and-credentials).
    - Keep the production account ID in `CLOUDFLARE_ACCOUNT_ID` and its Grafana token in `GRAFANA_CLOUDFLARE_READ_TOKEN`. Add the `powdercrawl-dev` account ID and its Grafana token as secrets `GRAFANA_STAGING_CLOUDFLARE_ACCOUNT_ID` and `GRAFANA_STAGING_CLOUDFLARE_READ_TOKEN`.
    - Set the variable `GRAFANA_D1_DATABASE_IDS` to a JSON object mapping `production` and `staging` to their D1 UUIDs. For the migration, update only the `staging` entry using the D1 dashboard in `powdercrawl-dev`.
-4. After merging, run **Actions → Grafana → Run workflow** on `main` with `plan`. For the staging migration, verify that Terraform moves the existing data source to the production resource address and adds a staging data source. Check that each account has its own D1 quota rule and the existing production rule keeps its UID. Then run `apply`. For existing resources outside Terraform state, import them before applying. Rotate API tokens by replacing the GitHub secret, applying, verifying a query, and revoking the old token.
+4. A normal release applies Grafana changes after the production checks. For standalone maintenance, run **Actions → Grafana → Run workflow** on `main` with `plan`. For the staging migration, verify that Terraform moves the existing data source to the production resource address and adds a staging data source. Check that each account has its own D1 quota rule and the existing production rule keeps its UID. Then run `apply`. For existing resources outside Terraform state, import them before applying. Rotate API tokens by replacing the GitHub secret, applying, verifying a query, and revoking the old token.
 5. Open each dashboard and compare the Worker and D1 panels with the corresponding Cloudflare account over the same period. Confirm the account quota panel and alert evaluation show that account's usage for the same UTC day. Compare the latest observation hour and one station's history with its Powdercrawl page. After the Worker is deployed in that environment, call an MCP tool and check its row in Grafana. Analytics Engine creates the dataset on its first write. Initialization, tool listing and requests rejected before a tool handler runs are excluded from tool usage.
 6. Send a test message from the Grafana contact point and confirm receipt. On staging, compare the alert evaluation with the displayed observation age and check that fresh data clears a stale alert. During the first 72 hours, check D1 reads on the normal collection and recovery paths against the [release budget](#release-measurements). Use the Cloudflare dashboard or D1 query metadata to measure monitoring overhead before increasing refresh frequency.
 
@@ -254,12 +259,12 @@ An external heartbeat monitor confirms that hourly ingestion keeps succeeding. O
 The heartbeat is optional and set per environment. Without the secret, the Worker sends nothing.
 
 1. In Better Stack, create a [heartbeat monitor](https://betterstack.com/docs/uptime/cron-and-heartbeat-monitor/) for each environment you want to watch. Expect a heartbeat every hour, and allow a grace period of about one hour so the incident aligns with the Grafana alert.
-2. Store the monitor's secret URL as the `INGEST_HEARTBEAT_URL` environment secret in GitHub, then redeploy that environment. The deploy workflow uploads it as a secret of the heartbeat Worker, so GitHub stays the source of truth. A value set directly with `wrangler secret put` is overwritten by the next deploy.
+2. Store the monitor's secret URL as the `INGEST_HEARTBEAT_URL` environment secret in GitHub, then run the release workflow. The deploy workflow uploads it as a secret of the heartbeat Worker, so GitHub stays the source of truth. A value set directly with `wrangler secret put` is overwritten by the next deploy.
 3. After the next hourly publication, confirm that the monitor leaves **Pending**. To stop sending, delete the GitHub secret and redeploy. To rotate a leaked URL, reset it in Better Stack, update the secret and redeploy.
 
 ### Staging URL
 
-Copy the `workers.dev` hostname from the staging Worker's **Settings → Domains & Routes** in `powdercrawl-dev`. It should match the GitHub staging variable.
+Copy the `workers.dev` hostname from the staging Worker's **Settings → Domains & Routes** in `powdercrawl-dev`. Use the same hostname as the `STAGING_HOSTNAME` environment secret.
 
 ```sh
 export POWDERCRAWL_URL='https://<hostname>'
@@ -270,7 +275,7 @@ export POWDERCRAWL_URL='https://<hostname>'
 ### ChatGPT domain verification
 
 1. Add `OPENAI_APPS_CHALLENGE` to the environment's secrets. Any dummy value works for staging. For production, use the token from the OpenAI submission portal, with no spaces or line breaks. The value becomes publicly readable.
-2. Redeploy that environment. The token is read at build time, so updates also need a redeploy. Deleting the secret and redeploying makes the URL return 404 again.
+2. Run the release workflow. The token is read at build time, so updates also need a redeploy. Deleting the secret and redeploying makes the URL return 404 again.
 3. To check the staging build, request `$POWDERCRAWL_URL/.well-known/openai-apps-challenge` with the staging Access token. For submission, open <https://powdercrawl.com/.well-known/openai-apps-challenge> and select **Verify Domain** in the portal. See [OpenAI's domain verification](https://developers.openai.com/plugins/deploy/submission#domain-verification-details).
 
 ### Production package
@@ -307,10 +312,10 @@ Ask the questions in the review test cases in `plugins/chatgpt/powdercrawl/plugi
 
 ## Release measurements
 
-The release is approved only when measurements on Cloudflare Free show:
+The release is approved only when measurements in the environment that `releaseMeasurement` names under `workers` in [`infra/cloudflare-plans.json`](../infra/cloudflare-plans.json) show:
 
 - CPU p95 of 8 ms or less for each kind of execution, with no failures from the CPU limit
-- every quota at 80% or less of its daily or monthly free allowance, on both a normal day and a recovery day
+- every quota at 80% or less of its daily or monthly allowance in that environment's plan, on both a normal day and a recovery day
 - values matching the JMA files, and gaps recovered within 24 hours
 
 Record the date, sample count, median, p95, maximum, failures, other usage in the account, and the assumptions behind 30-day projections. Post the results to the [release issue](https://github.com/codemountains/powdercrawl/issues). Keep working files in `.tmp/`.
@@ -336,9 +341,9 @@ node scripts/release/report.mjs .tmp/release/traces.jsonl .tmp/release/probes.js
 - The probe covers station search, latest observations, 336-hour hourly and 30-day daily history, 100-row national rankings, nearby search, comparison, statistics, and observation search. It fetches each web URL twice in both languages as HTML and Markdown. It lists the MCP tools and calls each tool that reads station or observation data, which excludes `list_regions` and its fixed list of areas. It writes one line per HTTP request and exits with 1 on any failure.
 - The report matches probes to traces by Ray ID. In `groups`, `cpuMs` and `wallMs` are Worker time and `probeElapsedMs` is time to response headers. If a `miss` sample is missing, measure again after the next publication.
 - Check `coverage` for failures, unmatched probes, and missing CPU data. A group whose `usageSamples` is lower than `samples` is partial.
-- For a 15-day run, export logs daily within the retention period and name the files by UTC date. Free logs are limited to 0.5 GB/day per account and kept for 7 days. Use full UTC days for normal and recovery days, and compare `cronDays` with the dashboard.
+- For a 15-day run, export logs daily within the retention period and name the files by UTC date. Logs in that environment's account are limited to 0.5 GB/day and kept for 7 days. Use full UTC days for normal and recovery days, and compare `cronDays` with the dashboard.
 
-### Project the free-tier budget
+### Project the release budget
 
 Copy [`scripts/release/budget.example.json`](../scripts/release/budget.example.json) to `.tmp/release/budget-input.json` and replace the placeholder values with measurements:
 

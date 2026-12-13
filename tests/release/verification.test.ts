@@ -18,6 +18,8 @@ const env = {
 const otherVersion = '87654321-1234-4000-8000-123456789abc';
 const identity = (versionId = env.EXPECTED_WORKER_VERSION) =>
   Response.json({ environment: 'staging', versionId }, { headers: { 'cache-control': 'no-store' } });
+const accessLogin = () =>
+  Response.redirect('https://team.cloudflareaccess.com/cdn-cgi/access/login/' + env.STAGING_HOSTNAME);
 
 async function harness(t: TestContext, overrides: Record<string, unknown>) {
   const outputDir = await mkdtemp(join(tmpdir(), 'release-verification-'));
@@ -26,16 +28,22 @@ async function harness(t: TestContext, overrides: Record<string, unknown>) {
     outputDir,
     env,
     gitSha: () => env.EXPECTED_RELEASE_SHA,
-    fetchImpl: async () => identity(),
     sleep: async () => {},
     checks: {},
     ...overrides,
+    fetchImpl(url, init) {
+      if (!new Headers(init.headers).has('cf-access-client-secret')) {
+        return (overrides.anonymousFetch as typeof fetch | undefined)?.(url, init) ?? accessLogin();
+      }
+      return ((overrides.fetchImpl as typeof fetch | undefined) ?? (() => identity()))(url, init);
+    },
   });
   const json = await readFile(join(outputDir, 'report.json'), 'utf8');
   const summary = await readFile(join(outputDir, 'summary.md'), 'utf8');
   for (const privateValue of [env.CF_ACCESS_CLIENT_SECRET, env.CF_ACCESS_CLIENT_ID, env.STAGING_HOSTNAME]) {
     assert.ok(!json.includes(privateValue) && !summary.includes(privateValue));
   }
+  for (const artifact of [json, summary]) assert.ok(!artifact.toLowerCase().includes('test-account.workers.dev'));
   const saved = JSON.parse(json);
   assert.equal(saved.status, report.status);
   assert.ok(summary.includes('**' + saved.status + '**'));
@@ -89,10 +97,54 @@ test('missing credentials, wrong checkout or unsafe targets block before the fir
   }
 });
 
+test('both protected endpoints must redirect anonymous reads to the Access login before credentialed checks', async (t) => {
+  for (const exposed of ['/', '/.well-known/powdercrawl-release']) {
+    for (const response of [
+      Response.json({}),
+      new Response(null, { status: 401 }),
+      new Response(null, { status: 403 }),
+      Response.redirect('https://external.example/cdn-cgi/access/login/app'),
+      Response.redirect('https://team.cloudflareaccess.com/unrelated'),
+    ]) {
+      const report = await harness(t, {
+        anonymousFetch(url, init) {
+          assert.equal(init.redirect, 'manual');
+          assert.ok(!new Headers(init.headers).has('cf-access-client-id'));
+          return url.pathname === exposed ? response : accessLogin();
+        },
+      });
+      assert.equal(report.status, 'FAIL');
+      assert.match(report.error, /Cloudflare Access login/);
+      assert.equal(report.release.access[exposed], response.status);
+      assert.ok(report.requests.every((r) => r.case === 'release.access'));
+    }
+  }
+});
+
+test('a rate limit or server error blocks the anonymous probe and reports where to retry', async (t) => {
+  const path = '/.well-known/powdercrawl-release';
+  for (const status of [429, 503]) {
+    const report = await harness(t, {
+      anonymousFetch(url) {
+        return url.pathname === path ? new Response(null, { status }) : accessLogin();
+      },
+    });
+    assert.equal(report.status, 'BLOCKED');
+    assert.ok(report.error.includes(path));
+    assert.ok(report.error.includes('HTTP ' + status));
+    assert.match(report.error, /retry/i);
+    assert.deepEqual(report.release.access, { '/': 302, [path]: status });
+    assert.deepEqual(
+      report.requests.map((entry) => entry.path),
+      ['/', path],
+    );
+  }
+});
+
 test('a stale rollout times out, and a version switch after propagation fails the run', async (t) => {
   const stale = await harness(t, { fetchImpl: () => identity(otherVersion) });
   assert.equal(stale.status, 'FAIL');
-  assert.equal(stale.requests.length, 8);
+  assert.equal(stale.requests.filter((r) => r.case === 'release.before').length, 8);
   assert.equal(stale.cases.F3.executed, false);
   const sequence = [otherVersion, env.EXPECTED_WORKER_VERSION, otherVersion];
   const changed = await harness(t, { fetchImpl: () => identity(sequence.shift()) });
@@ -123,6 +175,20 @@ test('a credentialed request stops at redirects and rejects any other origin', a
   assert.equal(visited.length, 3);
   assert.equal(report.cases.F1.status, 'BLOCKED');
   assert.equal(report.cases.F2.status, 'FAIL');
+});
+
+test('public evidence conceals the staging account in preview URLs and omits the origin fingerprint', async (t) => {
+  const report = await harness(t, {
+    checks: {
+      F1(ctx) {
+        ctx.evidence('origin', env.POWDERCRAWL_URL.toUpperCase());
+        throw new Error('Redirect from https://preview.TeSt-Account.workers.dev/path to https://other.workers.dev/');
+      },
+    },
+  });
+  assert.ok(!('originSha256' in report));
+  assert.equal(report.cases.F1.evidence[0].value, 'HTTPS://<staging-host>');
+  assert.equal(report.cases.F1.reason, 'Redirect from https://<staging-host>/path to https://other.workers.dev/');
 });
 
 test('an interrupted case keeps prior results and accounts for all pending cases', async (t) => {

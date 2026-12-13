@@ -213,7 +213,7 @@ Before the zone rate limit is first enabled, run `plan` and confirm the intended
 
 - For an already active zone rate limit, run `plan` after merge. A hostname-only rollout should update the existing skip expression in place. Compare the threshold with normal MCP sessions and release probes, including clients sharing an outbound IP. Run `apply` to start enforcement on the added host. To roll back production independently, remove its hostname, update the test, then plan and apply the reviewed change.
 - After applying a WAF change, [verify it with a temporary Worker](#verify-a-waf-change). For a production Worker release, run the [release probe](../scripts/release/probe.mjs) against the production origin after deployment and check the next scheduled observation.
-- The two hosts share one Free-plan rate limiting rule and a counter for each source IP at a Cloudflare location. Use the Terraform plan to review proposed rule changes. Live verification exercises the active rule. To test a different threshold before it applies to production, use a separate Cloudflare zone.
+- The two hosts share the zone plan's single rate limiting rule (see [`infra/cloudflare-plans.json`](../infra/cloudflare-plans.json)) and a counter for each source IP at a Cloudflare location. Use the Terraform plan to review proposed rule changes. Live verification exercises the active rule. To test a different threshold before it applies to production, use a separate Cloudflare zone.
 - During rollout, compare Security Events for the rule with Worker invocations, D1 rows read, and MCP success. If legitimate traffic is blocked, raise the threshold or disable the rate limit and apply the change.
 - During an incident, narrow the affected host's emergency rule to the necessary paths, enable it, and apply. Disable it after recovery, then verify public reads and the latest observation time.
 
@@ -311,10 +311,10 @@ Ask the questions in the review test cases in `plugins/chatgpt/powdercrawl/plugi
 
 ## Release measurements
 
-The release is approved only when measurements on Cloudflare Free show:
+The release is approved only when measurements in the environment that `releaseMeasurement` names under `workers` in [`infra/cloudflare-plans.json`](../infra/cloudflare-plans.json) show:
 
 - CPU p95 of 8 ms or less for each kind of execution, with no failures from the CPU limit
-- every quota at 80% or less of its daily or monthly free allowance, on both a normal day and a recovery day
+- every quota at 80% or less of its daily or monthly allowance in that environment's plan, on both a normal day and a recovery day
 - values matching the JMA files, and gaps recovered within 24 hours
 
 Record the date, sample count, median, p95, maximum, failures, other usage in the account, and the assumptions behind 30-day projections. Post the results to the [release issue](https://github.com/codemountains/powdercrawl/issues). Keep working files in `.tmp/`.
@@ -340,9 +340,9 @@ node scripts/release/report.mjs .tmp/release/traces.jsonl .tmp/release/probes.js
 - The probe covers station search, latest observations, 336-hour hourly and 30-day daily history, 100-row national rankings, nearby search, comparison, statistics, and observation search. It fetches each web URL twice in both languages as HTML and Markdown. It lists the MCP tools and calls each tool that reads station or observation data, which excludes `list_regions` and its fixed list of areas. It writes one line per HTTP request and exits with 1 on any failure.
 - The report matches probes to traces by Ray ID. In `groups`, `cpuMs` and `wallMs` are Worker time and `probeElapsedMs` is time to response headers. If a `miss` sample is missing, measure again after the next publication.
 - Check `coverage` for failures, unmatched probes, and missing CPU data. A group whose `usageSamples` is lower than `samples` is partial.
-- For a 15-day run, export logs daily within the retention period and name the files by UTC date. Free logs are limited to 0.5 GB/day per account and kept for 7 days. Use full UTC days for normal and recovery days, and compare `cronDays` with the dashboard.
+- For a 15-day run, export logs daily within the retention period and name the files by UTC date. Logs in that environment's account are limited to 0.5 GB/day and kept for 7 days. Use full UTC days for normal and recovery days, and compare `cronDays` with the dashboard.
 
-### Project the free-tier budget
+### Project the release budget
 
 Copy [`scripts/release/budget.example.json`](../scripts/release/budget.example.json) to `.tmp/release/budget-input.json` and replace the placeholder values with measurements:
 

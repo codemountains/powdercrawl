@@ -91,11 +91,14 @@ locals {
   loki        = { type = "loki", uid = var.loki_datasource_uid }
   tempo       = { type = "tempo", uid = var.tempo_datasource_uid }
   wrangler    = jsondecode(file("${path.module}/../../wrangler.jsonc"))
+  # Each environment's Workers plan and its D1 allowances, shared with scripts/release/budget.mjs.
+  workers_plans = jsondecode(file("${path.module}/../cloudflare-plans.json")).workers
   environments = {
     for name, id in var.d1_database_ids : name => {
-      account_id  = name == "production" ? var.cloudflare_account_id : var.staging_cloudflare_account_id
-      database_id = id
-      worker_name = name == "production" ? local.wrangler.env.production.name : local.wrangler.name
+      account_id   = name == "production" ? var.cloudflare_account_id : var.staging_cloudflare_account_id
+      database_id  = id
+      worker_name  = name == "production" ? local.wrangler.env.production.name : local.wrangler.name
+      workers_plan = local.workers_plans.environments[name]
       analytics_dataset = one([
         for binding in(name == "production" ? local.wrangler.env.production.analytics_engine_datasets : local.wrangler.analytics_engine_datasets) :
         binding.dataset if binding.binding == "MCP_USAGE"

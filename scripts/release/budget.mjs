@@ -1,5 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import plans from '../../infra/cloudflare-plans.json' with { type: 'json' };
+
+// Releases are measured in the environment named by releaseMeasurement, against its plan's daily limits.
+const { workers } = plans;
+const releasePlan = workers.plans[workers.environments[workers.releaseMeasurement]];
+if (releasePlan.workers?.period !== 'day' || releasePlan.d1.period !== 'day') {
+  throw new Error(`The release budget needs daily limits, but ${releasePlan.name} has none`);
+}
 
 // One five-query batch preserves the release plan's traffic mix exactly.
 const mix = { rankings: 2, search: 1, latest: 1, history: 1 };
@@ -39,8 +47,8 @@ export function releaseBudget(input) {
   const dbBytes = number(storage, 'peakD1Bytes');
   // MB and GB are decimal here. R2 storage is the projected GB-month on the bill.
   const shared = [
-    ['d1DatabaseBytes', 500_000_000, dbBytes],
-    ['d1AccountBytes', 5_000_000_000, dbBytes + number(other, 'peakD1Bytes')],
+    ['d1DatabaseBytes', releasePlan.d1.databaseBytes, dbBytes],
+    ['d1AccountBytes', releasePlan.d1.accountBytes, dbBytes + number(other, 'peakD1Bytes')],
     ['r2ClassAPer30Days', 1_000_000, monthly('r2ClassA', 'r2ClassAPer30Days')],
     ['r2ClassBPer30Days', 10_000_000, monthly('r2ClassB', 'r2ClassBPer30Days')],
     [
@@ -55,12 +63,21 @@ export function releaseBudget(input) {
     const resources = [
       [
         'workerRequestsPerDay',
-        100_000,
+        releasePlan.workers.requests,
         number(day, 'workerRequests') + number(other, 'workerRequestsPerDay'),
         requestsPerBatch,
       ],
-      ['d1RowsReadPerDay', 5_000_000, number(day, 'd1RowsRead') + number(other, 'd1RowsReadPerDay'), readsPerBatch],
-      ['d1RowsWrittenPerDay', 100_000, number(day, 'd1RowsWritten') + number(other, 'd1RowsWrittenPerDay')],
+      [
+        'd1RowsReadPerDay',
+        releasePlan.d1.rowsRead,
+        number(day, 'd1RowsRead') + number(other, 'd1RowsReadPerDay'),
+        readsPerBatch,
+      ],
+      [
+        'd1RowsWrittenPerDay',
+        releasePlan.d1.rowsWritten,
+        number(day, 'd1RowsWritten') + number(other, 'd1RowsWrittenPerDay'),
+      ],
       ...shared,
     ];
     const usageAt5000 = {};

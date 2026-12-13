@@ -90,6 +90,19 @@ run "monitor_both_environments" {
   }
 
   assert {
+    condition = alltrue(flatten([
+      for rule in grafana_rule_group.operations.rule : [
+        for query in rule.data : (
+          rule.labels.environment == "production" ?
+          strcontains(jsondecode(query.model).root_selector, "/ 833333333)") && strcontains(jsondecode(query.model).root_selector, "/ 1666666)") :
+          strcontains(jsondecode(query.model).root_selector, "/ 5000000)") && strcontains(jsondecode(query.model).root_selector, "/ 100000)")
+        ) if query.ref_id == "A"
+      ] if startswith(rule.uid, "powdercrawl-d1-budget")
+    ]))
+    error_message = "Measure D1 use against the daily limit or a thirtieth of the monthly allowance of each environment's plan in infra/cloudflare-plans.json."
+  }
+
+  assert {
     condition = (
       length([for rule in grafana_rule_group.operations.rule : rule if anytrue([for query in rule.data : query.datasource_uid == var.loki_datasource_uid])]) == 6 &&
       alltrue(flatten([

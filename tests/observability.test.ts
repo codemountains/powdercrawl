@@ -211,6 +211,27 @@ test('server errors are logged with the failed request', async (t) => {
   assert.equal(logs.of('request')[0].status, 500);
 });
 
+test('a transient D1 failure is logged and answered with 503 and Retry-After', async (t) => {
+  const logs = captureLogs(t);
+  const failing = {
+    prepare() {
+      throw new Error('D1_ERROR: Network connection lost.');
+    },
+  };
+  const env = { DB: failing, REQUEST_LIMIT: allow, READ_LIMIT: allow } as unknown as Env;
+  const { ctx } = tracedContext();
+  const response = await worker.fetch(new Request('https://powder.example/en/stations.md'), env, ctx);
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('retry-after'), '30');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const page = await response.text();
+  assert.equal(page.split('\n')[0], '# Temporarily unavailable');
+  assert.match(page, /^- HTTP status: 503 Service Unavailable$/m);
+  assert.match(page, /^- Retry-After: 30 seconds$/m);
+  assert.equal(logs.of('error').length, 1);
+  assert.equal(logs.of('request')[0].status, 503);
+});
+
 test('failed scheduled jobs log the error with their usage counters', async (t) => {
   const logs = captureLogs(t);
   await assert.rejects(

@@ -1,3 +1,4 @@
+import { transientRetryAfterSeconds } from '../d1-errors';
 import { limitPeriodSeconds } from '../rate-limit';
 import { preferredFormat, representation } from './http';
 import { type Locale, localPath, type Page } from './model';
@@ -25,10 +26,15 @@ interface PageRequest {
   format: Format;
   request: Request;
   status?: number;
+  /** Seconds the client should wait before it sends the request again. */
+  retryAfterSeconds?: number;
 }
 
 /** A page as HTML or Markdown, with the headers that every representation of a page carries. */
-export function pageResponse(page: Page, { path, url, lang, format, request, status = 200 }: PageRequest) {
+export function pageResponse(
+  page: Page,
+  { path, url, lang, format, request, status = 200, retryAfterSeconds }: PageRequest,
+) {
   const headers = new Headers({
     'Content-Type': (format === 'markdown' ? 'text/markdown' : 'text/html') + '; charset=utf-8',
     'Content-Language': lang,
@@ -49,7 +55,7 @@ export function pageResponse(page: Page, { path, url, lang, format, request, sta
       '"',
   });
   if (url.search || status !== 200 || format === 'markdown') headers.set('X-Robots-Tag', 'noindex, follow');
-  if (status === 429) headers.set('Retry-After', String(limitPeriodSeconds));
+  if (retryAfterSeconds !== undefined) headers.set('Retry-After', String(retryAfterSeconds));
   const body = renderPage(page, path, url, lang, format === 'markdown');
   return representation(body, headers, request, status);
 }
@@ -61,7 +67,8 @@ export function pageResponse(page: Page, { path, url, lang, format, request, sta
 export function errorResponse(request: Request, status: ErrorStatus, extra: Pick<ErrorContext, 'detail'> = {}) {
   const url = new URL(request.url);
   const { lang, path, format } = requestView(url, request.headers.get('Accept'));
-  const retryAfterSeconds = status === 429 ? limitPeriodSeconds : undefined;
+  const retryAfterSeconds =
+    status === 429 ? limitPeriodSeconds : status === 503 ? transientRetryAfterSeconds : undefined;
   const page = errorPage({ status, path, url, lang, retryAfterSeconds, ...extra });
-  return pageResponse(page, { path, url, lang, format: format ?? 'markdown', request, status });
+  return pageResponse(page, { path, url, lang, format: format ?? 'markdown', request, status, retryAfterSeconds });
 }

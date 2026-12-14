@@ -2,6 +2,7 @@ import { SnowData } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { isTransientD1Error } from '../d1-errors';
 import type { Env } from '../env';
 import { executionContextOf, logError, requestRecord } from '../observability';
 import { cacheKey, cacheQuery, edgeCacheControl, pageCacheScope } from './cache';
@@ -16,7 +17,7 @@ export function createWebApp() {
   const app = new Hono<{ Bindings: Env }>();
   app.onError((error, c) => {
     logError('web', error, executionContextOf(c));
-    return errorResponse(c.req.raw, 500);
+    return errorResponse(c.req.raw, isTransientD1Error(error) ? 503 : 500);
   });
   app.use('*', async (c, next) => {
     await next();

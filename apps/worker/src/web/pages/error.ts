@@ -18,6 +18,7 @@ export const errorStatuses = {
   406: 'Not Acceptable',
   429: 'Too Many Requests',
   500: 'Internal Server Error',
+  503: 'Service Unavailable',
 } as const;
 export type ErrorStatus = keyof typeof errorStatuses;
 
@@ -29,7 +30,7 @@ export interface ErrorContext {
   lang: Locale;
   /** Why the query was rejected, from the RangeError that the page or the query layer threw. */
   detail?: string;
-  /** Seconds until the client's request budget resets. */
+  /** Seconds until the client's request budget resets, or until a temporary failure is worth retrying. */
   retryAfterSeconds?: number;
 }
 
@@ -146,6 +147,29 @@ export function errorPage({ status, path, url, lang, detail, retryAfterSeconds }
         links: [mcpGuide, usage],
       };
       break;
+    case 503: {
+      const seconds = retryAfterSeconds ?? 30;
+      title = t('一時的に応答できません', 'Temporarily unavailable');
+      description = t(
+        'データベースとの通信が一時的に途切れ、このページを作れませんでした。' +
+          seconds +
+          '秒後にもう一度お試しください。',
+        'The connection to the database dropped for a moment, so this page could not be built. Try again in ' +
+          seconds +
+          ' seconds.',
+      );
+      next = {
+        heading: t('次に試すこと', 'What to try next'),
+        paragraphs: [
+          t(
+            '多くは同じURLを読み直すだけで表示できます。応答の Retry-After ヘッダーが待つ秒数を示します。続くときはステータスページで稼働状況を確認してください。',
+            'Reading the same URL again usually works. The Retry-After response header gives the seconds to wait. If it continues, check the status page for service availability.',
+          ),
+        ],
+        links: [statusLink, home],
+      };
+      break;
+    }
     case 500:
       title = t('ページを表示できませんでした', 'Something went wrong');
       description = t(
@@ -196,13 +220,8 @@ export function errorPage({ status, path, url, lang, detail, retryAfterSeconds }
         { label: t('HTTP ステータス', 'HTTP status'), value: status + ' ' + errorStatuses[status] },
         { label: t('リクエストした URL', 'Requested URL'), value: requested },
         ...(detail ? [{ label: t('詳細', 'Detail'), value: detail }] : []),
-        ...(status === 429
-          ? [
-              {
-                label: 'Retry-After',
-                value: t((retryAfterSeconds ?? 60) + ' 秒', (retryAfterSeconds ?? 60) + ' seconds'),
-              },
-            ]
+        ...(retryAfterSeconds !== undefined
+          ? [{ label: 'Retry-After', value: t(retryAfterSeconds + ' 秒', retryAfterSeconds + ' seconds') }]
           : []),
       ],
     },

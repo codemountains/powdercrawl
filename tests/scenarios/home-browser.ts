@@ -759,6 +759,28 @@ test('the theme can still change on the guide when storage is blocked', async (t
   assert.deepEqual(await page.pageErrors(), []);
 });
 
+test('the language link fits beside navigation in both header layouts', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await serveHome(page);
+  for (const path of ['/', '/en']) {
+    await page.goto(origin + path);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 703, 704, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      const mobile = width < 704;
+      const link = page.locator('.site-language');
+      assert.equal(await link.locator('span').isVisible(), !mobile);
+      assert.equal((await link.locator('svg').boundingBox())?.width, mobile ? 20 : 18);
+      const boxes = await page
+        .locator('.site-header-frame > :visible')
+        .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+      assert.equal(boxes.length, 3);
+      assert.ok(boxes[0].right <= boxes[1].left && boxes[1].right <= boxes[2].left && boxes[2].right <= width);
+    }
+  }
+});
+
 test('without JavaScript both headers hide the theme switch and follow the system', async (t) => {
   const page = await browser.newPage({ javaScriptEnabled: false, colorScheme: 'light' });
   t.after(() => page.close());
@@ -769,8 +791,11 @@ test('without JavaScript both headers hide the theme switch and follow the syste
   await page.emulateMedia({ colorScheme: 'dark' });
   assert.notEqual(await pageBackground(page), light);
   await page.setViewportSize({ width: 320, height: 568 });
+  const language = page.getByRole('link', { name: 'English', exact: true });
+  assert.ok(await language.isVisible());
+  assert.ok(await language.locator('span').isHidden());
+  assert.equal((await language.locator('svg').boundingBox())?.width, 20);
   await page.locator('.site-mobile-nav summary').click();
-  assert.ok(await page.locator('.site-mobile-nav .site-language').isVisible());
   assert.ok(await page.locator('.site-mobile-nav .site-theme').isHidden());
 });
 

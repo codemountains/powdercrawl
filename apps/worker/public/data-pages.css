@@ -1,14 +1,3 @@
-:root {
-  --ink: #262626;
-  --muted: #62666a;
-  --line: #e0e2e3;
-  --accent: #116582;
-  /* Headings use the home page's display face and deep ink. */
-  --deep: #0b3a4a;
-  --display: Geist, Arial, "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
-  font-family: Arial, "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
 /* Linked sections start a little below the sticky site header. */
 html {
   scroll-padding-top: calc(6.25rem + 1.25rem);
@@ -48,9 +37,6 @@ html {
   color: var(--muted);
   font-size: 0.85rem;
 }
-.data-format a {
-  text-decoration-color: #aabfc5;
-}
 .data-description {
   margin: 0.4rem 0 0;
   color: var(--muted);
@@ -77,25 +63,26 @@ html {
   margin: 0;
   overflow-wrap: anywhere;
 }
+.data-format a,
 .data-facts a,
 .data-sections a {
-  text-decoration-color: #aabfc5;
+  text-decoration-color: light-dark(#aabfc5, #598fa2);
 }
 .data-page a:hover {
   text-decoration: underline;
   text-decoration-color: currentColor;
 }
 .data-page button {
-  border: 1px solid #a9afb1;
+  border: 1px solid light-dark(#a9afb1, var(--control-border));
   border-radius: 0.22rem;
   padding: 0.45rem 0.8rem;
   color: var(--ink);
-  background: #f5f6f6;
+  background: light-dark(#f5f6f6, var(--surface));
   font-size: 0.9rem;
   font-weight: 500;
 }
 .data-page button:hover {
-  background: #e8ebeb;
+  background: light-dark(#e8ebeb, var(--ice));
 }
 .data-views {
   margin-top: 0.9rem;
@@ -198,19 +185,19 @@ html {
   vertical-align: middle;
 }
 .data-sections thead th {
-  background: #f6f7f7;
-  color: #505659;
+  background: light-dark(#f6f7f7, var(--surface));
+  color: light-dark(#505659, #bdcad2);
   font-size: 0.8rem;
   font-weight: 500;
 }
 .data-sections tbody th {
-  background: white;
+  background: var(--paper);
   white-space: normal;
   font-size: inherit;
   font-weight: 500;
 }
 .data-sections tbody tr {
-  background: white;
+  background: var(--paper);
 }
 .data-sections tbody tr:last-child > * {
   border-bottom: 0;
@@ -241,7 +228,7 @@ html {
   color: var(--muted);
 }
 .reading-state {
-  color: #54585a;
+  color: light-dark(#54585a, #bdcad2);
   font-size: 0.84rem;
   font-weight: 500;
 }
@@ -330,7 +317,10 @@ html {
 }
 .history-time span {
   display: inline-block;
-  text-decoration: underline dotted #929a9c;
+}
+.history-time span,
+.ranking-trigger .quantity {
+  text-decoration: underline dotted light-dark(#929a9c, #849aa5);
   text-underline-offset: 0.25em;
 }
 .history-time span + span {
@@ -349,7 +339,7 @@ html {
 }
 .reading-notice {
   display: block;
-  color: #78501b;
+  color: light-dark(#78501b, #ebbe80);
   font-weight: 500;
   font-size: 0.75rem;
 }
@@ -358,16 +348,16 @@ html {
   max-height: calc(100dvh - 3rem);
   overflow-y: auto;
   padding: 1.25rem;
-  border: 1px solid #c4c8ca;
+  border: 1px solid light-dark(#c4c8ca, var(--control-border));
   border-radius: 0.35rem;
   color: var(--ink);
-  background: white;
+  background: var(--surface);
   text-align: start;
   font-size: 0.9rem;
   font-weight: 400;
 }
 .reading-popover::backdrop {
-  background: rgb(25 31 35 / 20%);
+  background: light-dark(rgb(25 31 35 / 20%), rgb(0 0 0 / 55%));
 }
 .data-sections .reading-popover p {
   margin: 0;
@@ -448,10 +438,6 @@ html {
 .ranking-prefecture a {
   color: var(--muted);
 }
-.ranking-trigger .quantity {
-  text-decoration: underline dotted #929a9c;
-  text-underline-offset: 0.25em;
-}
 .ranking-trigger .quantity-number {
   font-size: 1.15rem;
 }
@@ -520,7 +506,7 @@ html {
     inset-inline-start: 0;
   }
   .data-sections tbody tr > :first-child {
-    background: white;
+    background: var(--paper);
   }
   .data-sections .latest-readings th,
   .data-sections .latest-readings td {

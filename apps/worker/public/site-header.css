@@ -71,8 +71,20 @@
   justify-self: end;
 }
 .site-header .site-language .icon {
-  width: 1rem;
-  height: 1rem;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.site-header-actions .site-theme {
+  position: relative;
+  margin-left: 0.5rem;
+}
+.site-header-actions .site-theme::before {
+  content: "";
+  position: absolute;
+  left: -0.5rem;
+  top: 25%;
+  height: 50%;
+  border-left: 1px solid var(--line);
 }
 .site-theme {
   width: 2.25rem;
@@ -111,13 +123,24 @@
 /* Allow space for the language and theme controls beside the inline links. */
 @media (max-width: 43.99rem) {
   .site-header .site-header-frame {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr auto auto;
     min-height: 4.5rem;
     padding-inline: clamp(1rem, 7vw, 2rem);
   }
   .site-header .site-desktop-nav,
-  .site-header-actions {
+  .site-header-actions .site-theme,
+  .site-language span {
     display: none;
+  }
+  .site-header-actions .site-language {
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+  .site-header .site-language .icon {
+    width: 1.25rem;
+    height: 1.25rem;
   }
   .site-mobile-nav {
     display: block;

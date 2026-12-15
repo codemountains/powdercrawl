@@ -16,7 +16,8 @@ export function renderSiteHeader(lang: Locale, alternate: string) {
     .map(anchor)
     .join('');
   const altLang = t('en', 'ja');
-  const language = `<a class="site-language" lang="${altLang}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${icon('globe')}${t('English', '日本語')}</a>`;
+  const languageName = t('English', '日本語');
+  const language = `<a class="site-language" lang="${altLang}" aria-label="${languageName}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${icon('languages')}<span>${languageName}</span></a>`;
   const themeButton = (showLabel: boolean) => `<button class="site-theme" type="button" hidden
     data-dark-label="${t('ダークモードに切り替え', 'Switch to dark mode')}"
     data-light-label="${t('ライトモードに切り替え', 'Switch to light mode')}">
@@ -33,7 +34,7 @@ export function renderSiteHeader(lang: Locale, alternate: string) {
       <div class="site-header-actions">${language}${themeButton(false)}</div>
       <details class="site-mobile-nav">
         <summary aria-label="${t('ナビゲーションメニュー', 'Navigation menu')}"><span aria-hidden="true"></span></summary>
-        <nav aria-label="${navLabel}">${navigation}<div class="site-mobile-actions">${language}${themeButton(true)}</div></nav>
+        <nav aria-label="${navLabel}">${navigation}<div class="site-mobile-actions">${themeButton(true)}</div></nav>
       </details>
     </div>
   </header>`;

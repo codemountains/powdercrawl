@@ -1,7 +1,7 @@
 const paths = {
   check: '<path d="m5 12 4 4L19 6"/>',
   copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
-  globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  languages: '<path d="M2 5h12M8 2v3m4 0c-1 6-5 10-10 12M5 8c1 3 3 5 6 7m0 6 5-12h1l5 12m-9-4h7"/>',
   moon: '<path d="M20.8 13.9A9 9 0 0 1 10.1 3.2a9 9 0 1 0 10.7 10.7Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
   search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m15.5 15.5 5 5"/>',

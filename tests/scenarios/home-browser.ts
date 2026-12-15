@@ -442,9 +442,14 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     assert.equal(visibleFraction, 1, 'the full setup action is visible when the menu opens');
     await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'));
     await setup.click();
-    const copied = menu.getByRole('button', { name: 'Copied', exact: true });
+    const copiedLabel = { ja: 'プロンプトをコピーしました', en: 'Prompt copied' }[lang];
+    const copied = menu.getByRole('button', { name: copiedLabel, exact: true });
     await copied.waitFor();
-    assert.ok(await copied.getByText('Copied', { exact: true }).evaluate((label) => label.matches(':lang(en)')));
+    assert.ok(
+      await copied
+        .getByText(copiedLabel, { exact: true })
+        .evaluate((label, lang) => label.matches(`:lang(${lang})`), lang),
+    );
     assert.ok(await page.locator('#agent-instructions').isHidden());
     const expected = expectedAgentPrompt(lang, siteOrigin);
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected);
@@ -459,7 +464,7 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     const webmcpPrompt = await page.locator('#webmcp-prompt').inputValue();
     assert.equal(webmcpPrompt, expectedWebMcpPrompt(lang, siteOrigin));
     await webmcp.click();
-    await lastItem.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+    await lastItem.getByRole('button', { name: copiedLabel, exact: true }).waitFor();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), webmcpPrompt);
     assert.ok(await page.locator('#webmcp-instructions').isHidden());
     assert.ok(await setup.isVisible());

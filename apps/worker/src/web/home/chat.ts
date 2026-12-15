@@ -27,7 +27,6 @@ export function homeChatContent(lang: Locale): ChatDemo {
             '新雪を教えてくれます。',
           ]
         : ['Ask anytime, or schedule a task and your AI agent will tell you about fresh snow first.'],
-    caption: t('会話例の観測値はサンプルです。', 'These conversations use sample snow readings.'),
     scenes: [
       {
         title: t('中部の新雪ランキングと白馬の積雪深', 'Fresh snow in Chubu and snow depth in Hakuba'),
@@ -197,7 +196,11 @@ export function homeChatSections(chat: ChatDemo, lang: Locale): Section[] {
   return [
     {
       heading: chat.label,
-      paragraphs: [chat.headline.join(' '), chat.descriptionPhrases.join(''), chat.caption],
+      paragraphs: [
+        chat.headline.join(' '),
+        chat.descriptionPhrases.join(''),
+        t('会話例の観測値はサンプルです。', 'These conversations use sample snow readings.'),
+      ],
     },
     ...chat.scenes.map((scene) => ({
       heading: scene.title,
@@ -247,7 +250,7 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
       return `<article data-chat-scene aria-label="${escapeHtml(scene.title)}">${turns}</article>`;
     })
     .join('');
-  return `<section class="chat-stage" id="chat-title" aria-labelledby="chat-heading" aria-describedby="chat-caption">
+  return `<section class="chat-stage" id="chat-title" aria-labelledby="chat-heading" aria-describedby="sample-note">
     ${renderSectionHeading('chat-heading', chat)}
     <p class="wrap-phrases">${chat.descriptionPhrases.map((phrase) => `<span>${escapeHtml(phrase)}</span>`).join('')}</p>
     <div class="chat-window" data-chat-demo>
@@ -260,6 +263,5 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
       </div>
       <button type="button" data-chat-pause hidden data-pause-label="${pause}" data-resume-label="${t('再開', 'Resume')}" aria-label="${pause}" title="${pause}">${icon('pause')}${icon('play')}</button>
     </div>
-    <p id="chat-caption">${escapeHtml(chat.caption)}</p>
   </section>`;
 }

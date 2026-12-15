@@ -218,6 +218,27 @@ Before the zone rate limit is first enabled, run `plan` and confirm the intended
 - During rollout, compare Security Events for the rule with Worker invocations, D1 rows read, and MCP success. If legitimate traffic is blocked, raise the threshold or disable the rate limit and apply the change.
 - During an incident, narrow the affected host's emergency rule to the necessary paths, enable it, and apply. Disable it after recovery, then verify public reads and the latest observation time.
 
+### Zone HSTS
+
+The production zone sends `Strict-Transport-Security` from its edge settings, not from the Worker. Use a max-age of 12 months and include subdomains, without preload.
+
+- Most visitors come back once a season, 8 to 10 months apart. A shorter max-age expires between seasons, so the first request of the season can go out over plain HTTP, often from public Wi-Fi at a resort.
+- With `includeSubDomains`, browsers also refuse plain HTTP for names that do not exist, so a hostile network cannot show a page under an invented `powdercrawl.com` subdomain. Every subdomain added later must serve HTTPS from the start, including one that points to a third-party service with a CNAME.
+- Browsers keep the policy for the whole max-age and show no way past a certificate error, and only an HTTPS response can shorten it. Preload is left off because removal from the browser lists takes months.
+
+To change the setting:
+
+1. Under **DNS → Records** in the `powdercrawl.com` zone, confirm that every hostname serves HTTPS with a valid certificate. If a CAA record exists, confirm it allows the certificate authorities that Cloudflare uses.
+2. Under **SSL/TLS → Edge Certificates**, confirm that **Always Use HTTPS** is on.
+3. Under **HTTP Strict Transport Security (HSTS)**, open **Change HSTS Settings**. Set **Max Age Header** to 12 months, turn on **Apply HSTS policy to subdomains**, leave **Preload** off, and keep **No-Sniff Header** as it is. Save.
+4. Check the response header:
+
+   ```sh
+   curl -sI https://powdercrawl.com/ | grep -i strict-transport-security
+   ```
+
+   It returns `max-age=31536000; includeSubDomains`.
+
 ### Grafana monitoring
 
 Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.github/workflows/grafana.yml) provisions the [Cloudflare data sources](../infra/grafana/terraform.tf), dashboards and email alerts for production and staging. The traffic dashboards and log alerts read the stack's own Loki and Tempo data sources, which receive the [log and trace export](#log-and-trace-export).

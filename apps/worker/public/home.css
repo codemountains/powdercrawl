@@ -53,25 +53,27 @@ main {
   margin-inline: auto;
   background: var(--paper);
 }
-#sample-note {
-  margin: 0;
-  padding: 2rem 1rem 1rem;
-  border-top: 1px solid var(--line);
+.sample-label {
+  display: block;
+  margin-top: 0.75rem;
   color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.5;
+  font: 550 0.6875rem / 1.4 var(--display);
+  letter-spacing: 0.075em;
   text-align: center;
-  text-wrap: balance;
 }
-#sample-note canvas {
+.home-snowflake {
+  padding: 2rem 1rem;
+  border-top: 1px solid var(--line);
+}
+.home-snowflake canvas {
   display: block;
   width: min(100%, clamp(9rem, 42vw, 11rem));
   height: auto;
-  margin: 0 auto 2rem;
+  margin-inline: auto;
   color: light-dark(#147d91, #1fc2e1);
 }
 @media (scripting: none) {
-  #sample-note canvas {
+  .home-snowflake {
     display: none;
   }
 }

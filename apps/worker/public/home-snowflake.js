@@ -1,6 +1,6 @@
 // Draw the logo in the 64 × 64 coordinate system of powdercrawl-icon.svg.
 // The arms sway while the characters stay upright.
-const canvas = document.querySelector('#sample-note canvas');
+const canvas = document.querySelector('.home-snowflake canvas');
 const context = canvas.getContext('2d');
 const columns = 55;
 const rows = 31;

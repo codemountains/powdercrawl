@@ -420,8 +420,8 @@ test('both landing pages expose the headline, title, localized station search an
     const [, gettingStarted, stationFinder, faq] = sections;
     const race = html.slice(html.indexOf('</section>', gettingStarted), stationFinder);
     assert.match(race, /^<\/section>\s*<div class="depth-race" data-nosnippet lang="en">/);
+    assert.ok(race.includes('<small class="sample-label" id="depth-sample">SAMPLE DATA</small>'));
     const raceText = race.replace(/<[^>]+>/g, ' ');
-    assert.doesNotMatch(raceText, /sample|サンプル/i);
     assert.match(raceText, /Snow depth \(cm\)/);
     assert.match(raceText, /Nozawa Onsen/);
     assert.match(raceText, /\d+\s*cm\b/);
@@ -601,10 +601,15 @@ test('the bilingual landing pages show the same illustrative rankings and curren
       .match(/<section\b[^>]*>[\s\S]*?<\/section>/g)
       ?.find((section) => section.includes('data-chat-demo'));
     assert.ok(chat);
-    // HTML shares a note with the chart. Markdown only includes the conversations.
-    const note = prefix ? 'The conversations and chart use sample snow data.' : '会話例とグラフの数値はサンプルです。';
-    assert.equal(html.match(/<p id="sample-note"><canvas [^>]*aria-hidden="true"><\/canvas>([^<]+)<\/p>/)?.[1], note);
-    assert.doesNotMatch(chat.replace(/<[^>]+>/g, ' '), /sample|サンプル/i);
+    assert.ok(chat.includes('<small class="sample-label" id="chat-sample" lang="en">SAMPLE DATA</small>'));
+    assert.equal(html.match(/SAMPLE DATA/g)?.length, 2);
+    assert.doesNotMatch(
+      html,
+      /会話例とグラフの数値はサンプルです。|The conversations and chart use sample snow data\./,
+    );
+    assert.match(html, /<div class="home-snowflake"><canvas [^>]*aria-hidden="true"><\/canvas><\/div>/);
+    // Markdown only includes the conversations and keeps their localized explanation.
+    assert.doesNotMatch(markdown, /SAMPLE DATA/);
     assert.ok(
       markdown.includes(prefix ? 'These conversations use sample snow readings.' : '会話例の観測値はサンプルです。'),
     );

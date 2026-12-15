@@ -250,7 +250,7 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
       return `<article data-chat-scene aria-label="${escapeHtml(scene.title)}">${turns}</article>`;
     })
     .join('');
-  return `<section class="chat-stage" id="chat-title" aria-labelledby="chat-heading" aria-describedby="sample-note">
+  return `<section class="chat-stage" id="chat-title" aria-labelledby="chat-heading" aria-describedby="chat-sample">
     ${renderSectionHeading('chat-heading', chat)}
     <p class="wrap-phrases">${chat.descriptionPhrases.map((phrase) => `<span>${escapeHtml(phrase)}</span>`).join('')}</p>
     <div class="chat-window" data-chat-demo>
@@ -263,5 +263,6 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
       </div>
       <button type="button" data-chat-pause hidden data-pause-label="${pause}" data-resume-label="${t('再開', 'Resume')}" aria-label="${pause}" title="${pause}">${icon('pause')}${icon('play')}</button>
     </div>
+    <small class="sample-label" id="chat-sample" lang="en">SAMPLE DATA</small>
   </section>`;
 }

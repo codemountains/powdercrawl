@@ -303,12 +303,12 @@ test('the snowflake follows the theme and moves only when motion is allowed', as
   await page.clock.install();
   await serveHome(page);
   await page.goto(origin);
-  const crystal = page.locator('#sample-note canvas');
+  const crystal = page.locator('.home-snowflake canvas');
   // Compare the canvas itself so a changing page background cannot count as a redraw.
   const frame = () => crystal.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
   const waitForRedraw = (previous: string) =>
     page.waitForFunction(
-      (image) => document.querySelector<HTMLCanvasElement>('#sample-note canvas')!.toDataURL() !== image,
+      (image) => document.querySelector<HTMLCanvasElement>('.home-snowflake canvas')!.toDataURL() !== image,
       previous,
       { timeout: 5000 },
     );
@@ -923,15 +923,22 @@ for (const width of [320, 1308]) {
     assert.equal(await scenes.count(), 5);
     assert.equal(await activeScene.getAttribute('aria-label'), await scenes.first().getAttribute('aria-label'));
     const paused = await layout();
-    const note = page.locator('#sample-note');
-    assert.equal(await note.innerText(), '会話例とグラフの数値はサンプルです。');
-    assert.equal(await page.locator('.chat-stage').getAttribute('aria-describedby'), 'sample-note');
+    for (const [owner, content, id] of [
+      ['.chat-stage', '.chat-window', 'chat-sample'],
+      ['.depth-chart', '.depth-window', 'depth-sample'],
+    ]) {
+      assert.equal(await page.locator(owner).getAttribute('aria-describedby'), id);
+      const label = page.locator('#' + id);
+      assert.equal(await label.innerText(), 'SAMPLE DATA');
+      const box = await page.locator(content).boundingBox();
+      const caption = await label.boundingBox();
+      assert.ok(box && caption && caption.y >= box.y + box.height, 'the label sits below ' + content);
+    }
     const faqBox = await faq.boundingBox();
-    const noteBox = await note.boundingBox();
+    const crystal = await page.locator('.home-snowflake canvas').boundingBox();
     const footer = await page.locator('footer').boundingBox();
-    assert.ok(faqBox && noteBox && footer);
-    assert.ok(noteBox.y >= faqBox.y + faqBox.height, 'the sample notice follows the FAQ');
-    assert.ok(noteBox.y + noteBox.height <= footer.y, 'the sample notice is above the footer');
+    assert.ok(faqBox && crystal && footer);
+    assert.ok(crystal.y >= faqBox.y + faqBox.height && crystal.y + crystal.height <= footer.y);
     assert.ok(Math.abs(paused.chatHeight - initial.chatHeight) <= 1, JSON.stringify({ initial, paused }));
     assert.ok(Math.abs(paused.faqTop - initial.faqTop) <= 1, JSON.stringify({ initial, paused }));
     const transcript = await demo.ariaSnapshot();

@@ -603,7 +603,7 @@ test('the bilingual landing pages show the same illustrative rankings and curren
     assert.ok(chat);
     // HTML shares a note with the chart. Markdown only includes the conversations.
     const note = prefix ? 'The conversations and chart use sample snow data.' : '会話例とグラフの数値はサンプルです。';
-    assert.ok(html.includes(`<p id="sample-note">${note}</p>`));
+    assert.equal(html.match(/<p id="sample-note"><canvas [^>]*aria-hidden="true"><\/canvas>([^<]+)<\/p>/)?.[1], note);
     assert.doesNotMatch(chat.replace(/<[^>]+>/g, ' '), /sample|サンプル/i);
     assert.ok(
       markdown.includes(prefix ? 'These conversations use sample snow readings.' : '会話例の観測値はサンプルです。'),

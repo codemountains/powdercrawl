@@ -55,13 +55,25 @@ main {
 }
 #sample-note {
   margin: 0;
-  padding: clamp(3rem, 8vw - 1rem, 5rem) 1rem 1rem;
+  padding: clamp(2rem, 4vw, 3rem) 1rem 1rem;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.5;
   text-align: center;
   text-wrap: balance;
+}
+#sample-note canvas {
+  display: block;
+  width: min(100%, clamp(13rem, 60vw, 17rem));
+  height: auto;
+  margin: 0 auto clamp(2rem, 4vw, 3rem);
+  color: light-dark(#0b656b, var(--teal));
+}
+@media (scripting: none) {
+  #sample-note canvas {
+    display: none;
+  }
 }
 .landing-hero {
   position: relative;

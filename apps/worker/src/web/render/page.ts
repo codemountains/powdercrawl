@@ -180,7 +180,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '<script defer src="/site-header.js"></script>' +
     (connect ? '<script defer src="/connect.js"></script>' : '') +
     (page.home
-      ? '<script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script><script defer src="/home-depth.js"></script><script type="module" fetchpriority="low" src="/home-scene.js"></script>'
+      ? '<script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script><script defer src="/home-depth.js"></script><script type="module" fetchpriority="low" src="/home-scene.js"></script><script type="module" fetchpriority="low" src="/home-snowflake.js"></script>'
       : '') +
     '<script type="application/ld+json">' +
     json +

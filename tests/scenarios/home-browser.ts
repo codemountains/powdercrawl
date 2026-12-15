@@ -293,6 +293,25 @@ for (const { reducedMotion, behavior, animation, falling } of [
   });
 }
 
+test('the snowflake above the sample note turns unless motion is reduced', async (t) => {
+  const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 320, height: 568 } });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const crystal = page.locator('#sample-note canvas');
+  await crystal.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#sample-note canvas')!;
+    return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(Boolean);
+  });
+  const still = await crystal.screenshot();
+  await page.waitForTimeout(250);
+  assert.ok(still.equals(await crystal.screenshot()));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.waitForTimeout(250);
+  assert.ok(!still.equals(await crystal.screenshot()));
+});
+
 test('connect button logos have equal visible widths and spacing on mobile', async (t) => {
   const page = await browser.newPage({ viewport: { width: 320, height: 568 } });
   t.after(() => page.close());

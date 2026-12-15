@@ -53,13 +53,48 @@ main {
   margin-inline: auto;
   background: var(--paper);
 }
+.sample-controls {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 44px;
+}
 .sample-label {
-  display: block;
-  margin-top: 0.75rem;
   color: var(--muted);
   font: 550 0.6875rem / 1.4 var(--display);
   letter-spacing: 0.075em;
-  text-align: center;
+}
+.sample-controls button {
+  margin-right: -12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+}
+.sample-controls button:hover {
+  color: var(--ink);
+  background: light-dark(#f2f3f3, var(--hover));
+}
+.sample-controls button svg {
+  width: 16px;
+  height: 16px;
+}
+.sample-controls button svg:last-child,
+[data-chat-paused] [data-chat-pause] svg:first-child,
+[data-depth-paused] [data-depth-pause] svg:first-child {
+  display: none;
+}
+[data-chat-paused] [data-chat-pause] svg:last-child,
+[data-depth-paused] [data-depth-pause] svg:last-child {
+  display: block;
+}
+.sample-controls [hidden] {
+  display: none;
 }
 .home-snowflake {
   padding: 2rem 1rem;

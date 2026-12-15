@@ -31,8 +31,10 @@ export function renderDepthRace() {
         </div>
         <ol>${rows}</ol>
       </div>
-      <button type="button" data-depth-pause hidden aria-label="Pause snow depth animation" title="Pause snow depth animation">${icon('pause')}${icon('play')}</button>
+      <div class="sample-controls">
+        <small class="sample-label" id="depth-sample">SAMPLE DATA</small>
+        <button type="button" data-depth-pause hidden aria-label="Pause snow depth animation" title="Pause snow depth animation">${icon('pause')}${icon('play')}</button>
+      </div>
     </div>
-    <small class="sample-label" id="depth-sample">SAMPLE DATA</small>
   </div>`;
 }

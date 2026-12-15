@@ -925,14 +925,18 @@ for (const width of [320, 1308]) {
     const paused = await layout();
     for (const [owner, content, id] of [
       ['.chat-stage', '.chat-window', 'chat-sample'],
-      ['.depth-chart', '.depth-window', 'depth-sample'],
+      ['.depth-chart', '.depth-chart', 'depth-sample'],
     ]) {
       assert.equal(await page.locator(owner).getAttribute('aria-describedby'), id);
       const label = page.locator('#' + id);
       assert.equal(await label.innerText(), 'SAMPLE DATA');
       const box = await page.locator(content).boundingBox();
       const caption = await label.boundingBox();
-      assert.ok(box && caption && caption.y >= box.y + box.height, 'the label sits below ' + content);
+      const button = await label.locator('+ button').boundingBox();
+      assert.ok(box && caption && button);
+      assert.ok(button.y >= box.y + box.height - 1 && button.x > caption.x + caption.width - 1);
+      assert.ok(Math.abs(button.x + button.width - box.x - box.width) <= 12);
+      assert.ok(Math.abs(caption.y + caption.height / 2 - button.y - button.height / 2) < 1);
     }
     const faqBox = await faq.boundingBox();
     const crystal = await page.locator('.home-snowflake canvas').boundingBox();
@@ -950,7 +954,7 @@ for (const width of [320, 1308]) {
     const composerPosition = () =>
       composer.evaluate(async (element) => {
         await Promise.all(element.getAnimations().map((animation) => animation.finished));
-        const frame = element.closest('[data-chat-demo]')!.getBoundingClientRect();
+        const frame = element.closest('.chat-window')!.getBoundingClientRect();
         const input = element.getBoundingClientRect();
         return (input.top + input.height / 2 - frame.top) / frame.height;
       });

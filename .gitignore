@@ -10,6 +10,7 @@ apps/worker/public/agent-onboarding/SKILL.md
 apps/worker/public/.well-known/agent-skills/
 apps/worker/public/brand/powdercrawl-logo.png
 apps/worker/public/.well-known/openai-apps-challenge
+apps/worker/public/.well-known/security.txt
 .dev.vars*
 .env*
 # Tracked, because it only loads the Nix development shell.

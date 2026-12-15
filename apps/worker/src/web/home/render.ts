@@ -48,7 +48,7 @@ export function renderHome(home: HomeContent, lang: Locale) {
     .map(({ id, label }) => {
       return `<li><button id="${id}-setup" type="button" popovertarget="${id}-instructions" lang="${lang}" aria-live="polite" aria-atomic="true">
       <span data-copy-ready>${icon('copy')}${label}</span>
-      <span data-copy-done lang="en" hidden>${icon('check')}Copied</span>
+      <span data-copy-done hidden>${icon('check')}${t('プロンプトをコピーしました', 'Prompt copied')}</span>
     </button></li>`;
     })
     .join('');

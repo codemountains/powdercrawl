@@ -22,7 +22,8 @@
     "core-js-pure": false,
     "esbuild@0.28.2": true,
     "fsevents": false,
-    "workerd@1.20261127.1": true
+    "workerd@1.20261127.1": true,
+    "workerd@1.20261203.1": true
   },
   "scripts": {
     "predev": "npm run types",
@@ -54,6 +55,6 @@
     "playwright-core": "1.65.2",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "wrangler": "4.169.1"
+    "wrangler": "4.171.1"
   }
 }

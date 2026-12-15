@@ -293,23 +293,36 @@ for (const { reducedMotion, behavior, animation, falling } of [
   });
 }
 
-test('the snowflake above the sample note turns unless motion is reduced', async (t) => {
-  const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 320, height: 568 } });
+test('the snowflake follows the theme and moves only when motion is allowed', async (t) => {
+  const page = await browser.newPage({
+    colorScheme: 'light',
+    reducedMotion: 'reduce',
+    viewport: { width: 320, height: 568 },
+  });
   t.after(() => page.close());
+  await page.clock.install();
   await serveHome(page);
   await page.goto(origin);
   const crystal = page.locator('#sample-note canvas');
+  // Compare the canvas itself so a changing page background cannot count as a redraw.
+  const frame = () => crystal.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const waitForRedraw = (previous: string) =>
+    page.waitForFunction(
+      (image) => document.querySelector<HTMLCanvasElement>('#sample-note canvas')!.toDataURL() !== image,
+      previous,
+      { timeout: 5000 },
+    );
+  const blank = await frame();
   await crystal.scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('#sample-note canvas')!;
-    return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(Boolean);
-  });
-  const still = await crystal.screenshot();
-  await page.waitForTimeout(250);
-  assert.ok(still.equals(await crystal.screenshot()));
+  await waitForRedraw(blank);
+  const light = await frame();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await waitForRedraw(light);
+  const dark = await frame();
+  await page.clock.runFor(500);
+  assert.ok(dark !== blank && dark === (await frame()), 'the dark snowflake stays visible and still');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.waitForTimeout(250);
-  assert.ok(!still.equals(await crystal.screenshot()));
+  await waitForRedraw(dark);
 });
 
 test('connect button logos have equal visible widths and spacing on mobile', async (t) => {

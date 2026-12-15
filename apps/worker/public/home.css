@@ -55,7 +55,7 @@ main {
 }
 #sample-note {
   margin: 0;
-  padding: clamp(2rem, 4vw, 3rem) 1rem 1rem;
+  padding: 2rem 1rem 1rem;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.75rem;
@@ -65,10 +65,10 @@ main {
 }
 #sample-note canvas {
   display: block;
-  width: min(100%, clamp(13rem, 60vw, 17rem));
+  width: min(100%, clamp(9rem, 42vw, 11rem));
   height: auto;
-  margin: 0 auto clamp(2rem, 4vw, 3rem);
-  color: light-dark(#0b656b, var(--teal));
+  margin: 0 auto 2rem;
+  color: light-dark(#147d91, #1fc2e1);
 }
 @media (scripting: none) {
   #sample-note canvas {

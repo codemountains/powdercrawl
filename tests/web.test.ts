@@ -94,8 +94,11 @@ test('static pages, bilingual navigation, metadata, HEAD and conditional GET', a
       assert.ok(body.includes(`<meta name="twitter:image" content="${origin}/powdercrawl-og.png">`));
       assert.match(body, /<meta name="twitter:card" content="summary_large_image">/);
       assert.match(body, /<main\b[^>]*\bid="main"/);
+      assert.ok(body.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png">'));
+      assert.equal(response.headers.get('Content-Security-Policy'), "frame-ancestors 'none'");
     }
   }
+  assert.equal((await get('/en/unknown')).headers.get('Content-Security-Policy'), "frame-ancestors 'none'");
   const html = await get('/docs');
   const tag = html.headers.get('ETag')!;
   assert.equal((await get('/docs', { 'If-None-Match': 'W/' + tag })).status, 304);

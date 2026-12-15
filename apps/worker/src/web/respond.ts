@@ -39,6 +39,8 @@ export function pageResponse(
     'Content-Type': (format === 'markdown' ? 'text/markdown' : 'text/html') + '; charset=utf-8',
     'Content-Language': lang,
     'X-Content-Type-Options': 'nosniff',
+    // No site frames these pages, so no other site can overlay them to trick a click.
+    'Content-Security-Policy': "frame-ancestors 'none'",
     Vary: 'Accept',
     'Cache-Control':
       status !== 200 ? 'no-store' : page.dataset ? 'public, no-cache, must-revalidate' : 'public, max-age=300',

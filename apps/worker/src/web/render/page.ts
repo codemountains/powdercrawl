@@ -166,6 +166,8 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     socialMeta +
     '<link rel="icon" type="image/png" sizes="256x256" href="/powdercrawl-icon.png">' +
     '<link rel="icon" type="image/svg+xml" sizes="any" media="(prefers-reduced-motion: no-preference)" href="/powdercrawl-icon.svg">' +
+    // iOS fills a transparent home screen icon with black, so this copy sits on white.
+    '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' +
     '<link rel="alternate" type="text/markdown" href="' +
     escapeHtml(mdPath) +
     '"><style>' +

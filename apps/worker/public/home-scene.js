@@ -4,7 +4,7 @@
 
 const container = document.querySelector('.hero-scene');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-// The lightest text on the hero: the label and the colored words of the headline. The land stays pale behind it.
+// The label and the colored words of the headline need the land behind them to stay close to the sky color.
 const lightText = ['.hero-label', '.headline-line em'].flatMap((selector) => document.querySelector(selector) ?? []);
 
 // The eye looks down on the ranges at an angle, as at a relief model on a table.
@@ -30,8 +30,9 @@ const header = '#version 300 es\nprecision highp float;\n';
 // Moves a point of the world into the view of the eye, which is tilted down by lookDown, and from there into clip
 // space.
 const pitch = Math.atan(lookDown);
-// 1 behind the lightest text on the hero, falling to 0 over soft canvas pixels around it.
+// 1 behind the accent text on the hero, falling to 0 over soft canvas pixels around it.
 const lightTextShader = `
+  uniform float night;
   uniform vec4 copy; // Center and half size of the light text, in canvas pixels from the bottom left.
   uniform float soft;
   float behindText() {
@@ -263,6 +264,7 @@ async function createTerrain() {
         float edge = fwidth(light) * 0.75 + 0.002;
         float lit = smoothstep(0.34 - edge, 0.34 + edge, light);
         float shade = smoothstep(0.16 - edge, 0.16 + edge, light);
+        if (night > 0.5) return mix(mix(vec3(0.04, 0.08, 0.12), vec3(0.10, 0.18, 0.25), shade), vec3(0.20, 0.32, 0.42), lit);
         return mix(mix(vec3(0.85, 0.86, 0.88), vec3(0.91, 0.92, 0.93), shade), vec3(0.98), lit);
       }
       void main() {
@@ -279,7 +281,7 @@ async function createTerrain() {
         float side = smoothstep(1.0 - wall - spread, 1.0 - wall, layer) * step(0.0, vLevel) * steep;
         vec3 edgeNormal = steep > 0.0 ? normalize(outward) : normal;
         vec3 color = vLevel < 0.0 ? tone(normal) : mix(tone(vec3(0.0, 1.0, 0.0)), tone(edgeNormal), side);
-        // A hairline along the top of each edge, darker every fourth layer. Where the lines would crowd closer than
+        // A hairline along the top of each edge, stronger every fourth layer. Where the lines would crowd closer than
         // a few pixels, they fade out instead of flickering.
         float offset = abs(fract(vLevel + 0.5) - 0.5);
         float contour = (1.0 - smoothstep(0.2 * spread, 0.9 * spread, offset)) * step(-0.5, vLevel)
@@ -288,15 +290,19 @@ async function createTerrain() {
         // connect button with loops, so the lines fade there.
         contour *= 1.0 - 0.8 * (1.0 - smoothstep(0.15, 0.55, gl_FragCoord.y / canvasHeight));
         float major = step(abs(mod(vLevel + 0.5, 4.0) - 0.5), 0.5);
-        color = mix(color, vec3(0.42, 0.43, 0.45), contour * mix(0.2, 0.38, major));
+        vec3 line = night > 0.5 ? vec3(0.44, 0.66, 0.80) : vec3(0.42, 0.43, 0.45);
+        color = mix(color, line, contour * mix(0.2, 0.38, major));
+        // Moonlight reaches the ridges. The valley floor fades toward the page background (#10171d).
+        if (night > 0.5) color = mix(vec3(0.063, 0.090, 0.114), color, 0.22 + 0.78 * smoothstep(0.0, 55.0, vHeight));
         // Mist settles in the valleys, and distance fades the ridges into the sky. The sun is on the left, so the
         // slopes seen on the left face away from it; a light wash keeps them as pale as the sunlit right.
         float mist = (1.0 - smoothstep(0.0, 30.0, vHeight)) * 0.5 * smoothstep(410.0, 660.0, vDistance);
         float haze = smoothstep(300.0, ${glsl(terrain.far * 0.9)}, vDistance);
         float wash = smoothstep(0.05, 0.4, -vSide) * 0.4;
-        // The land also stays pale behind the lightest text on the hero, so that text keeps its contrast.
+        // Clear the land behind the accent text so it keeps its contrast in either sky.
         float clearing = behindText() * 0.85;
-        color = mix(color, ${vec3(sky)}, max(max(mist, haze), max(wash, clearing)));
+        vec3 skyColor = night > 0.5 ? vec3(0.098, 0.169, 0.227) : ${vec3(sky)};
+        color = mix(color, skyColor, max(max(mist, haze), max(wash, clearing)));
         // The far edge of the field fades out, so the hero sky shows through where the land ends.
         float edge = smoothstep(${glsl(terrain.far * 0.7)}, ${glsl(terrain.far * 0.95)}, vDistance);
         fragColor = vec4(color, 1.0 - edge);
@@ -344,14 +350,15 @@ function createSnowfall() {
       out vec4 fragColor;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
-        // Near flakes are out of focus: softer edges and fainter. Light grey reads against both the pale sky
-        // and the sunlit snow; nearer flakes are darker.
+        // Near flakes are out of focus, with softer edges and darker centers.
         float disc = (1.0 - smoothstep(mix(0.45, 0.2, vNear), 1.0, r)) * vAlpha * mix(0.6, 0.35, vNear);
-        // Flakes thin out behind the lightest text as the land does, or one passing behind it would darken the
-        // text's background past the contrast it needs.
-        disc *= 1.0 - 0.8 * behindText();
+        disc *= (1.0 - 0.8 * behindText()) * mix(1.0, 0.5, night);
         if (disc <= 0.0) discard;
-        fragColor = vec4(mix(vec3(0.84, 0.85, 0.86), vec3(0.76, 0.77, 0.78), vNear), disc);
+        // Use a cool blue-grey against the pale daytime sky and silver against the night sky.
+        vec3 color = night > 0.5
+          ? mix(vec3(0.84, 0.85, 0.86), vec3(0.76, 0.77, 0.78), vNear)
+          : mix(vec3(0.65, 0.73, 0.78), vec3(0.54, 0.64, 0.71), vNear);
+        fragColor = vec4(color, disc);
       }`,
   };
 }
@@ -384,9 +391,10 @@ function createBokeh() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         float body = (1.0 - smoothstep(0.86, 1.0, r)) * (1.0 - 0.8 * behindText());
         if (body <= 0.0) discard;
-        // A soft grey disc with a lighter rim, like an out-of-focus flake against a bright overcast sky.
-        vec3 color = mix(vec3(0.8, 0.81, 0.83), vec3(0.97), smoothstep(0.6, 0.92, r));
-        fragColor = vec4(color, body * 0.09);
+        // Keep the rim light while giving the center enough contrast against the overcast sky.
+        vec3 center = night > 0.5 ? vec3(0.8, 0.81, 0.83) : vec3(0.54, 0.64, 0.71);
+        vec3 color = mix(center, vec3(0.97), smoothstep(0.6, 0.92, r));
+        fragColor = vec4(color, body * (night > 0.5 ? 0.04 : 0.16));
       }`,
   };
 }
@@ -466,6 +474,8 @@ async function start() {
   });
 
   const layers = { land: await createTerrain(), snow: createSnowfall(), bokeh: createBokeh() };
+  const theme = document.documentElement.dataset.theme;
+  let night = Number(theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
 
   // The view, set on every resize.
   let ratio = 1;
@@ -486,8 +496,8 @@ async function start() {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  // Draws the land with 4× multisampling, then resolves it into the image. Only a resize or a move of the light text
-  // draws it again; the multisampled buffers are freed right away.
+  // Draws the land with 4× multisampling, then resolves it into the image. Only changes to the layout or theme
+  // draw it again; the multisampled buffers are freed right away.
   function drawLand() {
     const { width, height } = canvas;
     const sampled = gl.createFramebuffer();
@@ -508,7 +518,7 @@ async function start() {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
-    use.land({ view, pixels, copy, soft, canvasHeight: height });
+    use.land({ view, pixels, copy, soft, night, canvasHeight: height });
     gl.drawElements(gl.TRIANGLES, layers.land.indices.length, gl.UNSIGNED_INT, 0);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
@@ -601,9 +611,9 @@ async function start() {
     gl.viewport(0, 0, width, height);
     // A still frame shows the flakes mid-fall rather than gathered at their starting points.
     const time = reducedMotion.matches ? 40 : 40 + (performance.now() - startedAt) / 1000;
-    use.snow({ view, time, pixels, copy, soft });
+    use.snow({ view, time, pixels, copy, soft, night });
     gl.drawArrays(gl.POINTS, 0, flakeCount);
-    use.bokeh({ time, ratio, aspect, copy, soft });
+    use.bokeh({ time, ratio, aspect, copy, soft, night });
     gl.drawArrays(gl.POINTS, 0, layers.bokeh.count);
     container.classList.add('is-drawn');
   }
@@ -631,6 +641,11 @@ async function start() {
     update();
   }).observe(container);
   reducedMotion.addEventListener('change', update);
+  window.addEventListener('themechange', ({ detail }) => {
+    night = Number(detail === 'dark');
+    drawnFor = ''; // Repaint immediately, including a still frame when motion is reduced.
+    refresh();
+  });
   document.fonts.ready.then(refresh);
   // Moving the window to a screen with another pixel density keeps its size in CSS pixels, so only this notices.
   function watchDensity() {

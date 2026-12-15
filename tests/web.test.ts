@@ -414,7 +414,14 @@ test('both landing pages expose the headline, title, localized station search an
       sections[0] >= 0 && sections.every((start, i) => i === 0 || sections[i - 1] < start),
       'section order on ' + home,
     );
-    const [, , stationFinder, faq] = sections;
+    const [, gettingStarted, stationFinder, faq] = sections;
+    const race = html.slice(html.indexOf('</section>', gettingStarted), stationFinder);
+    assert.match(race, /^<\/section>\s*<div class="depth-race" data-nosnippet lang="en">/);
+    const raceText = race.replace(/<[^>]+>/g, ' ');
+    assert.doesNotMatch(raceText, /sample|サンプル/i);
+    assert.match(raceText, /Snow depth \(cm\)/);
+    assert.match(raceText, /Nozawa Onsen/);
+    assert.match(raceText, /\d+\s*cm\b/);
     const formStart = html.indexOf(form);
     assert.ok(stationFinder < formStart && formStart < faq, 'the station search sits in its own section');
     // Each section below the hero is named by a labelled heading.
@@ -591,12 +598,13 @@ test('the bilingual landing pages show the same illustrative rankings and curren
       .match(/<section\b[^>]*>[\s\S]*?<\/section>/g)
       ?.find((section) => section.includes('data-chat-demo'));
     assert.ok(chat);
-    // Illustrative readings must be labelled as samples and kept out of search snippets.
-    for (const text of [chat, markdown]) {
-      assert.ok(
-        text.includes(prefix ? 'These conversations use sample snow readings.' : '会話例の観測値はサンプルです。'),
-      );
-    }
+    // HTML shares a note with the chart. Markdown only includes the conversations.
+    const note = prefix ? 'The conversations and chart use sample snow data.' : '会話例とグラフの数値はサンプルです。';
+    assert.ok(html.includes(`<p id="sample-note">${note}</p>`));
+    assert.doesNotMatch(chat.replace(/<[^>]+>/g, ' '), /sample|サンプル/i);
+    assert.ok(
+      markdown.includes(prefix ? 'These conversations use sample snow readings.' : '会話例の観測値はサンプルです。'),
+    );
     assert.match(chat, /<div\b[^>]*\bdata-nosnippet\b[^>]*>\s*<article data-chat-scene/);
     const scenes = chat.match(/<article\b[^>]*\bdata-chat-scene\b[^>]*>[\s\S]*?<\/article>/g) ?? [];
     assert.ok(scenes.length > 0);

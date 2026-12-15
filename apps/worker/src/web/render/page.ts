@@ -152,7 +152,10 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   return (
     '<!doctype html><html lang="' +
     lang +
-    '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+    '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    // Apply a saved choice before the first paint. Without storage the CSS follows the system.
+    '<meta name="color-scheme" content="light dark">' +
+    '<script>try{const theme=localStorage.getItem("powdercrawl-theme");if(theme==="dark"||theme==="light")document.documentElement.dataset.theme=theme}catch{}</script><title>' +
     title +
     '</title><meta name="description" content="' +
     description +
@@ -170,12 +173,12 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '</style><link rel="stylesheet" href="/site-header.css">' +
     (connect ? '<link rel="stylesheet" href="/connect.css">' : '') +
     (page.home
-      ? '<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-faq.css">'
+      ? '<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-depth.css"><link rel="stylesheet" href="/home-faq.css">'
       : '<link rel="stylesheet" href="/data-pages.css">') +
     '<script defer src="/site-header.js"></script>' +
     (connect ? '<script defer src="/connect.js"></script>' : '') +
     (page.home
-      ? '<script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script><script type="module" fetchpriority="low" src="/home-scene.js"></script>'
+      ? '<script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script><script defer src="/home-depth.js"></script><script type="module" fetchpriority="low" src="/home-scene.js"></script>'
       : '') +
     '<script type="application/ld+json">' +
     json +

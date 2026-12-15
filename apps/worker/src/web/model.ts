@@ -203,7 +203,6 @@ export interface HomeContent {
   };
   chat: HomeSectionHeading & {
     descriptionPhrases: string[];
-    caption: string;
     scenes: Array<{
       title: string;
       // A turn opens with the user's question, or with the scheduled task that made the AI speak first.

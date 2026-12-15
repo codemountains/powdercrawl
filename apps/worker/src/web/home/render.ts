@@ -4,6 +4,7 @@ import { clientLink, clientLogo, renderPromptSnippet } from '../render/connect';
 import { anchor, escapeHtml } from '../render/html';
 import { icon } from '../render/icons';
 import { renderHomeChat } from './chat';
+import { renderDepthRace } from './depth-race';
 import { renderHomeFaq } from './faq';
 import { renderSectionHeading } from './heading';
 
@@ -89,6 +90,7 @@ export function renderHome(home: HomeContent, lang: Locale) {
       ${renderPromptSnippet(prompt, lang, { prompt: 'getting-started-prompt', button: 'copy-prompt', help: 'copy-help' })}
       <p class="getting-started-guide">${anchor(home.gettingStarted.guide)}</p>
     </section>
+    ${renderDepthRace()}
     <section class="station-finder" aria-labelledby="station-finder-heading">
       ${renderSectionHeading('station-finder-heading', home.stationSearch)}
       <p class="wrap-phrases">${renderPhrases(home.stationSearch.descriptionPhrases)}</p>
@@ -105,5 +107,6 @@ export function renderHome(home: HomeContent, lang: Locale) {
       </form>
     </section>
     ${renderHomeFaq(home.faq)}
+    <p id="sample-note">${t('会話例とグラフの数値はサンプルです。', 'The conversations and chart use sample snow data.')}</p>
   </div>`;
 }

@@ -693,8 +693,89 @@ test('without JavaScript an empty search stays on the homepage and a valid butto
   await page.waitForURL(origin + '/stations?' + new URLSearchParams({ q: '妙高' }));
 });
 
-test('Tab leaves the mobile menu unobscured and Escape restores the toggle focus', async (t) => {
-  const page = await browser.newPage({ viewport: { width: 375, height: 568 } });
+function pageBackground(page: Page) {
+  return page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+}
+
+async function checkThemeButton(page: Page, name: string, mobileLabel = '') {
+  const button = page.getByRole('button', { name, exact: true });
+  assert.equal((await button.innerText()).trim(), mobileLabel);
+  assert.equal(await button.locator('svg:visible').count(), 1);
+  const box = await button.boundingBox();
+  const language = await page.locator('.site-language:visible').boundingBox();
+  assert.ok(box && language);
+  if (mobileLabel) {
+    assert.ok(box.y >= language.y + language.height, 'the theme switch sits below the language link');
+  } else {
+    assert.ok(box.x >= language.x + language.width, 'the icon sits to the right of the language link');
+    assert.ok(Math.abs(box.y + box.height / 2 - (language.y + language.height / 2)) < 1);
+  }
+}
+
+test('the theme follows the system and remembers overrides across reloads and languages', async (t) => {
+  const page = await browser.newPage({ colorScheme: 'dark' });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const root = page.locator('html');
+  const dark = await pageBackground(page);
+  await checkThemeButton(page, 'ライトモードに切り替え');
+  await page.emulateMedia({ colorScheme: 'light' });
+  const light = await pageBackground(page);
+  assert.notEqual(light, dark);
+
+  await page.getByRole('button', { name: 'ダークモードに切り替え' }).click();
+  assert.equal(await root.getAttribute('data-theme'), 'dark');
+  assert.equal(await pageBackground(page), dark);
+  await page.reload();
+  assert.equal(await pageBackground(page), dark);
+  await page.getByRole('link', { name: 'English', exact: true }).click();
+  await page.waitForURL(origin + '/en');
+  assert.equal(await pageBackground(page), dark);
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  assert.equal(await root.getAttribute('data-theme'), 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  assert.equal(await pageBackground(page), light);
+  await checkThemeButton(page, 'Switch to dark mode');
+});
+
+test('the theme can still change on the guide when storage is blocked', async (t) => {
+  const page = await browser.newPage({ colorScheme: 'light' });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Storage blocked', 'SecurityError');
+      },
+    });
+  });
+  await page.goto(origin + '/en/docs');
+  const light = await pageBackground(page);
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  assert.notEqual(await pageBackground(page), light);
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  assert.equal(await pageBackground(page), light);
+  assert.deepEqual(await page.pageErrors(), []);
+});
+
+test('without JavaScript both headers hide the theme switch and follow the system', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, colorScheme: 'light' });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const light = await pageBackground(page);
+  assert.ok(await page.locator('.site-header-actions .site-theme').isHidden());
+  await page.emulateMedia({ colorScheme: 'dark' });
+  assert.notEqual(await pageBackground(page), light);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('.site-mobile-nav summary').click();
+  assert.ok(await page.locator('.site-mobile-nav .site-language').isVisible());
+  assert.ok(await page.locator('.site-mobile-nav .site-theme').isHidden());
+});
+
+test('Tab reaches the mobile theme switch, leaves the menu and Escape restores the toggle focus', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 568 }, colorScheme: 'light' });
   t.after(() => page.close());
   await serveHome(page);
   await page.goto(origin);
@@ -702,6 +783,13 @@ test('Tab leaves the mobile menu unobscured and Escape restores the toggle focus
   const toggle = menu.locator('summary');
   await toggle.press('Enter');
   await menu.getByRole('link').last().press('Tab');
+  await checkThemeButton(page, 'ダークモードに切り替え', 'ダークモード');
+  const theme = menu.locator('.site-theme');
+  assert.ok(await theme.evaluate((button) => button === document.activeElement));
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await checkThemeButton(page, 'ライトモードに切り替え', 'ライトモード');
+  await page.keyboard.press('Tab');
   assert.equal(await menu.getAttribute('open'), null);
   assert.equal(await page.locator('.connect-trigger').evaluate((button) => button === document.activeElement), true);
 
@@ -712,13 +800,16 @@ test('Tab leaves the mobile menu unobscured and Escape restores the toggle focus
 });
 
 test('a tap outside the mobile menu closes it, and a tap inside keeps it open', async (t) => {
-  const page = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 667 } });
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 667 }, colorScheme: 'light' });
   t.after(() => page.close());
   await serveHome(page);
-  await page.goto(origin);
+  await page.goto(origin + '/en');
   const menu = page.locator('.site-mobile-nav');
   await menu.locator('summary').tap();
   assert.notEqual(await menu.getAttribute('open'), null);
+  await checkThemeButton(page, 'Switch to dark mode', 'Dark mode');
+  await menu.locator('.site-theme').tap();
+  await checkThemeButton(page, 'Switch to light mode', 'Light mode');
 
   // A real tap on the panel's padding snaps to the nearest link, so press the panel itself.
   await menu.locator('nav').dispatchEvent('pointerdown');
@@ -770,16 +861,15 @@ for (const width of [320, 1308]) {
     assert.equal(await scenes.count(), 5);
     assert.equal(await activeScene.getAttribute('aria-label'), await scenes.first().getAttribute('aria-label'));
     const paused = await layout();
-    const frame = await demo.boundingBox();
-    const caption = await page.getByText('会話例の観測値はサンプルです。', { exact: true }).evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      const text = range.getBoundingClientRect();
-      return { centerX: text.left + text.width / 2, top: text.top };
-    });
-    assert.ok(frame && caption.top >= frame.y + frame.height, 'the sample notice is visible below the chat window');
-    const offset = caption.centerX - (frame.x + frame.width / 2);
-    assert.ok(Math.abs(offset) <= 1, `the sample notice is offset from the chat window center by ${offset}px`);
+    const note = page.locator('#sample-note');
+    assert.equal(await note.innerText(), '会話例とグラフの数値はサンプルです。');
+    assert.equal(await page.locator('.chat-stage').getAttribute('aria-describedby'), 'sample-note');
+    const faqBox = await faq.boundingBox();
+    const noteBox = await note.boundingBox();
+    const footer = await page.locator('footer').boundingBox();
+    assert.ok(faqBox && noteBox && footer);
+    assert.ok(noteBox.y >= faqBox.y + faqBox.height, 'the sample notice follows the FAQ');
+    assert.ok(noteBox.y + noteBox.height <= footer.y, 'the sample notice is above the footer');
     assert.ok(Math.abs(paused.chatHeight - initial.chatHeight) <= 1, JSON.stringify({ initial, paused }));
     assert.ok(Math.abs(paused.faqTop - initial.faqTop) <= 1, JSON.stringify({ initial, paused }));
     const transcript = await demo.ariaSnapshot();
@@ -865,7 +955,50 @@ test('playback makes each conversation’s data link available in turn before lo
   assert.deepEqual(visited, expected);
 });
 
+test('the snow depth illustration changes rank and bar width, pauses and loops', async (t) => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  t.after(() => page.close());
+  await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
+  await serveHome(page);
+  await page.goto(origin);
+  await page.clock.pauseAt(new Date('2026-01-01T10:01:00Z'));
+  const demo = page.locator('.depth-race');
+  const leader = demo.locator('li').first();
+  const width = () => leader.locator('.depth-bar').evaluate((bar) => bar.getBoundingClientRect().width);
+  assert.match(await leader.innerText(), /Nozawa Onsen\s*139 cm/, 'offscreen playback stays at the start');
+  const initialWidth = await width();
+  await demo.scrollIntoViewIfNeeded();
+  await demo.getByRole('button', { name: 'Pause snow depth animation' }).click();
+  await page.clock.runFor(4000);
+  assert.match(await leader.innerText(), /139 cm/);
+  await demo.getByRole('button', { name: 'Resume snow depth animation' }).click();
+  await page.clock.runFor(4000);
+  assert.match(await leader.innerText(), /Hakuba\s*144 cm/);
+  assert.ok((await width()) > initialWidth);
+  await page.clock.runFor(2800);
+  assert.match(await leader.innerText(), /Tsunan\s*158 cm/);
+  await page.clock.runFor(8400);
+  assert.match(await leader.innerText(), /Nozawa Onsen\s*139 cm/);
+});
+
 for (const mode of ['no JavaScript', 'reduced motion'] as const) {
+  test(`the snow depth illustration is static and fits a narrow screen with ${mode}`, async (t) => {
+    const page = await browser.newPage({
+      javaScriptEnabled: mode !== 'no JavaScript',
+      reducedMotion: mode === 'reduced motion' ? 'reduce' : 'no-preference',
+      viewport: { width: 320, height: 568 },
+    });
+    t.after(() => page.close());
+    await serveHome(page);
+    await page.goto(origin + '/en');
+    const demo = page.locator('.depth-race');
+    await demo.scrollIntoViewIfNeeded();
+    assert.equal(await demo.locator('li').count(), 5);
+    assert.match(await demo.locator('li').first().innerText(), /Nozawa\s+Onsen\s*139 cm/);
+    assert.ok(await demo.locator('ol').evaluate((el) => el.scrollWidth <= el.clientWidth));
+    assert.ok(await demo.locator('button').isHidden());
+  });
+
   test(`all five conversations and their data links are visible in reading order with ${mode}`, async (t) => {
     const page = await browser.newPage({
       javaScriptEnabled: mode !== 'no JavaScript',

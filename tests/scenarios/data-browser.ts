@@ -82,6 +82,7 @@ after(async () => {
 });
 
 async function serveData(page: Page, site = origin) {
+  await page.route('https://status.powdercrawl.com/index.json', (route) => route.abort());
   await page.route(site + '/**', async (route) => {
     const url = new URL(route.request().url());
     if (route.request().isNavigationRequest() || url.pathname.endsWith('.md')) {

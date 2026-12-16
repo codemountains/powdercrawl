@@ -28,6 +28,7 @@ after(async () => {
 });
 
 async function serveHome(page: Page, siteOrigin = origin) {
+  await page.route('https://status.powdercrawl.com/index.json', (route) => route.abort());
   await page.route(siteOrigin + '/**', async (route) => {
     const url = new URL(route.request().url());
     // The usage guide shares the home page's prompt card and AI client links.
@@ -734,20 +735,34 @@ function pageBackground(page: Page) {
   return page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
 }
 
-async function checkThemeButton(page: Page, name: string, mobileLabel = '') {
-  const button = page.getByRole('button', { name, exact: true });
-  assert.equal((await button.innerText()).trim(), mobileLabel);
-  assert.equal(await button.locator('svg:visible').count(), 1);
-  const box = await button.boundingBox();
-  const language = await page.locator('.site-language:visible').boundingBox();
-  assert.ok(box && language);
-  if (mobileLabel) {
-    assert.ok(box.y >= language.y + language.height, 'the theme switch sits below the language link');
-  } else {
-    assert.ok(box.x >= language.x + language.width, 'the icon sits to the right of the language link');
-    assert.ok(Math.abs(box.y + box.height / 2 - (language.y + language.height / 2)) < 1);
-  }
-}
+test('the footer shows confirmed status beside three theme controls on narrow screens', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 568 }, reducedMotion: 'no-preference' });
+  t.after(() => page.close());
+  await serveHome(page);
+  const url = 'https://status.powdercrawl.com/index.json';
+  let state = 'operational';
+  await page.route(url, (route) => route.fulfill({ json: { data: { attributes: { aggregate_state: state } } } }));
+  await page.clock.install();
+  await page.goto(origin);
+  assert.equal(await page.locator('header .site-theme').count(), 0);
+  const status = page.locator('footer .site-status a');
+  await status.scrollIntoViewIfNeeded();
+  await page.getByText('All systems normal').waitFor({ timeout: 5000 });
+  const pulse = () => status.evaluate((link) => getComputedStyle(link, '::before').animationName);
+  assert.equal(await pulse(), 'status-pulse');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await pulse(), 'none');
+  const group = page.locator('footer .site-theme');
+  assert.equal(await group.locator('button svg').count(), 3);
+  const left = await status.boundingBox();
+  const right = await group.boundingBox();
+  assert.ok(left && right && left.x + left.width < right.x && right.x + right.width <= 320);
+  assert.ok(Math.abs(left.y + left.height / 2 - right.y - right.height / 2) < 1);
+  state = 'downtime';
+  await page.clock.fastForward(61000);
+  await page.getByText('ステータス', { exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(await pulse(), 'none');
+});
 
 test('the theme follows the system and remembers overrides across reloads and languages', async (t) => {
   const page = await browser.newPage({ colorScheme: 'dark' });
@@ -756,12 +771,12 @@ test('the theme follows the system and remembers overrides across reloads and la
   await page.goto(origin);
   const root = page.locator('html');
   const dark = await pageBackground(page);
-  await checkThemeButton(page, 'ライトモードに切り替え');
+  assert.ok(await page.getByRole('button', { name: 'システム設定に従う', pressed: true }).isVisible());
   await page.emulateMedia({ colorScheme: 'light' });
   const light = await pageBackground(page);
   assert.notEqual(light, dark);
 
-  await page.getByRole('button', { name: 'ダークモードに切り替え' }).click();
+  await page.getByRole('button', { name: 'ダークモード' }).click();
   assert.equal(await root.getAttribute('data-theme'), 'dark');
   assert.equal(await pageBackground(page), dark);
   await page.reload();
@@ -769,11 +784,18 @@ test('the theme follows the system and remembers overrides across reloads and la
   await page.getByRole('link', { name: 'English', exact: true }).click();
   await page.waitForURL(origin + '/en');
   assert.equal(await pageBackground(page), dark);
-  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await page.getByRole('button', { name: 'Light mode' }).click();
   assert.equal(await root.getAttribute('data-theme'), 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
   assert.equal(await pageBackground(page), light);
-  await checkThemeButton(page, 'Switch to dark mode');
+  assert.ok(await page.getByRole('button', { name: 'Light mode', pressed: true }).isVisible());
+  await page.getByRole('button', { name: 'Use system setting' }).press('Space');
+  assert.equal(await root.getAttribute('data-theme'), null);
+  assert.equal(await pageBackground(page), dark);
+  await page.reload();
+  assert.ok(await page.getByRole('button', { name: 'Use system setting', pressed: true }).isVisible());
+  await page.emulateMedia({ colorScheme: 'light' });
+  assert.equal(await pageBackground(page), light);
 });
 
 test('the theme can still change on the guide when storage is blocked', async (t) => {
@@ -789,9 +811,9 @@ test('the theme can still change on the guide when storage is blocked', async (t
   });
   await page.goto(origin + '/en/docs');
   const light = await pageBackground(page);
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await page.getByRole('button', { name: 'Dark mode' }).click();
   assert.notEqual(await pageBackground(page), light);
-  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await page.getByRole('button', { name: 'Light mode' }).click();
   assert.equal(await pageBackground(page), light);
   assert.deepEqual(await page.pageErrors(), []);
 });
@@ -818,13 +840,13 @@ test('the language link fits beside navigation in both header layouts', async (t
   }
 });
 
-test('without JavaScript both headers hide the theme switch and follow the system', async (t) => {
+test('without JavaScript the footer hides theme controls and the site follows the system', async (t) => {
   const page = await browser.newPage({ javaScriptEnabled: false, colorScheme: 'light' });
   t.after(() => page.close());
   await serveHome(page);
   await page.goto(origin);
   const light = await pageBackground(page);
-  assert.ok(await page.locator('.site-header-actions .site-theme').isHidden());
+  assert.ok(await page.locator('footer .site-theme').isHidden());
   await page.emulateMedia({ colorScheme: 'dark' });
   assert.notEqual(await pageBackground(page), light);
   await page.setViewportSize({ width: 320, height: 568 });
@@ -833,10 +855,10 @@ test('without JavaScript both headers hide the theme switch and follow the syste
   assert.ok(await language.locator('span').isHidden());
   assert.equal((await language.locator('svg').boundingBox())?.width, 20);
   await page.locator('.site-mobile-nav summary').click();
-  assert.ok(await page.locator('.site-mobile-nav .site-theme').isHidden());
+  assert.equal(await page.locator('footer .site-status a').innerText(), 'ステータス');
 });
 
-test('Tab reaches the mobile theme switch, leaves the menu and Escape restores the toggle focus', async (t) => {
+test('Tab leaves the mobile menu and Escape restores the toggle focus', async (t) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 568 }, colorScheme: 'light' });
   t.after(() => page.close());
   await serveHome(page);
@@ -845,13 +867,6 @@ test('Tab reaches the mobile theme switch, leaves the menu and Escape restores t
   const toggle = menu.locator('summary');
   await toggle.press('Enter');
   await menu.getByRole('link').last().press('Tab');
-  await checkThemeButton(page, 'ダークモードに切り替え', 'ダークモード');
-  const theme = menu.locator('.site-theme');
-  assert.ok(await theme.evaluate((button) => button === document.activeElement));
-  await page.keyboard.press('Space');
-  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
-  await checkThemeButton(page, 'ライトモードに切り替え', 'ライトモード');
-  await page.keyboard.press('Tab');
   assert.equal(await menu.getAttribute('open'), null);
   assert.equal(await page.locator('.connect-trigger').evaluate((button) => button === document.activeElement), true);
 
@@ -869,10 +884,6 @@ test('a tap outside the mobile menu closes it, and a tap inside keeps it open', 
   const menu = page.locator('.site-mobile-nav');
   await menu.locator('summary').tap();
   assert.notEqual(await menu.getAttribute('open'), null);
-  await checkThemeButton(page, 'Switch to dark mode', 'Dark mode');
-  await menu.locator('.site-theme').tap();
-  await checkThemeButton(page, 'Switch to light mode', 'Light mode');
-
   // A real tap on the panel's padding snaps to the nearest link, so press the panel itself.
   await menu.locator('nav').dispatchEvent('pointerdown');
   assert.notEqual(await menu.getAttribute('open'), null);

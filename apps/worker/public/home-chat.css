@@ -1,4 +1,9 @@
 .chat-stage {
+  /* Colors that only the chat demo uses. Everything else comes from the shared palette. */
+  --chat-border: light-dark(#dedfe0, var(--line));
+  --chat-bubble: light-dark(#ebeef0, #25333d);
+  --chat-idle: light-dark(#315e70, #a7c6d6);
+  --chat-idle-bg: light-dark(#dfedf2, #263a45);
   margin: 0;
   scroll-margin-top: 6.25rem;
   padding: clamp(48px, 7vw, 96px) clamp(14px, 2.2vw, 28px) clamp(28px, 4vw, 52px);
@@ -11,7 +16,7 @@
 }
 .chat-window {
   position: relative;
-  border: 1px solid light-dark(#dedfe0, var(--line));
+  border: 1px solid var(--chat-border);
   border-radius: 18px;
   background: var(--surface);
 }
@@ -40,10 +45,10 @@
   width: min(42.5rem, calc(100% - 28px));
   min-height: 52px;
   padding: 8px 9px 8px 17px;
-  border: 1px solid light-dark(#cbdfe6, var(--control-border));
+  border: 1px solid var(--control-border);
   border-radius: 26px;
   color: var(--ink);
-  background: light-dark(#f4f9fb, var(--paper));
+  background: light-dark(var(--ice), var(--paper));
 }
 [data-chat-typing] .chat-composer {
   top: 3.5rem;
@@ -74,7 +79,7 @@
 }
 .chat-composer > svg,
 .chat-mic {
-  color: light-dark(#566d77, var(--muted));
+  color: var(--muted);
 }
 .chat-mic,
 .chat-submit {
@@ -85,8 +90,8 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  color: light-dark(#315e70, #a7c6d6);
-  background: light-dark(#dfedf2, #263a45);
+  color: var(--chat-idle);
+  background: var(--chat-idle-bg);
 }
 .chat-submit svg:last-child,
 [data-chat-has-draft] .chat-submit svg:first-child {
@@ -114,7 +119,7 @@
   margin: 0;
   padding: 10px 16px;
   border-radius: 18px 18px 5px 18px;
-  background: light-dark(#f2f3f3, #25333d);
+  background: var(--chat-bubble);
   color: var(--ink);
   font-size: 0.9375rem;
   line-height: 1.55;
@@ -175,7 +180,7 @@
   font-weight: 600;
 }
 .chat-ranking li:first-child {
-  color: light-dark(#086785, var(--accent));
+  color: var(--label);
   font-weight: 600;
 }
 .chat-ranking b {

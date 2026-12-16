@@ -97,7 +97,7 @@ main {
   display: none;
 }
 .home-snowflake {
-  padding: 2rem 1rem;
+  padding: 1.5rem 1rem;
   border-top: 1px solid var(--line);
 }
 .home-snowflake canvas {
@@ -664,6 +664,9 @@ main {
 }
 
 @media (max-width: 47.99rem) {
+  .home-snowflake {
+    padding-block: 1.25rem;
+  }
   .landing-hero {
     padding: 1.75rem 0 1rem;
   }

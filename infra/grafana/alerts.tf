@@ -128,6 +128,13 @@ resource "grafana_contact_point" "operations" {
   email {
     addresses = [var.alert_email]
   }
+
+  dynamic "slack" {
+    for_each = local.slack_alerts_enabled ? [1] : []
+    content {
+      url = var.slack_webhook_url
+    }
+  }
 }
 
 resource "grafana_rule_group" "operations" {

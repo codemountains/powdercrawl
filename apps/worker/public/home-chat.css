@@ -15,39 +15,7 @@
   border-radius: 18px;
   background: var(--surface);
 }
-:is([data-chat-pause], [data-depth-pause]) {
-  position: absolute;
-  right: 4px;
-  top: 4px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: var(--muted);
-  background: transparent;
-}
-:is([data-chat-pause], [data-depth-pause]):hover {
-  color: var(--ink);
-  background: light-dark(#f2f3f3, var(--hover));
-}
-:is([data-chat-pause], [data-depth-pause]) svg {
-  width: 16px;
-  height: 16px;
-}
-:is([data-chat-pause], [data-depth-pause]) svg:last-child,
-[data-chat-paused] [data-chat-pause] svg:first-child,
-[data-depth-paused] [data-depth-pause] svg:first-child {
-  display: none;
-}
-[data-chat-paused] [data-chat-pause] svg:last-child,
-[data-depth-paused] [data-depth-pause] svg:last-child {
-  display: block;
-}
-.chat-window [hidden],
-.depth-window [hidden] {
+.chat-window [hidden] {
   display: none;
 }
 .chat-transcript {
@@ -58,7 +26,7 @@
 .chat-scenes {
   display: grid;
 }
-.chat-window[data-chat-enhanced] {
+[data-chat-enhanced] .chat-window {
   padding: 14px 0 72px;
 }
 .chat-composer {
@@ -220,7 +188,7 @@
   margin-top: 0.35rem;
   font-size: 0.875rem;
 }
-.chat-window:not([data-chat-enhanced]) [data-chat-scene] + [data-chat-scene] {
+[data-chat-demo]:not([data-chat-enhanced]) [data-chat-scene] + [data-chat-scene] {
   border-top: 1px solid var(--line);
   margin-top: 24px;
   padding-top: 24px;
@@ -229,20 +197,20 @@
 /* Reserve the tallest scene's height even while the playback script is loading.
    If it never loads, the static scenes can still be scrolled horizontally. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .chat-window:not([data-chat-enhanced]) {
+  [data-chat-demo]:not([data-chat-enhanced]) .chat-window {
     padding: 14px 0 72px;
   }
-  .chat-window:not([data-chat-enhanced]) .chat-scenes {
+  [data-chat-demo]:not([data-chat-enhanced]) .chat-scenes {
     grid-auto-flow: column;
     grid-auto-columns: 100%;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
-  .chat-window:not([data-chat-enhanced]) [data-chat-scene] {
+  [data-chat-demo]:not([data-chat-enhanced]) [data-chat-scene] {
     scroll-snap-align: start;
   }
-  .chat-window:not([data-chat-enhanced]) [data-chat-scene] + [data-chat-scene] {
+  [data-chat-demo]:not([data-chat-enhanced]) [data-chat-scene] + [data-chat-scene] {
     border: 0;
     margin: 0;
     padding: 0;
@@ -303,9 +271,6 @@
   }
 }
 @media (max-width: 38rem) {
-  [data-chat-enhanced] .chat-transcript {
-    padding-top: 36px;
-  }
   .chat-composer {
     width: calc(100% - 16px);
     gap: 8px;
@@ -316,10 +281,5 @@
   }
   .chat-question {
     max-width: 96%;
-  }
-}
-@media (max-width: 38rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .chat-transcript {
-    padding-top: 36px;
   }
 }

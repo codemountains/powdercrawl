@@ -24,14 +24,17 @@ export function renderDepthRace() {
     .join('');
   return `<div class="depth-race" data-nosnippet lang="en">
     <div class="depth-window">
-      <div class="depth-chart" aria-hidden="true">
+      <div class="depth-chart" role="img" aria-labelledby="depth-title" aria-describedby="depth-sample">
         <div class="depth-caption">
-          Snow depth (cm)
+          <span id="depth-title">Snow depth (cm)</span>
           <span class="depth-time">${icon('clock')}<span data-times="${times.join(',')}">${times[0]}</span> JST</span>
         </div>
         <ol>${rows}</ol>
       </div>
-      <button type="button" data-depth-pause hidden aria-label="Pause snow depth animation" title="Pause snow depth animation">${icon('pause')}${icon('play')}</button>
+      <div class="sample-controls">
+        <small class="sample-label" id="depth-sample">SAMPLE DATA</small>
+        <button type="button" data-depth-pause hidden aria-label="Pause snow depth animation" title="Pause snow depth animation">${icon('pause')}${icon('play')}</button>
+      </div>
     </div>
   </div>`;
 }

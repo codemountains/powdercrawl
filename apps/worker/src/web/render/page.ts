@@ -142,13 +142,22 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
         '">',
     )
     .join('');
-  const footer = `<ul class="pills">
+  const themeButton = (value: string, symbol: 'sun' | 'moon' | 'monitor', label: string) =>
+    `<button type="button" value="${value}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`;
+  const footer = `<div class="foot"><b>Powdercrawl</b><ul class="pills">
     <li>${a(l('利用規約', 'Terms of Use', '/terms'))}</li>
     <li>${a(l('プライバシーポリシー', 'Privacy Policy', '/privacy'))}</li>
     <li>${a(l('お問い合わせ', 'Contact', '/privacy#contact'))}</li>
-    <li><a href="${escapeHtml(statusPageUrl)}" target="_blank" rel="noopener">${t('ステータス', 'Status')}${icon('external')}</a></li>
     <li><a href="https://github.com/codemountains/powdercrawl" target="_blank" rel="noopener" aria-label="${t('Powdercrawl の GitHub リポジトリ', 'Powdercrawl on GitHub')}"><img src="/clients/github.svg" alt="" width="16" height="16">GitHub${icon('external')}</a></li>
-  </ul>`;
+  </ul></div>
+  <div class="foot foot-tools">
+    <div class="site-status"><a href="${escapeHtml(statusPageUrl)}" target="_blank" rel="noopener">${t('ステータス', 'Status')}</a></div>
+    <div class="site-theme" role="group" aria-label="${t('表示モード', 'Appearance')}" hidden>
+      ${themeButton('light', 'sun', t('ライトモード', 'Light mode'))}
+      ${themeButton('dark', 'moon', t('ダークモード', 'Dark mode'))}
+      ${themeButton('system', 'monitor', t('システム設定に従う', 'Use system setting'))}
+    </div>
+  </div>`;
   return (
     '<!doctype html><html lang="' +
     lang +
@@ -180,7 +189,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '<script defer src="/site-header.js"></script>' +
     (connect ? '<script defer src="/connect.js"></script>' : '') +
     (page.home
-      ? '<script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script><script defer src="/home-depth.js"></script><script type="module" fetchpriority="low" src="/home-scene.js"></script>'
+      ? '<script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script><script defer src="/home-depth.js"></script><script type="module" fetchpriority="low" src="/home-scene.js"></script><script type="module" fetchpriority="low" src="/home-snowflake.js"></script>'
       : '') +
     '<script type="application/ld+json">' +
     json +
@@ -190,8 +199,8 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     renderSiteHeader(lang, alternate) +
     '<main id="main">' +
     renderMain(shown, lang, closing) +
-    '</main><footer><div class="foot"><b>Powdercrawl</b>' +
+    '</main><footer>' +
     footer +
-    '</div></footer></body></html>'
+    '</footer></body></html>'
   );
 }

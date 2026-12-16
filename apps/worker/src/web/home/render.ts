@@ -107,6 +107,6 @@ export function renderHome(home: HomeContent, lang: Locale) {
       </form>
     </section>
     ${renderHomeFaq(home.faq)}
-    <p id="sample-note">${t('会話例とグラフの数値はサンプルです。', 'The conversations and chart use sample snow data.')}</p>
+    <div class="home-snowflake"><canvas width="800" height="800" aria-hidden="true"></canvas></div>
   </div>`;
 }

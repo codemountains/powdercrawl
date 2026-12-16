@@ -250,18 +250,23 @@ export function renderHomeChat(chat: ChatDemo, lang: Locale) {
       return `<article data-chat-scene aria-label="${escapeHtml(scene.title)}">${turns}</article>`;
     })
     .join('');
-  return `<section class="chat-stage" id="chat-title" aria-labelledby="chat-heading" aria-describedby="sample-note">
+  return `<section class="chat-stage" id="chat-title" aria-labelledby="chat-heading" aria-describedby="chat-sample">
     ${renderSectionHeading('chat-heading', chat)}
     <p class="wrap-phrases">${chat.descriptionPhrases.map((phrase) => `<span>${escapeHtml(phrase)}</span>`).join('')}</p>
-    <div class="chat-window" data-chat-demo>
-      <div class="chat-transcript"><div class="chat-scenes" data-nosnippet>${scenes}</div></div>
-      <div class="chat-composer" data-chat-composer hidden aria-hidden="true">
-        ${icon('add')}
-        <div class="chat-draft" data-placeholder="${t('AI に聞く', 'Ask AI')}"><span class="chat-draft-value"><strong data-chat-draft-mention></strong><span data-chat-draft-text></span></span></div>
-        <span class="chat-mic">${icon('mic')}</span>
-        <span class="chat-submit">${icon('voice')}${icon('send')}</span>
+    <div data-chat-demo>
+      <div class="chat-window">
+        <div class="chat-transcript"><div class="chat-scenes" data-nosnippet>${scenes}</div></div>
+        <div class="chat-composer" data-chat-composer hidden aria-hidden="true">
+          ${icon('add')}
+          <div class="chat-draft" data-placeholder="${t('AI に聞く', 'Ask AI')}"><span class="chat-draft-value"><strong data-chat-draft-mention></strong><span data-chat-draft-text></span></span></div>
+          <span class="chat-mic">${icon('mic')}</span>
+          <span class="chat-submit">${icon('voice')}${icon('send')}</span>
+        </div>
       </div>
-      <button type="button" data-chat-pause hidden data-pause-label="${pause}" data-resume-label="${t('再開', 'Resume')}" aria-label="${pause}" title="${pause}">${icon('pause')}${icon('play')}</button>
+      <div class="sample-controls">
+        <small class="sample-label" id="chat-sample" lang="en">SAMPLE DATA</small>
+        <button type="button" data-chat-pause hidden data-pause-label="${pause}" data-resume-label="${t('再開', 'Resume')}" aria-label="${pause}" title="${pause}">${icon('pause')}${icon('play')}</button>
+      </div>
     </div>
   </section>`;
 }

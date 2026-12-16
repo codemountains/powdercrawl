@@ -1,7 +1,8 @@
 function initTheme() {
   const root = document.documentElement;
   const system = matchMedia('(prefers-color-scheme: dark)');
-  const group = document.querySelector('.site-theme');
+  const group = document.querySelector('footer .site-theme');
+  if (!group) return;
   const buttons = group.querySelectorAll('button');
   const storageKey = 'powdercrawl-theme';
 
@@ -42,6 +43,7 @@ function initTheme() {
 
 function initStatus() {
   const link = document.querySelector('.site-status a');
+  if (!link) return;
   const fallback = link.textContent;
   let timer;
   let visible = false;

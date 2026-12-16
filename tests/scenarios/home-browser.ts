@@ -858,6 +858,21 @@ test('without JavaScript the footer hides theme controls and the site follows th
   assert.equal(await page.locator('footer .site-status a').innerText(), 'ステータス');
 });
 
+test('the mobile menu still handles Escape on cached pages without footer controls', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.setContent(`<header>
+    <button class="site-theme" hidden></button>
+    <details class="site-mobile-nav"><summary>Menu</summary><a href="/">Home</a></details>
+  </header><footer></footer>`);
+  await page.addScriptTag({ path: fileURLToPath(new URL('site-header.js', assets)) });
+  assert.deepEqual(await page.pageErrors(), []);
+  assert.ok(await page.locator('.site-theme').isHidden());
+  await page.locator('summary').press('Enter');
+  await page.getByRole('link').press('Escape');
+  assert.equal(await page.locator('details').getAttribute('open'), null);
+});
+
 test('Tab leaves the mobile menu and Escape restores the toggle focus', async (t) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 568 }, colorScheme: 'light' });
   t.after(() => page.close());

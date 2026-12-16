@@ -93,7 +93,6 @@ jobs:
           TF_VAR_alert_email: ${{ secrets.GRAFANA_ALERT_EMAIL }}
           # Optional. Without it, alerts stay email only.
           TF_VAR_alert_triage_token: ${{ secrets.GRAFANA_ALERT_TRIAGE_TOKEN }}
-          TF_VAR_github_repository: ${{ github.repository }}
           GRAFANA_URL: ${{ vars.GRAFANA_URL }}
           GRAFANA_AUTH: ${{ secrets.GRAFANA_SERVICE_ACCOUNT_TOKEN }}
         run: |

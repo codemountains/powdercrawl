@@ -257,16 +257,12 @@ When upgrading the Grafana provider, run `terraform providers lock -platform=dar
 
 ### Alert triage
 
-When the GitHub token below is set, the [Grafana contact point](../infra/grafana/alerts.tf) also starts the [alert triage workflow](../.github/workflows/alert-triage.yml). Claude Code investigates the alert group with the Grafana tools and the repository, and posts its finding to Slack. The investigation can only read. The [prompt](../.github/alert-triage/prompt.md) and [answer schema](../.github/alert-triage/result.schema.json) define what it returns. A separate job without a model checks the answer, posts it, and files an issue for a confident bug ([`alert-triage.mjs`](../scripts/alert-triage.mjs)). While an issue for the same rule is open, a repeated alert skips the investigation.
+When the GitHub token below is set, the [Grafana contact point](../infra/grafana/alerts.tf) also starts the alert triage workflow in the private operations repository named by `alert_triage_repository` in the [Grafana configuration](../infra/grafana/terraform.tf). There Claude Code investigates the alert group read-only and reports to Slack. The investigation reads production logs, which hold text from the public, and its findings are unverified, so its reports and issues stay in that repository. A person reads them and files an issue here for a real defect. The [payload template](../infra/grafana/alert-triage-payload.tmpl) defines the workflow inputs. The operations repository's README covers the rest of the setup.
 
-1. Create a fine-grained GitHub token for this repository with only **Actions: Read and write**. Store it as the secret `GRAFANA_ALERT_TRIAGE_TOKEN` in the `production` environment, then apply the Grafana configuration. Without the secret, alerts stay email only.
-2. Create a Grafana service account with the **Viewer** role, separate from the Terraform account, and issue a token for it.
-3. Create a Slack app with an [incoming webhook](https://api.slack.com/messaging/webhooks) for the alert channel.
-4. Create a GitHub environment `alert-triage` limited to `main`. Add the variable `GRAFANA_URL` and the secrets `ANTHROPIC_API_KEY`, `ALERT_TRIAGE_GRAFANA_TOKEN` and `ALERT_TRIAGE_SLACK_WEBHOOK_URL`.
-5. Send a test message from the contact point. Check that a run starts and Slack receives a failed-investigation report, because a test alert has no data. Then trigger a staging alert and read the report against the dashboards.
-6. Issues are not filed until the repository variable `ALERT_TRIAGE_CREATE_ISSUES` is `true`. Compare a week or two of reports with your own findings and the Anthropic usage before setting it.
+1. Create a fine-grained GitHub token for the operations repository with only **Actions: Read and write**.
+2. Store it as the secret `GRAFANA_ALERT_TRIAGE_TOKEN` in the `production` environment, then apply the Grafana configuration. Without the secret, alerts stay email only.
 
-Each investigation stops at the budget set in the workflow. To rotate a token, replace the secret and revoke the old token. For the dispatch token, apply the Grafana configuration before revoking.
+To rotate the token, replace the secret, apply the Grafana configuration, then revoke the old token.
 
 ### Log and trace export
 

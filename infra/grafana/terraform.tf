@@ -78,15 +78,15 @@ variable "alert_triage_token" {
   type        = string
   sensitive   = true
   default     = null
-  description = "Fine-grained GitHub token with only Actions write on the repository, for the alert triage dispatch. Empty disables the webhook."
+  description = "Fine-grained GitHub token with only Actions write on the alert triage repository, for the dispatch. Empty disables the webhook."
 }
 
-variable "github_repository" {
+variable "alert_triage_repository" {
   type        = string
-  default     = "codemountains/powdercrawl"
-  description = "Repository whose alert triage workflow the webhook starts."
+  default     = "codemountains/powdercrawl-devops"
+  description = "Private repository whose alert triage workflow the webhook starts. Its reports come from production logs and stay there until a person files an issue here."
   validation {
-    condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github_repository))
+    condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.alert_triage_repository))
     error_message = "Use owner/name."
   }
 }

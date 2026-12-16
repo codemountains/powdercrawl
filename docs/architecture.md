@@ -40,7 +40,7 @@ The code is the source of truth. Look here, not in prose:
 | --- | --- |
 | Worker Cron schedules, bindings, environments | [Wrangler configuration](../wrangler.jsonc) |
 | Execution log lines, trace attributes, and their export to Grafana Cloud | `apps/worker/src/observability.ts`, `observability` in the [Wrangler configuration](../wrangler.jsonc) |
-| Alert investigation and its Slack and issue reports | [Alert triage workflow](../.github/workflows/alert-triage.yml), `.github/alert-triage/`, `scripts/alert-triage.mjs` |
+| Alert dispatch to the private triage workflow | Contact point in [Grafana alerts](../infra/grafana/alerts.tf), [payload template](../infra/grafana/alert-triage-payload.tmpl) |
 | Public traffic limits before the Worker | [Zone WAF rules](../infra/cloudflare/waf.tf) |
 | Per-client request and D1 read budgets in the Worker, and the 429 responses | `apps/worker/src/rate-limit.ts`, with the budget sizes and `READ_LIMIT_MODE` in the [Wrangler configuration](../wrangler.jsonc) |
 | Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`index.ts`, `hourly/`, `daily.ts`, `season.ts`) |

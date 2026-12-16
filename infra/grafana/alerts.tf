@@ -129,12 +129,13 @@ resource "grafana_contact_point" "operations" {
     addresses = [var.alert_email]
   }
 
-  # Starts the alert triage workflow, which investigates read-only and reports to Slack.
+  # Starts the alert triage workflow in the private operations repository, which investigates
+  # read-only and reports to Slack.
   # GitHub accepts only its own dispatch body, so the payload template builds it.
   dynamic "webhook" {
     for_each = local.alert_triage_enabled ? [1] : []
     content {
-      url                       = "https://api.github.com/repos/${var.github_repository}/actions/workflows/alert-triage.yml/dispatches"
+      url                       = "https://api.github.com/repos/${var.alert_triage_repository}/actions/workflows/alert-triage.yml/dispatches"
       authorization_scheme      = "Bearer"
       authorization_credentials = var.alert_triage_token
       headers = {

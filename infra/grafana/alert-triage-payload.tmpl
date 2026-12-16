@@ -1,4 +1,4 @@
-{{- /* GitHub workflow_dispatch body for .github/workflows/alert-triage.yml. Inputs must be strings. */ -}}
+{{- /* GitHub workflow_dispatch body for alert-triage.yml in var.alert_triage_repository. Inputs must be strings. */ -}}
 {{- $alerts := coll.Slice -}}
 {{- range .Alerts -}}
   {{- $alerts = coll.Append (coll.Dict

@@ -187,11 +187,14 @@ run "alert_triage_dispatches_the_workflow" {
   assert {
     condition = (
       length(grafana_contact_point.operations.email) == 1 &&
-      one(grafana_contact_point.operations.webhook).url == "https://api.github.com/repos/codemountains/powdercrawl/actions/workflows/alert-triage.yml/dispatches" &&
+      one(grafana_contact_point.operations.webhook).url == "https://api.github.com/repos/codemountains/powdercrawl-devops/actions/workflows/alert-triage.yml/dispatches" &&
       one(grafana_contact_point.operations.webhook).authorization_scheme == "Bearer" &&
       one(grafana_contact_point.operations.webhook).authorization_credentials == "github-test-token" &&
-      strcontains(one(one(grafana_contact_point.operations.webhook).payload).template, "\"ref\" \"main\"")
+      alltrue([
+        for part in ["\"ref\" \"main\"", "\"status\" .Status", "\"group_key\" .GroupKey", "\"alerts\" ($alerts"] :
+        strcontains(one(one(grafana_contact_point.operations.webhook).payload).template, part)
+      ])
     )
-    error_message = "Keep email and dispatch alert-triage.yml on main with the GitHub token."
+    error_message = "Keep email and dispatch alert-triage.yml on main in the operations repository, with the status, group_key and alerts inputs it reads."
   }
 }

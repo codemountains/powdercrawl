@@ -1,0 +1,22 @@
+{{- /* GitHub workflow_dispatch body for .github/workflows/alert-triage.yml. Inputs must be strings. */ -}}
+{{- $alerts := coll.Slice -}}
+{{- range .Alerts -}}
+  {{- $alerts = coll.Append (coll.Dict
+    "status" .Status
+    "labels" .Labels
+    "annotations" .Annotations
+    "values" .Values
+    "startsAt" .StartsAt
+    "endsAt" .EndsAt
+    "fingerprint" .Fingerprint
+    "generatorURL" .GeneratorURL
+  ) $alerts -}}
+{{- end -}}
+{{- coll.Dict
+  "ref" "main"
+  "inputs" (coll.Dict
+    "status" .Status
+    "group_key" .GroupKey
+    "alerts" ($alerts | data.ToJSON)
+  )
+  | data.ToJSON -}}

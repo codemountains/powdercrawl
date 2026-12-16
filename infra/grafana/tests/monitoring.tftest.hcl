@@ -165,3 +165,33 @@ run "reject_shared_database_id" {
   }
   expect_failures = [var.d1_database_ids]
 }
+
+run "alert_triage_stays_off_without_a_token" {
+  command = plan
+  variables {
+    alert_triage_token = ""
+  }
+
+  assert {
+    condition     = length(grafana_contact_point.operations.webhook) == 0 && length(grafana_contact_point.operations.email) == 1
+    error_message = "Releases before the dispatch token is configured must keep email alerts and add no webhook."
+  }
+}
+
+run "alert_triage_dispatches_the_workflow" {
+  command = plan
+  variables {
+    alert_triage_token = "github-test-token"
+  }
+
+  assert {
+    condition = (
+      length(grafana_contact_point.operations.email) == 1 &&
+      one(grafana_contact_point.operations.webhook).url == "https://api.github.com/repos/codemountains/powdercrawl/actions/workflows/alert-triage.yml/dispatches" &&
+      one(grafana_contact_point.operations.webhook).authorization_scheme == "Bearer" &&
+      one(grafana_contact_point.operations.webhook).authorization_credentials == "github-test-token" &&
+      strcontains(one(one(grafana_contact_point.operations.webhook).payload).template, "\"ref\" \"main\"")
+    )
+    error_message = "Keep email and dispatch alert-triage.yml on main with the GitHub token."
+  }
+}

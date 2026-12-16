@@ -74,6 +74,23 @@ variable "alert_email" {
   description = "Operations email address for Grafana alerts."
 }
 
+variable "alert_triage_token" {
+  type        = string
+  sensitive   = true
+  default     = null
+  description = "Fine-grained GitHub token with only Actions write on the repository, for the alert triage dispatch. Empty disables the webhook."
+}
+
+variable "github_repository" {
+  type        = string
+  default     = "codemountains/powdercrawl"
+  description = "Repository whose alert triage workflow the webhook starts."
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github_repository))
+    error_message = "Use owner/name."
+  }
+}
+
 variable "loki_datasource_uid" {
   type        = string
   default     = "grafanacloud-logs"
@@ -87,6 +104,8 @@ variable "tempo_datasource_uid" {
 }
 
 locals {
+  alert_triage_enabled = nonsensitive(var.alert_triage_token != null && var.alert_triage_token != "")
+
   datasources = { for env, ds in grafana_data_source.cloudflare : env => { type = ds.type, uid = ds.uid } }
   loki        = { type = "loki", uid = var.loki_datasource_uid }
   tempo       = { type = "tempo", uid = var.tempo_datasource_uid }

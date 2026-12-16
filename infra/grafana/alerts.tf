@@ -128,6 +128,26 @@ resource "grafana_contact_point" "operations" {
   email {
     addresses = [var.alert_email]
   }
+
+  # Starts the alert triage workflow, which investigates read-only and reports to Slack.
+  # GitHub accepts only its own dispatch body, so the payload template builds it.
+  dynamic "webhook" {
+    for_each = local.alert_triage_enabled ? [1] : []
+    content {
+      url                       = "https://api.github.com/repos/${var.github_repository}/actions/workflows/alert-triage.yml/dispatches"
+      authorization_scheme      = "Bearer"
+      authorization_credentials = var.alert_triage_token
+      headers = {
+        Accept                 = "application/vnd.github+json"
+        "X-GitHub-Api-Version" = "2022-11-28"
+      }
+      # Workflow inputs share a 65,535-character limit.
+      max_alerts = 10
+      payload {
+        template = file("${path.module}/alert-triage-payload.tmpl")
+      }
+    }
+  }
 }
 
 resource "grafana_rule_group" "operations" {

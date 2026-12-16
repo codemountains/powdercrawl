@@ -1,0 +1,39 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "classification",
+    "confidence",
+    "summary",
+    "cause",
+    "evidence",
+    "next_steps",
+    "issue_title",
+    "issue_body"
+  ],
+  "properties": {
+    "classification": {
+      "type": "string",
+      "enum": ["bug", "upstream", "platform", "capacity", "configuration", "transient", "unknown"]
+    },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "summary": { "type": "string", "maxLength": 600 },
+    "cause": { "type": "string", "maxLength": 1500 },
+    "evidence": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "finding"],
+        "properties": {
+          "source": { "type": "string", "maxLength": 300 },
+          "finding": { "type": "string", "maxLength": 600 }
+        }
+      }
+    },
+    "next_steps": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 300 } },
+    "issue_title": { "type": "string", "maxLength": 120 },
+    "issue_body": { "type": "string", "maxLength": 6000 }
+  }
+}

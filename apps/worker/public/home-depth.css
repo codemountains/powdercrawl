@@ -3,9 +3,9 @@
   padding: clamp(1.5rem, 3vw, 2.25rem) 1rem 0;
 }
 .depth-window {
-  max-width: 28rem;
+  max-width: 32rem;
   margin: auto;
-  font: 450 0.8125rem / 1.25 var(--display);
+  font: 450 0.9375rem / 1.25 var(--display);
   font-variant-numeric: tabular-nums;
   color: light-dark(#55595e, #b9c9d3);
 }
@@ -14,7 +14,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.25rem 0.875rem;
-  font-size: 0.75rem;
+  font-size: 1rem;
   font-weight: 550;
 }
 .depth-time {
@@ -22,11 +22,12 @@
   align-items: center;
   gap: 0.25rem;
   color: var(--muted);
+  font-size: 0.8125rem;
   font-weight: 400;
 }
 .depth-time svg {
-  width: 0.8125rem;
-  height: 0.8125rem;
+  width: 0.875rem;
+  height: 0.875rem;
 }
 .depth-chart ol {
   margin: 0.5rem 0 0;
@@ -41,23 +42,23 @@
 }
 .depth-chart li::before {
   content: counter(depth-rank, decimal-leading-zero);
-  width: 1.625rem;
+  width: 1.875rem;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 .depth-reading {
   display: grid;
-  grid-template-columns: 6.5rem 1fr;
+  grid-template-columns: 7.5rem 1fr;
   flex: 1;
   align-items: center;
-  height: 1.5rem;
-  margin-inline-end: 3.25rem;
+  height: 1.75rem;
+  margin-inline-end: 3.625rem;
 }
 /* The hero's snow layers and contour lines, on a fixed 0–200 cm scale. */
 .depth-bar {
   position: relative;
   width: calc(var(--cm) * 0.5%);
-  height: 0.75rem;
+  height: 0.875rem;
   border-radius: 2px;
   background:
     repeating-radial-gradient(
@@ -74,23 +75,27 @@
   top: 50%;
   transform: translateY(-50%);
   white-space: nowrap;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 400;
 }
 .depth-bar strong span {
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
   font-weight: 550;
 }
 @media (max-width: 32rem) {
-  .depth-window {
-    font-size: 0.75rem;
+  .depth-caption {
+    font-size: 0.9375rem;
+  }
+  .depth-window,
+  .depth-bar strong span {
+    font-size: 0.875rem;
   }
   .depth-chart li::before {
-    width: 1.375rem;
+    width: 1.5rem;
   }
   .depth-reading {
-    grid-template-columns: 5.75rem 1fr;
-    margin-inline-end: 3rem;
+    grid-template-columns: 6.75rem 1fr;
+    margin-inline-end: 3.375rem;
   }
 }
 @media (forced-colors: active) {

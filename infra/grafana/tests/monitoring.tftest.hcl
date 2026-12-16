@@ -165,3 +165,30 @@ run "reject_shared_database_id" {
   }
   expect_failures = [var.d1_database_ids]
 }
+
+run "slack_alerts_stay_off_without_a_webhook" {
+  command = plan
+  variables {
+    slack_webhook_url = ""
+  }
+
+  assert {
+    condition     = length(grafana_contact_point.operations.slack) == 0 && length(grafana_contact_point.operations.email) == 1
+    error_message = "Without the Slack webhook, keep email alerts and add no Slack integration."
+  }
+}
+
+run "slack_alerts_join_email" {
+  command = plan
+  variables {
+    slack_webhook_url = "https://hooks.slack.com/services/T000/B000/test"
+  }
+
+  assert {
+    condition = (
+      length(grafana_contact_point.operations.email) == 1 &&
+      one(grafana_contact_point.operations.slack).url == "https://hooks.slack.com/services/T000/B000/test"
+    )
+    error_message = "Send alerts to both email and the Slack webhook."
+  }
+}

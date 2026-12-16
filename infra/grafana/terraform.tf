@@ -74,6 +74,13 @@ variable "alert_email" {
   description = "Operations email address for Grafana alerts."
 }
 
+variable "slack_webhook_url" {
+  type        = string
+  sensitive   = true
+  default     = null
+  description = "Slack incoming webhook URL for Grafana alerts. Empty keeps alerts email only."
+}
+
 variable "loki_datasource_uid" {
   type        = string
   default     = "grafanacloud-logs"
@@ -87,6 +94,8 @@ variable "tempo_datasource_uid" {
 }
 
 locals {
+  slack_alerts_enabled = nonsensitive(var.slack_webhook_url != null && var.slack_webhook_url != "")
+
   datasources = { for env, ds in grafana_data_source.cloudflare : env => { type = ds.type, uid = ds.uid } }
   loki        = { type = "loki", uid = var.loki_datasource_uid }
   tempo       = { type = "tempo", uid = var.tempo_datasource_uid }

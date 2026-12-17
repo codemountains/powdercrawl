@@ -479,6 +479,38 @@ test('WIS2 backfill drains just the selected round, including Cron backlog, and 
   );
 });
 
+test('WIS2 backfill and a fresh R2 replay both publish the second Shionomisaki completion', async (t) => {
+  const { db, env } = await setup(t);
+  const ref = Date.parse('2026-12-16T00:00Z');
+  t.mock.method(Date, 'now', () => cycle + 61 * minute);
+  const items = [
+    snapshot(await file('IUSC68-1')),
+    snapshot(await file('IUKC68-2')),
+    snapshot(await file('IUSC68-2'), 2),
+  ];
+  const fetches = t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const u = new URL(url);
+    if (u.searchParams.has('prefix')) return list(items, u);
+    return new Response(items.find((i) => url.endsWith('/' + i.name))!.bytes);
+  });
+  const selected = () =>
+    db
+      .prepare('SELECT bulletin, release_number FROM upper_air_current JOIN upper_air_reports USING(report_id)')
+      .first();
+  const expected = { bulletin: 'IUSC68RJTD', release_number: 2 };
+  const run = (dataset: string) => runBackfill(env, dataset, [ref], () => {});
+  assert.equal((await run('upper-air-wis2')).completed, 1);
+  assert.deepEqual(await selected(), expected);
+
+  const requests = fetches.mock.callCount();
+  for (const table of ['upper_air_current', 'upper_air_reports', 'upper_air_ingests'])
+    await db.prepare('DELETE FROM ' + table).run();
+  assert.equal((await run('upper-air')).completed, 1);
+  assert.deepEqual(await selected(), expected);
+  assert.equal((await run('upper-air')).skipped, 1);
+  assert.equal(fetches.mock.callCount(), requests);
+});
+
 test('WIS2 backfill uses the mirror after a rate limit and reuses listings across rounds', async (t) => {
   const { env, db } = await setup(t);
   const item = snapshot(final);
@@ -603,30 +635,3 @@ for (const [phase, status] of [
     );
   });
 }
-
-test('a newly downloaded mirror copy resolves only the matching quarantined Shionomisaki report', async (t) => {
-  const { db, step } = await setup(t);
-  const first = snapshot(await file('IUSC68-1'));
-  const second = snapshot(await file('IUSC68-2'), 2);
-  let mirrorOnly = false;
-  t.mock.method(globalThis, 'fetch', async (url: string) => {
-    const u = new URL(url);
-    if (mirrorOnly && u.host.startsWith('global-cache-of-japan')) return new Response(null, { status: 503 });
-    if (u.searchParams.has('prefix')) return list(mirrorOnly ? [second] : [first, second], u);
-    return new Response(url.endsWith(first.name) ? first.bytes : second.bytes);
-  });
-  await step(61);
-  // Simulate only the original cache having attempted the second completion.
-  await db.prepare("UPDATE upper_air_ingests SET state='quarantined' WHERE cache='jp'").run();
-  mirrorOnly = true;
-  await step(66);
-  const rows = await db.prepare('SELECT cache,source_url,state FROM upper_air_ingests ORDER BY id').all();
-  assert.deepEqual(
-    rows.results.map((row) => [row.cache, row.source_url.endsWith(second.name), row.state]),
-    [
-      ['jp', false, 'quarantined'],
-      ['jp', true, 'processed'],
-      ['uk_us', true, 'processed'],
-    ],
-  );
-});

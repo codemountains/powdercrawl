@@ -13,7 +13,6 @@ export type Job = Candidate & {
 };
 type Report = ReturnType<typeof decodeUpperAir>;
 interface Current extends Pick<Report, 'launchAt' | 'serialNumber' | 'ascensionNumber' | 'releaseNumber'> {
-  decoder_version: number;
   report_id: string;
   bulletin: string;
   update_sequence: number;
@@ -33,7 +32,7 @@ async function load(env: IngestEnv, item: Job, usage: Usage, allowDownload: bool
     if (recovered) {
       if (recovered.sha256 !== item.sha256 || (await sha256Hex(recovered.bytes)) !== item.sha256)
         throw new Quarantine('R2 checksum mismatch');
-      return { ...recovered, key: item.rawKey };
+      return recovered;
     }
   }
   if (!allowDownload) return null;
@@ -73,45 +72,9 @@ async function load(env: IngestEnv, item: Job, usage: Usage, allowDownload: bool
     const existing = await readRaw(env, key, usage);
     if (!existing || existing.sha256 !== sha256 || (await sha256Hex(existing.bytes)) !== sha256)
       throw new Quarantine('R2 checksum mismatch');
-    return { ...existing, key };
+    return existing;
   }
-  return { bytes, sha256, fetchedAt, key };
-}
-
-function decode(bytes: Uint8Array) {
-  try {
-    return decodeUpperAir(bytes);
-  } catch (error) {
-    throw new Quarantine(String(error));
-  }
-}
-
-// A pre-migration publication can still be selected when a second launch
-// arrives or is replayed from quarantine. Recover its identity from the
-// original bytes rather than guessing from the nominal time or arrival order.
-async function identifyCurrent(env: IngestEnv, current: Current, item: Job, usage: Usage) {
-  const key = rawPrefix(item.referenceAt) + current.bulletin + '/' + current.report_id + '.bufr';
-  const file = await readRaw(env, key, usage);
-  if (!file || file.sha256 !== current.report_id || (await sha256Hex(file.bytes)) !== current.report_id)
-    throw new Quarantine('cannot verify original BUFR for published release');
-  const original = decode(new Uint8Array(file.bytes));
-  if (
-    original.wmoId !== item.wmoId ||
-    original.referenceAt !== item.referenceAt ||
-    original.bulletin !== current.bulletin ||
-    original.launchAt !== current.launchAt
-  )
-    throw new Quarantine('published report and original BUFR disagree');
-  const { serialNumber, ascensionNumber, releaseNumber } = original;
-  await measureD1(
-    usage,
-    env.DB.prepare(`UPDATE upper_air_reports
-    SET serial_number=?,ascension_number=?,release_number=?,decoder_version=2
-    WHERE report_id=? AND decoder_version=1`)
-      .bind(serialNumber, ascensionNumber, releaseNumber, current.report_id)
-      .run(),
-  );
-  return { ...current, serialNumber, ascensionNumber, releaseNumber };
+  return { bytes, sha256, fetchedAt };
 }
 
 function revision(bbb: string) {
@@ -174,7 +137,12 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
   if (!file) return false;
   const { bytes, sha256, fetchedAt } = file;
   const raw = new Uint8Array(bytes);
-  const report = decode(raw);
+  let report: Report;
+  try {
+    report = decodeUpperAir(raw);
+  } catch (error) {
+    throw new Quarantine(String(error));
+  }
   if (
     report.bulletin !== item.bulletin ||
     report.referenceAt !== item.referenceAt ||
@@ -186,30 +154,24 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
   const bodyDigest = await sha256Hex(raw.subarray(raw.indexOf(10) + 1));
   const db = env.DB;
   const {
-    results: [selected],
+    results: [current],
   } = await measureD1(
     usage,
     db
-      .prepare(`SELECT r.report_id,r.bulletin,r.bbb,r.update_sequence,r.body_digest,r.decoder_version,
+      .prepare(`SELECT r.report_id,r.bulletin,r.bbb,r.update_sequence,r.body_digest,
       r.launch_at launchAt,r.serial_number serialNumber,r.ascension_number ascensionNumber,r.release_number releaseNumber
     FROM upper_air_current c JOIN upper_air_reports r ON r.report_id=c.report_id
     WHERE c.reference_at=? AND c.wmo_id=?`)
       .bind(report.referenceAt, report.wmoId)
       .all<Current>(),
   );
-  const current =
-    selected?.decoder_version === 1 && selected.report_id !== sha256
-      ? await identifyCurrent(env, selected, item, usage)
-      : selected;
   const adopt = current?.report_id !== sha256 && shouldPublish(current, report, bodyDigest);
   const statements = [
     db
       .prepare(`INSERT INTO upper_air_reports
       (report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest,
-       serial_number,ascension_number,release_number,decoder_version)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,2) ON CONFLICT(report_id) DO UPDATE SET
-        serial_number=excluded.serial_number,ascension_number=excluded.ascension_number,
-        release_number=excluded.release_number,decoder_version=2 WHERE upper_air_reports.decoder_version=1`)
+       serial_number,ascension_number,release_number)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(report_id) DO NOTHING`)
       .bind(
         sha256,
         report.wmoId,
@@ -244,27 +206,12 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
       published_at=excluded.published_at WHERE upper_air_current.report_id=?`)
         .bind(report.referenceAt, report.wmoId, sha256, Date.now(), current?.report_id ?? null),
     );
-  // R2 keeps one copy per digest. A verified replay also resolves the
-  // identical quarantine on the other cache, under the same publication guard.
   statements.push(
     db
-      .prepare(`UPDATE upper_air_ingests SET state='processed',body_digest=?1,last_error=NULL,retry_at=0
-    WHERE ((id=?2 AND state IN ('pending','failed')) OR
-      (state='quarantined' AND sha256=?3 AND raw_key=?4 AND cache<>?5
-       AND reference_at=?6 AND wmo_id=?7 AND bulletin=?8 AND bbb=?9))
-    AND EXISTS (SELECT 1 FROM upper_air_current c WHERE c.reference_at=?6 AND c.wmo_id=?7 AND c.report_id=?10)`)
-      .bind(
-        bodyDigest,
-        item.id,
-        sha256,
-        file.key,
-        item.cache,
-        report.referenceAt,
-        report.wmoId,
-        report.bulletin,
-        report.bbb,
-        adopt ? sha256 : current!.report_id,
-      ),
+      .prepare(`UPDATE upper_air_ingests SET state='processed',body_digest=?,last_error=NULL
+    WHERE id=? AND state IN ('pending','failed') AND EXISTS
+      (SELECT 1 FROM upper_air_current c WHERE c.reference_at=? AND c.wmo_id=? AND c.report_id=?)`)
+      .bind(bodyDigest, item.id, report.referenceAt, report.wmoId, adopt ? sha256 : current!.report_id),
   );
   const results = await measureD1(usage, db.batch(statements));
   if (adopt && results[2].meta.changes) {

@@ -500,6 +500,7 @@ test('WIS2 backfill uses the mirror after a rate limit and reuses listings acros
   });
   const backfill = createWis2Backfill(env);
   const now = cycle + 61 * minute;
+  t.mock.method(Date, 'now', () => now);
   await assert.rejects(backfill(cycle - 720 * minute, now, emptyUsage()), /No WIS2 BUFR/);
   await backfill(cycle, now, emptyUsage());
   assert.deepEqual([primary, mirror, gets], [1, 4, 1]);
@@ -557,3 +558,48 @@ test('WIS2 backfill respects a Cron cooldown and fetches a new completion for an
     'IUSC61RJTD',
   );
 });
+
+for (const [phase, status] of [
+  ['listing', 429],
+  ['download', 503],
+] as const) {
+  test(`Cron honors a WIS2 backfill ${phase} cooldown after HTTP ${status}`, async (t) => {
+    const { db, env, step } = await setup(t);
+    const items = [snapshot(early), snapshot(final)];
+    const now = cycle + 61 * minute;
+    t.mock.method(Date, 'now', () => now);
+    let primary = 0;
+    let mirrorGets = 0;
+    let limited = true;
+    t.mock.method(globalThis, 'fetch', async (url: string) => {
+      const u = new URL(url);
+      const listing = u.searchParams.has('prefix');
+      if (u.host.startsWith('global-cache-of-japan')) {
+        primary++;
+        if (limited && (phase === 'listing' || !listing))
+          return new Response(null, { status, headers: { 'Retry-After': '900' } });
+      } else if (!listing) mirrorGets++;
+      if (listing) return list(items, u);
+      return new Response(items.find((i) => url.endsWith(i.name))!.bytes);
+    });
+    // The request failed one minute into the run. Retry-After starts at the response.
+    await createWis2Backfill(env)(cycle, now - minute, emptyUsage());
+    assert.equal(mirrorGets, 2);
+    assert.equal(primary, phase === 'listing' ? 1 : 5);
+    const before = primary;
+    limited = false;
+    await step(66);
+    await step(71);
+    assert.equal(primary, before, 'no primary listing or pending downloads during Retry-After');
+    assert.equal(
+      await db.prepare("SELECT retry_at FROM upper_air_cache_state WHERE cache='jp'").first('retry_at'),
+      now + 15 * minute,
+    );
+    await step(76);
+    assert.ok(primary > before);
+    assert.equal(
+      await db.prepare("SELECT retry_at FROM upper_air_cache_state WHERE cache='jp'").first('retry_at'),
+      null,
+    );
+  });
+}

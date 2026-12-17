@@ -78,6 +78,35 @@ function delay(error: unknown, failures: number, now: number) {
   return Math.max(5 * minute * 2 ** Math.min(failures, 5), Number.isFinite(requested) ? requested : 0);
 }
 
+export function isCacheFailure(error: unknown) {
+  return error instanceof CacheError || (error instanceof Error && error.name === 'TimeoutError');
+}
+
+export async function cacheCooldowns(db: D1Database, now: number, usage: Usage) {
+  const { results: states } = await measureD1(
+    usage,
+    db
+      .prepare('SELECT cache,failures,retry_at FROM upper_air_cache_state')
+      .all<{ cache: Cache; failures: number; retry_at: number }>(),
+  );
+  const blocked = new Map(states.filter((s) => s.retry_at > now).map((s) => [s.cache, s.retry_at]));
+  async function coolDown(cache: Cache, error: unknown, failedAt = now) {
+    const failures = states.find((s) => s.cache === cache)?.failures ?? 0;
+    const retryAt = failedAt + delay(error, failures, failedAt);
+    blocked.set(cache, retryAt);
+    await measureD1(
+      usage,
+      db
+        .prepare(`INSERT INTO upper_air_cache_state(cache,failures,retry_at) VALUES (?,1,?)
+      ON CONFLICT(cache) DO UPDATE SET failures=failures+1,retry_at=max(retry_at,excluded.retry_at)`)
+        .bind(cache, retryAt)
+        .run(),
+    );
+    console.warn(JSON.stringify({ operation: 'upper_air.cache', cache, error: String(error) }));
+  }
+  return { states, blocked, coolDown };
+}
+
 export async function recordFailure(db: D1Database, item: Job, error: unknown, now: number, usage: Usage) {
   const state =
     error instanceof Quarantine
@@ -161,29 +190,9 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
   const queued = shouldList ? undefined : await pending(db, now, usage);
   if (queued?.length === 0) return;
 
-  const { results: states } = await measureD1(
-    usage,
-    db
-      .prepare('SELECT cache,failures,retry_at FROM upper_air_cache_state')
-      .all<{ cache: Cache; failures: number; retry_at: number }>(),
-  );
-  const blocked = new Map(states.filter((s) => s.retry_at > now).map((s) => [s.cache, s.retry_at]));
+  const { states, blocked, coolDown } = await cacheCooldowns(db, now, usage);
   const available = new Set<Cache>();
   let listingFailed = false;
-  async function coolDown(cache: Cache, error: unknown) {
-    const failures = states.find((s) => s.cache === cache)?.failures ?? 0;
-    const retryAt = now + delay(error, failures, now);
-    blocked.set(cache, retryAt);
-    await measureD1(
-      usage,
-      db
-        .prepare(`INSERT INTO upper_air_cache_state(cache,failures,retry_at) VALUES (?,1,?)
-      ON CONFLICT(cache) DO UPDATE SET failures=failures+1,retry_at=max(retry_at,excluded.retry_at)`)
-        .bind(cache, retryAt)
-        .run(),
-    );
-    console.warn(JSON.stringify({ operation: 'upper_air.cache', cache, error: String(error) }));
-  }
   async function list(cache: Cache) {
     if (blocked.has(cache)) return;
     try {
@@ -259,8 +268,7 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
         );
       }
     } catch (error) {
-      if (error instanceof CacheError || (error instanceof Error && error.name === 'TimeoutError'))
-        await coolDown(item.cache, error);
+      if (isCacheFailure(error)) await coolDown(item.cache, error);
       await recordFailure(db, item, error, now, usage);
     }
   }

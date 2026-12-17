@@ -1,8 +1,8 @@
 import { assertRawWrites, type IngestEnv } from '../shared/raw';
 import { measureD1, type Usage } from '../shared/usage';
-import { type Cache, CacheError, type Candidate, listCache } from './cache';
+import { type Cache, type Candidate, listCache } from './cache';
 import { type Job, publish } from './publish';
-import { enqueue, recordFailure } from './schedule';
+import { cacheCooldowns, enqueue, isCacheFailure, recordFailure } from './schedule';
 
 // Both caches use the same gateway filename under different prefixes.
 function identity(item: Candidate) {
@@ -28,28 +28,23 @@ export function createWis2Backfill(env: IngestEnv) {
   const db = env.DB;
   // A listing covers all rounds. Keep it local to this workflow invocation.
   const listings = new Map<Cache, Candidate[]>();
-  const stopped = new Set<Cache>();
 
   return async (referenceAt: number, now: number, usage: Usage) => {
     assertRawWrites(env);
-    const { results: blocked } = await measureD1(
-      usage,
-      db.prepare('SELECT cache FROM upper_air_cache_state WHERE retry_at>?').bind(now).all<{ cache: Cache }>(),
-    );
+    const { blocked, coolDown } = await cacheCooldowns(db, now, usage);
     const expected = new Set<string>();
     const missing = new Map<string, string>();
     const done = new Set<string>();
     let listed = false;
     for (const cache of ['jp', 'uk_us'] as const) {
-      if (stopped.has(cache) || blocked.some((row) => row.cache === cache)) continue;
+      if (blocked.has(cache)) continue;
       let files = listings.get(cache);
       if (!files) {
         try {
           files = await listCache(cache, now, usage);
           listings.set(cache, files);
         } catch (error) {
-          stopped.add(cache);
-          console.warn('WIS2 listing failed', cache, String(error));
+          await coolDown(cache, error, Date.now());
           continue;
         }
       }
@@ -72,7 +67,7 @@ export function createWis2Backfill(env: IngestEnv) {
             row.size === item.size &&
             row.modifiedAt === item.modifiedAt,
         );
-        if (!job || stopped.has(cache) || job.retryAt > now || !['pending', 'failed'].includes(job.state)) {
+        if (!job || blocked.has(cache) || job.retryAt > now || !['pending', 'failed'].includes(job.state)) {
           missing.set(key, job?.state ?? 'missing ledger entry');
           continue;
         }
@@ -81,10 +76,11 @@ export function createWis2Backfill(env: IngestEnv) {
           usage.files++;
           done.add(key);
         } catch (error) {
-          await recordFailure(db, job, error, now, usage);
+          // The listing and earlier downloads may already have taken minutes.
+          const failedAt = Date.now();
+          if (isCacheFailure(error)) await coolDown(cache, error, failedAt);
+          await recordFailure(db, job, error, failedAt, usage);
           missing.set(key, String(error));
-          if (error instanceof CacheError || (error instanceof Error && error.name === 'TimeoutError'))
-            stopped.add(cache);
         }
       }
     }

@@ -56,3 +56,17 @@ test('missing measurements, non-numeric costs and time ranges cannot silently be
   ];
   for (const [key, value] of invalid) assert.throws(() => releaseBudget({ ...input, [key]: value }));
 });
+
+test('the upper-air budget stresses both resources without changing the surface mix', () => {
+  const input = example();
+  input.queries.upperAirHistory.workerRequestsPerQuery = 6;
+  input.queries.upperAirObservations.maxUncachedRowsRead = 769;
+  const out = releaseBudget(input);
+  assert.equal(out.normalDay.usageAt5000.d1RowsReadPerDay.projected, 2_956_000);
+  assert.equal(out.upperAir.normalDay.usageAt5000.workerRequestsPerDay.projected, 31_200);
+  assert.equal(out.upperAir.normalDay.usageAt5000.d1RowsReadPerDay.projected, 3_995_000);
+  assert.ok(out.upperAir.normalDay.within80Percent);
+  assert.equal(out.upperAir.recoveryDay.within80Percent, false);
+  delete input.queries.upperAirHistory;
+  assert.throws(() => releaseBudget(input));
+});

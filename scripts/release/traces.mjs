@@ -12,6 +12,18 @@ const counterNames = [
   'r2Puts',
   'bytesStored',
   'dbSize',
+  'referenceAt',
+  'cacheModifiedAt',
+  'items',
+  'detectedStations',
+  'receivedStations',
+  'reportedLevels',
+  'temperatureLevels',
+  'backlog',
+  'cacheLagMs',
+  'detectionLagMs',
+  'processingLagMs',
+  'attempts',
 ];
 
 function usageMessage(source) {
@@ -31,6 +43,9 @@ function usageMessage(source) {
   return {
     operation: message.operation,
     ...counters,
+    ...(['expired', 'failed', 'quarantined'].includes(message.state) ? { state: message.state } : {}),
+    ...(typeof message.restored === 'boolean' ? { restored: message.restored } : {}),
+    ...(typeof message.correction === 'boolean' ? { correction: message.correction } : {}),
     ...(outcome ? { outcome } : {}),
     ...(message.usageComplete === false ? { usageComplete: false } : {}),
   };

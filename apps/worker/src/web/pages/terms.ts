@@ -23,6 +23,10 @@ export function termsPage(lang: Locale): Page {
       heading: t('気象庁の公表値とPowdercrawlの計算', 'JMA observations and Powdercrawl calculations'),
       paragraphs: [
         t(
+          '高層観測には、気象庁のラジオゾンデ観測を世界気象機関（WMO）のWIS 2.0が配信するCoreデータを使います。Powdercrawlは電文から指定気圧面の値を抽出し、単位を変換します。引用時は観測機関、配信元、地点、基準時刻と気圧面をお示しください。',
+          'JMA radiosonde observations reach Powdercrawl as Core data through the World Meteorological Organization’s WIS 2.0 network. Powdercrawl extracts standard pressure levels and converts units. Please credit JMA and WIS 2.0 and include the station, reference time and pressure level.',
+        ),
+        t(
           '観測所の積雪深や過去24時間の降雪量には、気象庁が公表した観測値と集計値を使います。たとえば、ある観測所の積雪深が3日前から何cm変わったかを計算するのはPowdercrawlです。降雪量ランキングも、気象庁の公表値をもとにPowdercrawlが作成します。各指標のデータソース、計算方法、欠測時の扱いは「指標と品質」で確認できます。',
           'Station snow depth and 24-hour snowfall come from observations and totals published by the Japan Meteorological Agency (JMA). Powdercrawl calculates, for example, how much the snow depth at a station has changed since three days earlier. It also ranks stations by snowfall using published JMA figures. The metrics and quality guide explains the source of each figure, how it is calculated and how missing observations are handled.',
         ),
@@ -30,6 +34,7 @@ export function termsPage(lang: Locale): Page {
       links: [
         link(t('気象庁「最新の気象データ」', 'JMA observation data'), jma),
         link(t('気象庁「アメダス」', 'JMA AMeDAS observations'), 'https://www.jma.go.jp/bosai/amedas/'),
+        link(t('WMOのデータ利用方針', 'WMO Unified Data Policy'), 'https://public.wmo.int/wmo-unified-data-policy'),
         link(t('指標と品質', 'Metrics and quality'), localPath('/methodology', lang)),
       ],
     },

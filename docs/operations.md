@@ -57,7 +57,9 @@ The workflows run their steps in the same shells: Node.js jobs in the default sh
 Normal collection, retries, and gap filling are automatic. Step in only in these cases:
 
 - **Gaps older than the automatic window.** Use the [manual backfill](#backfill-from-github-actions).
-- **R2 budget.** When monthly R2 usage approaches the budget, stop any replay testing first. If normal collection alone would exceed it, set `RAW_WRITES_ENABLED` to the string `false`. R2 reads and writes stop and the affected hours are recorded as failures in D1. After re-enabling, gap filling recovers anything within the last 24 hours.
+- **Missing sounding.** Check the [collector](../apps/worker/src/ingest/upper-air/schedule.ts) logs for the reference time. Compare `upper_air.list` and `upper_air.coverage` with `upper_air.cache`, `upper_air.object` and `upper_air.list_rejected`. Investigate `upper_air.no_reports` and every unsupported format. If both listings failed, check connectivity and the [Core prefixes](../apps/worker/src/ingest/upper-air/cache.ts). If a listing succeeded, check individual download and decode errors before attributing a gap to the provider. The hourly ingestion heartbeat only monitors surface data.
+- **Quarantined sounding.** Look up the object ID in `upper_air_ingests` and inspect its failure reason, key and SHA-256. Compare the heading, update number and selected levels with a trusted decoder. Keep the last validated report in service while investigating a conflict. Test new formats against the raw bytes before retrying.
+- **R2 budget.** When monthly R2 usage approaches the budget, stop any replay testing first. If normal collection alone would exceed it, set `RAW_WRITES_ENABLED` to the string `false`. R2 reads and writes stop and the affected hours are recorded as failures in D1. After re-enabling, check automatic gap filling for hourly observations. For soundings, check both caches before the [retention window](data-sources.md#radiosondes) closes and use R2 for files already stored.
 
 When citing observations, include the target date and the Powdercrawl station page URL, because JMA only keeps its files for a limited time.
 
@@ -71,11 +73,13 @@ To run a check on demand, open the workflow in **Actions** and select **Run work
 
 ## Backfill from GitHub Actions
 
-Run **Actions → Backfill JMA data → Run workflow** on `main`. Choose `environment` (`staging` by default, or `production`) and `dataset` (`hourly`, `daily`, `season`, or `amedas`). The runner connects to that environment's D1 and R2 through remote bindings, using the environment's Cloudflare secrets.
+Run **Actions → Backfill JMA data → Run workflow** on `main`. Choose `environment` (`staging` by default, or `production`) and `dataset` (`hourly`, `daily`, `season`, `amedas`, or `upper-air`). The runner connects to that environment's D1 and R2 through remote bindings, using the environment's Cloudflare secrets.
 
 The daily backfill recovers snow maxima. Scheduled precipitation jobs collect daily totals and check corrections independently. The hourly backfill repairs precipitation and weather extremes from the published raw CSVs and fetches missing AMeDAS weather maps for hours after the corresponding series began. If JMA has already removed the map, the run reports the failed hour. The `amedas` backfill fetches only the AMeDAS map for each hour that lacks its 1-hour snowfall or weather, including hours before scheduled weather collection began. Its window is shorter because of the [map retention](data-sources.md#upstream-behavior).
 
-Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly` and `amedas` and `YYYY-MM-DD` for the other datasets. For a single point, use the same value for both. A range outside the [backfill window](../scripts/backfill/range.ts) fails and reports the supported range. A season backfill replaces a stored total only with a newer accumulation end date.
+Use `upper-air` to recover lost ledger entries or to retry quarantined files after a decoder fix. The [restore job](../apps/worker/src/ingest/upper-air/restore.ts) reads only the selected R2 prefixes. It checks stored SHA-256 digests and uses the same revision rules as the scheduled job. An empty prefix or an unreadable object fails the round. Check the station count and pressure levels afterward. The job cannot replace a file that never reached R2.
+
+Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly`, `amedas` and `upper-air` (09:00 or 21:00 JST for soundings), and `YYYY-MM-DD` for the other datasets. For a single point, use the same value for both. A range outside the [backfill window](../scripts/backfill/range.ts) fails and reports the supported range. A season backfill replaces a stored total only with a newer accumulation end date.
 
 When a migration clears the stored weather digests, for example because the map gained elements, run `amedas` over its whole window after deploying so the stored hours are fetched again. If Grafana reports **Stale AMeDAS weather**, check the environment's `hourly_snowfall` events in the Worker logs, then run `amedas` for the missing hours.
 
@@ -347,7 +351,8 @@ Record the date, sample count, median, p95, maximum, failures, other usage in th
 1. Note the account's existing Workers, D1, and R2 usage. Collect for 72 hours on staging, and confirm that 3 skipped hours are restored within 24 hours, that jobs resume after a stop following an R2 write, and that re-running an unchanged hour writes nothing.
 2. Aggregate CPU time, wall time, outcome, and subrequests per Cron expression and HTTP route. Count MCP initialization and tool listing as requests.
 3. Fetch latest, search, history, and rankings through HTML, Markdown, and MCP, separating cache hits from misses. Include 336-hour hourly history, 30-day daily history, and 100-row rankings.
-4. On day 15 (hourly retention reached) and day 31 (daily retention reached), record D1 size, rows added and deleted, and R2 storage before and after expiry.
+4. For soundings, compare the national page and a station history across both languages, Markdown and MCP. Verify the same reference times, gaps, units and source reports. Replay an interrupted collection and an unchanged listing. Verify recovery without a second download after an R2 write, and zero D1 writes on an unchanged listing with no work due. Include both caches and retries in the transfer and request totals.
+5. On day 15 (hourly retention reached) and day 31 (daily retention reached), record D1 size, rows added and deleted, and R2 storage before and after expiry.
 
 ### Match queries to Worker traces
 
@@ -360,8 +365,9 @@ node scripts/release/traces.mjs "$POWDERCRAWL_WORKER" "$FROM" "$TO" > .tmp/relea
 node scripts/release/report.mjs .tmp/release/traces.jsonl .tmp/release/probes.jsonl > .tmp/release/report.json
 ```
 
-- The probe covers station search, latest observations, 336-hour hourly and 30-day daily history, 100-row national rankings, nearby search, comparison, statistics, and observation search. It fetches each web URL twice in both languages as HTML and Markdown. It lists the MCP tools and calls each tool that reads station or observation data, which excludes `list_regions` and its fixed list of areas. It writes one line per HTTP request and exits with 1 on any failure.
+- The probe covers station search, latest observations, 336-hour hourly and 30-day daily history, 100-row national rankings, nearby search, comparison, statistics, observation search, national soundings and upper-air history. It fetches each web URL twice in both languages as HTML and Markdown. It lists the MCP tools and calls each tool that reads station or observation data, which excludes `list_regions` and its fixed list of areas. It writes one line per HTTP request and exits with 1 on any failure.
 - The report matches probes to traces by Ray ID. In `groups`, `cpuMs` and `wallMs` are Worker time and `probeElapsedMs` is time to response headers. If a `miss` sample is missing, measure again after the next publication.
+- For soundings, review `upperAir.cycles`, backlog and failures. Check `cacheLagMs` p95 from the selected cache's LastModified to publication against the initial targets of 10 minutes during peak collection and 35 minutes outside it. Use `detectionLagMs` and `processingLagMs` to locate delays. Review recovery separately. Record upstream delay from the reference time to LastModified separately from Powdercrawl latency.
 - Check `coverage` for failures, unmatched probes, and missing CPU data. A group whose `usageSamples` is lower than `samples` is partial.
 - For a 15-day run, export logs daily within the retention period and name the files by UTC date. Logs in that environment's account are limited to 0.5 GB/day and kept for 7 days. Use full UTC days for normal and recovery days, and compare `cronDays` with the dashboard.
 
@@ -371,7 +377,7 @@ Copy [`scripts/release/budget.example.json`](../scripts/release/budget.example.j
 
 | Input | Value |
 | --- | --- |
-| `queries` | Per operation, the highest D1 rows read on a web miss or bypass and MCP `maxRowsReadPerRequest`. For history, use the larger of hourly and daily. Include MCP initialization, notifications, listing, and streams in requests per query. |
+| `queries` | Per operation, the highest D1 rows read on a web miss or bypass and MCP `maxRowsReadPerRequest`. For surface history, use the larger of hourly and daily. Include both `upperAirObservations` and `upperAirHistory` for the separate all-soundings traffic scenario. Include MCP initialization, notifications, listing, and streams in requests per query. |
 | `normalDay`, `recoveryDay` | Worker runs, D1 rows read and written, and R2 Class A and B operations, excluding queries. Compare with `cronDays` and the dashboard. |
 | `powdercrawlStorage`, `otherAccountUsage` | Peak D1 size in bytes, R2 GB-month, and other usage in the account |
 | `recoveryDaysIn30Days`, `measurementNote` | Expected recovery days per 30, the measurement period, data sources, and the basis for MCP connection frequency |

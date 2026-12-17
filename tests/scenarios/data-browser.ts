@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DAY, dailySourceUrl, HOUR, JST, jstDayStart, sourceUrl } from '@powdercrawl/snow-data/jma/source';
+import { upperAirReferenceAt } from '@powdercrawl/snow-data/query';
 import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
@@ -220,6 +221,54 @@ async function clickHeaderLink(page: Page, selector: string) {
   await page.getByRole('banner').locator(selector).filter({ visible: true }).click();
 }
 
+test('upper-air tables link to the same sounding at the launch site in both languages without JavaScript', async (t) => {
+  const ref = upperAirReferenceAt(hour);
+  await db.batch([
+    db
+      .prepare(`INSERT INTO upper_air_reports
+      (report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest)
+      VALUES('a','47412',?,?,'IUKC61RJTD','',0,?,'https://cache.example/file.bufr',?,'digest')`)
+      .bind(ref, ref - 1_785_000, ref + 1, ref + 2),
+    db.prepare("INSERT INTO upper_air_levels VALUES ('a',850,248,27155,1479,178,76), ('a',700,600,NULL,2990,0,0)"),
+    db.prepare("INSERT INTO upper_air_current VALUES(?,'47412','a',?)").bind(ref, ref + 3),
+  ]);
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  t.after(() => page.close());
+  await serveData(page);
+  const checkTable = async (width: number) => {
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    const region = page.locator('.scroll[role="region"][tabindex="0"]');
+    assert.equal(await region.evaluate((el) => el.scrollWidth > el.clientWidth), width === 320);
+  };
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [prefix, station, missing, absent] of [
+      ['', '札幌', '欠測', '指定面なし'],
+      ['/en', 'Sapporo', 'Missing', 'Level absent'],
+    ]) {
+      await page.goto(origin + prefix + '/docs');
+      await clickHeaderLink(page, 'a[href="' + prefix + '/upper-air"]');
+      await checkTable(width);
+      const row = page.getByRole('row').filter({ hasText: station });
+      assert.deepEqual((await row.locator('td').allTextContents()).slice(0, 3), ['-1.60 °C', missing, absent]);
+      await row.getByRole('link', { name: station + ' (47412)' }).click();
+      const anchor = '#sounding-' + new Date(ref).toISOString().slice(0, 13).replace('T', '-');
+      assert.equal(page.url(), origin + prefix + '/upper-air/47412' + anchor);
+      assert.ok(await page.locator(anchor + ' table').isVisible());
+      await checkTable(width);
+      assert.deepEqual(
+        (await page.getByRole('row').filter({ hasText: '850 hPa' }).locator('td').allTextContents()).slice(0, 4),
+        ['-1.60 °C', '1479 gpm', '178°', '7.6 m/s'],
+      );
+      assert.equal(
+        await page.getByRole('link', { name: 'IUKC61RJTD · BUFR' }).getAttribute('href'),
+        'https://cache.example/file.bufr',
+      );
+    }
+  }
+});
+
 test('every page shares the home header and footer, but only the home page draws the grid', async (t) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   t.after(() => page.close());
@@ -367,6 +416,8 @@ test('guides, legal pages and error pages share the ranking layout on mobile and
             'compare_stations',
             'get_statistics',
             'search_observations',
+            'get_upper_air_observations',
+            'get_upper_air_history',
           ]);
         }
         if (status >= 400) {

@@ -6,7 +6,9 @@ This document records what Powdercrawl is for, the principles behind its design,
 
 **Find your next powder day.**
 
-Powdercrawl helps skiers and snowboarders in Japan decide where to ride next. It collects the latest snow observations from the Japan Meteorological Agency (JMA), normalizes and calculates them, and serves them in forms that AI clients can search, compare, analyze, and cite.
+Powdercrawl helps skiers and snowboarders in Japan decide where to ride next. It collects recent snow and weather observations from trusted observing agencies and makes them easy for AI clients to search, compare, analyze, and cite.
+
+We choose sources for their reliability, traceable measurements, quality information and terms that allow redistribution. The [current sources](data-sources.md) include surface measurements and balloon soundings from the Japan Meteorological Agency (JMA). We identify the observing agency separately from the network that distributes its reports.
 
 **Concept:** the AI-native data source for powder hunters. Powdercrawl collects, normalizes, calculates, and serves data. AI clients such as ChatGPT interpret, analyze, and visualize it.
 
@@ -24,6 +26,7 @@ Typical questions:
 - Compare snowfall at Hakuba and Myoko.
 - Show snow depth over the past seven days.
 - Which stations above 1,000 m have the most snowfall?
+- How cold was the air at 850 hPa in the morning soundings from Sapporo and Akita?
 - Where should I go for powder tomorrow? (Powdercrawl supplies the observations; the AI forms the recommendation.)
 
 ## Design principles
@@ -45,7 +48,7 @@ Typical questions:
 The official name is **Powdercrawl**.
 
 - Start from the joy of looking for snow. Headlines speak plainly to someone choosing where to ride next.
-- Deliver numbers people can check: station name, reference time, unit, and source with every value. Make clear whether a value is a JMA observation, a JMA aggregate, or a Powdercrawl calculation.
+- Include the station name, reference time, unit, and source with every value. Distinguish the observing agency's measurements and aggregates from Powdercrawl's calculations.
 - Keep wording consistent across formats so values are easy to compare. Name the period in each metric ("24-hour snowfall"), place the source next to the value, and identify missing readings.
 - Keep sentences short and concrete.
 
@@ -73,11 +76,12 @@ The published [terms](https://powdercrawl.com/en/terms) and [privacy policy](htt
 
 ## Data use and disclaimers
 
-- Reuse of JMA content follows the [JMA website terms of use](https://www.jma.go.jp/jma/en/copyright.html). Numerical data such as observations is outside the scope of the [Public Data License v1.0](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0) and is free to use.
+- Reuse of content from the JMA website follows the [JMA website terms of use](https://www.jma.go.jp/jma/en/copyright.html). Numerical data such as observations is outside the scope of the [Public Data License v1.0](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0) and is free to use.
+- The [WMO Unified Data Policy](https://public.wmo.int/wmo-unified-data-policy) allows free use, reuse and sharing of Core data, including the JMA soundings distributed through WIS 2.0. Other data categories may have different terms.
 - Powdercrawl's derived values, such as snow depth changes and rankings, are also free to use, including commercially.
-- Always credit JMA as the source and state that the data has been processed.
+- Credit the observing agency, identify the distribution network where applicable, and describe any processing.
 - Distinguish observed values from Powdercrawl's calculations.
-- Never present a station reading as a summit or upper-slope reading.
+- Never present a station or balloon reading as a summit or upper-slope reading. Balloons drift, and the height of a pressure level varies.
 
 Powdercrawl does not guarantee powder, snow quality, rideability, safety, avalanche risk, resort or lift operations, or that a station's readings match conditions on any slope.
 
@@ -85,7 +89,7 @@ Powdercrawl does not guarantee powder, snow quality, rideability, safety, avalan
 
 The following are deliberate non-goals:
 
-- Data sources other than JMA, and abstractions for multiple sources
+- Filling gaps by interpolating observations or substituting readings from another station or time
 - Long-term archives, past-season data, and year-over-year comparisons
 - Weather forecasts or Powdercrawl's own predictions
 - Powder scores, snow quality ratings, rideability ratings, and custom anomaly detection
@@ -106,7 +110,7 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 | --- | --- |
 | Data freshness | How current the served observations are |
 | Data completeness | Share of expected observations available |
-| Data accuracy | Agreement with values published by JMA |
+| Data accuracy | Agreement with the source report for the same station, time and revision |
 | AI citation rate | How often test AI answers cite Powdercrawl |
 | AI search visibility | Presence in powder-related searches |
 | MCP tool usage | Number of MCP tool calls |

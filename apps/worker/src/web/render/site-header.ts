@@ -12,6 +12,7 @@ export function renderSiteHeader(lang: Locale, alternate: string) {
     { label: t('観測所', 'Stations'), href: path('/stations') },
     { label: t('地域', 'Areas'), href: path('/regions') },
     { label: t('ランキング', 'Rankings'), href: path('/rankings') },
+    { label: t('高層観測', 'Upper air'), href: path('/upper-air') },
   ]
     .map(anchor)
     .join('');

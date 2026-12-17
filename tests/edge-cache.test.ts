@@ -65,7 +65,7 @@ function fixture(t: test.TestContext) {
   return { store, queries, revisionReads, publish: () => revision++, ...serve(db) };
 }
 
-function callTool(id: number, args: Record<string, unknown>) {
+function callTool(id: number, args: Record<string, unknown>, name = 'find_nearby_stations') {
   return new Request('https://powder.example/mcp', {
     method: 'POST',
     headers: {
@@ -78,7 +78,7 @@ function callTool(id: number, args: Record<string, unknown>) {
       jsonrpc: '2.0',
       id,
       method: 'tools/call',
-      params: { name: 'find_nearby_stations', arguments: args },
+      params: { name, arguments: args },
     }),
   });
 }
@@ -87,6 +87,84 @@ async function structured(response: Response) {
   assert.equal(response.status, 200);
   return (await response.json()).result;
 }
+
+test('upper-air pages and tools share their own revision and roll over at the next scheduled sounding', async (t) => {
+  edgeCache(t);
+  const db = await database(t);
+  const { fetch, points } = serve(db);
+  const ref = Date.parse('2026-12-17T00:00:00Z');
+  let now = ref + 3600000;
+  t.mock.method(Date, 'now', () => now);
+  const page = (path: string) => fetch(new Request(origin + path));
+  const call = async (name: string, args = {}) => structured(await fetch(callTool(1, args, name)));
+  const snapshot = () => call('get_upper_air_observations');
+  const history = (args = {}) => call('get_upper_air_history', { wmo_station_id: '47412', ...args });
+  assert.equal((await snapshot()).structuredContent.receivedStations, 0);
+  assert.doesNotMatch(await (await page('/upper-air')).text(), /"temporalCoverage"/);
+  assert.doesNotMatch(await (await page('/upper-air/47412')).text(), /"temporalCoverage"/);
+  await page('/rankings');
+  assert.equal((await page('/upper-air')).headers.get('x-powdercrawl-cache'), 'hit');
+  await db.batch([
+    db
+      .prepare(`INSERT INTO upper_air_reports(report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest)
+      VALUES('a','47412',?,?,'IUKC61RJTD','',0,?,'https://cache.example/file.bufr',?,'digest')`)
+      .bind(ref, ref - 1785000, ref + 1, ref + 2),
+    db.prepare("INSERT INTO upper_air_levels VALUES ('a',850,248,27155,1479,178,76), ('a',700,600,NULL,2990,0,0)"),
+    db.prepare("INSERT INTO upper_air_current VALUES(?,'47412','a',?)").bind(ref, ref + 3),
+  ]);
+  assert.equal((await page('/rankings')).headers.get('x-powdercrawl-cache'), 'hit');
+  assert.equal((await page('/upper-air')).headers.get('x-powdercrawl-cache'), 'miss');
+  const result = (await snapshot()).structuredContent;
+  assert.equal(result.receivedStations, 1);
+  assert.equal(result.source.policy, 'core');
+  const station = result.stations.find((s: { wmoStationId: string }) => s.wmoStationId === '47412');
+  const filtered = (await history({ days: 1, pressure_hpa: 850 })).structuredContent;
+  assert.deepEqual(filtered.observations.at(-1).levels, [station.levels[0]]);
+  assert.equal(filtered.observations.at(-1).levels[0].temperatureC, -1.6);
+  assert.equal(filtered.station.url + '#sounding-2026-12-17-00', station.url);
+  for (const prefix of ['', '/en']) {
+    for (const suffix of ['', '.md']) {
+      const national = await (await page(prefix + '/upper-air' + suffix)).text();
+      assert.ok(national.includes(prefix + '/upper-air/47412#sounding-2026-12-17-00'));
+      assert.ok(national.includes(prefix ? 'Not received' : '未着'));
+      const site = await (await page(prefix + '/upper-air/47412' + suffix)).text();
+      for (const text of [national, site]) {
+        if (!suffix) assert.ok(text.includes('"temporalCoverage":"2026-12-17T00:00:00.000Z"'));
+        assert.ok(text.includes(prefix ? 'Published by Powdercrawl' : 'Powdercrawl公開'));
+      }
+      for (const expected of [
+        '-1.60 °C',
+        '1479 gpm',
+        '178°',
+        '7.6 m/s',
+        '08:30:15 JST',
+        '08:34:23 JST',
+        'IUKC61RJTD',
+        prefix ? 'Level absent' : '指定面なし',
+        prefix ? 'Missing' : '欠測',
+      ]) {
+        assert.ok(site.includes(expected), expected);
+      }
+      assert.match(national, /-1\.60 °C/);
+    }
+  }
+  await db.prepare('UPDATE web_revision SET version=version+1').run();
+  assert.equal((await page('/upper-air')).headers.get('x-powdercrawl-cache'), 'hit');
+  await snapshot();
+  assert.equal(points.at(-1)?.blobs?.[1], 'hit');
+  now = ref + 12 * 3600000;
+  assert.equal((await page('/upper-air')).headers.get('x-powdercrawl-cache'), 'miss');
+  const latest = (await snapshot()).structuredContent;
+  assert.equal(latest.referenceAt, result.referenceAt);
+  assert.equal(latest.latestScheduledAt, new Date(now).toISOString());
+  assert.equal(points.at(-1)?.blobs?.[1], 'miss');
+  assert.equal((await history({ days: 8 })).isError, true);
+  assert.equal((await history({ pressure_hpa: 925 })).isError, true);
+  assert.match((await history({ wmo_station_id: '48141' })).content[0].text, /get_upper_air_observations/);
+  const missing = await page('/upper-air/48141.md');
+  assert.equal(missing.status, 404);
+  assert.match(await missing.text(), /WMO地点番号/);
+});
 
 test('MCP tool results are served from the edge cache until the next publication', async (t) => {
   const { fetch, queries, revisionReads, points, publish, store } = fixture(t);

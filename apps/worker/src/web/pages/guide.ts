@@ -38,6 +38,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang));
   const rankings = l('過去24時間の降雪量ランキング', '24-hour snowfall ranking', rankingPath);
   const stations = l('観測所一覧', 'Station directory', '/stations');
+  const upperAir = l('全国の高層観測', 'Upper-air observations in Japan', '/upper-air');
   const regions = l('地域を選ぶ', 'Browse regions', '/regions');
   const mcp = l('MCPの接続手順', 'MCP connection guide', '/docs/mcp');
   const amedas = link(t('気象庁「アメダス」', 'JMA AMeDAS observations'), 'https://www.jma.go.jp/bosai/amedas/');
@@ -316,11 +317,15 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Snowfall rankings compare stations nationwide or by area at the same reference time.',
               ),
               t(
+                '高層観測では、全国の上空の気温を同じ気圧面で比較できます。地点名を選ぶと、過去7日間の気温、風、高度を確認できます。',
+                'Compare temperatures at the same pressure level across Japan. Select an upper-air station to see seven days of temperature, wind and height observations.',
+              ),
+              t(
                 '観測所ページを AI に読ませたいときは、ページ末尾の「このページの Markdown 版」のリンクを渡してください。',
                 'To have an AI read a station page, give it the “Markdown version of this page” link at the end of the page.',
               ),
             ],
-            links: [stations, regions, rankings],
+            links: [stations, regions, rankings, upperAir],
           },
           {
             heading: t('うまくいかないとき', 'If something goes wrong'),
@@ -474,6 +479,20 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                     'Filter stations by region, elevation, snow depth and rolling snowfall, then sort by snowfall or snow depth',
                   ),
                 ],
+                [
+                  'get_upper_air_observations',
+                  t(
+                    '全国の高層観測を同じ基準時刻で比較する。reference_at で観測回、pressure_hpa で850・700・500 hPaのいずれかを選べる',
+                    'Compare upper-air observations across Japan for one sounding time. Select a reference_at time or a pressure_hpa level of 850, 700 or 500 hPa.',
+                  ),
+                ],
+                [
+                  'get_upper_air_history',
+                  t(
+                    '高層観測のWMO地点番号を wmo_station_id に指定し、気温・高度・風を取得する。days は1〜7日（既定7日）。pressure_hpa で気圧面を選べる',
+                    'Pass a radiosonde wmo_station_id for temperature, height and wind over 1–7 days (days defaults to 7). Filter by pressure_hpa to select one level.',
+                  ),
+                ],
               ],
             },
           },
@@ -493,7 +512,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Which stations in Aomori Prefecture have at least 100 cm of snow on the ground?',
               ),
             ],
-            links: [stations, rankings],
+            links: [stations, rankings, upperAir],
           },
           {
             heading: t('接続できない場合', 'If you cannot connect'),
@@ -513,6 +532,40 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         ),
         sections: [
           { heading: t('気象庁が公表する観測値と品質情報', 'JMA observations and quality information') },
+          {
+            id: 'upper-air',
+            headingLevel: 3,
+            heading: t('高層観測の時刻と指定気圧面', 'Sounding times and standard pressure levels'),
+            paragraphs: [
+              t(
+                '気象庁のラジオゾンデ観測の基準時刻は日本時間の9時と21時です。放球時刻や850・700・500 hPaの各面を通過する時刻は地点ごとに異なります。各面の時刻は放球時刻に電文の経過秒数を加えたものです。',
+                'JMA schedules radiosonde observations for 09:00 and 21:00 JST. Launch times vary by station. The time at each level is the launch time plus the elapsed seconds reported for 850, 700 or 500 hPa.',
+              ),
+              t(
+                '気圧面の高度は気象条件で変わります。表の高度はジオポテンシャル高度（gpm）です。気球は風で流れるため、放球地点の真上や同じ高さのゲレンデの気温とは異なる場合があります。',
+                'The height of a pressure level changes with the weather. Tables show geopotential height in geopotential metres (gpm). Balloons drift with the wind. Temperatures can differ from those directly above the launch site or on a slope at a similar height.',
+              ),
+              t(
+                'PowdercrawlはWIS 2.0のCoreデータから高分解能BUFRの指定気圧面を抽出し、単位を変換します。IUKCは100 hPa到達時の途中報、IUSCは観測終了報です。終了報も後で訂正されることがあります。',
+                'Powdercrawl extracts standard pressure levels from high-resolution BUFR reports distributed as WIS 2.0 Core data and converts units. IUKC covers the ascent to 100 hPa. IUSC covers the completed sounding and may still be corrected.',
+              ),
+              t(
+                '全国の表は1地点以上の観測を公開した最新回を示します。未着は電文をまだ受信していない状態で、取り込み失敗、指定面なし、個々の要素の欠測と区別します。別の観測回の値や補間値は使いません。',
+                'The national table uses the latest reference time with at least one published report. A report that has not arrived is distinct from an ingestion failure, an absent pressure level or a missing reading. Gaps remain empty.',
+              ),
+            ],
+            links: [
+              upperAir,
+              link(
+                t('気象庁の高層気象観測', 'JMA radiosonde observations'),
+                'https://www.jma.go.jp/jma/kishou/know/upper/kaisetsu.html',
+              ),
+              link(
+                t('高層実況気象報の仕様', 'JMA upper-air report specifications'),
+                'https://www.data.jma.go.jp/suishin/catalogue/format/FcdIctJikkyo102_format.pdf',
+              ),
+            ],
+          },
           {
             heading: t('積雪深と降雪量', 'Snow depth and snowfall'),
             headingLevel: 3,

@@ -1,12 +1,13 @@
 # Architecture
 
-Powdercrawl is a single Cloudflare Worker that collects JMA data on a schedule and serves it as HTML, Markdown, and MCP. This document explains how the pieces fit and why they were chosen. For details, read the code that each section points to.
+Powdercrawl is a single Cloudflare Worker that collects observations on a schedule and serves them as HTML, Markdown, and MCP. This document explains how the pieces fit and why they were chosen. For details, read the code that each section points to.
 
 ## Data flow
 
 ```mermaid
 flowchart LR
   JMA[JMA CSV files and AMeDAS JSON] -->|Cron| Ingest[apps/worker/src/ingest]
+  WIS[WIS 2.0 Global Cache, JMA radiosonde BUFR] -->|Cron| Ingest
   Ingest -->|original files| R2[(R2: raw, 14-day lifecycle)]
   Ingest -->|normalized rows| D1[(D1)]
   D1 --> Query[packages/snow-data/src/query]
@@ -15,7 +16,7 @@ flowchart LR
 ```
 
 1. **Collect.** Cron triggers in `wrangler.jsonc` call `scheduled()` in `apps/worker/src/index.ts`, which hands them to `apps/worker/src/ingest/index.ts` to dispatch to the jobs. Each job stores the original file in R2, validates it, and publishes the normalized rows to D1 in one batch.
-2. **Recover.** One observation hour (or one day for daily data) is the unit of work. Failed hours are recorded and retried. Later runs fill gaps within the upstream publication window, oldest first, and reuse raw files already in R2.
+2. **Recover.** Surface jobs retry missing hours or days within the upstream publication window. Upper-air jobs track individual bulletins because each station can report at a different time and issue corrections. Both reuse raw files already in R2.
 3. **Serve.** `fetch()` checks the client's request and D1 read budgets, then routes `/mcp` to the Hono MCP app and everything else to the Hono web app. Both call the same query functions, so every format returns the same numbers.
 
 ## Technology choices
@@ -24,7 +25,9 @@ flowchart LR
 | --- | --- |
 | Cloudflare Workers, D1, R2 (Workers Paid in production, Workers Free in staging) | One deployable unit for collection and serving, within the included usage of each environment's plan for the expected load. [`infra/cloudflare-plans.json`](../infra/cloudflare-plans.json) records each environment's Workers plan, the zone plan, and the limits that alerts, the release budget and the WAF rules use. The release decision depends on measuring that load; see [Operations](operations.md#release-measurements). |
 | TypeScript everywhere | Parsing, calculation, and serving share one implementation in `packages/snow-data`. |
-| Raw files in R2, normalized rows in D1 | Lets an interrupted job resume or a correction be reprocessed without fetching from JMA again. |
+| Raw files in R2, normalized rows in D1 | Lets an interrupted job resume or a correction be reprocessed without fetching the source file again. |
+| Independent upper-air collection and publication | A delayed balloon launch should not hold up surface data or other stations. Keeping a complete sounding together prevents a correction from mixing readings from different revisions. |
+| A dedicated BUFR decoder | The JMA land soundings use a known template. Reading the required fields directly avoids expanding thousands of samples into objects. Rejecting unknown layouts protects against silent errors when the template changes. |
 | Stateless Streamable HTTP MCP (`createMcpHandler` from the MCP TypeScript SDK) | No session state to store, so any client can connect without authentication. |
 | No browser `Origin` check on `/mcp` | The data is public and read-only, with no cookies or credentials, so browser-based clients on any origin may connect. The per-client budgets still apply. |
 | Per-client budgets for requests and D1 rows read, in the Worker | D1 rows read are the scarcest plan allowance, and one uncached ranking page reads more rows than a thousand cached pages. A request count alone cannot protect them, so each served request also pays for the rows it read. The site has no accounts, so a client is its IP address, or its /64 network for IPv6, where one subscriber or server usually holds the whole network. Workers Rate Limiting needs no storage and counts per Cloudflare location. The Zone WAF still limits a few expensive paths before the Worker runs. It also challenges self-declared bots that Cloudflare has not verified, and browser-like clients from hosting networks, on data pages: these crawled from many IPs, each below any rate limit. Verified crawlers pass, so AI crawlers stay allowed. |
@@ -43,6 +46,8 @@ The code is the source of truth. Look here, not in prose:
 | Public traffic limits before the Worker | [Zone WAF rules](../infra/cloudflare/waf.tf) |
 | Per-client request and D1 read budgets in the Worker, and the 429 responses | `apps/worker/src/rate-limit.ts`, with the budget sizes and `READ_LIMIT_MODE` in the [Wrangler configuration](../wrangler.jsonc) |
 | Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`index.ts`, `hourly/`, `daily.ts`, `season.ts`) |
+| WIS 2.0 discovery, recovery and report selection | [Upper-air ingestion](../apps/worker/src/ingest/upper-air/) |
+| Radiosonde identifiers, BUFR decoding and upper-air observations | [Launch sites](../packages/snow-data/src/stations/upper-air.ts), [decoder](../packages/snow-data/src/jma/upper-air.ts), [queries](../packages/snow-data/src/query/upper-air.ts) |
 | Ingestion heartbeat to the external monitor | `apps/heartbeat/` (a separate Worker with tracing off, because it holds the monitor URL), called from `apps/worker/src/ingest/shared/heartbeat.ts` |
 | JMA file URLs and parsers | `packages/snow-data/src/jma/` |
 | JMA daily and season release times | `packages/snow-data/src/jma/release-slots.ts` |

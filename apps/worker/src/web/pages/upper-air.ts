@@ -1,0 +1,180 @@
+import {
+  type UpperAirLevel,
+  type UpperAirObservation,
+  upperAirPressures,
+  upperAirSoundingId,
+} from '@powdercrawl/snow-data/query';
+import { coverage, dataFormat, jstTime, schema } from '../data-format';
+import { type Cell, type Locale, link, type Page, type PageContext, type Section, translator } from '../model';
+
+const radiosondes = 'https://www.jma.go.jp/jma/kishou/know/upper/kaisetsu.html';
+
+function upperAirDataset(place: string, period: string | null, detail = false) {
+  const measurements = [['Air temperature', '°C']];
+  if (detail) measurements.push(['Geopotential height', 'gpm'], ['Wind direction', '°'], ['Wind speed', 'm/s']);
+  return {
+    ...schema(
+      [],
+      place,
+      period,
+      [],
+      measurements.map(([name, unitText]) => ({ '@type': 'PropertyValue', name, unitText })),
+    ),
+    isBasedOn: radiosondes,
+  };
+}
+
+function format(lang: Locale) {
+  const t = translator(lang);
+  const source = link(
+    t('気象庁のラジオゾンデ観測（WIS 2.0 Core経由）', 'JMA radiosonde observations via WIS 2.0 Core'),
+    radiosondes,
+  );
+  const missing = t('欠測', 'Missing');
+  const absent = t('指定面なし', 'Level absent');
+  const report = (o: UpperAirObservation) => {
+    switch (o.status) {
+      case 'not_received':
+        return t('未着', 'Not received');
+      case 'before_start':
+        return t('掲載開始前', 'Before coverage');
+      case 'unavailable':
+        return t('取り込み失敗', 'Ingestion failed');
+      case 'received':
+        return o.source?.bulletin.startsWith('IUKC') ? t('途中報', 'Interim') : t('終了報', 'Completed');
+    }
+  };
+  const temperature = (l: UpperAirLevel) =>
+    l.status === 'level_absent' ? absent : l.temperatureC === null ? missing : l.temperatureC.toFixed(2) + ' °C';
+  const published = t('Powdercrawl公開', 'Published by Powdercrawl');
+  return { source, report, temperature, missing, published };
+}
+
+export async function upperAirPage({ data, lang }: PageContext): Promise<Page> {
+  const { t, timestamp, labels } = dataFormat(lang);
+  const { source, report, temperature, published } = format(lang);
+  const result = await data.upperAirObservations();
+  return {
+    title: t('全国の高層観測', 'Upper-air observations in Japan'),
+    description: t(
+      '同じ基準時刻の上空の気温を比較できます。地点名を選ぶと、放球時刻や気圧面ごとの高度・風を確認できます。',
+      'Compare temperatures at the same sounding time. Select a station for launch times, heights and winds at each pressure level.',
+    ),
+    dataset: upperAirDataset('Japan', result.receivedStations ? result.referenceAt : null),
+    dataView: {
+      facts: [
+        { label: t('表示中の基準時刻', 'Reference time'), value: timestamp(result.referenceAt) },
+        { label: t('直近の定時観測', 'Latest scheduled time'), value: timestamp(result.latestScheduledAt) },
+        {
+          label: t('受信地点数', 'Stations received'),
+          value: result.receivedStations + ' / ' + result.expectedStations,
+        },
+        { label: labels.source, value: source },
+      ],
+    },
+    sections: [
+      {
+        id: 'soundings',
+        heading: t('気圧面ごとの気温', 'Air temperature by pressure level'),
+        paragraphs:
+          result.referenceAt !== result.latestScheduledAt
+            ? [
+                t(
+                  '直近の定時観測はまだ公開されていないため、観測値がある最新の回を表示しています。',
+                  'No reports have been published for the latest scheduled time yet. The table shows the most recent sounding with available data.',
+                ),
+              ]
+            : [],
+        table: {
+          headers: [
+            t('放球地点（WMO番号）', 'Launch site (WMO ID)'),
+            ...upperAirPressures.map((p) => p + ' hPa'),
+            t('受信状況', 'Report status'),
+            published,
+          ],
+          rows: result.stations.map((s) => [
+            link(s.name + ' (' + s.wmoStationId + ')', s.url),
+            ...upperAirPressures.map((p) => {
+              const level = s.levels.find((l) => l.pressureHpa === p);
+              return level ? temperature(level) : '—';
+            }),
+            report(s),
+            timestamp(s.source?.publishedAt ?? null),
+          ]),
+        },
+      },
+    ],
+  };
+}
+
+export async function upperAirStationPage({ data, lang }: PageContext, id: string): Promise<Page | null> {
+  const result = await data.upperAirHistory(id);
+  if (!result) return null;
+  const { station, observations } = result;
+  const received = observations.filter((o) => o.status === 'received');
+  const { t, href, labels, timeLabel } = dataFormat(lang);
+  const { source, report, temperature, missing, published } = format(lang);
+  // A sounding can cross midnight. Give each level its own date and second, including in Markdown.
+  const exactTime = (iso: string | null) => (iso ? jstTime(iso) + ' JST' : missing);
+  const sounding = (o: UpperAirObservation): Section => {
+    const id = upperAirSoundingId(o.referenceAt);
+    const heading = timeLabel(o.referenceAt) + ' · ' + report(o);
+    if (!o.source) return { id, heading };
+    const bulletin = [o.source.bulletin, o.source.bbb].filter(Boolean).join(' ');
+    const levelCells = (level: UpperAirLevel): Cell[] => {
+      const value = (n: number | null, unit: string) =>
+        level.status === 'level_absent' ? '—' : n === null ? missing : n + unit;
+      return [
+        level.pressureHpa + ' hPa',
+        temperature(level),
+        value(level.geopotentialHeightGpm, ' gpm'),
+        value(level.windDirectionDeg, '°'),
+        value(level.windSpeedMs, ' m/s'),
+        level.status === 'level_absent' ? '—' : exactTime(level.levelAt),
+      ];
+    };
+    return {
+      id,
+      heading,
+      paragraphs: [
+        t('放球 ', 'Launch ') + exactTime(o.launchAt) + ' · ' + published + ' ' + exactTime(o.source.publishedAt),
+      ],
+      table: {
+        headers: [
+          t('気圧面', 'Pressure'),
+          t('気温', 'Temperature'),
+          t('ジオポテンシャル高度', 'Geopotential height'),
+          t('風向', 'Wind direction'),
+          t('風速', 'Wind speed'),
+          t('通過時刻', 'Time at level'),
+        ],
+        rows: o.levels.map(levelCells),
+      },
+      links: [link(bulletin + ' · BUFR', o.source.objectUrl)],
+    };
+  };
+  return {
+    title: t(station.name + 'の高層観測', 'Upper-air observations at ' + station.name),
+    description: t(
+      '過去7日間の定時観測を新しい順に表示します。気球は風に流され、各気圧面の高度も変わります。原電文へのリンクには有効期限があります。',
+      'Scheduled soundings over the last seven days, newest first. Balloons drift with the wind and pressure levels vary in height. Links to raw reports expire.',
+    ),
+    dataset: upperAirDataset(
+      station.name,
+      coverage(received[0]?.referenceAt ?? null, received.at(-1)?.referenceAt ?? null),
+      true,
+    ),
+    dataView: {
+      facts: [
+        { label: t('WMO地点番号', 'WMO station ID'), value: station.wmoStationId },
+        {
+          label: t('放球地点（緯度・経度）', 'Launch site (latitude, longitude)'),
+          value: station.latitude + '°, ' + station.longitude + '°',
+        },
+        { label: labels.source, value: source },
+      ],
+      navigation: [link(t('全国の高層観測', 'Upper-air observations in Japan'), href('/upper-air'))],
+    },
+    sections: observations.toReversed().map(sounding),
+  };
+}

@@ -41,21 +41,27 @@ export async function readRaw(env: IngestEnv, key: string, usage: Usage): Promis
 }
 
 /**
- * Stores a downloaded JMA CSV under a key that is never overwritten.
+ * Stores a downloaded file under a key that is never overwritten.
  * Returns false when another invocation already stored an object at the key.
  */
 export async function putRaw(
   env: IngestEnv,
   key: string,
   bytes: ArrayBuffer,
-  { sourceUrl, sha256, fetchedAt }: { sourceUrl: string; sha256: string; fetchedAt: number },
+  {
+    sourceUrl,
+    sha256,
+    fetchedAt,
+    metadata,
+  }: { sourceUrl: string; sha256: string; fetchedAt: number; metadata?: Record<string, string> },
   usage: Usage,
+  contentType = 'text/csv; charset=Shift_JIS',
 ) {
   usage.r2Puts++;
   const stored = await env.RAW.put(key, bytes, {
     onlyIf: { etagDoesNotMatch: '*' },
-    httpMetadata: { contentType: 'text/csv; charset=Shift_JIS' },
-    customMetadata: { sourceUrl, sha256, fetchedAt: String(fetchedAt) },
+    httpMetadata: { contentType },
+    customMetadata: { ...metadata, sourceUrl, sha256, fetchedAt: String(fetchedAt) },
   });
   if (stored) usage.bytesStored += bytes.byteLength;
   return stored !== null;

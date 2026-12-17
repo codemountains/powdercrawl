@@ -4,6 +4,7 @@ import {
   precipitationHours,
   snowDepthChangeHours,
   snowfallHours,
+  upperAirPressures,
 } from '@powdercrawl/snow-data/query';
 import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from '@powdercrawl/snow-data/query/filters';
 import { multiPrefectureAreaIds, regionIds } from '@powdercrawl/snow-data/stations/regions';
@@ -80,6 +81,69 @@ export const metric = z.object({
   sourceUrl: z.url().nullable(),
 });
 export const time = z.string().nullable().describe('ISO 8601 timestamp with timezone, when available');
+
+export const wmoStationId = z
+  .string()
+  .regex(/^\d{5}$/)
+  .describe('WMO station number from get_upper_air_observations.');
+export const upperAirPressure = z.literal(upperAirPressures).describe('Standard pressure level in hPa.');
+const upperAirStation = z.object({
+  wmoStationId,
+  name: z.string(),
+  latitude: z.number().describe('Latitude of the launch site.'),
+  longitude: z.number().describe('Longitude of the launch site.'),
+  url: z.url(),
+});
+const upperAirObservation = z.object({
+  referenceAt: z.string().describe('Scheduled sounding time, 00 or 12 UTC.'),
+  status: z.enum(['received', 'not_received', 'unavailable', 'before_start']),
+  launchAt: time,
+  levels: z.array(
+    z.object({
+      pressureHpa: upperAirPressure,
+      status: z.enum(['reported', 'level_absent', 'missing']).describe('missing means at least one reading is null.'),
+      levelAt: time,
+      temperatureC: z.number().nullable(),
+      geopotentialHeightGpm: z.number().nullable(),
+      windDirectionDeg: z.number().nullable(),
+      windSpeedMs: z.number().nullable(),
+    }),
+  ),
+  source: z
+    .object({
+      bulletin: z.string(),
+      bbb: z.string(),
+      updateSequence: z.int(),
+      cacheModifiedAt: z.string(),
+      fetchedAt: z.string(),
+      publishedAt: z.string(),
+      sha256: z.string(),
+      objectUrl: z.url().describe('Temporary WIS 2.0 object. Cite the Powdercrawl station URL.'),
+    })
+    .nullable(),
+});
+const upperAirSource = z.object({
+  producer: z.string(),
+  network: z.string(),
+  policy: z.literal('core'),
+  processing: z.string(),
+});
+export const upperAirSnapshot = z.object({
+  referenceAt: z.string(),
+  latestScheduledAt: z.string(),
+  expectedStations: z.int(),
+  receivedStations: z.int(),
+  stations: z.array(upperAirStation.extend(upperAirObservation.shape)),
+  source: upperAirSource,
+  url: z.url().describe('Rolling national view. Cite stations[].url for the selected sounding.'),
+});
+export const upperAirHistory = z.object({
+  station: upperAirStation,
+  observations: z.array(upperAirObservation),
+  source: upperAirSource,
+  url: z.url(),
+});
+
 const weatherReading = z.object({
   value: z.number().nullable(),
   unit: z.enum(['°C', 'm/s']),

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test, { type TestContext } from 'node:test';
+import { sha256Hex } from '@powdercrawl/snow-data/digest';
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { runBackfill } from '../scripts/backfill/run.mjs';
@@ -156,4 +157,115 @@ test('manual season range preserves the newest total and leaves older days unreq
   assert.equal(requests.length, 1);
   assert.equal((await raw.list()).objects.length, 1);
   assert.equal(await db.prepare('SELECT end_date FROM season_publication').first('end_date'), '2026-11-29');
+});
+
+test('upper-air repair rebuilds the ledger and the selected sounding from R2 without downloading', async (t) => {
+  const { db, raw, run } = await setup(t, () => assert.fail('unexpected JMA request'));
+  const ref = Date.parse('2026-12-17T00:00Z');
+  t.mock.method(Date, 'now', () => ref + 5 * HOUR);
+  const { publish } = await import('../apps/worker/src/ingest/upper-air/publish');
+  const { emptyUsage } = await import('../apps/worker/src/ingest/shared/usage');
+  let downloads = 0;
+  const bytes = await fixture('upper-air/IUSC61.bufr');
+  t.mock.method(globalThis, 'fetch', async () => {
+    downloads++;
+    return new Response(bytes);
+  });
+  const sourceUrl =
+    'https://wis2globalcache.s3.amazonaws.com/data/jp-jma-gts-to-wis2/data/core/I/U/S/C/61/RJTD/A_IUSC61RJTD170000_C_RJTD_20261217010839_99.bufr';
+  const modifiedAt = ref + HOUR;
+  await db
+    .prepare(`INSERT INTO upper_air_ingests
+     (id,cache,source_url,etag,size,cache_modified_at,reference_at,wmo_id,bulletin,bbb,detected_at)
+     VALUES (1,'uk_us',?,'"abc"',?,?,?,'47412','IUSC61RJTD','',?)`)
+    .bind(sourceUrl, bytes.length, modifiedAt, ref, modifiedAt)
+    .run();
+  const job = {
+    id: 1,
+    cache: 'uk_us' as const,
+    sourceUrl,
+    etag: '"abc"',
+    size: bytes.length,
+    modifiedAt,
+    referenceAt: ref,
+    wmoId: '47412',
+    bulletin: 'IUSC61RJTD',
+    bbb: '',
+    rawKey: null,
+    sha256: null,
+    detectedAt: modifiedAt,
+    attempts: 0,
+  };
+  await publish({ DB: db, RAW: raw }, job, emptyUsage(), true);
+  const rows = async () => (await db.prepare('SELECT * FROM upper_air_levels ORDER BY pressure_hpa').all()).results;
+  const expected = await rows();
+  assert.equal(expected.length, 3);
+  for (const name of ['upper_air_current', 'upper_air_reports', 'upper_air_ingests'])
+    await db.prepare('DELETE FROM ' + name).run();
+  assert.deepEqual(await rows(), []);
+  const repaired = await run('upper-air', [ref]);
+  assert.equal(repaired.totals.completed, 1, JSON.stringify(repaired.results));
+  assert.deepEqual(await rows(), expected);
+  assert.equal(await db.prepare('SELECT state FROM upper_air_ingests').first('state'), 'processed');
+  assert.equal(await db.prepare('SELECT wmo_id FROM upper_air_current').first('wmo_id'), '47412');
+  assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
+  assert.equal((await run('upper-air', [ref - 12 * HOUR])).totals.failed, 1);
+  assert.equal(downloads, 1);
+});
+
+test('upper-air repair replays processed revisions after losing just the publication pointer', async (t) => {
+  const { db, raw, run } = await setup(t, () => assert.fail('unexpected JMA request'));
+  const ref = Date.parse('2026-12-17T00:00Z');
+  t.mock.method(Date, 'now', () => ref + 5 * HOUR);
+  const interim = await fixture('upper-air/IUKC61.bufr');
+  const final = await fixture('upper-air/IUSC61.bufr');
+  const correction = Buffer.concat([final.subarray(0, 18), Buffer.from(' CCA'), final.subarray(18)]);
+  correction[25 + 16] = 1;
+  for (const bytes of [interim, final, correction]) {
+    const heading = bytes.toString('ascii', 0, bytes.indexOf(13)).replaceAll(' ', '');
+    const bulletin = heading.slice(0, 10);
+    const sha256 = await sha256Hex(bytes);
+    const sourceUrl =
+      'https://wis2globalcache.s3.amazonaws.com/data/jp-jma-gts-to-wis2/data/core/I/U/' +
+      heading[2] +
+      '/C/61/RJTD/A_' +
+      heading +
+      '_C_RJTD_20261217010839_99.bufr';
+    const timestamp = String(ref + HOUR);
+    await raw.put('raw/wis2/2026121700/' + bulletin + '/' + sha256 + '.bufr', bytes, {
+      customMetadata: {
+        cache: 'uk_us',
+        sourceUrl,
+        sha256,
+        etag: '"abc"',
+        modified: timestamp,
+        fetchedAt: timestamp,
+        detected: timestamp,
+      },
+    });
+  }
+  const selected = () => db.prepare('SELECT report_id FROM upper_air_current').first('report_id');
+  const correctedId = await sha256Hex(correction);
+  assert.equal((await run('upper-air', [ref])).totals.completed, 1);
+  assert.equal(await selected(), correctedId);
+  await db.prepare('DELETE FROM upper_air_current').run();
+  assert.equal(await db.prepare("SELECT count(*) n FROM upper_air_ingests WHERE state='processed'").first('n'), 3);
+  const restored = await run('upper-air', [ref]);
+  assert.equal(restored.totals.completed, 1);
+  assert.equal(await selected(), correctedId);
+
+  // A second repair can stop after publishing the interim report. The
+  // remaining revisions must still be eligible when the operator retries.
+  await db.prepare('DELETE FROM upper_air_current').run();
+  await db
+    .prepare(`CREATE TRIGGER stop_finals BEFORE INSERT ON upper_air_current
+    WHEN (SELECT bulletin FROM upper_air_reports WHERE report_id=NEW.report_id)='IUSC61RJTD'
+    BEGIN SELECT RAISE(ABORT, 'stopped'); END`)
+    .run();
+  assert.equal((await run('upper-air', [ref])).totals.failed, 1);
+  assert.equal(await selected(), await sha256Hex(interim));
+  await db.prepare('DROP TRIGGER stop_finals').run();
+  assert.equal((await run('upper-air', [ref])).totals.completed, 1);
+  assert.equal(await selected(), correctedId);
+  assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
 });

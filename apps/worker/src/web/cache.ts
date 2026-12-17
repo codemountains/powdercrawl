@@ -1,4 +1,5 @@
 import { expectedSeasonDate } from '@powdercrawl/snow-data/jma/season';
+import { upperAirReferenceAt } from '@powdercrawl/snow-data/query';
 import { hourlyWindowKey } from '@powdercrawl/snow-data/query/hourly-time';
 import type { Env } from '../env';
 import { findRoute } from './routes';
@@ -37,6 +38,8 @@ export interface CacheScope {
   catalogOnly?: boolean;
   /** Results include the JMA season total, whose expected date moves once a day. */
   season?: boolean;
+  /** Radiosonde reports have their own publication generation and twice-daily time window. */
+  upperAir?: boolean;
   /**
    * Input that identifies the result but must stay out of the key URL, which Workers Traces record.
    * The key carries its HMAC under the database's cache secret instead.
@@ -61,7 +64,7 @@ export async function cacheKey(
   env: Env,
   url: URL,
   now: number,
-  { format, catalogOnly, season, privateInput }: CacheScope,
+  { format, catalogOnly, season, upperAir, privateInput }: CacheScope,
   reader?: { rowsRead: number },
 ) {
   const key = new URL(url);
@@ -72,7 +75,10 @@ export async function cacheKey(
     return new Request(key);
   }
 
-  const { results, meta } = await env.DB.prepare('SELECT version, cache_secret FROM web_revision WHERE id=1').all<{
+  const revisionSql = upperAir
+    ? 'SELECT upper_air_version AS version, cache_secret FROM web_revision WHERE id=1'
+    : 'SELECT version, cache_secret FROM web_revision WHERE id=1';
+  const { results, meta } = await env.DB.prepare(revisionSql).all<{
     version: number;
     cache_secret: string;
   }>();
@@ -81,7 +87,7 @@ export async function cacheKey(
   // Read the generation before querying or matching. A slow put after a concurrent
   // publication can only populate the previous generation, never the new one.
   key.searchParams.set('__pc_revision', String(results[0].version));
-  key.searchParams.set('__pc_window', hourlyWindowKey(now));
+  key.searchParams.set('__pc_window', upperAir ? String(upperAirReferenceAt(now)) : hourlyWindowKey(now));
   if (season) key.searchParams.set('__pc_season', expectedSeasonDate(now));
   if (privateInput !== undefined)
     key.searchParams.set('__pc_input', await keyedDigest(results[0].cache_secret, privateInput));
@@ -90,5 +96,6 @@ export async function cacheKey(
 
 /** The router supplies the path without its language prefix or format suffix. */
 export function pageCacheScope(path: string, format: string): CacheScope {
+  if (path === '/upper-air' || path.startsWith('/upper-air/')) return { format, upperAir: true };
   return { format, catalogOnly: path === '/stations' || path === '/regions', season: /^\/stations\/\d{5}$/.test(path) };
 }

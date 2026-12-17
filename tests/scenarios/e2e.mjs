@@ -12,6 +12,7 @@ import { releaseChecks } from '../../scripts/release/verify-release.mjs';
 import { localWorker } from '../support/local-worker.mjs';
 import { verifyOpenAIAppsChallenge } from './openai-apps-challenge.mjs';
 import { verifyReadTools } from './read-tools.mjs';
+import { verifyUpperAir } from './upper-air.mjs';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -164,6 +165,7 @@ async function jma(request) {
 }
 
 await verifyOpenAIAppsChallenge();
+await verifyUpperAir(origin);
 const assetsDirectory = fileURLToPath(new URL('../../apps/worker/public/', import.meta.url));
 // Have Miniflare use the staging URL for both request.url and the Host header checked by MCP.
 const { runtime, db, scheduled } = await localWorker(jma, assetsDirectory, { upstream: origin });
@@ -230,6 +232,8 @@ try {
     'get_observation_history',
     'get_rankings',
     'get_statistics',
+    'get_upper_air_history',
+    'get_upper_air_observations',
     'list_regions',
     'search_observations',
     'search_stations',
@@ -710,7 +714,7 @@ try {
     return new Response(response.body, { status: response.status, headers });
   });
   const webSamples = probe.filter((row) => row.surface === 'web');
-  assert.equal(webSamples.length, 72);
+  assert.equal(webSamples.length, 88);
   assert.ok(webSamples.some((row) => row.cache === 'hit'));
   assert.ok(webSamples.filter((row) => row.operation === 'search').every((row) => row.cache === 'bypass'));
   const mcpOperations = probe
@@ -729,6 +733,8 @@ try {
     'compare',
     'statistics',
     'searchObservations',
+    'upperAirObservations',
+    'upperAirHistory',
   ]);
   assert.deepEqual(
     probe.filter((row) => !row.ok),
@@ -740,7 +746,7 @@ try {
     const { id } = JSON.parse(init.body);
     return Response.json({ jsonrpc: '2.0', id, error: { code: -32603, message: 'Unavailable' } });
   });
-  assert.equal(unavailable.length, 73);
+  assert.equal(unavailable.length, 89);
   assert.ok(unavailable.every((row) => !row.ok));
   assert.equal(unavailable.at(-1).operation, 'initialize');
   assert.equal(unavailable.at(-1).status, 200);
@@ -783,7 +789,7 @@ try {
   );
   assert.equal(await db.prepare('SELECT count(*) AS n FROM observations').first('n'), snowDepths.size * count);
   console.log(
-    'Passed: scheduled hourly, daily and season ingestion, 9 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
+    'Passed: scheduled hourly, daily and season ingestion, upper-air ingestion, 11 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
   );
 } finally {
   await client.close();

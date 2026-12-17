@@ -40,6 +40,13 @@ const cases = [
     tool: 'search_observations',
     args: { region: 'nagano', min_snowfall: 1, period_hours: 3 },
   },
+  { operation: 'upperAirObservations', path: '/upper-air', tool: 'get_upper_air_observations', args: {} },
+  {
+    operation: 'upperAirHistory',
+    path: '/upper-air/47412',
+    tool: 'get_upper_air_history',
+    args: { wmo_station_id: '47412' },
+  },
 ];
 
 function fail(row, error) {

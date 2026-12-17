@@ -8,11 +8,18 @@ import { type RegisterTool, registerTools, type ToolConfig } from './tools';
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-function result<T extends object>(data: T | null) {
+function result<T extends object>(data: T | null, upperAir: boolean) {
   if (data === null) {
     return {
       isError: true,
-      content: [{ type: 'text' as const, text: 'Station not found. Use search_stations to look up its JMA number.' }],
+      content: [
+        {
+          type: 'text' as const,
+          text: upperAir
+            ? 'Unknown WMO station. Use get_upper_air_observations to find the WMO station ID.'
+            : 'Station not found. Use search_stations to look up its JMA number.',
+        },
+      ],
     };
   }
   return { structuredContent: { ...data }, content: [{ type: 'text' as const, text: JSON.stringify(data) }] };
@@ -92,7 +99,8 @@ export function serverFor(
         const keyUrl = new URL('/mcp/tools/' + name, origin);
         const generation = { rowsRead: 0 };
         record?.readers.push(generation);
-        const scope = { format: 'mcp', season: true, privateInput: JSON.stringify(args) };
+        const upperAir = name.startsWith('get_upper_air_');
+        const scope = { format: 'mcp', season: !upperAir, upperAir, privateInput: JSON.stringify(args) };
         const key = edge ? await cacheKey(env, keyUrl, now, scope, generation) : null;
         const cached = edge && key ? await edge.match(key) : undefined;
         if (cached) {
@@ -104,7 +112,7 @@ export function serverFor(
         }
         const data = new SnowData(env.DB, origin, args.lang, now);
         record?.readers.push(data);
-        const response = result(await read(data, args));
+        const response = result(await read(data, args), upperAir);
         if (!response.isError) {
           outcome = 'ok';
           if (edge && key) {

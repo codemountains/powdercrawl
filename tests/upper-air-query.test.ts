@@ -69,6 +69,13 @@ test('upper-air rounds keep a common time, expose gaps and retain precision inde
   assert.equal(site.levels[1].temperatureC, null);
   assert.equal(site.levels[1].windSpeedMs, 0);
   assert.equal(site.levels[2].status, 'level_absent');
+  await db
+    .prepare("UPDATE upper_air_current SET published_at=? WHERE report_id='new'")
+    .bind(ref + HOUR)
+    .run();
+  const republished = (await query.upperAirObservations()).stations.find((s) => s.wmoStationId === '47412')!;
+  assert.equal(republished.source?.publishedAt, new Date(ref + HOUR).toISOString());
+  assert.deepEqual(republished.levels, site.levels);
   assert.equal(snapshot.stations.find((s) => s.wmoStationId === '47418')?.status, 'not_received');
   const history = await query.upperAirHistory('47412', 7, 850);
   assert.ok(history);

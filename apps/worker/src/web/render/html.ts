@@ -29,7 +29,9 @@ export function renderCell(cell: Cell, lang: Locale): string {
         '</span></span>'
       );
     case 'time':
-      return '<time datetime="' + escapeHtml(cell.iso) + '">' + escapeHtml(cell.label) + '</time>';
+      return '<time datetime="' + escapeHtml(cell.iso) + '">' + escapeHtml(cell.shortLabel ?? cell.label) + '</time>';
+    case 'annotated':
+      return renderCell(cell.value, lang) + '<small class="reading-notes">' + renderCell(cell.note, lang) + '</small>';
     case 'parts':
       return cell.parts.map((part) => renderCell(part, lang)).join('');
     case 'reading': {

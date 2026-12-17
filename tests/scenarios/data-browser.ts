@@ -232,6 +232,7 @@ test('upper-air tables link to the same sounding at the launch site in both lang
     db.prepare("INSERT INTO upper_air_levels VALUES ('a',850,248,27155,1479,178,76), ('a',700,600,NULL,2990,0,0)"),
     db.prepare("INSERT INTO upper_air_current VALUES(?,'47412','a',?)").bind(ref, ref + 3),
   ]);
+  const clock = (time: number) => new Date(time + 9 * HOUR).toISOString().slice(11, 19);
   const page = await browser.newPage({ javaScriptEnabled: false });
   t.after(() => page.close());
   await serveData(page);
@@ -251,7 +252,20 @@ test('upper-air tables link to the same sounding at the launch site in both lang
       await clickHeaderLink(page, 'a[href="' + prefix + '/upper-air"]');
       await checkTable(width);
       const row = page.getByRole('row').filter({ hasText: station });
-      assert.deepEqual((await row.locator('td').allTextContents()).slice(0, 3), ['-1.60 °C', missing, absent]);
+      assert.deepEqual((await row.locator('td').allTextContents()).slice(0, 3), [
+        '-1.60 °C' + clock(ref - 1_785_000 + 248_000),
+        missing + clock(ref - 1_785_000 + 600_000),
+        absent + '—',
+      ]);
+      // Each time sits on its own line below the temperature it belongs to.
+      for (const below of await row.locator('td').evaluateAll((cells) =>
+        cells.slice(0, 3).map((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell.firstChild!);
+          return cell.querySelector('small')!.getBoundingClientRect().top >= range.getBoundingClientRect().bottom - 1;
+        }),
+      ))
+        assert.ok(below);
       await row.getByRole('link', { name: station + ' (47412)' }).click();
       const anchor = '#sounding-' + new Date(ref).toISOString().slice(0, 13).replace('T', '-');
       assert.equal(page.url(), origin + prefix + '/upper-air/47412' + anchor);

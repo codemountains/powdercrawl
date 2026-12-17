@@ -580,8 +580,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             heading: t('高層観測の時刻と指定気圧面', 'Sounding times and standard pressure levels'),
             paragraphs: [
               t(
-                '気象庁のラジオゾンデ観測の基準時刻は日本時間の9時と21時です。放球時刻や850・700・500 hPaの各面を通過する時刻は地点ごとに異なります。各面の時刻は放球時刻に電文の経過秒数を加えたものです。',
-                'JMA schedules radiosonde observations for 09:00 and 21:00 JST. Launch times vary by station. The time at each level is the launch time plus the elapsed seconds reported for 850, 700 or 500 hPa.',
+                '気象庁のラジオゾンデ観測の基準時刻は日本時間の9時と21時です。気球は上昇しながら観測するため、放球日時や850・700・500 hPaの各面の通過日時は地点や気圧面ごとに異なります。通過日時は放球日時に電文の経過秒数を加えたものです。通過日時が分からない面は「不明」と表示し、基準時刻や公開日時で補いません。',
+                'JMA schedules radiosonde observations for 09:00 and 21:00 JST. Balloons measure as they rise, so launch times and the time at each of 850, 700 and 500 hPa vary by station and level. The time at a level is the launch time plus the elapsed seconds in the report. When it is not known, pages show Unknown rather than the reference or publication time.',
               ),
               t(
                 '気圧面の高度は気象条件で変わります。表の高度はジオポテンシャル高度（gpm）です。気球は風で流れるため、放球地点の真上や同じ高さのゲレンデの気温とは異なる場合があります。',

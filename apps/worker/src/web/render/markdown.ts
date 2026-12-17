@@ -22,6 +22,8 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
         return cell.value + ' ' + cell.unit;
       case 'time':
         return mdText(cell.label);
+      case 'annotated':
+        return mdCell(cell.value) + ' · ' + mdCell(cell.note);
       case 'parts':
         return cell.parts.map(mdCell).join('');
       case 'reading': {

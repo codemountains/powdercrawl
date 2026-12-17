@@ -32,6 +32,8 @@ Powdercrawl omits climatological normals, ratios to normal, all-time records, pa
 
 JMA schedules routine soundings for 00 and 12 UTC. The balloon can launch before or after the nominal time, drift horizontally and reach each pressure level at a different time. JMA sends an intermediate report (`IUKC`) when the balloon reaches 100 hPa and a full profile (`IUSC`) at the end of the sounding. Both can be revised. The [JMA specification](https://www.data.jma.go.jp/suishin/catalogue/format/FcdIctJikkyo102_format.pdf) distinguishes high-resolution land reports from other bulletins with similar headers.
 
+In sequence 3 03 054 on page 18 of the [JMA BUFR specification](https://www.data.jma.go.jp/suishin/catalogue/format/FcdIctJikkyo102_format.pdf#page=18), air temperature (0 12 101) is followed by dew point (0 12 103), a 16-bit field in kelvin with scale 2. The [JMA sounding tables](https://www.data.jma.go.jp/stats/data/mdrr/man/data_u.html) list humidity separately.
+
 The same pressure can occur at a standard level and at an ordinary sampling point. The BUFR vertical significance flags distinguish them. See the [sample reports](../tests/fixtures/jma/upper-air/README.md) and [decoder](../packages/snow-data/src/jma/upper-air.ts).
 
 The [Japanese](https://registry.opendata.aws/wis2-global-cache-jma/) and [UK–US](https://registry.opendata.aws/wis2-global-cache/) Global Caches can hold copies of the same bulletin. Each object's modification time belongs to that cache. It cannot establish the first publication time or the order of corrections. [WMO Manual §4.5.4](https://wmo-im.github.io/wis2-manual/manual/wis2-manual-APPROVED.html) requires at least 24 hours of storage. Links to individual files can expire.

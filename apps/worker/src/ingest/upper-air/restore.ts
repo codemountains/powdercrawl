@@ -1,7 +1,7 @@
 import { assertRawWrites, type IngestEnv } from '../shared/raw';
 import { measureD1, type Usage } from '../shared/usage';
 import { candidate } from './cache';
-import { type Job, publish, Quarantine, rawPrefix } from './publish';
+import { decodeChecked, type Job, publish, Quarantine, rawPrefix, readVerified } from './publish';
 
 // Manual repair uses the same input validation and publication rules as Cron.
 // It never contacts the upstream caches, including when an object expires mid-run.
@@ -64,6 +64,58 @@ async function recover(env: IngestEnv, job: Job, usage: Usage) {
   }
 }
 
+// A decoder upgrade belongs to the immutable report, independent of the
+// ingest ledger and of which revision is currently published.
+async function upgradeReports(env: IngestEnv, referenceAt: number, usage: Usage, failures: string[]) {
+  const db = env.DB;
+  const { results } = await measureD1(
+    usage,
+    db
+      .prepare(
+        'SELECT report_id, bulletin, wmo_id AS wmoId, bbb FROM upper_air_reports WHERE reference_at=? AND decoder_version=1',
+      )
+      .bind(referenceAt)
+      .all<{ report_id: string; bulletin: string; wmoId: string; bbb: string }>(),
+  );
+  let upgraded = 0;
+  let missing = 0;
+  for (const row of results) {
+    const key = rawPrefix(referenceAt) + row.bulletin + '/' + row.report_id + '.bufr';
+    try {
+      const file = await readVerified(env, key, row.report_id, usage);
+      if (!file) {
+        missing++;
+        continue;
+      }
+      const report = decodeChecked(new Uint8Array(file.bytes), { ...row, referenceAt });
+      const updates = report.levels.map((level) =>
+        db
+          .prepare(
+            `UPDATE upper_air_levels SET dew_point_centi_k=? WHERE report_id=? AND pressure_hpa=?
+         AND EXISTS (SELECT 1 FROM upper_air_reports WHERE report_id=? AND decoder_version=1)`,
+          )
+          .bind(level.dewPointCentiK, row.report_id, level.pressureHpa, row.report_id),
+      );
+      const batch = await measureD1(
+        usage,
+        db.batch([
+          ...updates,
+          db
+            .prepare('UPDATE upper_air_reports SET decoder_version=2 WHERE report_id=? AND decoder_version=1')
+            .bind(row.report_id),
+        ]),
+      );
+      if (batch[updates.length].meta.changes) {
+        upgraded++;
+        usage.files++;
+      }
+    } catch (error) {
+      failures.push(key + ' ' + String(error));
+    }
+  }
+  return { upgraded, missing };
+}
+
 export async function restoreUpperAir(env: IngestEnv, referenceAt: number, usage: Usage) {
   assertRawWrites(env);
   const objects: R2Object[] = [];
@@ -73,7 +125,11 @@ export async function restoreUpperAir(env: IngestEnv, referenceAt: number, usage
     objects.push(...page.objects);
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  if (!objects.length) throw new Error('No stored BUFR for this round');
+  const failures: string[] = [];
+  const { upgraded, missing } = await upgradeReports(env, referenceAt, usage, failures);
+  const summary = () =>
+    `再処理 ${usage.files}件、v2移行 ${upgraded}件、原本欠落 ${missing}件、失敗 ${failures.length}件`;
+  if (!objects.length) throw new Error('No stored BUFR for this round. ' + summary());
   await measureD1(
     usage,
     env.DB.prepare(`INSERT INTO upper_air_start VALUES (1,?)
@@ -81,7 +137,6 @@ export async function restoreUpperAir(env: IngestEnv, referenceAt: number, usage
       .bind(referenceAt)
       .run(),
   );
-  const failures: string[] = [];
   const candidates: ReturnType<typeof prepareRecovery>[] = [];
   for (const object of objects.sort((a, b) => a.uploaded.getTime() - b.uploaded.getTime())) {
     try {
@@ -109,5 +164,6 @@ export async function restoreUpperAir(env: IngestEnv, referenceAt: number, usage
       }
     }
   }
-  if (failures.length) throw new Error(failures.length + ' BUFR recovery failures. First failure ' + failures[0]);
+  if (failures.length) throw new Error(summary() + ' First failure ' + failures[0]);
+  return summary();
 }

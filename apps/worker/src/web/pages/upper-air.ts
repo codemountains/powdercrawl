@@ -19,7 +19,11 @@ import {
 const radiosondes = 'https://www.jma.go.jp/jma/kishou/know/upper/kaisetsu.html';
 
 function upperAirDataset(place: string, period: string | null, detail = false) {
-  const measurements = [['Air temperature', '°C']];
+  const measurements = [
+    ['Air temperature', '°C'],
+    ['Dew point', '°C'],
+    ['Relative humidity (calculated)', '%'],
+  ];
   if (detail) measurements.push(['Geopotential height', 'gpm'], ['Wind direction', '°'], ['Wind speed', 'm/s']);
   return {
     ...schema(
@@ -53,8 +57,23 @@ function format(lang: Locale) {
         return o.source?.bulletin.startsWith('IUKC') ? t('途中報', 'Interim') : t('終了報', 'Completed');
     }
   };
-  const temperature = (l: UpperAirLevel) =>
-    l.status === 'level_absent' ? absent : l.temperatureC === null ? missing : l.temperatureC.toFixed(2) + ' °C';
+  const degrees = (l: UpperAirLevel, n: number | null) =>
+    l.status === 'level_absent' ? absent : n === null ? missing : n.toFixed(2) + ' °C';
+  const temperature = (l: UpperAirLevel) => degrees(l, l.temperatureC);
+  const dewPoint = (l: UpperAirLevel) => degrees(l, l.dewPointC);
+  const dewLabel = t('露点温度', 'Dew point');
+  const humidityLabel = t('相対湿度（算出）', 'Relative humidity (calculated)');
+  const humidityNote = t(
+    'Powdercrawlが同じ気圧面の気温と露点温度から液体の水を基準に算出します。入力値の精度や丸めにより100%を超えることがあります。',
+    'Powdercrawl calculates humidity over liquid water from temperature and dew point at the same level. Input precision or rounding can yield values above 100%.',
+  );
+  const humidity = (l: UpperAirLevel) => {
+    if (l.status === 'level_absent') return absent;
+    if (l.temperatureC === null || l.dewPointC === null) return missing;
+    return l.relativeHumidityPercent === null
+      ? t('算出範囲外', 'Out of range')
+      : l.relativeHumidityPercent.toFixed(1) + ' %';
+  };
   const published = t('Powdercrawl公開', 'Published by Powdercrawl');
   const exactTime = (iso: string) => {
     const jst = jstTime(iso);
@@ -71,18 +90,49 @@ function format(lang: Locale) {
     const sameDay = jst.slice(0, 10) === jstTime(referenceAt).slice(0, 10);
     return { ...cell, shortLabel: sameDay ? clock : calendarDate(jst, lang) + ' ' + clock };
   };
-  return { source, report, temperature, missing, published, exactTime, levelTime };
+  return {
+    source,
+    report,
+    temperature,
+    dewPoint,
+    humidity,
+    dewLabel,
+    humidityLabel,
+    humidityNote,
+    missing,
+    published,
+    exactTime,
+    levelTime,
+  };
 }
 
 export async function upperAirPage({ data, lang }: PageContext): Promise<Page> {
   const { t, timestamp, labels } = dataFormat(lang);
-  const { source, report, temperature, levelTime } = format(lang);
+  const { source, report, temperature, dewPoint, humidity, dewLabel, humidityLabel, humidityNote, levelTime } =
+    format(lang);
   const result = await data.upperAirObservations();
+  const comparison = (display: (l: UpperAirLevel) => string, showTime = false) => ({
+    headers: [
+      t('放球地点（WMO番号）', 'Launch site (WMO ID)'),
+      ...upperAirPressures.map((p) => p + ' hPa'),
+      t('受信状況', 'Report status'),
+    ],
+    rows: result.stations.map((s) => [
+      link(s.name + ' (' + s.wmoStationId + ')', s.url),
+      ...upperAirPressures.map((p) => {
+        const level = s.levels.find((l) => l.pressureHpa === p);
+        if (!level) return '—';
+        const value = display(level);
+        return showTime ? ({ kind: 'annotated', value, note: levelTime(level, s.referenceAt) } as const) : value;
+      }),
+      report(s),
+    ]),
+  });
   return {
     title: t('全国の高層観測', 'Upper-air observations in Japan'),
     description: t(
-      '同じ基準時刻の上空の気温を比較できます。地点名を選ぶと、放球時刻や気圧面ごとの高度・風を確認できます。',
-      'Compare temperatures at the same sounding time. Select a station for launch times, heights and winds at each pressure level.',
+      '同じ基準時刻の上空の気温、露点温度、算出相対湿度を比較できます。地点名を選ぶと、放球時刻や気圧面ごとの高度・風を確認できます。',
+      'Compare temperature, dew point and calculated relative humidity at the same sounding time. Select a station for launch times, heights and winds at each pressure level.',
     ),
     dataset: upperAirDataset('Japan', result.receivedStations ? result.referenceAt : null),
     dataView: {
@@ -114,24 +164,10 @@ export async function upperAirPage({ data, lang }: PageContext): Promise<Page> {
             'The time below each temperature is when the radiosonde passed that pressure level, in JST. It differs from the 09:00 or 21:00 reference time and varies by station and level. Dates are shown only when they differ from the reference date.',
           ),
         ],
-        table: {
-          headers: [
-            t('放球地点（WMO番号）', 'Launch site (WMO ID)'),
-            ...upperAirPressures.map((p) => p + ' hPa'),
-            t('受信状況', 'Report status'),
-          ],
-          rows: result.stations.map((s) => [
-            link(s.name + ' (' + s.wmoStationId + ')', s.url),
-            ...upperAirPressures.map((p) => {
-              const level = s.levels.find((l) => l.pressureHpa === p);
-              return level
-                ? ({ kind: 'annotated', value: temperature(level), note: levelTime(level, s.referenceAt) } as const)
-                : '—';
-            }),
-            report(s),
-          ]),
-        },
+        table: comparison(temperature, true),
       },
+      { id: 'dew-point', heading: dewLabel, table: comparison(dewPoint) },
+      { id: 'humidity', heading: humidityLabel, paragraphs: [humidityNote], table: comparison(humidity) },
     ],
   };
 }
@@ -142,7 +178,20 @@ export async function upperAirStationPage({ data, lang }: PageContext, id: strin
   const { station, observations } = result;
   const received = observations.filter((o) => o.status === 'received');
   const { t, href, labels, timeLabel } = dataFormat(lang);
-  const { source, report, temperature, missing, published, exactTime, levelTime } = format(lang);
+  const {
+    source,
+    report,
+    temperature,
+    dewPoint,
+    humidity,
+    dewLabel,
+    humidityLabel,
+    humidityNote,
+    missing,
+    published,
+    exactTime,
+    levelTime,
+  } = format(lang);
   const supplementTime = (iso: string | null) => (iso ? exactTime(iso) : missing);
   const sounding = (o: UpperAirObservation): Section => {
     const id = upperAirSoundingId(o.referenceAt);
@@ -155,6 +204,8 @@ export async function upperAirStationPage({ data, lang }: PageContext, id: strin
       return [
         level.pressureHpa + ' hPa',
         temperature(level),
+        dewPoint(level),
+        humidity(level),
         value(level.geopotentialHeightGpm, ' gpm'),
         value(level.windDirectionDeg, '°'),
         value(level.windSpeedMs, ' m/s'),
@@ -176,6 +227,8 @@ export async function upperAirStationPage({ data, lang }: PageContext, id: strin
         headers: [
           t('気圧面', 'Pressure'),
           t('気温', 'Temperature'),
+          dewLabel,
+          humidityLabel,
           t('ジオポテンシャル高度', 'Geopotential height'),
           t('風向', 'Wind direction'),
           t('風速', 'Wind speed'),
@@ -208,6 +261,6 @@ export async function upperAirStationPage({ data, lang }: PageContext, id: strin
       ],
       navigation: [link(t('全国の高層観測', 'Upper-air observations in Japan'), href('/upper-air'))],
     },
-    sections: observations.toReversed().map(sounding),
+    sections: [{ paragraphs: [humidityNote] }, ...observations.toReversed().map(sounding)],
   };
 }

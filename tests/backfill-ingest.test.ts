@@ -200,6 +200,26 @@ test('upper-air repair rebuilds the ledger and the selected sounding from R2 wit
   const rows = async () => (await db.prepare('SELECT * FROM upper_air_levels ORDER BY pressure_hpa').all()).results;
   const expected = await rows();
   assert.equal(expected.length, 3);
+  assert.equal(expected[2].dew_point_centi_k, 23891);
+  const version = () => db.prepare('SELECT decoder_version FROM upper_air_reports').first('decoder_version');
+  const revision = () => db.prepare('SELECT upper_air_version FROM web_revision').first('upper_air_version');
+  const current = () => db.prepare('SELECT * FROM upper_air_current').first();
+  const published = await current();
+  assert.equal(await version(), 2);
+  await db.batch([
+    db.prepare('UPDATE upper_air_reports SET decoder_version=1'),
+    db.prepare('UPDATE upper_air_levels SET dew_point_centi_k=NULL'),
+  ]);
+  const before = await revision();
+  const migrated = await run('upper-air', [ref]);
+  assert.match(migrated.results[0].detail, /v2移行 1件/);
+  assert.equal(await version(), 2);
+  assert.deepEqual(await rows(), expected);
+  assert.deepEqual(await current(), published);
+  const after = await revision();
+  assert.notEqual(after, before);
+  assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
+  assert.equal(await revision(), after);
   for (const name of ['upper_air_current', 'upper_air_reports', 'upper_air_ingests'])
     await db.prepare('DELETE FROM ' + name).run();
   assert.deepEqual(await rows(), []);
@@ -210,6 +230,18 @@ test('upper-air repair rebuilds the ledger and the selected sounding from R2 wit
   assert.equal(await db.prepare('SELECT wmo_id FROM upper_air_current').first('wmo_id'), '47412');
   assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
   assert.equal((await run('upper-air', [ref - 12 * HOUR])).totals.failed, 1);
+  await db.batch([
+    db.prepare('UPDATE upper_air_reports SET decoder_version=1'),
+    db.prepare('UPDATE upper_air_levels SET dew_point_centi_k=NULL'),
+  ]);
+  const [object] = (await raw.list({ include: ['customMetadata'] })).objects;
+  await raw.put(object.key, 'bad bytes', { customMetadata: object.customMetadata });
+  assert.match((await run('upper-air', [ref])).results[0].detail, /checksum mismatch/);
+  assert.equal(await version(), 1);
+  await raw.delete(object.key);
+  assert.match((await run('upper-air', [ref])).results[0].detail, /原本欠落 1件/);
+  assert.equal(await version(), 1);
+  assert.ok((await rows()).every((l) => l.dew_point_centi_k === null));
   assert.equal(downloads, 1);
 });
 
@@ -218,6 +250,9 @@ test('upper-air repair replays processed revisions after losing just the publica
   const ref = Date.parse('2026-12-17T00:00Z');
   t.mock.method(Date, 'now', () => ref + 5 * HOUR);
   const interim = await fixture('upper-air/IUKC61.bufr');
+  // Set the interim 850 hPa dew point to BUFR missing (all ones).
+  const start = 66 * 8 + 758 + 251 * 168 + 131;
+  for (let i = start; i < start + 16; i++) interim[Math.floor(i / 8)] |= 128 >> (i % 8);
   const final = await fixture('upper-air/IUSC61.bufr');
   const correction = Buffer.concat([final.subarray(0, 18), Buffer.from(' CCA'), final.subarray(18)]);
   correction[25 + 16] = 1;
@@ -248,6 +283,35 @@ test('upper-air repair replays processed revisions after losing just the publica
   const correctedId = await sha256Hex(correction);
   assert.equal((await run('upper-air', [ref])).totals.completed, 1);
   assert.equal(await selected(), correctedId);
+  // Replaying older versions cannot copy their dew points into a correction.
+  await db.batch([
+    db.prepare('UPDATE upper_air_reports SET decoder_version=1 WHERE report_id<>?').bind(correctedId),
+    db
+      .prepare('UPDATE upper_air_levels SET dew_point_centi_k=CASE WHEN report_id=? THEN 27159 ELSE NULL END')
+      .bind(correctedId),
+  ]);
+  const revision = () => db.prepare('SELECT upper_air_version FROM web_revision').first('upper_air_version');
+  const before = await revision();
+  assert.match((await run('upper-air', [ref])).results[0].detail, /v2移行 2件/);
+  assert.equal(await selected(), correctedId);
+  assert.equal(await revision(), before);
+  const interimId = await sha256Hex(interim);
+  assert.deepEqual(
+    await db
+      .prepare(`SELECT decoder_version,dew_point_centi_k FROM upper_air_reports JOIN upper_air_levels USING(report_id)
+    WHERE report_id=? AND pressure_hpa=850`)
+      .bind(interimId)
+      .first(),
+    { decoder_version: 2, dew_point_centi_k: null },
+  );
+  assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
+  assert.equal(
+    await db
+      .prepare('SELECT min(dew_point_centi_k) AS dew FROM upper_air_levels WHERE report_id=?')
+      .bind(correctedId)
+      .first('dew'),
+    27159,
+  );
   await db.prepare('DELETE FROM upper_air_current').run();
   assert.equal(await db.prepare("SELECT count(*) n FROM upper_air_ingests WHERE state='processed'").first('n'), 3);
   const restored = await run('upper-air', [ref]);

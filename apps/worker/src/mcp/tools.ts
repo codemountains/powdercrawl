@@ -515,12 +515,15 @@ export function registerTools(registerTool: RegisterTool) {
       }),
   );
 
+  const humidityNote =
+    'Powdercrawl calculates relative humidity (%) over liquid water from temperature and reported dew point (°C) at the same level in one report. Missing or out-of-range inputs yield null. Input precision or rounding can give values above 100%, which alone do not establish supersaturation.';
   registerTool(
     'get_upper_air_observations',
     {
       title: 'Compare upper-air observations in Japan',
       description: [
         'Read JMA radiosonde observations at one referenceAt across Japan, distributed via WIS 2.0 Core. Defaults to the latest sounding with a published report in seven days. Compare latestScheduledAt and receivedStations with expectedStations.',
+        humidityNote,
         'Cite the station URL, referenceAt, pressure level and source. Actual levelAt varies by station. Pressure levels are not fixed elevations or slope temperatures. Never fill gaps from another time or site.',
       ].join(' '),
       inputSchema: z.object({
@@ -541,6 +544,7 @@ export function registerTools(registerTool: RegisterTool) {
       title: 'Get upper-air history at one WMO station',
       description: [
         'Read twice-daily JMA radiosonde reports via WIS 2.0 Core. Get wmo_station_id from get_upper_air_observations. Cite the station URL, referenceAt, pressure level and source.',
+        humidityNote,
         'IUKC is an interim report and IUSC covers the completed sounding. Reports may be corrected. Distinguish not_received, unavailable and before_start from absent levels and individual missing readings.',
       ].join(' '),
       inputSchema: z.object({

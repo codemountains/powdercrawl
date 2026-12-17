@@ -26,14 +26,17 @@ export function rawPrefix(referenceAt: number) {
   return 'raw/wis2/' + new Date(referenceAt).toISOString().slice(0, 13).replace(/\D/g, '') + '/';
 }
 
+export async function readVerified(env: IngestEnv, key: string, digest: string | null, usage: Usage) {
+  const file = await readRaw(env, key, usage);
+  if (file && (file.sha256 !== digest || (await sha256Hex(file.bytes)) !== digest))
+    throw new Quarantine('R2 checksum mismatch');
+  return file;
+}
+
 async function load(env: IngestEnv, item: Job, usage: Usage, allowDownload: boolean) {
   if (item.rawKey) {
-    const recovered = await readRaw(env, item.rawKey, usage);
-    if (recovered) {
-      if (recovered.sha256 !== item.sha256 || (await sha256Hex(recovered.bytes)) !== item.sha256)
-        throw new Quarantine('R2 checksum mismatch');
-      return recovered;
-    }
+    const recovered = await readVerified(env, item.rawKey, item.sha256, usage);
+    if (recovered) return recovered;
   }
   if (!allowDownload) return null;
   const bytes = await downloadObject(item, usage);
@@ -69,9 +72,8 @@ async function load(env: IngestEnv, item: Job, usage: Usage, allowDownload: bool
     'application/octet-stream',
   );
   if (!stored) {
-    const existing = await readRaw(env, key, usage);
-    if (!existing || existing.sha256 !== sha256 || (await sha256Hex(existing.bytes)) !== sha256)
-      throw new Quarantine('R2 checksum mismatch');
+    const existing = await readVerified(env, key, sha256, usage);
+    if (!existing) throw new Quarantine('missing R2 object');
     return existing;
   }
   return { bytes, sha256, fetchedAt };
@@ -132,11 +134,7 @@ function shouldPublish(current: Current | undefined, next: Report, digest: strin
   throw new Quarantine('conflicting bulletin contents or revision markers');
 }
 
-export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDownload: boolean) {
-  const file = await load(env, item, usage, allowDownload);
-  if (!file) return false;
-  const { bytes, sha256, fetchedAt } = file;
-  const raw = new Uint8Array(bytes);
+export function decodeChecked(raw: Uint8Array, item: Pick<Candidate, 'referenceAt' | 'wmoId' | 'bbb' | 'bulletin'>) {
   let report: Report;
   try {
     report = decodeUpperAir(raw);
@@ -151,6 +149,15 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
   ) {
     throw new Quarantine('cache key and BUFR disagree');
   }
+  return report;
+}
+
+export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDownload: boolean) {
+  const file = await load(env, item, usage, allowDownload);
+  if (!file) return false;
+  const { bytes, sha256, fetchedAt } = file;
+  const raw = new Uint8Array(bytes);
+  const report = decodeChecked(raw, item);
   const bodyDigest = await sha256Hex(raw.subarray(raw.indexOf(10) + 1));
   const db = env.DB;
   const {
@@ -170,8 +177,8 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
     db
       .prepare(`INSERT INTO upper_air_reports
       (report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest,
-       serial_number,ascension_number,release_number)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(report_id) DO NOTHING`)
+       serial_number,ascension_number,release_number,decoder_version)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,2) ON CONFLICT(report_id) DO NOTHING`)
       .bind(
         sha256,
         report.wmoId,
@@ -190,9 +197,9 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
       ),
     db
       .prepare(`INSERT INTO upper_air_levels
-      (report_id,pressure_hpa,offset_seconds,temperature_centi_k,height_gpm,wind_direction_deg,wind_speed_tenths)
+      (report_id,pressure_hpa,offset_seconds,temperature_centi_k,height_gpm,wind_direction_deg,wind_speed_tenths,dew_point_centi_k)
       SELECT ?,value->>'pressureHpa',value->>'offsetSeconds',value->>'temperatureCentiK',value->>'heightGpm',
-        value->>'windDirectionDeg',value->>'windSpeedTenths' FROM json_each(?) WHERE true
+        value->>'windDirectionDeg',value->>'windSpeedTenths',value->>'dewPointCentiK' FROM json_each(?) WHERE true
       ON CONFLICT(report_id,pressure_hpa) DO NOTHING`)
       .bind(sha256, JSON.stringify(report.levels)),
   ];

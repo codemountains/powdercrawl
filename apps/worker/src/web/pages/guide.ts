@@ -359,8 +359,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Snowfall rankings compare stations nationwide or by area at the same reference time.',
               ),
               t(
-                '高層観測では、全国の上空の気温を同じ気圧面で比較できます。地点名を選ぶと、過去7日間の気温、風、高度を確認できます。',
-                'Compare temperatures at the same pressure level across Japan. Select an upper-air station to see seven days of temperature, wind and height observations.',
+                '高層観測では、全国の上空の気温、露点温度、算出相対湿度を同じ気圧面で比較できます。地点名を選ぶと、過去7日間の気温、風、高度を確認できます。',
+                'Compare temperature, dew point and calculated relative humidity at the same pressure level across Japan. Select an upper-air station to see seven days of temperature, wind and height observations.',
               ),
               t(
                 '観測所ページを AI に読ませたいときは、ページ末尾の「このページの Markdown 版」のリンクを渡してください。',
@@ -592,12 +592,21 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Powdercrawl extracts standard pressure levels from high-resolution BUFR reports distributed as WIS 2.0 Core data and converts units. IUKC covers the ascent to 100 hPa. IUSC covers the completed sounding and may still be corrected.',
               ),
               t(
+                '露点温度は電文の観測値です。Powdercrawlは同じ電文・気圧面の気温 T と露点温度 Td から、相対湿度（%）を 100 × es(Td) / es(T) で算出します。es は Murphy & Koop（2005）式（10）による液体の水に対する飽和水蒸気圧です。氷点下でも液体の水を基準にします。',
+                'Dew point is reported in the sounding. Powdercrawl calculates relative humidity (%) as 100 × es(Td) / es(T) from temperature T and dew point Td in the same report at the same level. Even below freezing, es is the saturation vapour pressure over liquid water from Murphy & Koop (2005), equation (10).',
+              ),
+              t(
+                '両方の値が123 Kを超え332 K未満のときだけ、丸める前の値で計算します。湿潤空気の増強係数の差を無視した近似で、気象庁の公表湿度と異なる場合があります。表示桁数は測定精度を示しません。入力値の精度や丸めで100%を超える場合もあり、過飽和とは断定できません。',
+                'Both unrounded inputs must be above 123 K and below 332 K. The approximation ignores differences in moist-air enhancement factors and may differ from published JMA humidity. Displayed digits do not indicate measurement accuracy. Input precision or rounding may yield values above 100% without establishing supersaturation.',
+              ),
+              t(
                 '全国の表は1地点以上の観測を公開した最新回を示します。未着は電文をまだ受信していない状態で、取り込み失敗、指定面なし、個々の要素の欠測と区別します。別の観測回の値や補間値は使いません。',
                 'The national table uses the latest reference time with at least one published report. A report that has not arrived is distinct from an ingestion failure, an absent pressure level or a missing reading. Gaps remain empty.',
               ),
             ],
             links: [
               upperAir,
+              link('Murphy & Koop (2005)', 'https://doi.org/10.1256/qj.04.94'),
               link(
                 t('気象庁の高層気象観測', 'JMA radiosonde observations'),
                 'https://www.jma.go.jp/jma/kishou/know/upper/kaisetsu.html',

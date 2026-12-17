@@ -228,6 +228,8 @@ html {
 }
 /* Keep each measurement with its unit, and each temperature over its own time. */
 #soundings td,
+#dew-point td,
+#humidity td,
 [id^="sounding-"] td {
   white-space: nowrap;
 }

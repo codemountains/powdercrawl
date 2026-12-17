@@ -16,6 +16,8 @@ export interface UpperAirLevel {
   status: 'reported' | 'level_absent' | 'missing';
   levelAt: string | null;
   temperatureC: number | null;
+  dewPointC: number | null;
+  relativeHumidityPercent: number | null;
   geopotentialHeightGpm: number | null;
   windDirectionDeg: number | null;
   windSpeedMs: number | null;
@@ -55,7 +57,7 @@ const source = {
   producer: 'JMA',
   network: 'WIS 2.0',
   policy: 'core',
-  processing: 'Powdercrawl extraction and unit conversion',
+  processing: 'Powdercrawl extraction, unit conversion and calculation of relative humidity over liquid water',
 };
 
 const interval = 12 * HOUR;
@@ -84,6 +86,7 @@ interface Row {
   pressure_hpa: number | null;
   offset_seconds: number | null;
   temperature_centi_k: number | null;
+  dew_point_centi_k: number | null;
   height_gpm: number | null;
   wind_direction_deg: number | null;
   wind_speed_tenths: number | null;
@@ -92,7 +95,7 @@ interface Row {
 const observationsSql = `
   SELECT s.*, t.reference_at, c.published_at, r.report_id, r.launch_at, r.bulletin, r.bbb,
     r.update_sequence,r.fetched_at,r.source_url,r.cache_modified_at,
-    l.pressure_hpa,l.offset_seconds,l.temperature_centi_k,l.height_gpm,l.wind_direction_deg,l.wind_speed_tenths,
+    l.pressure_hpa,l.offset_seconds,l.temperature_centi_k,l.dew_point_centi_k,l.height_gpm,l.wind_direction_deg,l.wind_speed_tenths,
     (SELECT first_reference FROM upper_air_start WHERE id=1) AS first_reference,
     c.report_id IS NULL AND (EXISTS (
       SELECT 1 FROM upper_air_listing_failures WHERE reference_at=t.reference_at
@@ -126,6 +129,26 @@ function station(q: QueryContext, r: Row): UpperAirStation {
   };
 }
 
+// Murphy & Koop (2005), equation 10. Natural log of saturation vapour pressure over liquid water in Pa.
+function logSaturationPressure(k: number) {
+  const log = Math.log(k);
+  return (
+    54.842763 -
+    6763.22 / k -
+    4.21 * log +
+    0.000367 * k +
+    Math.tanh(0.0415 * (k - 218.8)) * (53.878 - 1331.22 / k - 9.44523 * log + 0.014025 * k)
+  );
+}
+
+export function relativeHumidityPercent(temperatureCentiK: number | null, dewPointCentiK: number | null) {
+  if (temperatureCentiK === null || dewPointCentiK === null) return null;
+  const t = temperatureCentiK / 100;
+  const td = dewPointCentiK / 100;
+  if (!(t > 123 && t < 332 && td > 123 && td < 332)) return null;
+  return 100 * Math.exp(logSaturationPressure(td) - logSaturationPressure(t));
+}
+
 function observation(rows: Row[], pressure?: number): UpperAirObservation {
   const r = rows[0];
   const launch = r.launch_at;
@@ -138,14 +161,18 @@ function observation(rows: Row[], pressure?: number): UpperAirObservation {
       const full =
         l &&
         l.temperature_centi_k !== null &&
+        l.dew_point_centi_k !== null &&
         l.height_gpm !== null &&
         l.wind_direction_deg !== null &&
         l.wind_speed_tenths !== null;
+      const humidity = l ? relativeHumidityPercent(l.temperature_centi_k, l.dew_point_centi_k) : null;
       levels.push({
         pressureHpa,
         status: !l ? 'level_absent' : full ? 'reported' : 'missing',
         levelAt: launch !== null && l && l.offset_seconds !== null ? iso(launch + l.offset_seconds * 1000) : null,
         temperatureC: l && l.temperature_centi_k !== null ? (l.temperature_centi_k - 27315) / 100 : null,
+        dewPointC: l && l.dew_point_centi_k !== null ? (l.dew_point_centi_k - 27315) / 100 : null,
+        relativeHumidityPercent: humidity === null ? null : Number(humidity.toFixed(1)),
         geopotentialHeightGpm: l?.height_gpm ?? null,
         windDirectionDeg: l?.wind_direction_deg ?? null,
         windSpeedMs: l && l.wind_speed_tenths !== null ? l.wind_speed_tenths / 10 : null,

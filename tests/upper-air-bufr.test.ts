@@ -4,6 +4,8 @@ import test from 'node:test';
 import { decodeUpperAir } from '@powdercrawl/snow-data/jma/upper-air';
 import { upperAirStations } from '@powdercrawl/snow-data/stations/upper-air';
 
+import { relativeHumidityPercent } from '../packages/snow-data/src/query/upper-air';
+
 function fixture(name = 'IUKC61') {
   return readFileSync(new URL('./fixtures/jma/upper-air/' + name + '.bufr', import.meta.url));
 }
@@ -46,6 +48,7 @@ test('Sapporo intermediate and completion reports agree with ecCodes including t
           pressureHpa: 850,
           offsetSeconds: 248,
           temperatureCentiK: 27155,
+          dewPointCentiK: 23891,
           heightGpm: 1479,
           windDirectionDeg: 178,
           windSpeedTenths: 76,
@@ -54,6 +57,7 @@ test('Sapporo intermediate and completion reports agree with ecCodes including t
           pressureHpa: 700,
           offsetSeconds: 468,
           temperatureCentiK: 26015,
+          dewPointCentiK: 23258,
           heightGpm: 2990,
           windDirectionDeg: 178,
           windSpeedTenths: 134,
@@ -62,6 +66,7 @@ test('Sapporo intermediate and completion reports agree with ecCodes including t
           pressureHpa: 500,
           offsetSeconds: 841,
           temperatureCentiK: 24965,
+          dewPointCentiK: 24829,
           heightGpm: 5506,
           windDirectionDeg: 241,
           windSpeedTenths: 213,
@@ -143,6 +148,7 @@ test('returns null for each all-ones field without decoding its reference value 
     [0, 15],
     [47, 17],
     [115, 16],
+    [131, 16],
     [147, 9],
     [156, 12],
   ]) {
@@ -157,6 +163,7 @@ test('returns null for each all-ones field without decoding its reference value 
     pressureHpa: 850,
     offsetSeconds: null,
     temperatureCentiK: null,
+    dewPointCentiK: null,
     heightGpm: null,
     windDirectionDeg: null,
     windSpeedTenths: null,
@@ -235,4 +242,37 @@ test('bounds-checks both delayed replications and rejects ambiguous standard lev
   const duplicate = fixture();
   setBits(duplicate, at700 + 33, 14, 8500);
   assert.throws(() => decodeUpperAir(duplicate), /duplicate/);
+});
+
+test('only standard levels contribute dew points and humidity, even above 100%', () => {
+  for (const [name, pressure, dew, percent] of [
+    ['IUKC65', 850, 27854, 99.9],
+    ['IUKC65', 700, 27159, 100.3],
+    ['IUKC69', 700, 27159, 100.3],
+  ] as const) {
+    const levels = decodeUpperAir(fixture(name)).levels.filter((l) => l.pressureHpa === pressure);
+    assert.deepEqual(
+      levels.map((l) => l.dewPointCentiK),
+      [dew],
+    );
+    assert.equal(Number(relativeHumidityPercent(levels[0].temperatureCentiK, dew)?.toFixed(1)), percent);
+  }
+});
+
+test('liquid-water humidity uses unrounded temperatures throughout the open range', () => {
+  assert.equal(relativeHumidityPercent(27315, 27315), 100);
+  // Independent Python calculations, including a freezing-point crossing and a very cold profile.
+  for (const [t, td, expected] of [
+    [27316, 27314, 99.85475432393613],
+    [15000, 14000, 6.01558245579461],
+    [27155, 27159, 100.29495525282996],
+    [24965, 24829, 88.54441152582181],
+  ]) {
+    const rh = relativeHumidityPercent(t, td);
+    assert.ok(rh !== null && Math.abs(rh - expected) < 1e-10);
+  }
+  for (const bad of [null, 12300, 12299, 33200, 33201, NaN, Infinity, -Infinity]) {
+    assert.equal(relativeHumidityPercent(bad, 27315), null);
+    assert.equal(relativeHumidityPercent(27315, bad), null);
+  }
 });

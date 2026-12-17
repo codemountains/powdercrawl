@@ -104,6 +104,16 @@ const upperAirObservation = z.object({
       status: z.enum(['reported', 'level_absent', 'missing']).describe('missing means at least one reading is null.'),
       levelAt: time,
       temperatureC: z.number().nullable(),
+      dewPointC: z
+        .number()
+        .nullable()
+        .describe('Reported dew point in °C. Null for a missing reading or absent level.'),
+      relativeHumidityPercent: z
+        .number()
+        .nullable()
+        .describe(
+          'Powdercrawl relative humidity over liquid water (%). Null if either input is missing or outside 123 K < T < 332 K.',
+        ),
       geopotentialHeightGpm: z.number().nullable(),
       windDirectionDeg: z.number().nullable(),
       windSpeedMs: z.number().nullable(),

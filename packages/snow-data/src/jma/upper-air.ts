@@ -9,6 +9,7 @@ export interface UpperAirLevel {
   pressureHpa: 850 | 700 | 500;
   offsetSeconds: number | null;
   temperatureCentiK: number | null;
+  dewPointCentiK: number | null;
   heightGpm: number | null;
   windDirectionDeg: number | null;
   windSpeedTenths: number | null;
@@ -138,6 +139,7 @@ export function decodeUpperAir(bytes: Uint8Array) {
       offsetSeconds,
       heightGpm: value(pos + 47, 17, -1000),
       temperatureCentiK: value(pos + 115, 16),
+      dewPointCentiK: value(pos + 131, 16),
       windDirectionDeg,
       windSpeedTenths: value(pos + 156, 12),
     });

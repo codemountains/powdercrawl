@@ -109,14 +109,18 @@ test('upper-air pages and tools share their own revision and roll over at the ne
       .prepare(`INSERT INTO upper_air_reports(report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest)
       VALUES('a','47412',?,?,'IUKC61RJTD','',0,?,'https://cache.example/file.bufr',?,'digest')`)
       .bind(ref, ref - 1785000, ref + 1, ref + 2),
-    db.prepare("INSERT INTO upper_air_levels VALUES ('a',850,248,27155,1479,178,76), ('a',700,600,NULL,2990,0,0)"),
+    db.prepare(
+      "INSERT INTO upper_air_levels VALUES ('a',850,248,27155,1479,178,76,23891), ('a',700,600,NULL,2990,0,0,27315)",
+    ),
     db.prepare("INSERT INTO upper_air_current VALUES(?,'47412','a',?)").bind(ref, ref + 3),
     // A launch before midnight JST, so the 700 hPa time falls on the day before the reference date.
     db
       .prepare(`INSERT INTO upper_air_reports(report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest)
       VALUES('b','47418',?,?,'IUSC62RJTD','',0,?,'https://cache.example/late.bufr',?,'digest')`)
       .bind(ref, ref - 34_200_000, ref + 1, ref + 2),
-    db.prepare("INSERT INTO upper_air_levels VALUES ('b',850,NULL,27000,1500,0,0), ('b',700,1200,26000,3000,0,0)"),
+    db.prepare(
+      "INSERT INTO upper_air_levels VALUES ('b',850,NULL,27000,1500,0,0,NULL), ('b',700,1200,26000,3000,0,0,NULL)",
+    ),
     db.prepare("INSERT INTO upper_air_current VALUES(?,'47418','b',?)").bind(ref, ref + 4),
   ]);
   assert.equal((await page('/rankings')).headers.get('x-powdercrawl-cache'), 'hit');
@@ -161,6 +165,13 @@ test('upper-air pages and tools share their own revision and roll over at the ne
       for (const expected of nationalTimes) assert.ok(national.includes(expected), expected);
       const site = await (await page(prefix + '/upper-air/47412' + suffix)).text();
       for (const text of [national, site]) {
+        for (const value of [
+          '-34.24 °C',
+          '0.00 °C',
+          '6.2 %',
+          ja ? '相対湿度（算出）' : 'Relative humidity (calculated)',
+        ])
+          assert.ok(text.includes(value), value);
         if (html) assert.ok(text.includes('"temporalCoverage":"2026-12-17T00:00:00.000Z"'));
       }
       assert.ok(site.includes(ja ? 'Powdercrawl公開' : 'Published by Powdercrawl'));

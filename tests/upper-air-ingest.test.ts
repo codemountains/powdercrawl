@@ -99,6 +99,34 @@ async function setup(t: TestContext) {
   return { db, raw, env, step: (m: number) => scheduledUpperAir(cycle + m * minute, env) };
 }
 
+test('between listings an idle tick only checks for eligible work', async (t) => {
+  const { db, step } = await setup(t);
+  const logs = t.mock.method(console, 'log', () => {});
+  const fetches = t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected cache request'));
+  const idle = async (minuteOfCycle: number) => {
+    await step(minuteOfCycle);
+    const usage = JSON.parse(logs.mock.calls.at(-1)!.arguments[0]);
+    assert.equal(usage.outcome, 'ok');
+    assert.equal(usage.d1Statements, 1);
+    assert.equal(usage.rowsWritten, 0);
+    assert.equal(usage.r2Gets + usage.r2Puts, 0);
+    assert.equal(fetches.mock.calls.length, 0);
+  };
+  await idle(186);
+  await db
+    .prepare(`INSERT INTO upper_air_ingests
+    (cache,source_url,etag,size,cache_modified_at,reference_at,wmo_id,bulletin,bbb,detected_at,state,retry_at)
+    VALUES ('jp','unused','"cafe"',1,?,?,'47412','IUKC61RJTD','',?,'failed',?)`)
+    .bind(cycle, cycle, cycle, cycle + 196 * minute)
+    .run();
+  await idle(191);
+  await db
+    .prepare("INSERT INTO upper_air_cache_state VALUES ('jp',1,?)")
+    .bind(cycle + 201 * minute)
+    .run();
+  await idle(196);
+});
+
 test('missing R2 objects do not occupy every slot while the primary cache is cooling down', async (t) => {
   const { db, env, step } = await setup(t);
   const items = [snapshot(early), snapshot(final), snapshot(await file('IUKC65')), snapshot(await file('IUKC69'))];

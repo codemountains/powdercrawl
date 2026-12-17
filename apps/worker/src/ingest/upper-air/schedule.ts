@@ -137,6 +137,12 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
   usage.target = ref;
   const active = now - ref < 3 * HOUR;
   const halfHourly = new Date(now).getUTCMinutes() % 30 === 1;
+  const shouldList = active || halfHourly;
+  // Between polls, pending already accounts for retry deadlines and cache cooldowns.
+  // On polling ticks, select work only after the new objects have been queued.
+  const queued = shouldList ? undefined : await pending(db, now, usage);
+  if (queued?.length === 0) return;
+
   const { results: states } = await measureD1(
     usage,
     db
@@ -170,7 +176,7 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
       await coolDown(cache, error);
     }
   }
-  if (active || halfHourly) {
+  if (shouldList) {
     if (now % cycle === minute) await expire(db, now, usage);
     const primary = await list('jp');
     // After two hours, check the mirror for missing final soundings. Both
@@ -216,7 +222,7 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
     }
   }
 
-  const jobs = await pending(db, now, usage);
+  const jobs = queued ?? (await pending(db, now, usage));
   for (const item of jobs) {
     const retryAt = blocked.get(item.cache);
     if (retryAt !== undefined && !item.rawKey) continue;
@@ -254,7 +260,7 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
       console.warn(JSON.stringify({ operation: 'upper_air.object', state, id: item.id, error: String(error) }));
     }
   }
-  if (active || halfHourly || jobs.length) await measureCoverage(db, now, ref, jobs, usage);
+  await measureCoverage(db, now, ref, jobs, usage);
   for (const state of states) {
     if (!blocked.has(state.cache) && available.has(state.cache))
       await measureD1(

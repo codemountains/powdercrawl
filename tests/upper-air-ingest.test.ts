@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { unstable_splitSqlQuery as splitSql } from 'wrangler';
 import { emptyUsage } from '../apps/worker/src/ingest/shared/usage';
@@ -77,7 +77,7 @@ test('an unsupported file does not suppress other stations on its page', async (
   assert.equal(JSON.parse(warning.mock.calls[0].arguments[0]).rejected, 1);
 });
 
-test('publishes verified soundings, survives interruptions and never reverts a correction', async (t) => {
+async function setup(t: TestContext) {
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -96,11 +96,157 @@ test('publishes verified soundings, survives interruptions and never reverts a c
     const sql = await readFile(new URL('../migrations/' + name + '.sql', import.meta.url), 'utf8');
     await db.batch(splitSql(sql).map((s) => db.prepare(s)));
   }
+  return { db, raw, env, step: (m: number) => scheduledUpperAir(cycle + m * minute, env) };
+}
+
+test('missing R2 objects do not occupy every slot while the primary cache is cooling down', async (t) => {
+  const { db, env, step } = await setup(t);
+  const items = [snapshot(early), snapshot(final), snapshot(await file('IUKC65')), snapshot(await file('IUKC69'))];
+  let down = false;
+  let mirrorGets = 0;
+  let primaryGets = 0;
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const u = new URL(url);
+    const jp = u.host.startsWith('global-cache-of-japan');
+    if (jp && down) return new Response(null, { status: 429, headers: { 'Retry-After': '1800' } });
+    if (u.searchParams.has('prefix')) return list(items, u);
+    if (jp) primaryGets++;
+    else mirrorGets++;
+    return new Response(items.find((i) => url.endsWith('/' + i.name))!.bytes);
+  });
+  await scheduledUpperAir(cycle + 36 * minute, {
+    ...env,
+    RAW: {
+      put: async () => {
+        throw Error('R2 failed');
+      },
+    } as unknown as R2Bucket,
+  });
+  assert.equal(primaryGets, 4);
+  assert.equal(
+    await db
+      .prepare("SELECT count(*) n FROM upper_air_ingests WHERE state='failed' AND raw_key IS NOT NULL")
+      .first('n'),
+    4,
+  );
+  down = true;
+  await step(41);
+  await step(46);
+  assert.equal(mirrorGets, 4);
+  assert.equal(
+    await db.prepare("SELECT count(*) n FROM upper_air_ingests WHERE cache='uk_us' AND state='processed'").first('n'),
+    4,
+  );
+  const waiting = await db
+    .prepare(
+      "SELECT count(*) n FROM upper_air_ingests WHERE cache='jp' AND retry_at=? AND raw_key IS NOT NULL AND sha256 IS NOT NULL",
+    )
+    .bind(cycle + 71 * minute)
+    .first('n');
+  assert.equal(waiting, 4);
+  down = false;
+  await step(71);
+  assert.equal(primaryGets, 4, 'the primary jobs recover from the mirrored R2 bytes');
+  assert.equal(await db.prepare("SELECT count(*) n FROM upper_air_ingests WHERE state='processed'").first('n'), 8);
+});
+
+test('only recent failed downloads trigger mirror searches, following their retry schedule', async (t) => {
+  const { db, step } = await setup(t);
+  let mirrorLists = 0;
+  const missing = snapshot(early);
+  const unrelated = snapshot(await file('IUKC65'));
+  const mirrorGets: string[] = [];
+  let available = false;
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const u = new URL(url);
+    const jp = u.host.startsWith('global-cache-of-japan');
+    if (jp) return u.searchParams.has('prefix') ? list([missing], u) : new Response(null, { status: 404 });
+    if (u.searchParams.has('prefix')) {
+      mirrorLists++;
+      return list(available ? [missing, unrelated] : [unrelated], u);
+    }
+    mirrorGets.push(u.pathname.split('/').at(-1)!);
+    return new Response(url.endsWith(missing.name) ? missing.bytes : unrelated.bytes);
+  });
+  await step(36);
+  assert.equal(mirrorLists, 0);
+  await step(41);
+  assert.equal(mirrorLists, 4);
+  await step(46);
+  assert.equal(mirrorLists, 4, 'no second listing before the ten-minute retry is due');
+  assert.deepEqual(mirrorGets, [], 'a targeted search must not enqueue unrelated files');
+  available = true;
+  await step(51);
+  assert.equal(mirrorLists, 8);
+  assert.deepEqual(mirrorGets, [missing.name]);
+  await step(71);
+  assert.equal(mirrorLists, 8, 'the mirror copy has already been processed');
+  await step(121);
+  assert.deepEqual(
+    mirrorGets,
+    [missing.name, unrelated.name],
+    'regular late-arrival checks still cover other stations',
+  );
+  assert.equal(await db.prepare('SELECT count(*) n FROM upper_air_current').first('n'), 2);
+});
+
+test('a half-hourly listing can rescue a failed file whose retry falls between polls', async (t) => {
+  const { db, step } = await setup(t);
+  const item = snapshot(early);
+  let mirrorGets = 0;
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const u = new URL(url);
+    if (u.searchParams.has('prefix')) return list([item], u);
+    if (u.host.startsWith('global-cache-of-japan')) return new Response(null, { status: 404 });
+    mirrorGets++;
+    return new Response(item.bytes);
+  });
+  // The primary still lists the file. After these retries its next GET is
+  // due at minute 216, between the two listings at minutes 211 and 241.
+  for (const minutes of [181, 186, 196]) await step(minutes);
+  assert.equal(mirrorGets, 0);
+  await step(211);
+  assert.equal(mirrorGets, 1);
+  assert.equal(await db.prepare('SELECT wmo_id FROM upper_air_current').first('wmo_id'), '47412');
+});
+
+test('expired and day-old primary failures cannot keep triggering extra mirror scans', async (t) => {
+  const { db, step } = await setup(t);
+  let mirrorLists = 0;
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const u = new URL(url);
+    if (!u.host.startsWith('global-cache-of-japan')) mirrorLists++;
+    if (u.searchParams.has('prefix')) return list([], u);
+    return new Response(null, { status: 404 });
+  });
+  const due = cycle + (1440 + 41) * minute;
+  for (const [index, state] of ['expired', 'failed'].entries()) {
+    const item = snapshot(early, index);
+    await db
+      .prepare(`INSERT INTO upper_air_ingests
+    (cache,source_url,etag,size,cache_modified_at,reference_at,wmo_id,bulletin,bbb,detected_at,state,retry_at)
+    VALUES ('jp',?,'"cafe"',?,?,?,'47412','IUKC61RJTD','',?,?,?)`)
+      .bind(
+        'https://global-cache-of-japan.s3.ap-northeast-1.amazonaws.com/' + item.key(true),
+        early.length,
+        cycle + 32 * minute,
+        cycle,
+        cycle + 36 * minute,
+        state,
+        due,
+      )
+      .run();
+  }
+  await step(1440 + 41);
+  assert.equal(mirrorLists, 0);
+});
+
+test('publishes verified soundings, survives interruptions and never reverts a correction', async (t) => {
+  const { db, raw, env, step } = await setup(t);
   const first = (sql: string) => db.prepare(sql).first();
   const current = () =>
     first('SELECT bulletin,bbb,update_sequence FROM upper_air_current JOIN upper_air_reports USING(report_id)');
   const version = () => first('SELECT version,upper_air_version FROM web_revision');
-  const step = (m: number) => scheduledUpperAir(cycle + m * minute, env);
   let primaryDown = true;
   let mirrorDown = false;
   let jpCalls = 0;

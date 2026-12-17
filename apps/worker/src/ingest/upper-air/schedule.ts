@@ -78,6 +78,28 @@ function delay(error: unknown, failures: number, now: number) {
   return Math.max(5 * minute * 2 ** Math.min(failures, 5), Number.isFinite(requested) ? requested : 0);
 }
 
+const filename = (url: string) => url.slice(url.lastIndexOf('/') + 1);
+
+// Include retries due before the next listing. Off-peak, object retries
+// continue every five minutes between half-hourly listings. Stop extra
+// scans after the cache's minimum 24-hour retention period.
+async function mirrorRetries(db: D1Database, now: number, active: boolean, usage: CronUsage) {
+  const nextPoll = now + (active ? 5 : 30) * minute;
+  const { results } = await measureD1(
+    usage,
+    db
+      .prepare(`SELECT source_url FROM upper_air_ingests i
+      WHERE i.state='failed' AND i.cache='jp' AND i.raw_key IS NULL
+        AND i.retry_at>=? AND i.retry_at<? AND i.cache_modified_at>? AND i.reference_at>?
+        AND NOT EXISTS (SELECT 1 FROM upper_air_ingests m WHERE m.wmo_id=i.wmo_id
+          AND m.reference_at=i.reference_at AND m.cache='uk_us' AND m.state='processed'
+          AND substr(m.source_url,instr(m.source_url,'/A_'))=substr(i.source_url,instr(i.source_url,'/A_')))`)
+      .bind(now, nextPoll, now - DAY, now - 7 * DAY)
+      .all<{ source_url: string }>(),
+  );
+  return new Set(results.map((row) => filename(row.source_url)));
+}
+
 // Count selected reports rather than files: IUKC and IUSC can represent
 // the same station, and the final report may still lack a standard level.
 async function measureCoverage(db: D1Database, now: number, ref: number, jobs: Job[], usage: CronUsage) {
@@ -121,18 +143,19 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
       .prepare('SELECT cache,failures,retry_at FROM upper_air_cache_state')
       .all<{ cache: Cache; failures: number; retry_at: number }>(),
   );
-  const blocked = new Set(states.filter((s) => s.retry_at > now).map((s) => s.cache));
+  const blocked = new Map(states.filter((s) => s.retry_at > now).map((s) => [s.cache, s.retry_at]));
   const available = new Set<Cache>();
   let listingFailed = false;
   async function coolDown(cache: Cache, error: unknown) {
     const failures = states.find((s) => s.cache === cache)?.failures ?? 0;
-    blocked.add(cache);
+    const retryAt = now + delay(error, failures, now);
+    blocked.set(cache, retryAt);
     await measureD1(
       usage,
       db
         .prepare(`INSERT INTO upper_air_cache_state(cache,failures,retry_at) VALUES (?,1,?)
       ON CONFLICT(cache) DO UPDATE SET failures=failures+1,retry_at=max(retry_at,excluded.retry_at)`)
-        .bind(cache, now + delay(error, failures, now))
+        .bind(cache, retryAt)
         .run(),
     );
     console.warn(JSON.stringify({ operation: 'upper_air.cache', cache, error: String(error) }));
@@ -154,28 +177,20 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
     // caches carry the same gateway filename under different prefixes.
     let objects = primary;
     const recent = primary?.filter((i) => i.referenceAt === ref && i.bulletin.startsWith('IUSC'));
-    const { results: failed } = await measureD1(
-      usage,
-      db
-        .prepare(`SELECT source_url FROM upper_air_ingests i
-      WHERE i.state IN ('failed','expired') AND i.cache='jp' AND i.raw_key IS NULL AND i.reference_at>?
-      AND NOT EXISTS (SELECT 1 FROM upper_air_ingests m WHERE m.wmo_id=i.wmo_id
-        AND m.reference_at=i.reference_at AND m.cache='uk_us' AND m.state='processed'
-        AND substr(m.source_url,instr(m.source_url,'/A_'))=substr(i.source_url,instr(i.source_url,'/A_')))`)
-        .bind(now - 7 * DAY)
-        .all<{ source_url: string }>(),
-    );
-    if (
-      !primary ||
-      failed.length ||
-      (halfHourly && now - ref >= 2 * HOUR && new Set(recent?.map((i) => i.wmoId)).size < upperAirStations.length)
-    ) {
+    const checkCoverage =
+      halfHourly && now - ref >= 2 * HOUR && new Set(recent?.map((i) => i.wmoId)).size < upperAirStations.length;
+    const retries = primary ? await mirrorRetries(db, now, active, usage) : new Set<string>();
+    if (!primary || retries.size || checkCoverage) {
       const secondary = await list('uk_us');
       if (secondary) {
-        const known = new Set(primary?.map((i) => i.sourceUrl.split('/').at(-1)));
-        // Being listed does not mean the object itself could be downloaded.
-        for (const row of failed) known.delete(row.source_url.split('/').at(-1));
-        objects = [...(primary ?? []), ...secondary.filter((i) => !known.has(i.sourceUrl.split('/').at(-1)))];
+        // A failed GET only justifies fetching that file. A primary outage
+        // or the regular coverage check can also discover unrelated files.
+        const known = new Set(primary?.map((i) => filename(i.sourceUrl)));
+        const extra = secondary.filter((i) => {
+          const name = filename(i.sourceUrl);
+          return !primary || retries.has(name) || (checkCoverage && !known.has(name));
+        });
+        objects = [...(primary ?? []), ...extra];
       }
     }
     if (objects) {
@@ -203,9 +218,22 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
 
   const jobs = await pending(db, now, usage);
   for (const item of jobs) {
-    if (blocked.has(item.cache) && !item.rawKey) continue;
+    const retryAt = blocked.get(item.cache);
+    if (retryAt !== undefined && !item.rawKey) continue;
     try {
-      if (await publish(env, item, usage, !blocked.has(item.cache))) usage.files++;
+      if (await publish(env, item, usage, retryAt === undefined)) usage.files++;
+      else if (retryAt !== undefined) {
+        // The ledger key can precede the R2 PUT. Keep it for recovery, but
+        // let mirror downloads use the next slots until this cache reopens.
+        await measureD1(
+          usage,
+          db
+            .prepare(`UPDATE upper_air_ingests SET retry_at=max(retry_at,?)
+            WHERE id=? AND state IN ('pending','failed')`)
+            .bind(retryAt, item.id)
+            .run(),
+        );
+      }
     } catch (error) {
       if (error instanceof CacheError || (error instanceof Error && error.name === 'TimeoutError'))
         await coolDown(item.cache, error);

@@ -295,7 +295,7 @@ main {
   gap: 0.55rem;
   min-height: 3rem;
   padding: 0 0.75rem;
-  border: 1px solid var(--control-border);
+  border: 1px solid light-dark(color-mix(in srgb, var(--deep) 25%, white), var(--control-border));
   border-radius: 0.75rem;
   background: var(--surface);
   color: var(--deep);

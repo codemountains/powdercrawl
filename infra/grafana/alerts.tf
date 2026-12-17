@@ -151,6 +151,8 @@ resource "grafana_rule_group" "operations" {
         target     = target
         expression = "$A > 2"
         no_data    = "Alerting"
+        # JMA occasionally publishes over an hour late; let the :05 and :10 retries land before alerting.
+        pending = "10m"
       } },
       { for env, target in local.weather_freshness_targets : "weather-freshness-${env}" => {
         title      = "Stale AMeDAS weather (${env})"
@@ -159,6 +161,7 @@ resource "grafana_rule_group" "operations" {
         target     = target
         expression = "$A > 2"
         no_data    = "Alerting"
+        pending    = "10m"
       } },
       { for env, target in local.d1_budget_targets : (env == "production" ? "d1-budget" : "d1-budget-${env}") => {
         title      = "D1 daily allowance (${env})"
@@ -204,7 +207,7 @@ resource "grafana_rule_group" "operations" {
       condition      = "B"
       no_data_state  = rule.value.no_data
       exec_err_state = "Error"
-      for            = "0s"
+      for            = try(rule.value.pending, "0s")
 
       data {
         ref_id         = "A"

@@ -75,6 +75,13 @@ run "monitor_both_environments" {
   }
 
   assert {
+    condition = alltrue([for rule in grafana_rule_group.operations.rule :
+      rule.for == (strcontains(rule.uid, "freshness") ? "10m" : "0s")
+    ])
+    error_message = "Freshness alerts must wait 10 minutes for late JMA publications; other alerts fire at once."
+  }
+
+  assert {
     condition = alltrue(flatten([
       for rule in grafana_rule_group.operations.rule : [
         for query in rule.data :

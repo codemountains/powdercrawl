@@ -19,12 +19,9 @@ import { dayExtremes, hourlyWeather, latestWeatherHour, snowExtremeCells, type W
 
 export async function history(q: QueryContext, id: string, hours = defaultHistoryHours) {
   integer(hours, 1, historyLimitHours, 'hours');
-  // Include an already-collected current hour, without anchoring the window to stale data.
   const expected = expectedObservationHour(q.now);
   const cutoff = retainedAfter(q.now);
   const spanMs = (hours - 1) * HOUR;
-  // The expected hour is the earliest possible end. Read both sources in the same
-  // D1 batch as the end-hour lookup so a concurrent publication cannot split the snapshot.
   const earliest = Math.max(expected - spanMs, Math.floor(cutoff) + 1);
   const observesWeather = `(instr(elements,'"temperature"')>0 OR instr(elements,'"wind"')>0)`;
   const group = (condition: string) => `(SELECT substr(id,1,2) FROM stations WHERE id=?1 AND ${condition})`;

@@ -36,7 +36,6 @@ export const amedasQualityLabels: Record<number, [string, string]> = {
   6: ['欠測', 'missing'],
 };
 
-// Use JST throughout the page, independent of the Worker's default timezone.
 export function jstTime(iso: string) {
   return iso.length === 10
     ? iso
@@ -93,7 +92,6 @@ export function coverage(from: string | null, to: string | null) {
 export type DisplayMetric = Metric | PrecipitationMetric;
 export type MetricKind = 'snowDepth' | 'snowfall' | 'precipitation';
 
-/** Column and fact labels shared by data pages and their tables. */
 export function dataLabels(lang: Locale) {
   const t = translator(lang);
   return {
@@ -118,7 +116,6 @@ export function dataFormat(lang: Locale) {
   const tr = (labels: [string, string]) => t(...labels);
   const href = (target: string) => localPath(target, lang);
   const name = (station: Station) => (lang === 'en' && station.nameEn ? station.nameEn : station.name);
-  // Page titles name the prefecture so that stations with similar names stay distinct.
   const stationTitleName = (s: Station) => t(`${name(s)}（${s.prefecture}）`, `${name(s)}, ${s.prefecture}`);
   const stationLocation = (s: Station) =>
     t(
@@ -128,7 +125,6 @@ export function dataFormat(lang: Locale) {
   const stationCell = (s: Station): StationCell => ({ kind: 'station', name: name(s), number: s.id, url: s.url });
   const prefectureLink = (s: Station) =>
     link(areaByName(s.prefectureId)?.[lang] ?? s.prefecture, href('/regions/' + s.prefectureId));
-  // Every date and time on a page uses the same calendar format, to the minute.
   const timeLabel = (iso: string) => {
     if (iso.length === 10) return calendarDate(iso, lang);
     const jst = jstTime(iso);
@@ -149,13 +145,11 @@ export function dataFormat(lang: Locale) {
     return m.value === null ? tr(unavailableLabels.missing) : { kind: 'quantity', value: m.value, unit: m.unit };
   };
   const isAmedas = (m: DisplayMetric) => 'qualitySystem' in m && m.qualitySystem === 'amedas_aqc';
-  // CSV readings use 8 for normal and AMeDAS readings use 0.
   const isNormalQuality = (m: DisplayMetric) => m.quality === (isAmedas(m) ? 0 : 8);
   const qualityMeaning = (m: DisplayMetric) =>
     m.quality === null ? undefined : (isAmedas(m) ? amedasQualityLabels : qualityLabels)[m.quality];
   const quality = (m: DisplayMetric) => {
     if (m.quality === null) return '—';
-    // A not-observed cell already states its condition, so its quality code stands alone.
     const label = m.state === 'not_observed' ? undefined : qualityMeaning(m);
     return (isAmedas(m) ? 'AQC ' : '') + m.quality + (label ? ' (' + tr(label) + ')' : '');
   };

@@ -1,6 +1,5 @@
 import { icon } from '../render/icons';
 
-// Illustrative snow depths on the same day as the Chubu chat, in descending order at the first frame.
 const times = ['Day 1 07:00', 'Day 1 13:00', 'Day 1 19:00', 'Day 2 01:00', 'Day 2 07:00'];
 const stations = [
   { name: 'Nozawa Onsen', depths: [139, 140, 146, 153, 182] },
@@ -12,6 +11,7 @@ const stations = [
 
 export function renderDepthRace() {
   const rows = stations
+    .toSorted((a, b) => b.depths[0] - a.depths[0])
     .map(
       ({ name, depths }) =>
         `<li data-depths="${depths.join(',')}">

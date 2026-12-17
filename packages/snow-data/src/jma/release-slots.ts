@@ -1,7 +1,5 @@
 import { DAY, HOUR, jstDayStart } from './source.ts';
 
-// JMA updates the daily report at these JST hours. The daily Cron in apps/worker/wrangler.jsonc
-// runs at each of them and at the hourly checks between the morning release and 13 JST.
 export const dailyReleaseHours = [1, 5, 13, 19];
 /** The morning release also publishes the season total through yesterday. */
 export const morningReleaseHour = 5;

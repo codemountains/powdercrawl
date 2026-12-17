@@ -1,7 +1,6 @@
 import type { HomeSectionHeading } from '../model';
 import { escapeHtml } from '../render/html';
 
-/** The heading every home section below the hero shares: an uppercase label above an English headline. */
 export function renderSectionHeading(
   id: string,
   { label, headline: [opening, continuation, emphasis] }: HomeSectionHeading,

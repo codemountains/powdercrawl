@@ -3,7 +3,6 @@ import { type Language, multiPrefectureArea } from '../stations/regions.ts';
 import { RequestInputError, resolveRegionFilter, unknownRegionMessage } from './filters.ts';
 import type { Station } from './readings.ts';
 
-/** The connection, language and clock one SnowData instance queries with. */
 export interface QueryContext {
   readonly db: D1Database;
   readonly base: string;

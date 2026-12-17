@@ -4,7 +4,6 @@ import { DAY, HOUR, JST, jma } from './source.ts';
 
 const collectionTime = morningReleaseHour * HOUR + 15 * 60_000;
 
-// The 05:15 JST collection publishes the official total through yesterday.
 export function expectedSeasonDate(now: number) {
   return new Date(now + JST - collectionTime - DAY).toISOString().slice(0, 10);
 }
@@ -77,7 +76,6 @@ export function parseSeason(bytes: ArrayBuffer, endDate: string, stations: Set<s
     let state: MetricState = 'observed';
     if (quality === 0) state = 'not_observed';
     else if (value === null) {
-      // JMA uses “--” at surface observatories to distinguish no snowfall from a measured zero.
       state = cells[3] && (quality === 4 || quality === 5 || quality === 8) ? 'no_phenomenon' : 'missing';
     }
     readings.push({ stationId: id, startDate, value, quality, state });

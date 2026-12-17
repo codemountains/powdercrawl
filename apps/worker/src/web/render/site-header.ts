@@ -5,8 +5,6 @@ import { icon } from './icons';
 export function renderSiteHeader(lang: Locale, alternate: string) {
   const t = translator(lang);
   const path = (route: string) => localPath(route, lang);
-  // The guide comes first: most people start by connecting an AI agent. Metrics and quality is reference for
-  // checking figures, so pages link to it where readings appear instead of the header.
   const navigation = [
     { label: t('使い方', 'Guide'), href: path('/docs') },
     { label: t('観測所', 'Stations'), href: path('/stations') },

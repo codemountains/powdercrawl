@@ -114,7 +114,6 @@ export async function upperAirStationPage({ data, lang }: PageContext, id: strin
   const received = observations.filter((o) => o.status === 'received');
   const { t, href, labels, timeLabel } = dataFormat(lang);
   const { source, report, temperature, missing, published } = format(lang);
-  // A sounding can cross midnight. Give each level its own date and second, including in Markdown.
   const exactTime = (iso: string | null) => (iso ? jstTime(iso) + ' JST' : missing);
   const sounding = (o: UpperAirObservation): Section => {
     const id = upperAirSoundingId(o.referenceAt);

@@ -11,7 +11,6 @@ import {
 import { findRoute } from '../routes';
 import { agentSkillPath } from './guide';
 
-/** The failures the website answers with a page, by HTTP status. */
 export const errorStatuses = {
   400: 'Bad Request',
   404: 'Not Found',
@@ -24,21 +23,13 @@ export type ErrorStatus = keyof typeof errorStatuses;
 
 export interface ErrorContext {
   status: ErrorStatus;
-  /** The requested path without its language prefix or .md suffix. */
   path: string;
   url: URL;
   lang: Locale;
-  /** Why the query was rejected, from the RangeError that the page or the query layer threw. */
   detail?: string;
-  /** Seconds until the client's request budget resets, or until a temporary failure is worth retrying. */
   retryAfterSeconds?: number;
 }
 
-/**
- * The page for a request the website cannot answer. It needs no D1 read, so it can answer a client
- * over its read budget or a request whose query failed. It states what happened and what to try as
- * facts, so a person and an AI agent that reads the page take the same next step.
- */
 export function errorPage({ status, path, url, lang, detail, retryAfterSeconds }: ErrorContext): Page {
   const t = translator(lang);
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang));
@@ -92,7 +83,6 @@ export function errorPage({ status, path, url, lang, detail, retryAfterSeconds }
         'URLの検索条件に、このページが受け付けない値があります。地域名、観測所番号、対象期間、検索条件の範囲をご確認ください。',
         'The URL has a query value this page does not accept. Check the area, station numbers, time window and filter bounds.',
       );
-      // A page that shows defaults without a query is one step away; query pages need their conditions.
       const withoutQuery =
         route && !route.queryDefinesView ? [l('条件を外したページ', 'This page without the query', path)] : [];
       next = {

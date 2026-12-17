@@ -49,7 +49,6 @@ function observedDepthSpan(rows: Joined[], startHour: number) {
     row.observed_at !== null &&
     row.observed_at >= startHour &&
     usableValue(row.snow_depth, row.snow_depth_status, row.snow_depth_quality);
-  // The range query returns one row per observed hour in ascending order.
   const first = rows.find(valid);
   const last = rows.findLast(valid);
   if (!first || !last || first === last) return null;
@@ -62,12 +61,6 @@ function observedDepthSpan(rows: Joined[], startHour: number) {
 
 type LatestStationRow = LatestRow & { extrema: string | null };
 
-/**
- * Reads the station rows and the readings at their reference hour in one D1 batch: one round trip,
- * and a concurrent publication cannot split the response. The reading queries recompute the
- * reference hour instead of waiting for the station rows, and run whether or not the station
- * has those readings. With span, the rows cover the whole 7-day window instead of its endpoints.
- */
 async function latestSnapshot(q: QueryContext, id: string, span: boolean) {
   const cutoff = retainedAfter(q.now);
   const latestColumns = `${observedColumns},ref.hour,
@@ -97,7 +90,6 @@ async function latestSnapshot(q: QueryContext, id: string, span: boolean) {
         .bind(cutoff, q.now, id, ...snowDepthChangeHours.map((hours) => hours * HOUR));
   const result = await q.db.batch([
     rows,
-    // Snow stations carry their day extremes in the observation row instead.
     q.db
       .prepare(`${reference}, target AS (SELECT ${latestWeatherHour} AS hour)
       SELECT target.hour AS observed_at, json_extract(w.readings,'$."' || ?3 || '"') AS cells,
@@ -106,8 +98,6 @@ async function latestSnapshot(q: QueryContext, id: string, span: boolean) {
       LEFT JOIN hourly_weather_extremes e ON (SELECT snow_id IS NULL FROM stations WHERE id=?3)
         AND e.station_group=substr(?3,1,2) AND e.observed_at=(SELECT hour FROM ref)`)
       .bind(cutoff, q.now, id),
-    // The AMeDAS map can publish before the CSV. Keep the CSV comparison times intact
-    // and never carry a previous hour's snowfall into a newer CSV observation.
     q.db
       .prepare(`${reference},
       target AS (SELECT max(hour) AS hour FROM (SELECT ${latestSnowfallHour} AS hour UNION ALL SELECT hour FROM ref))
@@ -142,8 +132,6 @@ async function latestReadings(q: QueryContext, id: string) {
   });
   if (!needsSpan) return snapshot;
 
-  // Re-read the national reference, station, whole 7-day window and readings together.
-  // An intervening correction or new publication is reflected in the entire response.
   return latestSnapshot(q, id, true);
 }
 

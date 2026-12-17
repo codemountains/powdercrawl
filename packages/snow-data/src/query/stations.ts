@@ -7,6 +7,8 @@ import { citationUrl, distanceKm, within } from './discovery.ts';
 import { normalizeStationQuery } from './filters.ts';
 import { nearbyWeatherMatches, nearbyWeatherWindow } from './nearby-weather.ts';
 
+const minKmPerLatitudeDegree = 110;
+
 function queryKana(input: string) {
   return input.replace(/[ぁ-ゖ]/g, (letter) => String.fromCharCode(letter.charCodeAt(0) + 0x60));
 }
@@ -52,8 +54,6 @@ export async function searchStations(
   integer(limit, 1, maxResultLimit, 'limit');
   integer(offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
   const { where, params, text, regionId } = stationFilter(filters);
-  // A name or address search scans the small national catalog. Page its matches in memory
-  // to return an exact total from the same snapshot without a second scan.
   let page: StationRecord[];
   let total: number;
   if (text) {
@@ -96,7 +96,6 @@ export async function regions(q: QueryContext) {
   return [...counts].map(([id, count]) => ({ id, name: areaByName(id)![q.lang], ...count }));
 }
 
-/** IDs of the areas with at least one active snow station. */
 export async function snowAreas(q: QueryContext) {
   // ORDER BY id lets SQLite scan only the partial index of active snow stations.
   const rows = await q.read<{ region_id: string; prefecture_id: string }>(
@@ -130,8 +129,7 @@ export async function nearby(
   if (!within(radiusKm, 0, maxNearbyRadiusKm) || radiusKm === 0) throw new RangeError('Invalid radius');
   integer(limit, 1, maxResultLimit, 'limit');
   const window = nearbyWeatherWindow(weatherFromJst, weatherToJst, q.now);
-  // Any meridional degree exceeds 110 km; this range includes every station in the circle.
-  const latitudeSpan = radiusKm / 110;
+  const latitudeSpan = radiusKm / minKmPerLatitudeDegree;
   const sensor = element === 'temperature' || element === 'wind' ? element : undefined;
   const sensorLatitude = sensor
     ? `coalesce(json_extract(s.sensor_sites,'$.${sensor}.latitude'),s.latitude)`

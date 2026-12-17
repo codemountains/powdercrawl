@@ -19,8 +19,6 @@ interface NormalizedObservation {
   extras: Partial<Record<Exclude<Kind, 'snc'>, Cell[] | null>>;
 }
 
-// Each field definition matches the published header as well as identifying its column.
-// Dynamic day-of-month prefixes in JMA's extrema columns are normalized to 当日.
 function pair(index: number, label: string, unit: string) {
   return [
     { index, label: label + unit },
@@ -65,7 +63,6 @@ const common = [
 ];
 
 export function parseCsv(kind: Kind, bytes: ArrayBuffer, hour: number, stations: Set<string>): FileRows {
-  // Midnight rows use the previous calendar day's 24:00; URLs use the new day's 00:00.
   const date = new Date(hour + JST).toISOString();
   const previous = new Date(hour + JST - DAY).toISOString();
   const hourOfDay = date.slice(11, 13);
@@ -75,7 +72,6 @@ export function parseCsv(kind: Kind, bytes: ArrayBuffer, hour: number, stations:
 }
 
 export function parseDailyCsv(kind: DailyCsvKind, bytes: ArrayBuffer, day: number, stations: Set<string>): FileRows {
-  // Official MMDD files identify the completed JST date and leave hour/minute empty.
   const date = new Date(day + JST).toISOString().slice(0, 10).replaceAll('-', ',');
   return parseRows(kind, bytes, stations, [date + ',,,', date + ',24,00,'], kind === 'mxsnc');
 }
@@ -153,7 +149,6 @@ function measure(file: ParsedFile, id: string, offset: number): SnowMeasurement 
 export function dailySnowRows(stations: Set<string>, maxDepth: ParsedFile, snowfall: ParsedFile) {
   return Array.from(stations, (stationId) => {
     const depth = measure(maxDepth, stationId, 0);
-    // Four fields per period: current value/quality, then daily maximum/quality.
     const max24h = measure(snowfall, stationId, snowfallOffset(24) + 2);
     return [stationId, depth.value, depth.quality, depth.state, max24h.value, max24h.quality, max24h.state];
   });

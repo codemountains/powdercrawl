@@ -1,4 +1,3 @@
-// A romanized reading for English search and display. The original kana remains available.
 const syllables = new Map<string, string>();
 for (const [kana, roman] of [
   ['アイウエオ', 'a i u e o'],

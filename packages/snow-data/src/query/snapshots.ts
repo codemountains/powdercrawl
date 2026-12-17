@@ -198,7 +198,6 @@ export async function rankings(
 ) {
   integer(limit, 1, maxResultLimit, 'limit');
   const id = areaId(region);
-  // Window functions re-read temporary tables several times in D1. Rank one shared snapshot in memory.
   const rows = await snapshot(q, 'rankings', hours, areaFilter(id, 3));
   const total = rows.length;
   const hour = rows[0]?.hour ?? null;

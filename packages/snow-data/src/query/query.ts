@@ -110,7 +110,6 @@ export class SnowData implements QueryContext {
   regions() {
     return regions(this);
   }
-  /** Every area a region filter accepts, citing the directory of stations by area. */
   areas() {
     return { areas: areaDirectory(), url: this.base + '/regions' };
   }

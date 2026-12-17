@@ -1,5 +1,3 @@
-// Present weather from automatic observation, with the Japanese and English labels on JMA's AMeDAS page
-// (https://www.jma.go.jp/bosai/amedas/).
 const labels: Readonly<Record<number, readonly [string, string]>> = {
   0: ['晴', 'Clear'],
   1: ['曇', 'Cloudy'],
@@ -20,7 +18,6 @@ const labels: Readonly<Record<number, readonly [string, string]>> = {
   16: ['雷', 'Thunderstorm'],
 };
 
-/** The same page labels code 30 unknown (天気不明) and 31 missing (欠測). Neither reports weather. */
 export const noWeatherCodes = [30, 31] as const;
 
 export function weatherLabel(code: number, lang: 'ja' | 'en'): string | null {

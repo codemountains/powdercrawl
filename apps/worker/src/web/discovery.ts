@@ -30,7 +30,6 @@ const serverCardType = 'application/mcp-server-card+json';
 const sitemapIndexPath = '/sitemap.xml';
 const sitemapNamespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
-// Each child sitemap lists one kind of page, so Search Console reports indexing for each kind.
 // A sitemap may only list URLs under its own directory, so every child stays at the site root.
 const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
   ['/sitemap-pages.xml', async () => [...guidePaths, '/stations', '/regions', '/rankings']],
@@ -124,8 +123,6 @@ export async function discovery(path: string, origin: string, data: SnowData) {
     });
   }
   if (path === apiCatalogPath) {
-    // RFC 9727 API catalog. The MCP endpoint is the only API, and it has no OpenAPI document:
-    // the agent skill is the description written for machines, the MCP guide the one for people.
     const catalog = {
       linkset: [
         {
@@ -168,8 +165,6 @@ export async function discovery(path: string, origin: string, data: SnowData) {
   return null;
 }
 
-// An AI Catalog v0.9 document whose entries are also ARD entries. ARD requires displayName, which
-// AI Catalog would leave to the card, so it reads the same name as the card title.
 export function ardManifest(request: Request) {
   const { origin } = new URL(request.url);
   const catalog = {
@@ -185,7 +180,6 @@ export function ardManifest(request: Request) {
         displayName: serverInfo.name,
         type: serverCardType,
         url: origin + serverCardPaths[0],
-        // Registries build their semantic index from these.
         representativeQueries: [
           'Where in Japan has the most new snow in the last 24 hours?',
           'What is the current snow depth at Hakuba?',
@@ -196,7 +190,6 @@ export function ardManifest(request: Request) {
       },
     ],
   };
-  // The AI Catalog media type goes to clients that ask for it. Others, including ARD checkers, get JSON.
   const type = request.headers.get('Accept')?.toLowerCase().includes(aiCatalogType)
     ? aiCatalogType
     : 'application/json';
@@ -225,12 +218,10 @@ export async function serverCard(request: Request) {
     capabilities,
   };
   const body = JSON.stringify(card);
-  // Clients that ask for the card media type get it. Others get plain JSON.
   const type = request.headers.get('Accept')?.toLowerCase().includes(serverCardType)
     ? serverCardType
     : 'application/json';
   const headers = new Headers({ 'Content-Type': type, 'Cache-Control': 'public, max-age=3600', Vary: 'Accept' });
-  // The two representations share bytes, so the tag hashes the media type too.
   headers.set('ETag', '"' + (await sha256Hex(new TextEncoder().encode(type + '\n' + body))) + '"');
   return conditional(new Response(body, { headers }), request);
 }

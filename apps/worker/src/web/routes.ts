@@ -19,24 +19,15 @@ import {
 } from './pages/station';
 import { upperAirPage, upperAirStationPage } from './pages/upper-air';
 
-/** The canonical spelling of a query value, or null when the edge cache does not store the page with it. */
 type QueryValue = (value: string) => string | null;
 
-/** A parameter whose value keeps the page out of the edge cache, as a search term does. */
 const uncached: QueryValue = () => null;
 
 interface Route {
-  /** The path template that logs and traces record for the route's URLs, a bounded set of names. */
   name: string;
   pattern: RegExp;
   page: (context: PageContext, match: RegExpExecArray) => Promise<Page | null>;
-  /**
-   * The edge cache stores the page. Its URL keeps only the query parameters listed here, every one the
-   * page reads (`true` for none). The app redirects other parameters, repeated ones and other spellings
-   * of a value to that URL, so a query cannot bypass the cache.
-   */
   cache?: true | Record<string, QueryValue>;
-  /** The query selects what the page shows, so its canonical URL keeps the query. */
   queryDefinesView?: true;
 }
 
@@ -44,7 +35,6 @@ const station = '\\/stations\\/(\\d{5})';
 const area = '[a-z][a-z0-9-]*';
 const snowfallRanking = '\\/rankings\\/snowfall\\/(' + snowfallHours.join('|') + ')h$';
 
-/** Every data page. Guide pages and discovery files are served before these. */
 const routes: Route[] = [
   { name: '/upper-air', pattern: /^\/upper-air$/, page: upperAirPage, cache: true },
   {
@@ -96,7 +86,6 @@ const routes: Route[] = [
     name: '/rankings/snowfall/:hours',
     pattern: new RegExp('^' + snowfallRanking),
     page: (c, [, hours]) => rankingPage(c, { hours: Number(hours) as SnowfallHours }),
-    // The app redirects an area it resolves to the area's path, so a region left here is not found.
     cache: { limit: integerSpelling(maxResultLimit), region: uncached },
   },
   {
@@ -118,18 +107,15 @@ export function findRoute(path: string) {
   return null;
 }
 
-/** The path template of the data page at a path without its language prefix. */
 export function dataRouteName(path: string) {
   return findRoute(path)?.route.name ?? null;
 }
 
-/** The data page at a path without its language prefix, or null when no page exists there. */
 export async function dataPage(data: SnowData, path: string, url: URL, lang: Locale): Promise<Page | null> {
   const found = findRoute(path);
   return found ? found.route.page({ data, path, url, lang }, found.match) : null;
 }
 
-// The Markdown representation of a page; the home page has no last segment to extend.
 export function markdownPath(path: string, lang: Locale) {
   return path === '/' ? localPath('/', lang).replace(/\/?$/, '/') + '.md' : localPath(path, lang) + '.md';
 }

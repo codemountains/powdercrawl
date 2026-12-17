@@ -50,7 +50,6 @@ function metricList(labels: string[], lang: Locale) {
     : new Intl.ListFormat('en').format(labels.map((label) => label.toLowerCase()));
 }
 
-/** The hourly table and the period statistics offer the same windows, so both label them alike. */
 function historyPeriodLabel(hours: number, lang: Locale) {
   if (lang === 'ja') return hours === 24 ? '24時間' : hours / 24 + '日間';
   return hours === 24 ? '24 hours' : hours / 24 + ' days';
@@ -66,12 +65,10 @@ function stationViewLabels(lang: Locale): Record<StationView, string> {
   };
 }
 
-/** Parts shared by the pages of one station. */
 function stationKit({ path, url, lang }: PageContext, id: string) {
   const f = dataFormat(lang);
   const { t, labels, href, stationCell, prefectureLink, timeLabel, timestamp } = f;
   const viewLabels = stationViewLabels(lang);
-  // The current tab keeps the query that selects its window.
   const navigation = (s: Station): Link[] =>
     viewsForStation(s.elements).map((view) => {
       const target = stationPath(id, view);
@@ -124,8 +121,6 @@ function stationKit({ path, url, lang }: PageContext, id: string) {
       ],
     },
   });
-  // 1-hour snowfall comes from AMeDAS and the other metrics from the CSV; show both times when they differ.
-  // Times are shown to the minute, so a difference of seconds alone does not split the cell.
   const updateTimes =
     (csvMetrics: string) =>
     (hourly: string | null, csv: string | null): Cell =>
@@ -319,10 +314,8 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
   const times = snow
     ? updateTimes(t('気象庁 最新データCSV', 'JMA latest data CSV'))
     : (_: string | null, csv: string | null) => timestamp(csv);
-  // The row details include every other precipitation duration.
   const keyPeriods = rain ? [1, 24] : [];
   const otherPeriods = rain ? precipitationHours.filter((h) => h !== 1 && h !== 24) : [];
-  // The first six columns remain visible together on narrow screens.
   const snowColumns = snow ? [labels.snowDepth, periodSnowfall(1), periodSnowfall(24)] : [];
   const mainColumns = [
     labels.observed,
@@ -793,7 +786,6 @@ export async function stationStatisticsPage({ data, path, url, lang }: PageConte
         { label: labels.source, value: link(t('気象庁', 'JMA'), result.source) },
       ],
       navigation: [
-        // The hourly tab opens the same window of readings that these statistics summarize.
         link(viewLabels[''], station.url),
         link(viewLabels['/hourly'], result.historyUrl),
         link(viewLabels['/daily'], station.url + '/daily'),

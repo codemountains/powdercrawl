@@ -138,9 +138,25 @@ export interface TimeCell {
   kind: 'time';
   iso: string;
   label: string;
+  /** Shorter HTML label for tables that state the date and time zone elsewhere. Markdown keeps `label`. */
+  shortLabel?: string;
 }
 
-export type Cell = string | Link | Quantity | Reading | StationCell | TimeCell | { kind: 'parts'; parts: Cell[] };
+export interface AnnotatedCell {
+  kind: 'annotated';
+  value: Cell;
+  note: Cell;
+}
+
+export type Cell =
+  | string
+  | Link
+  | Quantity
+  | Reading
+  | StationCell
+  | TimeCell
+  | AnnotatedCell
+  | { kind: 'parts'; parts: Cell[] };
 
 export type Table = {
   headers: string[];

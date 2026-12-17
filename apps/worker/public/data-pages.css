@@ -226,14 +226,14 @@ html {
   display: inline-block;
   min-width: 11ch;
 }
-/* Keep each measurement with its unit. The national table's publication date
-   can wrap so it still fits alongside the sticky station on narrow screens. */
-#soundings thead th:last-child {
-  white-space: normal;
-}
-#soundings td:not(:last-child),
+/* Keep each measurement with its unit, and each temperature over its own time. */
+#soundings td,
 [id^="sounding-"] td {
   white-space: nowrap;
+}
+#soundings .reading-notes time {
+  min-width: 0;
+  font-size: inherit;
 }
 [id^="sounding-"] h2 {
   word-break: keep-all;

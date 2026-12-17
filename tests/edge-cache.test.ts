@@ -111,37 +111,73 @@ test('upper-air pages and tools share their own revision and roll over at the ne
       .bind(ref, ref - 1785000, ref + 1, ref + 2),
     db.prepare("INSERT INTO upper_air_levels VALUES ('a',850,248,27155,1479,178,76), ('a',700,600,NULL,2990,0,0)"),
     db.prepare("INSERT INTO upper_air_current VALUES(?,'47412','a',?)").bind(ref, ref + 3),
+    // A launch before midnight JST, so the 700 hPa time falls on the day before the reference date.
+    db
+      .prepare(`INSERT INTO upper_air_reports(report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest)
+      VALUES('b','47418',?,?,'IUSC62RJTD','',0,?,'https://cache.example/late.bufr',?,'digest')`)
+      .bind(ref, ref - 34_200_000, ref + 1, ref + 2),
+    db.prepare("INSERT INTO upper_air_levels VALUES ('b',850,NULL,27000,1500,0,0), ('b',700,1200,26000,3000,0,0)"),
+    db.prepare("INSERT INTO upper_air_current VALUES(?,'47418','b',?)").bind(ref, ref + 4),
   ]);
   assert.equal((await page('/rankings')).headers.get('x-powdercrawl-cache'), 'hit');
   assert.equal((await page('/upper-air')).headers.get('x-powdercrawl-cache'), 'miss');
   const result = (await snapshot()).structuredContent;
-  assert.equal(result.receivedStations, 1);
+  assert.equal(result.receivedStations, 2);
   assert.equal(result.source.policy, 'core');
   const station = result.stations.find((s: { wmoStationId: string }) => s.wmoStationId === '47412');
   const filtered = (await history({ days: 1, pressure_hpa: 850 })).structuredContent;
   assert.deepEqual(filtered.observations.at(-1).levels, [station.levels[0]]);
   assert.equal(filtered.observations.at(-1).levels[0].temperatureC, -1.6);
   assert.equal(filtered.station.url + '#sounding-2026-12-17-00', station.url);
+  const late = result.stations.find((s: { wmoStationId: string }) => s.wmoStationId === '47418');
+  assert.deepEqual(
+    [...station.levels, ...late.levels].map((l: { levelAt: string | null }) => l.levelAt),
+    ['2026-12-16T23:34:23.000Z', '2026-12-16T23:40:15.000Z', null, null, '2026-12-16T14:50:00.000Z', null],
+  );
   for (const prefix of ['', '/en']) {
+    const ja = !prefix;
     for (const suffix of ['', '.md']) {
+      const html = !suffix;
       const national = await (await page(prefix + '/upper-air' + suffix)).text();
       assert.ok(national.includes(prefix + '/upper-air/47412#sounding-2026-12-17-00'));
-      assert.ok(national.includes(prefix ? 'Not received' : '未着'));
+      assert.ok(national.includes(ja ? '未着' : 'Not received'));
+      assert.ok(national.includes(ja ? '通過日時' : 'passed that pressure level'));
+      assert.ok(!national.includes(ja ? 'Powdercrawl公開' : 'Published by Powdercrawl'));
+      const otherDay = ja ? '2026年12月16日 23:50:00' : 'Dec 16, 2026 23:50:00';
+      const nationalTimes = html
+        ? [
+            // Same-day times omit the date, but the datetime attribute keeps the full instant.
+            '<time datetime="2026-12-16T23:34:23.000Z">08:34:23</time>',
+            '<time datetime="2026-12-16T23:40:15.000Z">08:40:15</time>',
+            '<time datetime="2026-12-16T14:50:00.000Z">' + otherDay + '</time>',
+          ]
+        : [
+            '-1.60 °C · ' + (ja ? '2026年12月17日' : 'Dec 17, 2026') + ' 08:34:23 JST',
+            (ja ? '欠測 · 2026年12月17日' : 'Missing · Dec 17, 2026') + ' 08:40:15 JST',
+            ja ? '指定面なし · —' : 'Level absent · —',
+            '-3.15 °C · ' + (ja ? '不明' : 'Unknown'),
+            '-13.15 °C · ' + otherDay + ' JST',
+          ];
+      for (const expected of nationalTimes) assert.ok(national.includes(expected), expected);
       const site = await (await page(prefix + '/upper-air/47412' + suffix)).text();
       for (const text of [national, site]) {
-        if (!suffix) assert.ok(text.includes('"temporalCoverage":"2026-12-17T00:00:00.000Z"'));
-        assert.ok(text.includes(prefix ? 'Published by Powdercrawl' : 'Powdercrawl公開'));
+        if (html) assert.ok(text.includes('"temporalCoverage":"2026-12-17T00:00:00.000Z"'));
       }
+      assert.ok(site.includes(ja ? 'Powdercrawl公開' : 'Published by Powdercrawl'));
+      const lateSite = await (await page(prefix + '/upper-air/47418' + suffix)).text();
+      assert.ok(lateSite.includes(otherDay + ' JST'));
+      assert.ok(lateSite.includes(ja ? '不明' : 'Unknown'));
       for (const expected of [
         '-1.60 °C',
         '1479 gpm',
         '178°',
         '7.6 m/s',
-        '08:30:15 JST',
-        '08:34:23 JST',
+        (ja ? '2026年12月17日' : 'Dec 17, 2026') + ' 08:30:15 JST',
+        (ja ? '2026年12月17日' : 'Dec 17, 2026') + ' 08:34:23 JST',
+        ja ? '通過日時' : 'Time at level',
         'IUKC61RJTD',
-        prefix ? 'Level absent' : '指定面なし',
-        prefix ? 'Missing' : '欠測',
+        ja ? '指定面なし' : 'Level absent',
+        ja ? '欠測' : 'Missing',
       ]) {
         assert.ok(site.includes(expected), expected);
       }

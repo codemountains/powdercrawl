@@ -65,6 +65,7 @@ function initStatus() {
     }
     pending = false;
     link.toggleAttribute('data-normal', normal);
+    link.toggleAttribute('data-checked', true);
     link.textContent = normal ? 'All systems normal' : fallback;
     link.lang = normal ? 'en' : document.documentElement.lang;
   }

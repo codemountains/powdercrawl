@@ -197,6 +197,12 @@
 .site-status a[data-normal]::before {
   background: currentColor;
 }
+/* Swapping the placeholder for the checked state flickers, so the text waits for the check. Without scripts it stays visible. */
+@media (scripting: enabled) {
+  .site-status a:not([data-checked]) {
+    color: transparent;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .site-status a[data-normal]::before {
     animation: status-pulse 2s ease-in-out infinite;

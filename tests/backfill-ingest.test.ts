@@ -157,3 +157,57 @@ test('manual season range preserves the newest total and leaves older days unreq
   assert.equal((await raw.list()).objects.length, 1);
   assert.equal(await db.prepare('SELECT end_date FROM season_publication').first('end_date'), '2026-11-29');
 });
+
+test('upper-air repair rebuilds the ledger and the selected sounding from R2 without downloading', async (t) => {
+  const { db, raw, run } = await setup(t, () => assert.fail('unexpected JMA request'));
+  const ref = Date.parse('2026-12-17T00:00Z');
+  t.mock.method(Date, 'now', () => ref + 5 * HOUR);
+  const { publish } = await import('../apps/worker/src/ingest/upper-air/publish');
+  const { emptyUsage } = await import('../apps/worker/src/ingest/shared/usage');
+  let downloads = 0;
+  const bytes = await fixture('upper-air/IUSC61.bufr');
+  t.mock.method(globalThis, 'fetch', async () => {
+    downloads++;
+    return new Response(bytes);
+  });
+  const sourceUrl =
+    'https://wis2globalcache.s3.amazonaws.com/data/jp-jma-gts-to-wis2/data/core/I/U/S/C/61/RJTD/A_IUSC61RJTD170000_C_RJTD_20261217010839_99.bufr';
+  const modifiedAt = ref + HOUR;
+  await db
+    .prepare(`INSERT INTO upper_air_ingests
+     (id,cache,source_url,etag,size,cache_modified_at,reference_at,wmo_id,bulletin,bbb,detected_at)
+     VALUES (1,'uk_us',?,'"abc"',?,?,?,'47412','IUSC61RJTD','',?)`)
+    .bind(sourceUrl, bytes.length, modifiedAt, ref, modifiedAt)
+    .run();
+  const job = {
+    id: 1,
+    cache: 'uk_us' as const,
+    sourceUrl,
+    etag: '"abc"',
+    size: bytes.length,
+    modifiedAt,
+    referenceAt: ref,
+    wmoId: '47412',
+    bulletin: 'IUSC61RJTD',
+    bbb: '',
+    rawKey: null,
+    sha256: null,
+    detectedAt: modifiedAt,
+    attempts: 0,
+  };
+  await publish({ DB: db, RAW: raw }, job, emptyUsage(), true);
+  const rows = async () => (await db.prepare('SELECT * FROM upper_air_levels ORDER BY pressure_hpa').all()).results;
+  const expected = await rows();
+  assert.equal(expected.length, 3);
+  for (const name of ['upper_air_current', 'upper_air_reports', 'upper_air_ingests'])
+    await db.prepare('DELETE FROM ' + name).run();
+  assert.deepEqual(await rows(), []);
+  const repaired = await run('upper-air', [ref]);
+  assert.equal(repaired.totals.completed, 1, JSON.stringify(repaired.results));
+  assert.deepEqual(await rows(), expected);
+  assert.equal(await db.prepare('SELECT state FROM upper_air_ingests').first('state'), 'processed');
+  assert.equal(await db.prepare('SELECT wmo_id FROM upper_air_current').first('wmo_id'), '47412');
+  assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
+  assert.equal((await run('upper-air', [ref - 12 * HOUR])).totals.failed, 1);
+  assert.equal(downloads, 1);
+});

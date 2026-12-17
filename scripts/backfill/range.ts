@@ -4,6 +4,7 @@ import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 
 const limits = new Map([
   ['hourly', historyLimitHours],
+  ['upper-air', 14],
   ['daily', dailyHistoryLimitDays],
   ['season', 7],
   // JMA removes each AMeDAS map about eight days after its last update.
@@ -13,18 +14,21 @@ const limits = new Map([
 export function planRange(dataset: string, start: string, end: string, now = Date.now()): number[] {
   const limit = limits.get(dataset);
   if (limit === undefined) {
-    throw new RangeError(`Unknown dataset ${JSON.stringify(dataset)}. Choose hourly, daily, season or amedas.`);
+    throw new RangeError(
+      `Unknown dataset ${JSON.stringify(dataset)}. Choose hourly, daily, season, amedas or upper-air.`,
+    );
   }
-  const hourly = dataset === 'hourly' || dataset === 'amedas';
-  const step = hourly ? HOUR : DAY;
+  const sounding = dataset === 'upper-air';
+  const hourly = dataset === 'hourly' || dataset === 'amedas' || sounding;
+  const step = sounding ? 12 * HOUR : hourly ? HOUR : DAY;
   const today = jstDayStart(now);
-  const last = hourly ? Math.floor(now / HOUR) * HOUR : today - DAY;
+  const last = hourly ? Math.floor(now / step) * step : today - DAY;
   const first = last - (limit - 1) * step;
   const format = (time: number) => new Date(time + JST).toISOString().slice(0, hourly ? 16 : 10);
   const window = `Supported ${dataset} range is ${format(first)} through ${format(last)} JST (inclusive).`;
   const parse = (input: string) => {
     const time = Date.parse(input + (hourly ? ':00+09:00' : 'T00:00:00+09:00'));
-    if (!Number.isFinite(time) || format(time) !== input || (hourly && time % HOUR !== 0)) {
+    if (!Number.isFinite(time) || format(time) !== input || (hourly && time % step !== 0)) {
       const pattern = hourly ? 'YYYY-MM-DDTHH:00' : 'YYYY-MM-DD';
       throw new RangeError(`Invalid ${dataset} date ${JSON.stringify(input)}. Use ${pattern}. ${window}`);
     }

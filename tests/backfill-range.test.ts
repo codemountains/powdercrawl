@@ -56,5 +56,18 @@ test('rejects missing, malformed and non-calendar input before planning any down
   for (const input of ['', '2026-02-29', '2026-04-31', '2026-12-31T00:00']) {
     assert.throws(() => planRange('daily', '2026-12-31', input, now), /Invalid daily date.*YYYY-MM-DD/);
   }
-  assert.throws(() => planRange('weekly', '', '', now), /Unknown dataset "weekly".*hourly, daily, season or amedas/);
+  assert.throws(
+    () => planRange('weekly', '', '', now),
+    /Unknown dataset "weekly".*hourly, daily, season, amedas or upper-air/,
+  );
+});
+
+test('upper-air recovery accepts the last fourteen synoptic rounds in JST', () => {
+  const slots = planRange('upper-air', '2026-12-25T09:00', '2026-12-31T21:00', now);
+  assert.deepEqual(
+    slots,
+    Array.from({ length: 14 }, (_, i) => at('2026-12-25T09:00') + i * 12 * HOUR),
+  );
+  for (const invalid of ['2026-12-24T21:00', '2026-12-31T10:00', '2027-01-01T09:00'])
+    assert.throws(() => planRange('upper-air', invalid, invalid, now), RangeError);
 });

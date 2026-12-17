@@ -1,0 +1,200 @@
+import { sha256Hex } from '@powdercrawl/snow-data/digest';
+import { decodeUpperAir } from '@powdercrawl/snow-data/jma/upper-air';
+import { type IngestEnv, putRaw, readRaw } from '../shared/raw';
+import { measureD1, type Usage } from '../shared/usage';
+import { type Candidate, downloadObject } from './cache';
+
+export type Job = Candidate & {
+  id: number;
+  detectedAt: number;
+  attempts: number;
+  rawKey: string | null;
+  sha256: string | null;
+};
+type Report = ReturnType<typeof decodeUpperAir>;
+interface Current {
+  report_id: string;
+  bulletin: string;
+  update_sequence: number;
+  bbb: string;
+  body_digest: string;
+}
+
+export class Quarantine extends Error {}
+
+export function rawPrefix(referenceAt: number) {
+  return 'raw/wis2/' + new Date(referenceAt).toISOString().slice(0, 13).replace(/\D/g, '') + '/';
+}
+
+async function load(env: IngestEnv, item: Job, usage: Usage, allowDownload: boolean) {
+  if (item.rawKey) {
+    const recovered = await readRaw(env, item.rawKey, usage);
+    if (recovered) {
+      if (recovered.sha256 !== item.sha256 || (await sha256Hex(recovered.bytes)) !== item.sha256)
+        throw new Quarantine('R2 checksum mismatch');
+      return recovered;
+    }
+  }
+  if (!allowDownload) return null;
+  const bytes = await downloadObject(item, usage);
+  const fetchedAt = Date.now();
+  const sha256 = await sha256Hex(bytes);
+  if (item.sha256 && item.sha256 !== sha256) throw new Quarantine('object changed during recovery');
+  const key = rawPrefix(item.referenceAt) + item.bulletin + '/' + sha256 + '.bufr';
+  // Persist the recovery key before the immutable write. A stopped invocation
+  // resumes with the same bytes even if both cache entries have disappeared.
+  await measureD1(
+    usage,
+    env.DB.prepare(`UPDATE upper_air_ingests SET raw_key=?, sha256=?, fetched_at=?
+    WHERE id=? AND state IN ('pending','failed')`)
+      .bind(key, sha256, fetchedAt, item.id)
+      .run(),
+  );
+  const stored = await putRaw(
+    env,
+    key,
+    bytes,
+    {
+      sourceUrl: item.sourceUrl,
+      sha256,
+      fetchedAt,
+      metadata: {
+        cache: item.cache,
+        etag: item.etag,
+        modified: String(item.modifiedAt),
+        detected: String(item.detectedAt),
+      },
+    },
+    usage,
+    'application/octet-stream',
+  );
+  if (!stored) {
+    const existing = await readRaw(env, key, usage);
+    if (!existing || existing.sha256 !== sha256 || (await sha256Hex(existing.bytes)) !== sha256)
+      throw new Quarantine('R2 checksum mismatch');
+    return existing;
+  }
+  return { bytes, sha256, fetchedAt };
+}
+
+function correction(bbb: string) {
+  return bbb.startsWith('CC') ? bbb : '';
+}
+
+function shouldPublish(current: Current | undefined, next: Report, digest: string) {
+  if (!current) return true;
+  const before = correction(current.bbb);
+  const after = correction(next.bbb);
+  if (current.bulletin !== next.bulletin) {
+    if (before || after || current.update_sequence || next.updateSequence)
+      throw new Quarantine('conflicting correction across bulletin types');
+    return next.bulletin.startsWith('IUSC');
+  }
+  if (digest === current.body_digest) return false;
+  const sequence = next.updateSequence - current.update_sequence;
+  // RR is a repeat, not a correction. A higher CC letter or update sequence
+  // is meaningful only when the other revision marker did not move backwards.
+  if (sequence >= 0 && after >= before && (sequence > 0 || after > before)) return true;
+  if (sequence <= 0 && after <= before && (sequence < 0 || after < before)) return false;
+  throw new Quarantine('conflicting bulletin contents or revision markers');
+}
+
+export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDownload: boolean) {
+  const file = await load(env, item, usage, allowDownload);
+  if (!file) return false;
+  const { bytes, sha256, fetchedAt } = file;
+  const raw = new Uint8Array(bytes);
+  let report: Report;
+  try {
+    report = decodeUpperAir(raw);
+  } catch (error) {
+    throw new Quarantine(String(error));
+  }
+  if (
+    report.bulletin !== item.bulletin ||
+    report.referenceAt !== item.referenceAt ||
+    report.wmoId !== item.wmoId ||
+    report.bbb !== item.bbb
+  ) {
+    throw new Quarantine('cache key and BUFR disagree');
+  }
+  const bodyDigest = await sha256Hex(raw.subarray(raw.indexOf(10) + 1));
+  const db = env.DB;
+  const {
+    results: [current],
+  } = await measureD1(
+    usage,
+    db
+      .prepare(`SELECT r.report_id,r.bulletin,r.bbb,r.update_sequence,r.body_digest
+    FROM upper_air_current c JOIN upper_air_reports r ON r.report_id=c.report_id
+    WHERE c.reference_at=? AND c.wmo_id=?`)
+      .bind(report.referenceAt, report.wmoId)
+      .all<Current>(),
+  );
+  const adopt = current?.report_id !== sha256 && shouldPublish(current, report, bodyDigest);
+  const statements = [
+    db
+      .prepare(`INSERT INTO upper_air_reports
+      (report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(report_id) DO NOTHING`)
+      .bind(
+        sha256,
+        report.wmoId,
+        report.referenceAt,
+        report.launchAt,
+        report.bulletin,
+        report.bbb,
+        report.updateSequence,
+        item.modifiedAt,
+        item.sourceUrl,
+        fetchedAt,
+        bodyDigest,
+      ),
+    db
+      .prepare(`INSERT INTO upper_air_levels
+      (report_id,pressure_hpa,offset_seconds,temperature_centi_k,height_gpm,wind_direction_deg,wind_speed_tenths)
+      SELECT ?,value->>'pressureHpa',value->>'offsetSeconds',value->>'temperatureCentiK',value->>'heightGpm',
+        value->>'windDirectionDeg',value->>'windSpeedTenths' FROM json_each(?) WHERE true
+      ON CONFLICT(report_id,pressure_hpa) DO NOTHING`)
+      .bind(sha256, JSON.stringify(report.levels)),
+  ];
+  // Compare-and-swap: if another invocation won, leave this job pending so
+  // the next attempt can compare against the actual winner.
+  if (adopt)
+    statements.push(
+      db
+        .prepare(`INSERT INTO upper_air_current(reference_at,wmo_id,report_id,published_at)
+    VALUES (?,?,?,?) ON CONFLICT(reference_at,wmo_id) DO UPDATE SET report_id=excluded.report_id,
+      published_at=excluded.published_at WHERE upper_air_current.report_id=?`)
+        .bind(report.referenceAt, report.wmoId, sha256, Date.now(), current?.report_id ?? null),
+    );
+  statements.push(
+    db
+      .prepare(`UPDATE upper_air_ingests SET state='processed',body_digest=?,last_error=NULL
+    WHERE id=? AND state IN ('pending','failed') AND EXISTS
+      (SELECT 1 FROM upper_air_current c WHERE c.reference_at=? AND c.wmo_id=? AND c.report_id=?)`)
+      .bind(bodyDigest, item.id, report.referenceAt, report.wmoId, adopt ? sha256 : current!.report_id),
+  );
+  const results = await measureD1(usage, db.batch(statements));
+  if (adopt && results[2].meta.changes) {
+    usage.published = true;
+    usage.stations++;
+    console.log(
+      JSON.stringify({
+        operation: 'upper_air.published',
+        referenceAt: item.referenceAt,
+        wmoId: item.wmoId,
+        cache: item.cache,
+        levels: report.levels.length,
+        cacheModifiedAt: item.modifiedAt,
+        detectionLagMs: item.detectedAt - item.modifiedAt,
+        processingLagMs: Date.now() - item.detectedAt,
+        cacheLagMs: Date.now() - item.modifiedAt,
+        attempts: item.attempts + 1,
+        restored: !!item.rawKey,
+        correction: !!(correction(report.bbb) || report.updateSequence),
+      }),
+    );
+  }
+  return true;
+}

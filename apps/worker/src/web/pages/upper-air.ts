@@ -64,7 +64,7 @@ function format(lang: Locale) {
   const dewLabel = t('露点温度', 'Dew point');
   const humidityLabel = t('相対湿度（算出）', 'Relative humidity (calculated)');
   const humidityNote = t(
-    'Powdercrawlが同じ気圧面の気温と露点温度から液体の水を基準に算出します。入力値の精度や丸めにより100%を超えることがあります。',
+    'Powdercrawl が同じ気圧面の気温と露点温度から液体の水を基準に算出します。入力値の精度や丸めにより100%を超えることがあります。',
     'Powdercrawl calculates humidity over liquid water from temperature and dew point at the same level. Input precision or rounding can yield values above 100%.',
   );
   const humidity = (l: UpperAirLevel) => {

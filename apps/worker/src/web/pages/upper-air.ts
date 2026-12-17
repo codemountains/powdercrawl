@@ -111,7 +111,7 @@ export async function upperAirPage({ data, lang }: PageContext): Promise<Page> {
   const { source, report, temperature, dewPoint, humidity, dewLabel, humidityLabel, humidityNote, levelTime } =
     format(lang);
   const result = await data.upperAirObservations();
-  const comparison = (display: (l: UpperAirLevel) => string, showTime = false) => ({
+  const comparison = (display: (l: UpperAirLevel) => string) => ({
     headers: [
       t('放球地点（WMO番号）', 'Launch site (WMO ID)'),
       ...upperAirPressures.map((p) => p + ' hPa'),
@@ -122,8 +122,7 @@ export async function upperAirPage({ data, lang }: PageContext): Promise<Page> {
       ...upperAirPressures.map((p) => {
         const level = s.levels.find((l) => l.pressureHpa === p);
         if (!level) return '—';
-        const value = display(level);
-        return showTime ? ({ kind: 'annotated', value, note: levelTime(level, s.referenceAt) } as const) : value;
+        return { kind: 'annotated', value: display(level), note: levelTime(level, s.referenceAt) } as const;
       }),
       report(s),
     ]),
@@ -160,11 +159,11 @@ export async function upperAirPage({ data, lang }: PageContext): Promise<Page> {
               ]
             : []),
           t(
-            '気温の下の時刻は通過日時（JST）で、ラジオゾンデがその気圧面を通過した日時です。観測基準日時（9時・21時）とは異なり、地点や気圧面ごとに変わります。観測基準日と同じ日付は省略しています。',
-            'The time below each temperature is when the radiosonde passed that pressure level, in JST. It differs from the 09:00 or 21:00 reference time and varies by station and level. Dates are shown only when they differ from the reference date.',
+            '気温・露点温度・相対湿度の下に、ラジオゾンデの各気圧面での通過日時（JST）を表示します。観測基準日時（9時・21時）とは異なり、地点や気圧面ごとに変わります。観測基準日と同じ日付は省略しています。',
+            'The time below each temperature, dew point or relative humidity value is when the radiosonde passed that pressure level, in JST. It differs from the 09:00 or 21:00 reference time and varies by station and level. Dates are shown only when they differ from the reference date.',
           ),
         ],
-        table: comparison(temperature, true),
+        table: comparison(temperature),
       },
       { id: 'dew-point', heading: dewLabel, table: comparison(dewPoint) },
       { id: 'humidity', heading: humidityLabel, paragraphs: [humidityNote], table: comparison(humidity) },

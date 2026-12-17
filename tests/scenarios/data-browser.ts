@@ -254,8 +254,9 @@ test('upper-air tables link to the same sounding at the launch site in both lang
       await page.goto(origin + prefix + '/docs');
       await clickHeaderLink(page, 'a[href="' + prefix + '/upper-air"]');
       await checkTable(width);
-      const row = page.locator('#soundings').getByRole('row').filter({ hasText: station });
+      const times = [clock(ref - 1_785_000 + 248_000), clock(ref - 1_785_000 + 600_000), '—'];
       for (const [id, values] of [
+        ['soundings', ['-1.60 °C', missing, absent]],
         ['dew-point', ['-34.24 °C', '0.00 °C', absent]],
         ['humidity', ['6.2 %', missing, absent]],
       ] as const) {
@@ -264,22 +265,20 @@ test('upper-air tables link to the same sounding at the launch site in both lang
           .getByRole('row')
           .filter({ hasText: station })
           .locator('td');
-        assert.deepEqual((await cells.allTextContents()).slice(0, 3), values);
+        assert.deepEqual(
+          (await cells.allTextContents()).slice(0, 3),
+          values.map((v, i) => v + times[i]),
+        );
+        for (const below of await cells.evaluateAll((cells) =>
+          cells.slice(0, 3).map((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell.firstChild!);
+            return cell.querySelector('small')!.getBoundingClientRect().top >= range.getBoundingClientRect().bottom - 1;
+          }),
+        ))
+          assert.ok(below);
       }
-      assert.deepEqual((await row.locator('td').allTextContents()).slice(0, 3), [
-        '-1.60 °C' + clock(ref - 1_785_000 + 248_000),
-        missing + clock(ref - 1_785_000 + 600_000),
-        absent + '—',
-      ]);
-      // Each time sits on its own line below the temperature it belongs to.
-      for (const below of await row.locator('td').evaluateAll((cells) =>
-        cells.slice(0, 3).map((cell) => {
-          const range = document.createRange();
-          range.selectNodeContents(cell.firstChild!);
-          return cell.querySelector('small')!.getBoundingClientRect().top >= range.getBoundingClientRect().bottom - 1;
-        }),
-      ))
-        assert.ok(below);
+      const row = page.locator('#soundings').getByRole('row').filter({ hasText: station });
       await row.getByRole('link', { name: station + ' (47412)' }).click();
       const anchor = '#sounding-' + new Date(ref).toISOString().slice(0, 13).replace('T', '-');
       assert.equal(page.url(), origin + prefix + '/upper-air/47412' + anchor);

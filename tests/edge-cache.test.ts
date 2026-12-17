@@ -156,7 +156,9 @@ test('upper-air pages and tools share their own revision and roll over at the ne
             '<time datetime="2026-12-16T14:50:00.000Z">' + otherDay + '</time>',
           ]
         : [
-            '-1.60 °C · ' + (ja ? '2026年12月17日' : 'Dec 17, 2026') + ' 08:34:23 JST',
+            ...['-1.60 °C', '-34.24 °C', '6.2 %'].map(
+              (value) => value + ' · ' + (ja ? '2026年12月17日' : 'Dec 17, 2026') + ' 08:34:23 JST',
+            ),
             (ja ? '欠測 · 2026年12月17日' : 'Missing · Dec 17, 2026') + ' 08:40:15 JST',
             ja ? '指定面なし · —' : 'Level absent · —',
             '-3.15 °C · ' + (ja ? '不明' : 'Unknown'),

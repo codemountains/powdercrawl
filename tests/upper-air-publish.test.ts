@@ -55,7 +55,31 @@ async function setup(t: TestContext) {
     await publish({ DB: db, RAW: raw }, job, usage, false);
     return usage.published === true;
   }
-  return { send, current, lastLog: () => JSON.parse(logs.mock.calls.at(-1)!.arguments[0]) };
+  return { db, send, current, lastLog: () => JSON.parse(logs.mock.calls.at(-1)!.arguments[0]) };
+}
+
+for (const [newer, older, otherSeries] of [
+  ['CCB', 'CCA', 'AAB'],
+  ['AAB', 'AAA', 'CCB'],
+]) {
+  test(`${newer} keeps the original body and prevents a late ${older} from replacing it`, async (t) => {
+    const { db, send, current } = await setup(t);
+    await send('IUSC');
+    // Only the GTS heading changes. The earlier revision with a different
+    // BUFR body arrives after the bulletin that restored the original.
+    const advanced = await send('IUSC', newer);
+    const selected = await current();
+    const rolledBack = await send('IUSC', older, 0, 1);
+    assert.deepEqual([advanced, rolledBack], [true, false]);
+    assert.equal(await send('IUSC', newer), false);
+    assert.equal(await send('IUSC', 'RRA'), false);
+    assert.equal(await send('IUSC', otherSeries), false);
+    assert.equal(await current(), selected);
+    assert.equal(
+      await db.prepare('SELECT bbb FROM upper_air_reports WHERE report_id=?').bind(selected).first('bbb'),
+      newer,
+    );
+  });
 }
 
 test('amendments advance within their own series and cannot undo a newer revision', async (t) => {

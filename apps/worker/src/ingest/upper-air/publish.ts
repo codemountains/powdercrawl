@@ -92,14 +92,14 @@ function shouldPublish(current: Current | undefined, next: Report, digest: strin
       throw new Quarantine('conflicting correction across bulletin types');
     return next.bulletin.startsWith('IUSC');
   }
-  if (digest === current.body_digest) return false;
   // Corrections (CC) and amendments (AA) use independent letter sequences.
-  if (before && after && before.slice(0, 2) !== after.slice(0, 2))
-    throw new Quarantine('conflicting correction and amendment');
+  const comparable = !before || !after || before.slice(0, 2) === after.slice(0, 2);
   const sequence = next.updateSequence - current.update_sequence;
-  // Accept a higher letter or update sequence only if the other marker
-  // did not move backwards.
-  if (sequence >= 0 && after >= before && (sequence > 0 || after > before)) return true;
+  // A newer heading can restore the original BUFR body. Keep its revision
+  // before deduplicating so a delayed earlier change cannot replace it.
+  if (comparable && sequence >= 0 && after >= before && (sequence > 0 || after > before)) return true;
+  if (digest === current.body_digest) return false;
+  if (!comparable) throw new Quarantine('conflicting correction and amendment');
   if (sequence <= 0 && after <= before && (sequence < 0 || after < before)) return false;
   throw new Quarantine('conflicting bulletin contents or revision markers');
 }

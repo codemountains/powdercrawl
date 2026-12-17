@@ -94,7 +94,7 @@ async function setup(t: TestContext) {
   const env = { DB: db, RAW: raw };
   await db.prepare('CREATE TABLE web_revision (id INTEGER PRIMARY KEY,version INTEGER)').run();
   await db.prepare('INSERT INTO web_revision VALUES (1, 1)').run();
-  for (const name of ['0019_upper_air', '0020_upper_air_ingests']) {
+  for (const name of ['0019_upper_air', '0020_upper_air_ingests', '0021_upper_air_releases']) {
     const sql = await readFile(new URL('../migrations/' + name + '.sql', import.meta.url), 'utf8');
     await db.batch(splitSql(sql).map((s) => db.prepare(s)));
   }
@@ -350,7 +350,7 @@ test('publishes verified soundings, survives interruptions and never reverts a c
   await step(66);
   assert.deepEqual(await version(), replaced);
   const altered = Buffer.from(final);
-  altered[66] ^= 1; // Change the serial number without changing the revision.
+  altered[176] ^= 1; // Change a surface reading without changing the revision.
   objects = [snapshot(altered, 4)];
   await step(71);
   assert.deepEqual(await version(), replaced);
@@ -479,6 +479,38 @@ test('WIS2 backfill drains just the selected round, including Cron backlog, and 
   );
 });
 
+test('WIS2 backfill and a fresh R2 replay both publish the second Shionomisaki completion', async (t) => {
+  const { db, env } = await setup(t);
+  const ref = Date.parse('2026-12-16T00:00Z');
+  t.mock.method(Date, 'now', () => cycle + 61 * minute);
+  const items = [
+    snapshot(await file('IUSC68-1')),
+    snapshot(await file('IUKC68-2')),
+    snapshot(await file('IUSC68-2'), 2),
+  ];
+  const fetches = t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const u = new URL(url);
+    if (u.searchParams.has('prefix')) return list(items, u);
+    return new Response(items.find((i) => url.endsWith('/' + i.name))!.bytes);
+  });
+  const selected = () =>
+    db
+      .prepare('SELECT bulletin, release_number FROM upper_air_current JOIN upper_air_reports USING(report_id)')
+      .first();
+  const expected = { bulletin: 'IUSC68RJTD', release_number: 2 };
+  const run = (dataset: string) => runBackfill(env, dataset, [ref], () => {});
+  assert.equal((await run('upper-air-wis2')).completed, 1);
+  assert.deepEqual(await selected(), expected);
+
+  const requests = fetches.mock.callCount();
+  for (const table of ['upper_air_current', 'upper_air_reports', 'upper_air_ingests'])
+    await db.prepare('DELETE FROM ' + table).run();
+  assert.equal((await run('upper-air')).completed, 1);
+  assert.deepEqual(await selected(), expected);
+  assert.equal((await run('upper-air')).skipped, 1);
+  assert.equal(fetches.mock.callCount(), requests);
+});
+
 test('WIS2 backfill uses the mirror after a rate limit and reuses listings across rounds', async (t) => {
   const { env, db } = await setup(t);
   const item = snapshot(final);
@@ -511,7 +543,7 @@ test('WIS2 backfill preserves newer corrections and does not report partial down
   const { env, db } = await setup(t);
   const correction = (bbb: string, change: number) => {
     const bytes = Buffer.concat([final.subarray(0, 18), Buffer.from(' ' + bbb), final.subarray(18)]);
-    bytes[70] ^= change;
+    bytes[180] ^= change;
     return snapshot(bytes);
   };
   const items = [snapshot(final), correction('CCB', 0), correction('CCA', 1), snapshot(await file('IUKC65'))];

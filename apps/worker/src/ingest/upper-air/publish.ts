@@ -12,7 +12,7 @@ export type Job = Candidate & {
   sha256: string | null;
 };
 type Report = ReturnType<typeof decodeUpperAir>;
-interface Current {
+interface Current extends Pick<Report, 'launchAt' | 'serialNumber' | 'ascensionNumber' | 'releaseNumber'> {
   report_id: string;
   bulletin: string;
   update_sequence: number;
@@ -82,7 +82,35 @@ function revision(bbb: string) {
 }
 
 function shouldPublish(current: Current | undefined, next: Report, digest: string) {
+  if (next.releaseNumber === null) throw new Quarantine('missing radiosonde release number');
   if (!current) return true;
+  if (current.releaseNumber === null) throw new Quarantine('missing published release number');
+
+  const sameRelease = current.releaseNumber === next.releaseNumber;
+  // Serial and ascension numbers corroborate identity, not chronology.
+  if (
+    (current.serialNumber !== null &&
+      next.serialNumber !== null &&
+      (current.serialNumber === next.serialNumber) !== sameRelease) ||
+    (current.ascensionNumber !== null &&
+      next.ascensionNumber !== null &&
+      (current.ascensionNumber === next.ascensionNumber) !== sameRelease)
+  )
+    throw new Quarantine('conflicting radiosonde identity');
+  if (!sameRelease) {
+    if (
+      current.launchAt === null ||
+      next.launchAt === null ||
+      Math.sign(next.launchAt - current.launchAt) !== Math.sign(next.releaseNumber - current.releaseNumber)
+    )
+      throw new Quarantine('conflicting radiosonde release order');
+    // Keep a completion until the replacement flight also completes.
+    // Revision markers apply only within a single flight.
+    if (current.bulletin !== next.bulletin) return next.bulletin.startsWith('IUSC');
+    return next.releaseNumber > current.releaseNumber;
+  }
+  if (current.launchAt !== null && next.launchAt !== null && current.launchAt !== next.launchAt)
+    throw new Quarantine('conflicting launch times for one release');
   const before = revision(current.bbb);
   const after = revision(next.bbb);
   if (current.bulletin !== next.bulletin) {
@@ -130,7 +158,8 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
   } = await measureD1(
     usage,
     db
-      .prepare(`SELECT r.report_id,r.bulletin,r.bbb,r.update_sequence,r.body_digest
+      .prepare(`SELECT r.report_id,r.bulletin,r.bbb,r.update_sequence,r.body_digest,
+      r.launch_at launchAt,r.serial_number serialNumber,r.ascension_number ascensionNumber,r.release_number releaseNumber
     FROM upper_air_current c JOIN upper_air_reports r ON r.report_id=c.report_id
     WHERE c.reference_at=? AND c.wmo_id=?`)
       .bind(report.referenceAt, report.wmoId)
@@ -140,8 +169,9 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
   const statements = [
     db
       .prepare(`INSERT INTO upper_air_reports
-      (report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(report_id) DO NOTHING`)
+      (report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest,
+       serial_number,ascension_number,release_number)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(report_id) DO NOTHING`)
       .bind(
         sha256,
         report.wmoId,
@@ -154,6 +184,9 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
         item.sourceUrl,
         fetchedAt,
         bodyDigest,
+        report.serialNumber,
+        report.ascensionNumber,
+        report.releaseNumber,
       ),
     db
       .prepare(`INSERT INTO upper_air_levels

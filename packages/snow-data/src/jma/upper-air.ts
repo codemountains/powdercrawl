@@ -78,7 +78,7 @@ export function decodeUpperAir(bytes: Uint8Array) {
   );
   requireBufr(lengthAt(41) === message.length - 45 && message[44] === 0, 'data length');
 
-  // All requested fields fit in one unaligned big-endian 32-bit window.
+  // Each numeric field fits in one unaligned big-endian 32-bit window.
   // The end marker supplies padding for a window spanning the last data byte.
   const bits = (start: number, width: number) =>
     (v.getUint32(45 + (start >>> 3)) >>> (32 - width - (start & 7))) & ((1 << width) - 1);
@@ -89,6 +89,20 @@ export function decodeUpperAir(bytes: Uint8Array) {
   const wmoId = String(bits(420, 7) * 1000 + bits(427, 10));
   const station = upperAirStations.find((s) => s.number === Number(heading[2]));
   requireBufr(station?.wmoId === wmoId, 'station');
+
+  // 001081 is a space-padded IA5 identifier, followed by the 14-bit
+  // ascension number (001082) and 3-bit release number (001083).
+  const serial = message.subarray(45, 65);
+  let serialNumber: string | null = null;
+  if (!serial.every((byte) => byte === 0xff)) {
+    requireBufr(
+      serial.every((byte) => byte >= 0x20 && byte <= 0x7e),
+      'radiosonde serial number',
+    );
+    serialNumber = String.fromCharCode(...serial).trim() || null;
+  }
+  const ascensionNumber = value(160, 14);
+  const releaseNumber = value(174, 3);
 
   // 008021 = 18 identifies the launch, often on the preceding UTC date.
   const launch = [value(537, 12), value(549, 4), value(553, 6), value(559, 5), value(564, 6), value(570, 6)] as const;
@@ -132,6 +146,9 @@ export function decodeUpperAir(bytes: Uint8Array) {
     wmoId,
     referenceAt,
     launchAt,
+    serialNumber,
+    ascensionNumber,
+    releaseNumber,
     bulletin: heading[1] + 'RJTD',
     bbb: heading[4] ?? '',
     updateSequence: message[16],

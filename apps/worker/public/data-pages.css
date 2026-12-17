@@ -42,6 +42,15 @@ html {
   color: var(--muted);
   font-size: 0.9rem;
 }
+/* A lead states what the page is about before the muted description. */
+.data-lead {
+  margin: 0.7rem 0 0;
+  color: var(--deep);
+  font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.2rem);
+  font-weight: 500;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
 .data-facts {
   display: flex;
   flex-wrap: wrap;
@@ -142,6 +151,10 @@ html {
 }
 .guide-page :is(p, th, td) {
   overflow-wrap: anywhere;
+}
+/* Keep “Powdercrawl” whole in the roles table on narrow screens. */
+#roles tbody th {
+  overflow-wrap: break-word;
 }
 /* In the guide the prompt card spans the column, like the client cards above it. */
 .guide-page .prompt-snippet {

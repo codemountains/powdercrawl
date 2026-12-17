@@ -164,13 +164,57 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         ...cardText[key],
         action: t(client.name + ' で開く', 'Open in ' + client.name),
       }));
+      const lead = t(
+        'Powdercrawl は、AI エージェントが読むための雪と気象の観測データです。',
+        'Powdercrawl serves snow and weather observations made for AI agents to read.',
+      );
       return {
         title: t('Powdercrawl の使い方', 'Using Powdercrawl'),
-        description: t(
-          'AI エージェントに Powdercrawl をつなぐと、どこにどれだけ新雪が降ったかを聞くだけで調べられます。Web サイトでも、観測所ごとの積雪深と降雪量を確認できます。',
-          'Connect Powdercrawl to your AI agent, then ask where fresh snow has fallen and how much. You can also check snow depth and snowfall for each station on this website.',
-        ),
+        lead,
+        description:
+          lead +
+          t(
+            'AI エージェントにつなぐと、どこにどれだけ新雪が降ったかを聞くだけで調べられます。',
+            ' Connect it to your AI agent, then ask where fresh snow has fallen and how much.',
+          ),
         sections: [
+          {
+            id: 'roles',
+            heading: t('Powdercrawl の役割', 'What Powdercrawl does'),
+            paragraphs: [
+              t(
+                'Powdercrawl はデータを用意し、読み解くのは AI エージェントです。行き先を決めるのはあなたです。',
+                'Powdercrawl supplies the data, your AI agent makes sense of it, and you decide where to ride.',
+              ),
+            ],
+            table: {
+              headers: [t('担当', 'Who'), t('すること', 'What they do')],
+              rowHeader: 0,
+              rows: [
+                [
+                  'Powdercrawl',
+                  t(
+                    '気象庁の観測値を集めて計算し、観測時刻と出典を付けて AI エージェントに渡す',
+                    'Collects JMA observations, calculates from them, and hands them to your AI agent with observation times and sources',
+                  ),
+                ],
+                [
+                  t('AI エージェント', 'AI agent'),
+                  t(
+                    '観測値を比べてまとめ、天気予報と合わせて行き先を提案する',
+                    'Compares and summarizes the observations, and suggests where to go alongside a weather forecast',
+                  ),
+                ],
+                [
+                  t('あなた', 'You'),
+                  t(
+                    '行き先を決め、現地の状況と安全を確かめる',
+                    'Choose where to ride, and check local conditions and safety',
+                  ),
+                ],
+              ],
+            },
+          },
           {
             heading: t('AI エージェントにつなぐ', 'Connect your AI agent'),
             paragraphs: [
@@ -297,8 +341,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             heading: t('Web サイトで調べる', 'Browse the website'),
             paragraphs: [
               t(
-                'AI を使わなくても、ホームの検索や観測所一覧から観測所を探せます。観測所名や番号、地域名、所在地で検索できます。',
-                'You can also find stations without an AI. Search on the home page or in the station directory by station name, number, region or Japanese address.',
+                'AI の回答に出てきた観測所の値は、この Web サイトで確かめられます。ホームの検索や観測所一覧から、観測所名や番号、地域名、所在地で探せます。',
+                'Check the station readings in your AI’s answer on this website. Search on the home page or in the station directory by station name, number, region or Japanese address.',
               ),
               t(
                 '観測所ページでは、最新の積雪深と3日前・7日前からの変化、直近72時間までの降雪量を確認できます。毎時の値は最大' +

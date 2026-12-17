@@ -58,20 +58,20 @@ export function releaseBudget(input) {
     ],
   ];
 
-  function scenario(day) {
+  function scenario(day, reads = readsPerBatch, requests = requestsPerBatch) {
     // Only Workers requests and D1 reads grow with public read-only queries.
     const resources = [
       [
         'workerRequestsPerDay',
         releasePlan.workers.requests,
         number(day, 'workerRequests') + number(other, 'workerRequestsPerDay'),
-        requestsPerBatch,
+        requests,
       ],
       [
         'd1RowsReadPerDay',
         releasePlan.d1.rowsRead,
         number(day, 'd1RowsRead') + number(other, 'd1RowsReadPerDay'),
-        readsPerBatch,
+        reads,
       ],
       [
         'd1RowsWrittenPerDay',
@@ -112,10 +112,22 @@ export function releaseBudget(input) {
     };
   }
 
+  // Keep the historical mix comparable. Also test an all-upper-air day,
+  // taking the larger measured cost for each resource independently.
+  const upperCosts = ['upperAirObservations', 'upperAirHistory'].map((name) => input.queries[name]);
+  let upperAir = null;
+  if (upperCosts.some((cost) => cost !== undefined)) {
+    const reads = batchSize * Math.max(...upperCosts.map((cost) => number(cost, 'maxUncachedRowsRead')));
+    const requests =
+      batchSize *
+      Math.max(...upperCosts.map((cost) => number(cost, 'workerRequestsPerQuery', { integer: false, min: 1 })));
+    upperAir = { normalDay: scenario(normal, reads, requests), recoveryDay: scenario(recovery, reads, requests) };
+  }
   return {
     measurementNote: input.measurementNote,
     targetQueriesPerDay,
     queriesPerBatch: mix,
+    upperAir,
     recoveryDaysIn30Days: days,
     normalDay: scenario(normal),
     recoveryDay: scenario(recovery),
@@ -127,7 +139,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (process.argv.length !== 3) throw new Error('Usage: node scripts/release/budget.mjs INPUT_JSON');
     const report = releaseBudget(JSON.parse(await readFile(process.argv[2], 'utf8')));
     console.log(JSON.stringify(report, null, 2));
-    if (!report.normalDay.within80Percent || !report.recoveryDay.within80Percent) process.exitCode = 1;
+    if (
+      [report, report.upperAir].some(
+        (result) => result && (!result.normalDay.within80Percent || !result.recoveryDay.within80Percent),
+      )
+    )
+      process.exitCode = 1;
   } catch (error) {
     console.error(error.message);
     process.exitCode = 2;

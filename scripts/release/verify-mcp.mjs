@@ -38,6 +38,8 @@ const inputs = {
   get_rankings: Object.keys(rankArgs),
   compare_stations: ['station_ids', 'period_hours', 'lang'],
   search_observations: Object.keys(filterArgs),
+  get_upper_air_observations: ['lang', 'reference_at', 'pressure_hpa'],
+  get_upper_air_history: ['lang', 'wmo_station_id', 'days', 'pressure_hpa'],
 };
 
 function englishUrl(ctx, path, query = {}) {
@@ -169,6 +171,23 @@ export async function verifyMcp(ctx) {
     callTool,
   });
 
+  const upper = await callTool(ctx, 'get_upper_air_observations', { lang });
+  ctx.check(
+    'Soundings use a common reference time',
+    true,
+    stamp(upper.referenceAt) &&
+      upper.stations.length === 16 &&
+      upper.stations.every((s) => s.referenceAt === upper.referenceAt),
+  );
+  ctx.check('Upper-air coverage', upper.stations.filter((s) => s.status === 'received').length, upper.receivedStations);
+  await citation(ctx, upper, '/upper-air', {}, ['47412', '850 hPa', 'WIS 2.0']);
+  const soundings = await callTool(ctx, 'get_upper_air_history', { wmo_station_id: '47412', lang });
+  ctx.check(
+    'Sapporo upper-air history',
+    ['47412', 14],
+    [soundings.station.wmoStationId, soundings.observations.length],
+  );
+  await citation(ctx, soundings, '/upper-air/47412', {}, ['Sapporo', 'WIS 2.0']);
   const search = await callTool(ctx, 'search_stations', searchArgs);
   const station = search.stations.find(({ id }) => id === '48141');
   ctx.check(

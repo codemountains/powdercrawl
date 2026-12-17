@@ -1,12 +1,12 @@
 # Data sources
 
-This document covers facts about Japan Meteorological Agency (JMA) data that the code cannot tell you, along with the reasons behind Powdercrawl's data rules.
+This document describes the observations published by the Japan Meteorological Agency (JMA), how they reach Powdercrawl, and the reasons behind the data rules.
 
 The rules themselves are defined in code and published on the [Metrics and quality](https://powdercrawl.com/en/methodology) page (`apps/worker/src/web/pages/guide.ts`). That page covers metric definitions, quality codes, observation times, ranking eligibility, snow depth changes, and hourly totals. Do not restate them here.
 
 ## Sources
 
-Powdercrawl uses JMA observations from weather stations in Japan. A station can have separate sensor sites for different elements.
+JMA publishes surface observations on its website and distributes reports from balloon launches through the World Meteorological Organization (WMO) Information System 2.0 (WIS 2.0). A surface station can have separate sensor sites for different elements.
 
 | Source | Used for | Reference |
 | --- | --- | --- |
@@ -16,18 +16,27 @@ Powdercrawl uses JMA observations from weather stations in Japan. A station can 
 | Season total CSV (`smsnd_smMMDD.csv`) | Season snowfall total and its accumulation period | [Column definitions](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_smsnd.html) |
 | AMeDAS map JSON (`/bosai/amedas/data/map/YYYYMMDDHH0000.json`) | Hourly temperature, wind direction and speed, relative humidity, sunshine duration in the preceding hour, weather, visibility, and 1-hour snowfall, each with its AQC flag | [AMeDAS](https://www.jma.go.jp/bosai/amedas/) |
 | Station lists (regional stations and snow stations) | Station master: names, readings, location, coordinates, elevation | [AMeDAS station lists](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) |
+| High-resolution land radiosonde bulletins in BUFR, distributed as WIS 2.0 Core data | Temperature, geopotential height and wind at standard pressure levels | [JMA radiosondes](https://www.jma.go.jp/jma/kishou/know/upper/kaisetsu.html), [bulletin specification](https://www.data.jma.go.jp/suishin/catalogue/format/FcdIctJikkyo102_format.pdf) |
 
-JMA reports wind direction and speed as averages over the ten minutes ending at the observation time. The temperature and wind extrema in its hourly CSVs cover the JST reporting day through the file’s reference time. The value, occurrence time and wind direction have independent quality flags. See [AMeDAS observations](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) and [JMA’s wind CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_mxwsp.html).
+AMeDAS reports wind direction and speed as averages over the ten minutes ending at the observation time. The temperature and wind extrema in JMA's hourly CSVs cover the JST reporting day through the file’s reference time. The value, occurrence time and wind direction have independent quality flags. See [AMeDAS observations](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) and [JMA’s wind CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_mxwsp.html).
 
 JMA uses sunshine recorders at meteorological observatories and special automated weather stations. Since March 2, 2021, the other regional AMeDAS stations have reported sunshine duration estimated from satellite and other data. [JMA’s AMeDAS measurement methods](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html)
 
 Only weather stations, such as meteorological observatories, report weather and horizontal visibility in the map. The weather is from automatic observation and arrives as a numeric code. The map has no code table, so the [labels](../packages/snow-data/src/jma/weather-codes.ts) follow the inline table on the [AMeDAS page](https://www.jma.go.jp/bosai/amedas/), which also names code 30 unknown weather and code 31 missing.
 
-Not collected: climatological normals, ratios to normal, all-time records, past seasons, forecasts, analyzed snow depth or snowfall, and pressure.
+Powdercrawl omits climatological normals, ratios to normal, all-time records, past seasons, forecasts, analyzed snow depth or snowfall, and surface pressure.
 
 ## Upstream behavior
 
-These facts come from JMA, not from Powdercrawl's code, and explain several design choices.
+### Radiosondes
+
+JMA schedules routine soundings for 00 and 12 UTC. The balloon can launch before or after the nominal time, drift horizontally and reach each pressure level at a different time. JMA sends an intermediate report (`IUKC`) when the balloon reaches 100 hPa and a full profile (`IUSC`) at the end of the sounding. Both can be revised. The [JMA specification](https://www.data.jma.go.jp/suishin/catalogue/format/FcdIctJikkyo102_format.pdf) distinguishes high-resolution land reports from other bulletins with similar headers.
+
+The same pressure can occur at a standard level and at an ordinary sampling point. The BUFR vertical significance flags distinguish them. See the [sample reports](../tests/fixtures/jma/upper-air/README.md) and [decoder](../packages/snow-data/src/jma/upper-air.ts).
+
+The [Japanese](https://registry.opendata.aws/wis2-global-cache-jma/) and [UK–US](https://registry.opendata.aws/wis2-global-cache/) Global Caches can hold copies of the same bulletin. Each object's modification time belongs to that cache. It cannot establish the first publication time or the order of corrections. [WMO Manual §4.5.4](https://wmo-im.github.io/wis2-manual/manual/wis2-manual-APPROVED.html) requires at least 24 hours of storage. Links to individual files can expire.
+
+### Surface observations
 
 - **Publication window.** JMA lists time-specified hourly CSV files for 24 hours, and the daily files for each day's 24:00 for 7 days. Files sometimes stay available longer, which is why the manual backfill tries a wider range. This window is why automatic backfill covers only the last 24 hours. Older observations can be downloaded per station from [Past weather data](https://www.data.jma.go.jp/risk/obsdl/).
 - **Update timing.** JMA publishes each hour's snow observations after 50 minutes past the hour. It updates the daily files, including season totals, around 05:00, 13:00, 19:00, and 01:00 the following day (JST). See [JMA's CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_readme.html).
@@ -53,7 +62,7 @@ Fixtures in `tests/fixtures` reproduce these cases from real files. Their README
 - **No estimation of observations.** Retries and backfill only fetch data again. Values that never existed upstream stay missing.
 - **The CSV files and AMeDAS JSON are independent.** They are fetched and published separately, so a delay in one does not hold back the other.
 - **Recent data only.** Retention limits follow from the upstream publication window, the Cloudflare [plan allowances](../infra/cloudflare-plans.json), and the *recent data only* principle. The limits are constants in the query code that ingestion and the backfill share.
-- **Be gentle with JMA.** Fetch only what is needed, on a fixed schedule.
+- **Limit upstream traffic.** Collect on a schedule so page views and tool calls never trigger downloads from observing agencies or distribution networks.
 
 ## Terms of use
 

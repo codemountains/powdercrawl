@@ -18,11 +18,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
 </p>
 
-Powdercrawl is an AI-native snow data service for Japan. It collects observations from the Japan Meteorological Agency (JMA), normalizes them, and serves snow depth, snowfall, precipitation, temperature, wind, station history, and regional snowfall rankings as HTML, Markdown, and a read-only [MCP](https://modelcontextprotocol.io/) server.
+Powdercrawl is an AI-native snow data service for Japan. Compare fresh snowfall, check station weather and follow the temperature and wind aloft from balloon observations. The same data is available as HTML, Markdown, and through a read-only [MCP](https://modelcontextprotocol.io/) server.
 
 Ask your AI assistant where the fresh snow is. Powdercrawl gives it numbers it can check and cite.
 
-- **Observed, not predicted.** Every value comes from JMA observations or a documented calculation on top of them. Readings include quality information and source links. Use the observation time for hourly readings, the reporting date for daily values, and the reporting end date for season totals.
+- **Traceable observations.** Readings come with sources and times. Powdercrawl distinguishes measurements, agency aggregates and its own calculations. Use the observation time for hourly readings, reporting dates for daily and seasonal values, and the sounding time and pressure level for upper-air comparisons.
 - **One dataset, three formats.** HTML pages, Markdown pages, and MCP tools return the same definitions and the same numbers.
 - **Free and open.** No sign-up, no API key, no ads. Japanese and English.
 
@@ -56,6 +56,8 @@ All tools are read-only.
 | `find_nearby_stations` | Stations within a radius of a coordinate, sorted by distance, optionally filtered by observed element or by weather reported during given hours |
 | `get_latest_observations` | Snow depth, snowfall, precipitation, hourly temperature, wind, relative humidity, sunshine, weather, and visibility, the reporting day’s temperature and wind extremes, 3- and 7-day snow depth changes, and the season snowfall total, where observed |
 | `get_observation_history` | Hourly (up to 14 days) or daily (up to 30 days) history for one station |
+| `get_upper_air_observations` | Temperature, geopotential height and wind at 850, 700 and 500 hPa across Japan for one sounding time |
+| `get_upper_air_history` | Up to seven days of twice-daily radiosonde reports for one WMO station |
 | `get_statistics` | Minimum, maximum, and mean hourly snow depth with data coverage |
 | `search_observations` | Stations filtered by region, elevation, snow depth, and snowfall |
 | `get_rankings` | Snowfall rankings over 3, 6, 12, 24, 48, or 72 hours, nationwide or by region |
@@ -67,6 +69,7 @@ All tools are read-only.
 - Which three stations in Nagano Prefecture recorded the most snowfall in the past 24 hours?
 - How much snow fell each hour at Hakuba over the last three hours?
 - Compare snowfall at Hakuba and Myoko over the past 12 hours.
+- How did the 850 hPa temperature change over Sapporo in the last three days?
 
 ### Read the data without MCP
 
@@ -76,18 +79,20 @@ Every data page has a Markdown version. Append `.md` to the path:
 curl https://powdercrawl.com/en/stations/48141.md                     # Hakuba, latest
 curl "https://powdercrawl.com/en/stations/48141/hourly.md?hours=3"    # Hakuba, last 3 hours
 curl "https://powdercrawl.com/en/regions/nagano/rankings/snowfall/24h.md?limit=3"
+curl https://powdercrawl.com/en/upper-air.md                           # Latest soundings
+curl https://powdercrawl.com/en/upper-air/47412.md                     # Sapporo soundings
 ```
 
 Omit `/en` for Japanese. An overview for AI crawlers is at [`/llms.txt`](https://powdercrawl.com/llms.txt).
 
 ## Data and limitations
 
-- **Source:** [Japan Meteorological Agency](https://www.jma.go.jp/) nationwide CSV files (snow, precipitation, temperature, and wind) and AMeDAS data. Observation values are free to reuse; Powdercrawl's derived values (rankings, snow depth change, and so on) are too. Please credit JMA as the source and say that the data has been processed.
+- **Sources.** The [Japan Meteorological Agency](https://www.jma.go.jp/) (JMA) supplies surface data through nationwide CSV files and AMeDAS, and radiosonde observations through [WIS 2.0](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/wmo-information-system-wis/wis2-overview) Core data. You can reuse the observations and Powdercrawl's calculations freely. Please credit JMA, mention the distribution network when applicable, and describe any processing.
 - **Collection and retention.** Hourly data is collected every hour, and missed hours are backfilled automatically. Hourly values are kept for 14 days and daily values for 30 days. Powdercrawl focuses on recent conditions and does not keep a long-term archive.
-- **Scope:** Powdercrawl does not forecast weather, score powder, or rate snow quality. It leaves interpretation to the AI client and the final decision to you.
+- **Scope.** Powdercrawl does not forecast weather, score powder, or rate snow quality. It leaves interpretation to the AI client and the final decision to you.
 
 > [!WARNING]
-> Stations are often far below the summit or the upper slopes. Powdercrawl says nothing about avalanche risk, snow quality, lift operations, or whether a slope is safe to ride. Always check local conditions and avalanche forecasts before heading out.
+> Stations are often far below the summit or the upper slopes. Balloons drift, and pressure levels vary in height. Neither reading describes conditions on a specific slope. Powdercrawl says nothing about avalanche risk, snow quality, lift operations, or whether a slope is safe to ride. Always check local conditions and avalanche forecasts before heading out.
 
 See [Metrics and quality](https://powdercrawl.com/en/methodology) for how to interpret observation times and quality codes.
 
@@ -98,7 +103,7 @@ Powdercrawl runs on Cloudflare Workers with D1 and R2. The repository is an npm 
 | Path | Contents |
 | --- | --- |
 | [`apps/worker`](apps/worker) | Worker: scheduled ingestion, web pages, and the MCP server |
-| [`packages/snow-data`](packages/snow-data) | JMA parsers, station master, and query logic |
+| [`packages/snow-data`](packages/snow-data) | Surface data parsers, BUFR decoder, station directories, and query logic |
 | [`migrations`](migrations) | D1 schema and the station master seed |
 | [`plugins/chatgpt/powdercrawl`](plugins/chatgpt/powdercrawl) | ChatGPT plugin manifest and the agent skill |
 | [`scripts`](scripts) | Build, backfill, station master update, packaging, pull request checks, and release measurement scripts |
@@ -139,7 +144,7 @@ The code is the source of truth. The documents cover only what the code cannot e
 | --- | --- |
 | [product.md](docs/product.md) | Goals, principles, non-goals, disclaimers, licensing |
 | [architecture.md](docs/architecture.md) | Data flow, technology choices, where each behavior is defined in code |
-| [data-sources.md](docs/data-sources.md) | JMA sources, upstream behavior, reasons behind the data rules |
+| [data-sources.md](docs/data-sources.md) | Observation sources, distribution, upstream behavior and reasons behind the data rules |
 | [operations.md](docs/operations.md) | Local development, recovery, backfill, deployment, WAF, monitoring, ChatGPT plugin, release measurements |
 
 The public [Metrics and quality](https://powdercrawl.com/en/methodology) page explains metrics, quality codes, and reporting periods.

@@ -85,3 +85,96 @@ test('detects missing invocations, truncated payloads and incomplete query resul
     /sampled/,
   );
 });
+
+test('upper-air measurements distinguish polling, publication and recovery without billing diagnostics twice', async () => {
+  const referenceAt = Date.UTC(2026, 11, 17);
+  const scheduled = (offset, rows, files = 0) =>
+    invocationTrace([
+      {
+        ...invocation,
+        timestamp: referenceAt + offset,
+        $workers: {
+          eventType: 'scheduled',
+          event: { cron: '1-56/5 * * * *', scheduledTime: referenceAt + offset },
+          outcome: 'ok',
+          cpuTimeMs: 4,
+          wallTimeMs: 45,
+        },
+      },
+      ...[
+        ...rows,
+        {
+          operation: 'upper_air',
+          files,
+          stations: files,
+          fetches: 4,
+          rowsRead: 10,
+          rowsWritten: files,
+          r2Gets: 0,
+          r2Puts: files,
+          bytesStored: files * 1024,
+        },
+      ].map((source) => ({ ...counter, source })),
+    ]);
+  const published = {
+    operation: 'upper_air.published',
+    cacheModifiedAt: referenceAt + 3600000,
+    cacheLagMs: 185000,
+    detectionLagMs: 180000,
+    processingLagMs: 5000,
+    attempts: 1,
+    restored: false,
+  };
+  const coverage = {
+    operation: 'upper_air.coverage',
+    referenceAt,
+    receivedStations: 1,
+    reportedLevels: 3,
+    temperatureLevels: 2,
+    backlog: 1,
+  };
+  const traces = [
+    scheduled(
+      6 * 3600000,
+      [
+        {
+          ...published,
+          cacheModifiedAt: referenceAt + 4 * 3600000,
+          attempts: 2,
+          restored: true,
+          correction: true,
+          cacheLagMs: 7200000,
+        },
+        { ...coverage, backlog: 0 },
+      ],
+      1,
+    ),
+    scheduled(
+      4 * 3600000,
+      [published, coverage, { operation: 'upper_air.object', state: 'quarantined', error: 'private' }],
+      1,
+    ),
+    scheduled(60000, [
+      { operation: 'upper_air.list', items: 75 },
+      { ...coverage, receivedStations: 0, reportedLevels: 0, temperatureLevels: 0, backlog: 8 },
+    ]),
+  ];
+  const report = await releaseReport(traces, []);
+  assert.ok(!JSON.stringify(traces).includes('private'));
+  assert.equal(report.coverage.incompleteUsage, 0);
+  assert.equal(report.cronDays[0].usage.rowsRead, 30);
+  assert.deepEqual(
+    report.groups.map((g) => g.activity),
+    ['recovery', 'active', 'poll'],
+  );
+  assert.equal(report.upperAir.peak.cacheLagMs.p95, 185000);
+  assert.equal(report.upperAir.other.cacheLagMs.p95, 7200000);
+  assert.equal(report.upperAir.recovery.cacheLagMs.samples, 1);
+  assert.equal(report.upperAir.corrections, 1);
+  assert.equal(report.upperAir.restored, 1);
+  assert.equal(report.upperAir.failures.quarantined, 1);
+  assert.equal(report.upperAir.cycles[0].receivedStations, 1);
+  assert.equal(report.upperAir.cycles[0].temperatureLevels, 2);
+  assert.equal(report.upperAir.backlog.max, 8);
+  assert.equal(report.upperAir.listed.median, 75);
+});

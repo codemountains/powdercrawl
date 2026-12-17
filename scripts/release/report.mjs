@@ -12,6 +12,8 @@ const queries = [
   'compare',
   'statistics',
   'searchObservations',
+  'upperAirObservations',
+  'upperAirHistory',
 ];
 const protocols = ['initialize', 'notifications/initialized', 'tools/list', 'stream'];
 const dailyCron = '15,25,35,45 0-4,10,16,20,22-23 * * *';
@@ -25,6 +27,7 @@ const cronOperations = new Map([
   ['20,30,40,50 * * * *', 'backfill_or_correction'],
   ['7,20,27,30,40,47,50,54 * * * *', 'snowfall_or_csv_recovery'],
   ['17 18 * * *', 'expire'],
+  ['1-56/5 * * * *', 'upper_air'],
   // Historical traces from before the hourly AMeDAS map replaced the historical CSV.
   ['3 18,20 * * *', 'obsdl'],
   ['13 18,20 * * *', 'obsdl'],
@@ -41,9 +44,18 @@ const ingestOperations = [
   'daily_precipitation',
   'season',
   'hourly_snowfall',
+  'upper_air',
   'obsdl',
 ];
 const scheduledOperations = [...ingestOperations, 'station_master'];
+const upperAirEvents = new Set([
+  'upper_air.coverage',
+  'upper_air.list',
+  'upper_air.published',
+  'upper_air.object',
+  'upper_air.cache',
+  'upper_air.no_reports',
+]);
 const counters = ['rowsRead', 'rowsWritten', 'r2Gets', 'r2Puts', 'bytesStored'];
 const usageLogNames = new Set([
   ...scheduledOperations,
@@ -131,6 +143,7 @@ function readTrace(trace) {
   const ray = rayId(event?.RayID ?? event?.rayId ?? header);
   const entries = trace.logs ?? trace.Logs;
   const logs = [];
+  const upperAir = [];
   let intact = Array.isArray(entries) && !(trace.truncated || trace.Truncated);
   for (const entry of Array.isArray(entries) ? entries : []) {
     const message = entry?.message ?? entry?.Message;
@@ -144,6 +157,7 @@ function readTrace(trace) {
         }
       }
       if (usageLogNames.has(value?.operation)) logs.push(value);
+      if (upperAirEvents.has(value?.operation)) upperAir.push(value);
     }
   }
   const time = trace.eventTimestamp ?? trace.EventTimestampMs;
@@ -158,6 +172,8 @@ function readTrace(trace) {
     ray,
     cron,
     scheduledHour,
+    scheduledTime: event?.scheduledTime ?? event?.ScheduledTime ?? time,
+    upperAir,
     logs,
     intact,
     outcome,
@@ -193,7 +209,15 @@ function groupFor(trace, probe) {
     if (operation === 'station_master' && nonnegative(log.rowsWritten))
       activity = log.rowsWritten ? 'updated' : 'unchanged';
     else if (operation === 'expire') activity = 'active';
+    else if (operation === 'upper_air' && trace.upperAir.some((row) => row.restored || row.attempts > 1))
+      activity = 'recovery';
+    else if (
+      operation === 'upper_air' &&
+      (log.files || trace.upperAir.some((row) => row.operation === 'upper_air.object'))
+    )
+      activity = 'active';
     else if (jobs.some((job) => job.stations > 0)) activity = 'active';
+    else if (operation === 'upper_air' && log.fetches > 0) activity = 'poll';
     else if (
       (!joint || (hasSeason && jobs.some((job) => job.operation === 'daily'))) &&
       jobs.every((job) => job.stations === 0)
@@ -252,6 +276,79 @@ function addUsage(target, measured) {
   target.samples++;
   if (measured.complete) target.usageSamples++;
   for (const key of counters) target.usage[key] += measured.usage[key];
+}
+
+// Diagnostics are kept separate from the one billable usage row per Cron.
+// Use the latest snapshot per cycle, even when Logs returns traces newest first.
+function upperAirSummary(traces) {
+  const cycles = new Map();
+  const publications = [];
+  const backlog = [];
+  const listed = [];
+  const failures = { cache: 0, failed: 0, quarantined: 0, expired: 0, noReports: 0 };
+  for (const { upperAir, scheduledTime } of traces) {
+    let pending;
+    for (const row of upperAir) {
+      switch (row.operation) {
+        case 'upper_air.list':
+          if (nonnegative(row.items)) listed.push(row.items);
+          break;
+        case 'upper_air.coverage': {
+          if (nonnegative(row.backlog)) pending = row.backlog;
+          if (
+            ![row.referenceAt, row.receivedStations, row.reportedLevels, row.temperatureLevels, scheduledTime].every(
+              nonnegative,
+            )
+          )
+            break;
+          if (cycles.get(row.referenceAt)?.measuredAt >= scheduledTime) break;
+          const { referenceAt, receivedStations, reportedLevels, temperatureLevels } = row;
+          cycles.set(referenceAt, {
+            referenceAt,
+            measuredAt: scheduledTime,
+            receivedStations,
+            reportedLevels,
+            temperatureLevels,
+          });
+          break;
+        }
+        case 'upper_air.published':
+          publications.push(row);
+          break;
+        case 'upper_air.cache':
+          failures.cache++;
+          break;
+        case 'upper_air.no_reports':
+          failures.noReports++;
+          break;
+        case 'upper_air.object':
+          if (['failed', 'quarantined', 'expired'].includes(row.state)) failures[row.state]++;
+          break;
+      }
+    }
+    if (pending !== undefined) backlog.push(pending);
+  }
+  const delivery = (rows) => ({
+    publications: rows.length,
+    cacheLagMs: distribution(rows.map((row) => row.cacheLagMs).filter(nonnegative)),
+    detectionLagMs: distribution(rows.map((row) => row.detectionLagMs).filter(nonnegative)),
+    processingLagMs: distribution(rows.map((row) => row.processingLagMs).filter(nonnegative)),
+  });
+  // A delayed run is still measured against the interval in which the object arrived.
+  const timed = publications.filter((row) => nonnegative(row.cacheModifiedAt));
+  const peak = (row) => new Date(row.cacheModifiedAt).getUTCHours() % 12 < 3;
+  return {
+    cycles: [...cycles.values()].sort((a, b) => a.referenceAt - b.referenceAt),
+    listed: distribution(listed),
+    backlog: distribution(backlog),
+    failures,
+    corrections: publications.filter((row) => row.correction).length,
+    restored: publications.filter((row) => row.restored).length,
+    recovery: delivery(publications.filter((row) => row.restored || row.attempts > 1)),
+    peak: delivery(timed.filter(peak)),
+    other: delivery(timed.filter((row) => !peak(row))),
+    unclassified: publications.length - timed.length,
+  };
 }
 
 export async function releaseReport(traceRecords, probeRecords) {
@@ -346,6 +443,7 @@ export async function releaseReport(traceRecords, probeRecords) {
   }
   return {
     coverage,
+    upperAir: upperAirSummary(traces),
     groups: [...groups.values()].map((item) => ({
       ...item,
       cpuMs: distribution(item.cpuMs),

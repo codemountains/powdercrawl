@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { decodeUpperAir } from '@powdercrawl/snow-data/jma/upper-air';
+import { upperAirStations } from '@powdercrawl/snow-data/stations/upper-air';
+
+function fixture(name = 'IUKC61') {
+  return readFileSync(new URL('./fixtures/jma/upper-air/' + name + '.bufr', import.meta.url));
+}
+
+// Modify one Section 4 field of the Sapporo fixture, including unaligned fields.
+function setBits(bytes: Buffer, start: number, width: number, code: number) {
+  for (let i = 0; i < width; i++) {
+    const offset = 66 + Math.floor((start + i) / 8);
+    const mask = 128 >> ((start + i) % 8);
+    if (code & (1 << (width - 1 - i))) bytes[offset] |= mask;
+    else bytes[offset] &= ~mask;
+  }
+}
+
+const at850 = 758 + 251 * 168;
+const at700 = 758 + 473 * 168;
+
+test('JMA high-resolution station numbers cover the 16 domestic soundings exactly once', () => {
+  assert.deepEqual(
+    upperAirStations.map((s) => s.number),
+    Array.from({ length: 16 }, (_, i) => 60 + i),
+  );
+  assert.equal(new Set(upperAirStations.map((s) => s.wmoId)).size, 16);
+});
+
+test('Sapporo intermediate and completion reports agree with ecCodes including the previous-day launch and level times', () => {
+  for (const name of ['IUKC61', 'IUSC61']) {
+    assert.deepEqual(decodeUpperAir(fixture(name)), {
+      wmoId: '47412',
+      referenceAt: Date.parse('2026-12-17T00:00:00Z'),
+      launchAt: Date.parse('2026-12-16T23:30:15Z'),
+      bulletin: name + 'RJTD',
+      bbb: '',
+      updateSequence: 0,
+      levels: [
+        {
+          pressureHpa: 850,
+          offsetSeconds: 248,
+          temperatureCentiK: 27155,
+          heightGpm: 1479,
+          windDirectionDeg: 178,
+          windSpeedTenths: 76,
+        },
+        {
+          pressureHpa: 700,
+          offsetSeconds: 468,
+          temperatureCentiK: 26015,
+          heightGpm: 2990,
+          windDirectionDeg: 178,
+          windSpeedTenths: 134,
+        },
+        {
+          pressureHpa: 500,
+          offsetSeconds: 841,
+          temperatureCentiK: 24965,
+          heightGpm: 5506,
+          windDirectionDeg: 241,
+          windSpeedTenths: 213,
+        },
+      ],
+    });
+  }
+});
+
+test('selects only the standard level at Tateno and leaves Fukuoka’s absent 500 hPa level out', () => {
+  const tateno = decodeUpperAir(fixture('IUKC65'));
+  assert.deepEqual(
+    tateno.levels.filter((l) => l.pressureHpa === 850).map((l) => l.temperatureCentiK),
+    [27855],
+  );
+  assert.deepEqual(
+    decodeUpperAir(fixture('IUKC69')).levels.map((l) => l.pressureHpa),
+    [850, 700],
+  );
+});
+
+test('a synthetic correction can carry both BBB and a nonzero BUFR update sequence', () => {
+  const bytes = fixture();
+  const corrected = Buffer.concat([bytes.subarray(0, 18), Buffer.from(' CCA'), bytes.subarray(18)]);
+  corrected[25 + 16] = 1;
+  assert.deepEqual(decodeUpperAir(corrected), { ...decodeUpperAir(bytes), bbb: 'CCA', updateSequence: 1 });
+});
+
+test('returns null for each all-ones field without decoding its reference value or inventing a timestamp', () => {
+  const bytes = fixture();
+  setBits(bytes, 570, 6, 63);
+  for (const [offset, width] of [
+    [0, 15],
+    [47, 17],
+    [115, 16],
+    [147, 9],
+    [156, 12],
+  ]) {
+    setBits(bytes, at850 + offset, width, (1 << width) - 1);
+  }
+  const sounding = decodeUpperAir(bytes);
+  assert.equal(sounding.launchAt, null);
+  assert.deepEqual(sounding.levels[0], {
+    pressureHpa: 850,
+    offsetSeconds: null,
+    temperatureCentiK: null,
+    heightGpm: null,
+    windDirectionDeg: null,
+    windSpeedTenths: null,
+  });
+  assert.equal(sounding.levels[1].temperatureCentiK, 26015);
+  setBits(bytes, at700 + 15, 18, 0x3ffff);
+  assert.deepEqual(
+    decodeUpperAir(bytes).levels.map((l) => l.pressureHpa),
+    [850, 500],
+  );
+});
+
+test('allows a launch up to 12 hours either side of the nominal time, including across midnight', () => {
+  for (const day of [16, 17]) {
+    const bytes = fixture();
+    setBits(bytes, 553, 6, day);
+    setBits(bytes, 559, 5, 12);
+    setBits(bytes, 564, 6, 0);
+    setBits(bytes, 570, 6, 0);
+    assert.equal(decodeUpperAir(bytes).launchAt, Date.UTC(2026, 11, day, 12));
+    setBits(bytes, 559, 5, day === 16 ? 11 : 12);
+    setBits(bytes, 564, 6, day === 16 ? 59 : 0);
+    setBits(bytes, 570, 6, day === 16 ? 59 : 1);
+    assert.throws(() => decodeUpperAir(bytes), /launch time/);
+  }
+});
+
+test('allows zero elapsed seconds and rejects a standard level before launch', () => {
+  const bytes = fixture();
+  setBits(bytes, at850, 15, 8192);
+  assert.equal(decodeUpperAir(bytes).levels[0].offsetSeconds, 0);
+  setBits(bytes, at850, 15, 8191);
+  assert.throws(() => decodeUpperAir(bytes), /elapsed time/);
+});
+
+test('keeps 0 and 360 distinct and rejects unsupported directions', () => {
+  const bytes = fixture();
+  for (const degrees of [0, 360]) {
+    setBits(bytes, at850 + 147, 9, degrees);
+    assert.equal(decodeUpperAir(bytes).levels[0].windDirectionDeg, degrees);
+  }
+  setBits(bytes, at850 + 147, 9, 361);
+  assert.throws(() => decodeUpperAir(bytes), /wind direction/);
+});
+
+test('rejects malformed framing, unexpected layouts, wrong station and inconsistent dates', () => {
+  assert.throws(() => decodeUpperAir(fixture().subarray(0, -1)), /envelope/);
+  const cases: [number, number, RegExp][] = [
+    [3, 65, /GTS header/],
+    [5, 50, /station/],
+    [12, 50, /nominal time/],
+    [21 + 7, 3, /envelope/],
+    [21 + 13, 35, /identification/],
+    [21 + 21, 41, /identification/],
+    [21 + 25, 13, /date/],
+    [21 + 35, 2, /descriptors/],
+    [21 + 36, 0xc0, /descriptors/],
+    [21 + 40, 0, /descriptors/],
+    [21 + 41, 1, /data length/],
+    [fixture().length - 1, 0, /envelope/],
+  ];
+  for (const [index, value, error] of cases) {
+    const bytes = fixture();
+    bytes[index] = value;
+    assert.throws(() => decodeUpperAir(bytes), error);
+  }
+});
+
+test('bounds-checks both delayed replications and rejects ambiguous standard levels', () => {
+  const bytes = fixture();
+  setBits(bytes, 742, 16, 65535);
+  assert.throws(() => decodeUpperAir(bytes), /level count/);
+  setBits(bytes, 742, 16, 2569);
+  setBits(bytes, 758 + 168 * 2569, 8, 1);
+  assert.throws(() => decodeUpperAir(bytes), /shear count/);
+  const duplicate = fixture();
+  setBits(duplicate, at700 + 33, 14, 8500);
+  assert.throws(() => decodeUpperAir(duplicate), /duplicate/);
+});

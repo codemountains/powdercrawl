@@ -34,14 +34,16 @@ function renderMain(page: Page, lang: Locale, closing: Closing) {
     : '';
   // Error pages list facts about the request but keep the guide's narrow column.
   const pageClass = page.dataView && !page.status ? 'wrap data-page' : 'wrap data-page guide-page';
+  const lead = page.lead && page.description.startsWith(page.lead) ? page.lead : '';
+  const rest = page.description.slice(lead.length).trim();
   return (
     '<div class="' +
     pageClass +
     '"><h1>' +
     escapeHtml(page.title) +
-    '</h1><p class="data-description">' +
-    escapeHtml(page.description) +
-    '</p>' +
+    '</h1>' +
+    (lead ? '<p class="data-lead">' + escapeHtml(lead) + '</p>' : '') +
+    (rest ? '<p class="data-description">' + escapeHtml(rest) + '</p>' : '') +
     context +
     views +
     '<div class="data-sections">' +

@@ -241,6 +241,8 @@ export interface Closing {
 export interface Page {
   title: string;
   description: string;
+  /** The opening of the description, set larger than the rest on the HTML page. */
+  lead?: string;
   sections: Section[];
   /** The HTTP status of an error page. Its facts describe the request, so they skip the link to the metrics guide. */
   status?: number;

@@ -741,13 +741,27 @@ test('the footer shows confirmed status beside three theme controls on narrow sc
   await serveHome(page);
   const url = 'https://status.powdercrawl.com/index.json';
   let state = 'operational';
-  await page.route(url, (route) => route.fulfill({ json: { data: { attributes: { aggregate_state: state } } } }));
+  let requested = () => {};
+  const request = new Promise<void>((resolve) => (requested = resolve));
+  let release = () => {};
+  const checked = new Promise<void>((resolve) => (release = resolve));
+  await page.route(url, async (route) => {
+    requested();
+    await checked;
+    await route.fulfill({ json: { data: { attributes: { aggregate_state: state } } } });
+  });
   await page.clock.install();
   await page.goto(origin);
   assert.equal(await page.locator('header .site-theme').count(), 0);
   const status = page.locator('footer .site-status a');
+  const color = () => status.evaluate((link) => getComputedStyle(link).color);
   await status.scrollIntoViewIfNeeded();
+  await request;
+  // The placeholder stays hidden until the check finishes, so it never flashes before the result.
+  assert.equal(await color(), 'rgba(0, 0, 0, 0)');
+  release();
   await page.getByText('All systems normal').waitFor({ timeout: 5000 });
+  assert.notEqual(await color(), 'rgba(0, 0, 0, 0)');
   const pulse = () => status.evaluate((link) => getComputedStyle(link, '::before').animationName);
   assert.equal(await pulse(), 'status-pulse');
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -855,7 +869,9 @@ test('without JavaScript the footer hides theme controls and the site follows th
   assert.ok(await language.locator('span').isHidden());
   assert.equal((await language.locator('svg').boundingBox())?.width, 20);
   await page.locator('.site-mobile-nav summary').click();
-  assert.equal(await page.locator('footer .site-status a').innerText(), 'ステータス');
+  const status = page.locator('footer .site-status a');
+  assert.equal(await status.innerText(), 'ステータス');
+  assert.notEqual(await status.evaluate((link) => getComputedStyle(link).color), 'rgba(0, 0, 0, 0)');
 });
 
 test('the mobile menu still handles Escape on cached pages without footer controls', async (t) => {

@@ -77,23 +77,28 @@ async function load(env: IngestEnv, item: Job, usage: Usage, allowDownload: bool
   return { bytes, sha256, fetchedAt };
 }
 
-function correction(bbb: string) {
-  return bbb.startsWith('CC') ? bbb : '';
+function revision(bbb: string) {
+  return bbb.startsWith('CC') || bbb.startsWith('AA') ? bbb : '';
 }
 
 function shouldPublish(current: Current | undefined, next: Report, digest: string) {
   if (!current) return true;
-  const before = correction(current.bbb);
-  const after = correction(next.bbb);
+  const before = revision(current.bbb);
+  const after = revision(next.bbb);
   if (current.bulletin !== next.bulletin) {
-    if (before || after || current.update_sequence || next.updateSequence)
+    // A completion takes precedence in either arrival order. Revisions of
+    // two different bulletin types have no common sequence to compare.
+    if ((before || current.update_sequence) && (after || next.updateSequence))
       throw new Quarantine('conflicting correction across bulletin types');
     return next.bulletin.startsWith('IUSC');
   }
   if (digest === current.body_digest) return false;
+  // Corrections (CC) and amendments (AA) use independent letter sequences.
+  if (before && after && before.slice(0, 2) !== after.slice(0, 2))
+    throw new Quarantine('conflicting correction and amendment');
   const sequence = next.updateSequence - current.update_sequence;
-  // RR is a repeat, not a correction. A higher CC letter or update sequence
-  // is meaningful only when the other revision marker did not move backwards.
+  // Accept a higher letter or update sequence only if the other marker
+  // did not move backwards.
   if (sequence >= 0 && after >= before && (sequence > 0 || after > before)) return true;
   if (sequence <= 0 && after <= before && (sequence < 0 || after < before)) return false;
   throw new Quarantine('conflicting bulletin contents or revision markers');
@@ -192,7 +197,7 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
         cacheLagMs: Date.now() - item.modifiedAt,
         attempts: item.attempts + 1,
         restored: !!item.rawKey,
-        correction: !!(correction(report.bbb) || report.updateSequence),
+        correction: !!(revision(report.bbb) || report.updateSequence),
       }),
     );
   }

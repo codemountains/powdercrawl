@@ -146,7 +146,7 @@ test('upper-air pages and tools share their own revision and roll over at the ne
       assert.ok(national.includes(prefix + '/upper-air/47412#sounding-2026-12-17-00'));
       assert.ok(national.includes(ja ? '未着' : 'Not received'));
       assert.ok(national.includes(ja ? '通過日時' : 'passed that pressure level'));
-      assert.ok(!national.includes(ja ? 'Powdercrawl公開' : 'Published by Powdercrawl'));
+      assert.ok(!national.includes(ja ? 'Powdercrawl 公開' : 'Published by Powdercrawl'));
       const otherDay = ja ? '2026年12月16日 23:50:00' : 'Dec 16, 2026 23:50:00';
       const nationalTimes = html
         ? [
@@ -176,7 +176,7 @@ test('upper-air pages and tools share their own revision and roll over at the ne
           assert.ok(text.includes(value), value);
         if (html) assert.ok(text.includes('"temporalCoverage":"2026-12-17T00:00:00.000Z"'));
       }
-      assert.ok(site.includes(ja ? 'Powdercrawl公開' : 'Published by Powdercrawl'));
+      assert.ok(site.includes(ja ? 'Powdercrawl 公開' : 'Published by Powdercrawl'));
       const lateSite = await (await page(prefix + '/upper-air/47418' + suffix)).text();
       assert.ok(lateSite.includes(otherDay + ' JST'));
       assert.ok(lateSite.includes(ja ? '不明' : 'Unknown'));

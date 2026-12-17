@@ -74,7 +74,7 @@ function format(lang: Locale) {
       ? t('算出範囲外', 'Out of range')
       : l.relativeHumidityPercent.toFixed(1) + ' %';
   };
-  const published = t('Powdercrawl公開', 'Published by Powdercrawl');
+  const published = t('Powdercrawl 公開', 'Published by Powdercrawl');
   const exactTime = (iso: string) => {
     const jst = jstTime(iso);
     return calendarDate(jst, lang) + ' ' + jst.slice(11, 19) + ' JST';

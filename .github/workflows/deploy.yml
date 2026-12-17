@@ -1,7 +1,14 @@
 name: Deploy
-run-name: Release ${{ github.sha }}
+run-name: Release ${{ github.sha }} to ${{ inputs.environment }}
 on:
   workflow_dispatch:
+    inputs:
+      environment:
+        description: デプロイ先（production は staging 検証後に本番と Grafana を更新）
+        type: choice
+        required: true
+        default: staging
+        options: [staging, production]
 
 permissions:
   contents: read
@@ -31,6 +38,7 @@ jobs:
 
   production:
     needs: staging
+    if: inputs.environment == 'production'
     uses: ./.github/workflows/deploy-workers.yml
     with:
       environment: production

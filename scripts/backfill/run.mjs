@@ -6,17 +6,20 @@ import { ingestHour } from '../../apps/worker/src/ingest/hourly/observations.ts'
 import { ingestStationMap } from '../../apps/worker/src/ingest/hourly/snowfall.ts';
 import { ingestSeason } from '../../apps/worker/src/ingest/season.ts';
 import { emptyUsage } from '../../apps/worker/src/ingest/shared/usage.ts';
+import { createWis2Backfill } from '../../apps/worker/src/ingest/upper-air/backfill.ts';
 import { restoreUpperAir } from '../../apps/worker/src/ingest/upper-air/restore.ts';
 import { planRange } from './range.ts';
 
 export async function runBackfill(env, dataset, targets, onResult) {
+  const wis2 = dataset === 'upper-air-wis2' ? createWis2Backfill(env) : null;
+  const sounding = dataset === 'upper-air' || dataset === 'upper-air-wis2';
   const expectedFiles = { hourly: kinds.length, daily: 2, season: 1 }[dataset];
   const totals = { completed: 0, skipped: 0, failed: 0 };
   // Only the most recent season total is served. Try the newest date first.
   for (const target of dataset === 'season' ? targets.toReversed() : targets) {
     const stamp = new Date(target + JST)
       .toISOString()
-      .slice(0, dataset === 'hourly' || dataset === 'amedas' || dataset === 'upper-air' ? 16 : 10);
+      .slice(0, dataset === 'hourly' || dataset === 'amedas' || sounding ? 16 : 10);
     const usage = emptyUsage();
     let status;
     let detail;
@@ -25,14 +28,15 @@ export async function runBackfill(env, dataset, targets, onResult) {
       const now = Date.now();
       planRange(dataset, stamp, stamp, now);
       if (dataset === 'hourly') await ingestHour(env, target, { usage });
+      else if (wis2) detail = await wis2(target, now, usage);
       else if (dataset === 'upper-air') await restoreUpperAir(env, target, usage);
       else if (dataset === 'amedas') await ingestStationMap(env.DB, target, now, usage, true);
       else if (dataset === 'daily') await ingestDay(env, target, { checkedFor: jstDayStart(now), usage });
       else await ingestSeason(env, stamp, { usage });
 
-      if (dataset === 'upper-air') {
+      if (sounding) {
         status = usage.files ? 'completed' : 'skipped';
-        detail = usage.files ? `R2の高層BUFR原本 ${usage.files}件を再処理` : '高層BUFR処理済み';
+        detail ??= usage.files ? `R2の高層BUFR原本 ${usage.files}件を再処理` : '高層BUFR処理済み';
       } else if (usage.fetches === 0 && usage.r2Gets === 0) {
         status = 'skipped';
         detail = { season: '同日または新しい集計日を保存済み', amedas: 'アメダス保存済み' }[dataset] ?? 'CSV保存済み';

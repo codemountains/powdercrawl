@@ -68,6 +68,8 @@ test('upper-air recovery accepts the last fourteen synoptic rounds in JST', () =
     slots,
     Array.from({ length: 14 }, (_, i) => at('2026-12-25T09:00') + i * 12 * HOUR),
   );
+  assert.deepEqual(planRange('upper-air-wis2', '2026-12-25T09:00', '2026-12-31T21:00', now), slots);
+  assert.throws(() => planRange('upper-air-wis2', '2026-12-31T10:00', '2026-12-31T10:00', now), RangeError);
   for (const invalid of ['2026-12-24T21:00', '2026-12-31T10:00', '2027-01-01T09:00'])
     assert.throws(() => planRange('upper-air', invalid, invalid, now), RangeError);
 });

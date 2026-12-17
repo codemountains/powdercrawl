@@ -1,7 +1,7 @@
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
 import { upperAirStations } from '@powdercrawl/snow-data/stations/upper-air';
 import { assertRawWrites, type IngestEnv } from '../shared/raw';
-import { type CronUsage, measureCron, measureD1 } from '../shared/usage';
+import { type CronUsage, measureCron, measureD1, type Usage } from '../shared/usage';
 import { type Cache, CacheError, type Candidate, listCache } from './cache';
 import { type Job, publish, Quarantine } from './publish';
 
@@ -20,7 +20,7 @@ async function expire(db: D1Database, now: number, usage: CronUsage) {
   );
 }
 
-async function enqueue(db: D1Database, items: Candidate[], now: number, usage: CronUsage) {
+export async function enqueue(db: D1Database, items: Candidate[], now: number, usage: Usage) {
   const earliest = items.reduce((value, item) => Math.min(value, item.referenceAt), Math.floor(now / cycle) * cycle);
   await measureD1(
     usage,
@@ -76,6 +76,24 @@ function delay(error: unknown, failures: number, now: number) {
   const header = error instanceof CacheError ? error.retryAfter : null;
   const requested = header ? (/^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now) : 0;
   return Math.max(5 * minute * 2 ** Math.min(failures, 5), Number.isFinite(requested) ? requested : 0);
+}
+
+export async function recordFailure(db: D1Database, item: Job, error: unknown, now: number, usage: Usage) {
+  const state =
+    error instanceof Quarantine
+      ? 'quarantined'
+      : !item.rawKey && now - item.modifiedAt >= DAY && String(error).includes('HTTP 404')
+        ? 'expired'
+        : 'failed';
+  await measureD1(
+    usage,
+    db
+      .prepare(`UPDATE upper_air_ingests SET state=?,attempts=attempts+1,last_error=?,retry_at=?
+        WHERE id=? AND state IN ('pending','failed')`)
+      .bind(state, String(error).slice(0, 400), now + delay(error, item.attempts, now), item.id)
+      .run(),
+  );
+  console.warn(JSON.stringify({ operation: 'upper_air.object', state, id: item.id, error: String(error) }));
 }
 
 const filename = (url: string) => url.slice(url.lastIndexOf('/') + 1);
@@ -243,21 +261,7 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
     } catch (error) {
       if (error instanceof CacheError || (error instanceof Error && error.name === 'TimeoutError'))
         await coolDown(item.cache, error);
-      const state =
-        error instanceof Quarantine
-          ? 'quarantined'
-          : !item.rawKey && now - item.modifiedAt >= DAY && String(error).includes('HTTP 404')
-            ? 'expired'
-            : 'failed';
-      await measureD1(
-        usage,
-        db
-          .prepare(`UPDATE upper_air_ingests SET state=?,attempts=attempts+1,last_error=?,retry_at=?
-        WHERE id=? AND state IN ('pending','failed')`)
-          .bind(state, String(error).slice(0, 400), now + delay(error, item.attempts, now), item.id)
-          .run(),
-      );
-      console.warn(JSON.stringify({ operation: 'upper_air.object', state, id: item.id, error: String(error) }));
+      await recordFailure(db, item, error, now, usage);
     }
   }
   await measureCoverage(db, now, ref, jobs, usage);

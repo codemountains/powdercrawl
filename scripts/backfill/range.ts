@@ -5,6 +5,7 @@ import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 const limits = new Map([
   ['hourly', historyLimitHours],
   ['upper-air', 14],
+  ['upper-air-wis2', 14],
   ['daily', dailyHistoryLimitDays],
   ['season', 7],
   // JMA removes each AMeDAS map about eight days after its last update.
@@ -15,10 +16,10 @@ export function planRange(dataset: string, start: string, end: string, now = Dat
   const limit = limits.get(dataset);
   if (limit === undefined) {
     throw new RangeError(
-      `Unknown dataset ${JSON.stringify(dataset)}. Choose hourly, daily, season, amedas or upper-air.`,
+      `Unknown dataset ${JSON.stringify(dataset)}. Choose hourly, daily, season, amedas or upper-air / upper-air-wis2.`,
     );
   }
-  const sounding = dataset === 'upper-air';
+  const sounding = dataset === 'upper-air' || dataset === 'upper-air-wis2';
   const hourly = dataset === 'hourly' || dataset === 'amedas' || sounding;
   const step = sounding ? 12 * HOUR : hourly ? HOUR : DAY;
   const today = jstDayStart(now);

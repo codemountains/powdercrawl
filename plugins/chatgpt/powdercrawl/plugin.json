@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Look up snow, surface weather and upper-air observations across Japan.",
   "author": {
     "name": "Kazuno Fukuda",
@@ -64,6 +64,12 @@
               "expected_behavior": "Call get_rankings once for 北陸 or hokuriku with period_hours 24 and limit 3. This ranks stations across Niigata, Toyama, Ishikawa and Fukui together. Report each returned station, prefecture, rank and reading.value in cm, keep tied ranks, give the common observedAt in JST and cite the returned Hokuriku ranking URL. Flag quasi-normal readings (quality 5). If fewer than three stations qualify, report the available rows."
             },
             {
+              "description": "Compare two launch sites at the same sounding time and check Sapporo's recent upper-air history.",
+              "prompt": "札幌と秋田の850 hPaの気温を、直近の同じ観測回で比べて。札幌は過去3日間の推移も教えて。",
+              "tools_triggered": "get_upper_air_observations, get_upper_air_history",
+              "expected_behavior": "Request pressure_hpa 850 and lang ja. Compare Sapporo and Akita at the returned referenceAt in JST, noting if it differs from latestScheduledAt. Use Sapporo's wmoStationId (47412) as wmo_station_id with days 3 and pressure_hpa 850. Report temperatures in °C and identify gaps without substituting another time or site. Cite JMA via WIS 2.0 Core and link to the returned station and history URLs."
+            },
+            {
               "description": "Filter Nagano stations by elevation and follow the first result into its 24-hour snow-depth statistics.",
               "prompt": "長野県の標高1,000 m以上で現在の積雪が最も深い観測所を1つ選んで、直近24時間の平均積雪深と有効な観測数を教えて。",
               "tools_triggered": "search_observations, get_statistics",
@@ -88,7 +94,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Search stations and observations or rank snowfall across Hokuriku, the three Hokuriku prefectures excluding Niigata, Koshin, Shinetsu, Koshinetsu, Kanto-Koshin or Tokai in one call. Use list_regions to find each area's slug and member prefectures. Results link to a page for the selected area.",
+        "release_notes": "Compare upper-air temperature and wind across Japan at 850, 700 and 500 hPa for the same observation time. Explore up to seven days of twice-daily balloon observations at each station, including the height of each pressure level. The data come from the Japan Meteorological Agency via WIS 2.0 Core.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",

@@ -4,8 +4,10 @@ import test, { type TestContext } from 'node:test';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { unstable_splitSqlQuery as splitSql } from 'wrangler';
 import { emptyUsage } from '../apps/worker/src/ingest/shared/usage';
+import { createWis2Backfill } from '../apps/worker/src/ingest/upper-air/backfill';
 import { listCache } from '../apps/worker/src/ingest/upper-air/cache';
 import { scheduledUpperAir } from '../apps/worker/src/ingest/upper-air/schedule';
+import { runBackfill } from '../scripts/backfill/run.mjs';
 
 const cycle = Date.parse('2026-12-17T00:00Z');
 const minute = 60_000;
@@ -436,3 +438,168 @@ test('publishes verified soundings, survives interruptions and never reverts a c
   await step(time + 121);
   assert.equal(await first('SELECT * FROM upper_air_listing_failures'), null);
 });
+
+test('WIS2 backfill drains just the selected round, including Cron backlog, and skips copies on rerun', async (t) => {
+  const { db, env, raw, step } = await setup(t);
+  t.mock.method(Date, 'now', () => cycle + 61 * minute);
+  const items = [
+    snapshot(early),
+    snapshot(final),
+    snapshot(await file('IUKC65')),
+    snapshot(await file('IUKC69')),
+    snapshot(final, 2),
+  ];
+  const other = { ...items[0], key: (jp: boolean) => items[0].key(jp).replaceAll('RJTD170000', 'RJTD161200') };
+  const downloads: string[] = [];
+  let cron = true;
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const u = new URL(url);
+    if (u.searchParams.has('prefix')) return list(cron ? items : [...items, other], u);
+    downloads.push(url);
+    return new Response(items.find((i) => url.endsWith('/' + i.name))!.bytes);
+  });
+  await step(61);
+  assert.equal(downloads.length, 4);
+  cron = false;
+  const results: { detail: string }[] = [];
+  const run = () => runBackfill(env, 'upper-air-wis2', [cycle], (result: { detail: string }) => results.push(result));
+  assert.equal((await run()).completed, 1);
+  assert.match(results[0].detail, /公開 3地点/);
+  assert.equal((await run()).skipped, 1);
+  assert.equal(downloads.length, 5);
+  assert.equal((await raw.list()).objects.length, 4);
+  assert.equal(await db.prepare("SELECT count(*) FROM upper_air_ingests WHERE state='processed'").first('count(*)'), 5);
+  assert.equal(
+    await db
+      .prepare(
+        "SELECT bulletin FROM upper_air_current JOIN upper_air_reports USING(report_id) WHERE upper_air_current.wmo_id='47412'",
+      )
+      .first('bulletin'),
+    'IUSC61RJTD',
+  );
+});
+
+test('WIS2 backfill uses the mirror after a rate limit and reuses listings across rounds', async (t) => {
+  const { env, db } = await setup(t);
+  const item = snapshot(final);
+  let primary = 0,
+    mirror = 0,
+    gets = 0;
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const u = new URL(url);
+    if (u.host.startsWith('global-cache-of-japan')) {
+      primary++;
+      return new Response(null, { status: 429 });
+    }
+    if (u.searchParams.has('prefix')) {
+      mirror++;
+      return list([item], u);
+    }
+    gets++;
+    return new Response(item.bytes);
+  });
+  const backfill = createWis2Backfill(env);
+  const now = cycle + 61 * minute;
+  t.mock.method(Date, 'now', () => now);
+  await assert.rejects(backfill(cycle - 720 * minute, now, emptyUsage()), /No WIS2 BUFR/);
+  await backfill(cycle, now, emptyUsage());
+  assert.deepEqual([primary, mirror, gets], [1, 4, 1]);
+  assert.equal(await db.prepare('SELECT cache FROM upper_air_ingests').first('cache'), 'uk_us');
+});
+
+test('WIS2 backfill preserves newer corrections and does not report partial download failures as success', async (t) => {
+  const { env, db } = await setup(t);
+  const correction = (bbb: string, change: number) => {
+    const bytes = Buffer.concat([final.subarray(0, 18), Buffer.from(' ' + bbb), final.subarray(18)]);
+    bytes[70] ^= change;
+    return snapshot(bytes);
+  };
+  const items = [snapshot(final), correction('CCB', 0), correction('CCA', 1), snapshot(await file('IUKC65'))];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const u = new URL(url);
+    if (u.searchParams.has('prefix')) return list(items, u);
+    const item = items.find((i) => url.endsWith('/' + i.name))!;
+    return item === items.at(-1) ? new Response(null, { status: 404 }) : new Response(item.bytes);
+  });
+  const usage = emptyUsage();
+  await assert.rejects(createWis2Backfill(env)(cycle, cycle + 61 * minute, usage), /1 WIS2 files unresolved/);
+  assert.equal(usage.files, 3);
+  assert.equal(
+    await db.prepare('SELECT bbb FROM upper_air_current JOIN upper_air_reports USING(report_id)').first('bbb'),
+    'CCB',
+  );
+  assert.equal(await db.prepare("SELECT count(*) FROM upper_air_ingests WHERE state='failed'").first('count(*)'), 2);
+});
+
+test('WIS2 backfill respects a Cron cooldown and fetches a new completion for an existing station', async (t) => {
+  const { db, env, step } = await setup(t);
+  let cron = true;
+  const gets: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const u = new URL(url);
+    if (!cron) assert.equal(u.host, 'wis2globalcache.s3.amazonaws.com');
+    if (u.searchParams.has('prefix')) return list(cron ? [snapshot(early)] : [snapshot(early), snapshot(final)], u);
+    gets.push(url);
+    return new Response(cron ? early : final);
+  });
+  await step(61);
+  cron = false;
+  await db
+    .prepare("INSERT INTO upper_air_cache_state VALUES ('jp',1,?)")
+    .bind(cycle + 90 * minute)
+    .run();
+  await createWis2Backfill(env)(cycle, cycle + 66 * minute, emptyUsage());
+  assert.equal(gets.length, 2);
+  assert.ok(gets[1].endsWith(snapshot(final).name));
+  assert.equal(
+    await db
+      .prepare('SELECT bulletin FROM upper_air_current JOIN upper_air_reports USING(report_id)')
+      .first('bulletin'),
+    'IUSC61RJTD',
+  );
+});
+
+for (const [phase, status] of [
+  ['listing', 429],
+  ['download', 503],
+] as const) {
+  test(`Cron honors a WIS2 backfill ${phase} cooldown after HTTP ${status}`, async (t) => {
+    const { db, env, step } = await setup(t);
+    const items = [snapshot(early), snapshot(final)];
+    const now = cycle + 61 * minute;
+    t.mock.method(Date, 'now', () => now);
+    let primary = 0;
+    let mirrorGets = 0;
+    let limited = true;
+    t.mock.method(globalThis, 'fetch', async (url: string) => {
+      const u = new URL(url);
+      const listing = u.searchParams.has('prefix');
+      if (u.host.startsWith('global-cache-of-japan')) {
+        primary++;
+        if (limited && (phase === 'listing' || !listing))
+          return new Response(null, { status, headers: { 'Retry-After': '900' } });
+      } else if (!listing) mirrorGets++;
+      if (listing) return list(items, u);
+      return new Response(items.find((i) => url.endsWith(i.name))!.bytes);
+    });
+    // The request failed one minute into the run. Retry-After starts at the response.
+    await createWis2Backfill(env)(cycle, now - minute, emptyUsage());
+    assert.equal(mirrorGets, 2);
+    assert.equal(primary, phase === 'listing' ? 1 : 5);
+    const before = primary;
+    limited = false;
+    await step(66);
+    await step(71);
+    assert.equal(primary, before, 'no primary listing or pending downloads during Retry-After');
+    assert.equal(
+      await db.prepare("SELECT retry_at FROM upper_air_cache_state WHERE cache='jp'").first('retry_at'),
+      now + 15 * minute,
+    );
+    await step(76);
+    assert.ok(primary > before);
+    assert.equal(
+      await db.prepare("SELECT retry_at FROM upper_air_cache_state WHERE cache='jp'").first('retry_at'),
+      null,
+    );
+  });
+}

@@ -10,13 +10,13 @@ on:
         default: staging
         options: [staging, production]
       dataset:
-        description: "対象データ（amedas: アメダスの毎時の降雪量・気温・風・湿度・日照・天気・視程）"
+        description: "対象データ（upper-air: R2から復元、upper-air-wis2: WIS 2.0から未取得の電文を取得）"
         type: choice
         required: true
         default: hourly
-        options: [hourly, daily, season, amedas, upper-air]
+        options: [hourly, daily, season, amedas, upper-air, upper-air-wis2]
       start:
-        description: "開始（JST） hourly・amedas・upper-air は YYYY-MM-DDTHH:00（upper-air は09時か21時）、それ以外は YYYY-MM-DD"
+        description: "開始（JST） hourly・amedas・高層は YYYY-MM-DDTHH:00（高層は09時か21時）、それ以外は YYYY-MM-DD"
         type: string
         required: true
       end:

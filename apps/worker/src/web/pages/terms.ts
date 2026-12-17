@@ -12,7 +12,7 @@ export function termsPage(lang: Locale): Page {
       heading: t('利用規約が適用されるサービス', 'Services covered by these terms'),
       paragraphs: [
         t(
-          'codemountainsが運営する Powdercrawl（以下「本サービス」）は、日本各地の積雪深や降雪量を無料・登録不要で調べられるサービスです。本規約は、Webサイト（HTML・Markdown）の閲覧とMCPツールによる照会に適用します。ChatGPTなどを通じて照会する場合、そのクライアントの利用には提供元の利用条件も適用されます。',
+          'codemountains が運営する Powdercrawl（以下「本サービス」）は、日本各地の積雪深や降雪量を無料・登録不要で調べられるサービスです。本規約は、Webサイト（HTML・Markdown）の閲覧とMCPツールによる照会に適用します。ChatGPTなどを通じて照会する場合、そのクライアントの利用には提供元の利用条件も適用されます。',
           'Powdercrawl is a free service operated by codemountains for looking up snow depth and snowfall across Japan. No registration is required. These terms cover the website (HTML and Markdown) and queries made with the MCP tools. If you connect through ChatGPT or another client, the provider’s terms also apply to your use of that client.',
         ),
       ],

@@ -13,7 +13,7 @@ export function privacyPage(lang: Locale): Page {
         heading: t('この方針について', 'About this policy'),
         paragraphs: [
           t(
-            'codemountainsは、Powdercrawl のWebサイトとMCPツールを運営しています。どちらも登録不要で、氏名やメールアドレスを入力せずに観測データを調べられます。',
+            'codemountains は、Powdercrawl のWebサイトとMCPツールを運営しています。どちらも登録不要で、氏名やメールアドレスを入力せずに観測データを調べられます。',
             'codemountains operates the Powdercrawl website and MCP tools. You can use both to look up observations without creating an account or providing your name or email address.',
           ),
           t(
@@ -117,7 +117,7 @@ export function privacyPage(lang: Locale): Page {
             'Enquiry emails and execution logs are stored with services provided by companies based in the United States. Their servers may be in several countries, including the United States. Because the operator cannot choose where the data is stored, it cannot identify those countries. The Personal Information Protection Commission of Japan publishes information on data protection law in the United States.',
           ),
           t(
-            'codemountainsは運営者個人の屋号です。運営者の氏名と住所は、お問い合わせ窓口へのご請求に応じて遅滞なく回答します。',
+            'codemountains は運営者個人の屋号です。運営者の氏名と住所は、お問い合わせ窓口へのご請求に応じて遅滞なく回答します。',
             'codemountains is the trade name of the individual who operates Powdercrawl. The operator will provide their name and address without delay on request through the contact address below.',
           ),
         ],
@@ -140,7 +140,7 @@ export function privacyPage(lang: Locale): Page {
             'Email us at the address below for help using Powdercrawl or connecting it to ChatGPT, or to report an error in the observation data.',
           ),
           t(
-            '情報の取り扱いに関するご質問や苦情、ご自身の個人情報についての開示、訂正、削除、利用停止などのご請求は、運営者codemountainsの窓口へメールでお送りください。対象の情報とご希望の対応をお知らせください。運営者は、送信元メールアドレスとメールの内容を、返信とご依頼への対応に使用します。',
+            '情報の取り扱いに関するご質問や苦情、ご自身の個人情報についての開示、訂正、削除、利用停止などのご請求は、運営者 codemountains の窓口へメールでお送りください。対象の情報とご希望の対応をお知らせください。運営者は、送信元メールアドレスとメールの内容を、返信とご依頼への対応に使用します。',
             'For privacy questions or complaints, or to request access, correction, deletion or suspension of the use of your personal information, email codemountains at the address below. Please tell us which information your request concerns and what you would like us to do. We use your email address and message to reply and handle your request.',
           ),
           t(

@@ -5,7 +5,7 @@ export function privacyPage(lang: Locale): Page {
   return {
     title: t('プライバシーポリシー', 'Privacy Policy'),
     description: t(
-      'PowdercrawlのWebサイトとMCPツールが扱う情報と、その利用目的です。2026年12月1日制定、2026年12月11日改定。',
+      'Powdercrawl のWebサイトとMCPツールが扱う情報と、その利用目的です。2026年12月1日制定、2026年12月11日改定。',
       'What information the Powdercrawl website and MCP tools handle, and why. Adopted December 1, 2026, and revised December 11, 2026.',
     ),
     sections: [
@@ -13,7 +13,7 @@ export function privacyPage(lang: Locale): Page {
         heading: t('この方針について', 'About this policy'),
         paragraphs: [
           t(
-            'codemountainsは、PowdercrawlのWebサイトとMCPツールを運営しています。どちらも登録不要で、氏名やメールアドレスを入力せずに観測データを調べられます。',
+            'codemountainsは、Powdercrawl のWebサイトとMCPツールを運営しています。どちらも登録不要で、氏名やメールアドレスを入力せずに観測データを調べられます。',
             'codemountains operates the Powdercrawl website and MCP tools. You can use both to look up observations without creating an account or providing your name or email address.',
           ),
           t(
@@ -26,11 +26,11 @@ export function privacyPage(lang: Locale): Page {
         heading: t('観測所の検索と位置情報', 'Station searches and location'),
         paragraphs: [
           t(
-            'トップページの検索候補は、ブラウザが観測所の索引を読み込んで絞り込みます。候補を選ぶとその観測所のページが開きます。検索フォームを送信すると、検索語がURLに含まれ、Powdercrawlに届きます。',
+            'トップページの検索候補は、ブラウザが観測所の索引を読み込んで絞り込みます。候補を選ぶとその観測所のページが開きます。検索フォームを送信すると、検索語がURLに含まれ、Powdercrawl に届きます。',
             'Your browser loads a station index to suggest matches as you type on the homepage. Selecting a suggestion opens the station page. Submitting the search form sends the search term to Powdercrawl as part of the URL.',
           ),
           t(
-            '周辺検索では、指定した緯度・経度と半径を使って観測所を探します。Powdercrawlは端末の現在地を自動取得しません。ただし、実行ログには、IPアドレスから推定されるおおよその所在地が含まれます。周辺検索のページのURLや、MCPツールが返す同じページへの引用リンクには指定した座標が含まれ、リンクを共有した相手にも伝わります。検索には目的地のおおよその座標を使えます。',
+            '周辺検索では、指定した緯度・経度と半径を使って観測所を探します。Powdercrawl は端末の現在地を自動取得しません。ただし、実行ログには、IPアドレスから推定されるおおよその所在地が含まれます。周辺検索のページのURLや、MCPツールが返す同じページへの引用リンクには指定した座標が含まれ、リンクを共有した相手にも伝わります。検索には目的地のおおよその座標を使えます。',
             'Powdercrawl finds nearby stations using the coordinates and radius you supply. It does not automatically obtain your device location, although execution logs include an approximate location inferred from your IP address. The nearby search URL, including the citation link returned by the MCP tool, contains your coordinates. Anyone you share the link with can see them. Approximate coordinates for your destination are enough.',
           ),
         ],
@@ -39,15 +39,15 @@ export function privacyPage(lang: Locale): Page {
         heading: t('ChatGPTなどのAIクライアントを使うとき', 'Using ChatGPT or another AI client'),
         paragraphs: [
           t(
-            'MCPで照会すると、利用者が選んだAIクライアントから、観測所名や番号、地域、期間、座標などのツール入力がPowdercrawlに届きます。Powdercrawlは公開観測データを検索し、結果と参照先をそのクライアントに返します。',
+            'MCPで照会すると、利用者が選んだAIクライアントから、観測所名や番号、地域、期間、座標などのツール入力が Powdercrawl に届きます。Powdercrawl は公開観測データを検索し、結果と参照先をそのクライアントに返します。',
             'When you use an MCP tool, your chosen AI client sends Powdercrawl the tool inputs, such as a station name or number, region, period or coordinates. Powdercrawl uses them to look up public observations and returns the results and source links to that client.',
           ),
           t(
-            'Powdercrawlのツールは会話履歴を要求しません。ツール入力に含まれた内容はPowdercrawlに届くため、検索語には氏名や連絡先を含めないでください。クライアント側での会話履歴や検索結果の保存・利用には、提供元のプライバシーポリシーと利用者の設定が適用されます。',
+            'Powdercrawl のツールは会話履歴を要求しません。ツール入力に含まれた内容は Powdercrawl に届くため、検索語には氏名や連絡先を含めないでください。クライアント側での会話履歴や検索結果の保存・利用には、提供元のプライバシーポリシーと利用者の設定が適用されます。',
             'Powdercrawl tools do not request your conversation history. Anything included in a tool input reaches Powdercrawl, so please leave names and contact details out of search terms. The client provider’s privacy policy and your settings govern how it stores and uses conversations and tool results.',
           ),
           t(
-            'ChatGPTなど一部のクライアントは、ツール入力とあわせて、言語設定、おおよその所在地、匿名化された利用者や会話の識別子などを送信します。Powdercrawlはこれらを使用しません。',
+            'ChatGPTなど一部のクライアントは、ツール入力とあわせて、言語設定、おおよその所在地、匿名化された利用者や会話の識別子などを送信します。Powdercrawl はこれらを使用しません。',
             'Some clients, such as ChatGPT, also send your language setting, approximate location and anonymized user or conversation identifiers with each tool call. Powdercrawl does not use them.',
           ),
         ],
@@ -56,7 +56,7 @@ export function privacyPage(lang: Locale): Page {
         heading: t('配信、アクセス制限、ログ', 'Hosting, rate limits and logs'),
         paragraphs: [
           t(
-            'WebサイトとMCPの配信にはCloudflareを利用します。Powdercrawlは、短時間に集中するアクセスの制限と、利用規約で禁止する利用への対応に、接続元IPアドレスを使います。外部クライアント経由では、そのクライアントのサーバーのIPアドレスになる場合があります。',
+            'WebサイトとMCPの配信にはCloudflareを利用します。Powdercrawl は、短時間に集中するアクセスの制限と、利用規約で禁止する利用への対応に、接続元IPアドレスを使います。外部クライアント経由では、そのクライアントのサーバーのIPアドレスになる場合があります。',
             'Cloudflare hosts the website and MCP service. Powdercrawl uses the connecting IP address to limit bursts of requests and to respond to use prohibited by the Terms of Use. When you use an external client, this may be the IP address of the client’s server.',
           ),
           t(
@@ -64,7 +64,7 @@ export function privacyPage(lang: Locale): Page {
             'To investigate errors, monitor the service and respond to unauthorized access or use prohibited by the Terms of Use, Powdercrawl uses execution logs that include request times, URLs, IP addresses, browser or client types, referring pages, approximate locations inferred from IP addresses, outcomes and processing times. Request URLs are recorded without their query strings, which carry search terms and the coordinates used in a nearby search. The URL of a referring page may still include search terms or coordinates.',
           ),
           t(
-            'MCPのリクエスト本文のうち実行ログに記録するのは、JSON-RPCのメソッド名と、Powdercrawlのツールを呼び出したときのツール名だけです。ツール入力やクライアントが付加する情報は記録しません。',
+            'MCPのリクエスト本文のうち実行ログに記録するのは、JSON-RPCのメソッド名と、Powdercrawl のツールを呼び出したときのツール名だけです。ツール入力やクライアントが付加する情報は記録しません。',
             'From MCP request bodies, execution logs record only the JSON-RPC method name and, when a Powdercrawl tool is called, the tool name. Tool inputs and information added by the client are not recorded.',
           ),
           t(
@@ -95,7 +95,7 @@ export function privacyPage(lang: Locale): Page {
         heading: t('広告、Cookie、第三者への提供', 'Advertising, cookies and sharing'),
         paragraphs: [
           t(
-            'Powdercrawlは広告を掲載せず、広告や行動分析のためのCookieを使用しません。利用者の情報を販売することはありません。',
+            'Powdercrawl は広告を掲載せず、広告や行動分析のためのCookieを使用しません。利用者の情報を販売することはありません。',
             'Powdercrawl does not serve ads, use cookies for advertising or behavioural analytics, or sell user information.',
           ),
           t(
@@ -136,7 +136,7 @@ export function privacyPage(lang: Locale): Page {
         heading: t('お問い合わせとご本人からの請求', 'Contact and privacy requests'),
         paragraphs: [
           t(
-            'Powdercrawlの使い方やChatGPTからの接続についてのご質問、観測データの誤りのご連絡は、下記のメールアドレスで受け付けています。',
+            'Powdercrawl の使い方やChatGPTからの接続についてのご質問、観測データの誤りのご連絡は、下記のメールアドレスで受け付けています。',
             'Email us at the address below for help using Powdercrawl or connecting it to ChatGPT, or to report an error in the observation data.',
           ),
           t(

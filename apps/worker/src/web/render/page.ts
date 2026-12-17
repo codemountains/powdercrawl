@@ -93,7 +93,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
       schemaType === 'Dataset'
         ? page.description +
           t(
-            '出典は気象庁で、Powdercrawlが気象庁のデータを編集・加工して作成しています。',
+            '出典は気象庁で、Powdercrawl が気象庁のデータを編集・加工して作成しています。',
             ' Source: Japan Meteorological Agency (JMA), edited and processed by Powdercrawl.',
           )
         : page.description,

@@ -569,7 +569,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       return {
         title: t('指標と品質', 'Metrics and quality'),
         description: t(
-          '気象庁は積雪深・降雪量・降水量・気温・風の観測値と品質情報を公表しています。Powdercrawlは各指標の観測時刻や対象日を示し、積雪深の変化や降雪量の順位を求めます。',
+          '気象庁は積雪深・降雪量・降水量・気温・風の観測値と品質情報を公表しています。Powdercrawl は各指標の観測時刻や対象日を示し、積雪深の変化や降雪量の順位を求めます。',
           'The Japan Meteorological Agency (JMA) publishes snow, precipitation, temperature and wind observations with quality information. Powdercrawl gives the observation time or reporting date for each metric, calculates changes in snow depth and ranks stations by snowfall.',
         ),
         sections: [
@@ -588,11 +588,11 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'The height of a pressure level changes with the weather. Tables show geopotential height in geopotential metres (gpm). Balloons drift with the wind. Temperatures can differ from those directly above the launch site or on a slope at a similar height.',
               ),
               t(
-                'PowdercrawlはWIS 2.0のCoreデータから高分解能BUFRの指定気圧面を抽出し、単位を変換します。IUKCは100 hPa到達時の途中報、IUSCは観測終了報です。終了報も後で訂正されることがあります。',
+                'Powdercrawl はWIS 2.0のCoreデータから高分解能BUFRの指定気圧面を抽出し、単位を変換します。IUKCは100 hPa到達時の途中報、IUSCは観測終了報です。終了報も後で訂正されることがあります。',
                 'Powdercrawl extracts standard pressure levels from high-resolution BUFR reports distributed as WIS 2.0 Core data and converts units. IUKC covers the ascent to 100 hPa. IUSC covers the completed sounding and may still be corrected.',
               ),
               t(
-                '露点温度は電文の観測値です。Powdercrawlは同じ電文・気圧面の気温 T と露点温度 Td から、相対湿度（%）を 100 × es(Td) / es(T) で算出します。es は Murphy & Koop（2005）式（10）による液体の水に対する飽和水蒸気圧です。氷点下でも液体の水を基準にします。',
+                '露点温度は電文の観測値です。Powdercrawl は同じ電文・気圧面の気温 T と露点温度 Td から、相対湿度（%）を 100 × es(Td) / es(T) で算出します。es は Murphy & Koop（2005）式（10）による液体の水に対する飽和水蒸気圧です。氷点下でも液体の水を基準にします。',
                 'Dew point is reported in the sounding. Powdercrawl calculates relative humidity (%) as 100 × es(Td) / es(T) from temperature T and dew point Td in the same report at the same level. Even below freezing, es is the saturation vapour pressure over liquid water from Murphy & Koop (2005), equation (10).',
               ),
               t(
@@ -753,7 +753,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               ),
             ],
           },
-          { heading: t('Powdercrawlの計算・表示ルール', 'Powdercrawl calculations and display rules') },
+          { heading: t('Powdercrawl の計算・表示ルール', 'Powdercrawl calculations and display rules') },
           {
             heading: t('毎時データの観測時刻', 'Observation times for hourly data'),
             headingLevel: 3,
@@ -801,7 +801,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             headingLevel: 3,
             paragraphs: [
               t(
-                'Powdercrawlは最新の基準時刻と、その72時間前・168時間前の積雪深を観測所ごとに比較します。終了時の値から開始時の値を引いてcmで示します。品質8・5の観測値を使用し、品質5には注意を添えます。',
+                'Powdercrawl は最新の基準時刻と、その72時間前・168時間前の積雪深を観測所ごとに比較します。終了時の値から開始時の値を引いてcmで示します。品質8・5の観測値を使用し、品質5には注意を添えます。',
                 'Powdercrawl compares snow depth at the latest reference time with snow depth exactly 72 or 168 hours earlier at the same station. The change is the ending depth minus the starting depth in centimetres. Readings with JMA quality code 8 or 5 qualify. Quality 5 carries a caution.',
               ),
               t(
@@ -833,7 +833,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'A reported snow depth of zero appears as “0 cm”. A missing reading appears as “Missing”. Measurements outside a station’s scope and seasonal suspensions each have their own label.',
               ),
               t(
-                'WebページとMarkdownでは時刻を日本標準時（JST、UTC+09:00）で表示します。観測時刻は測定の基準、取得時刻はPowdercrawlがデータを取得した時刻、公開時刻はPowdercrawlで配信可能になった時刻です。毎時履歴は直近' +
+                'WebページとMarkdownでは時刻を日本標準時（JST、UTC+09:00）で表示します。観測時刻は測定の基準、取得時刻は Powdercrawl がデータを取得した時刻、公開時刻は Powdercrawl で配信可能になった時刻です。毎時履歴は直近' +
                   historyLimitDays +
                   '日分を保持し、欠測した時刻も表示します。',
                 'Web and Markdown pages show times in Japan Standard Time (JST, UTC+09:00). Observation time is the time the reading refers to. Fetch time is when Powdercrawl retrieved it. Publication time is when it became available on Powdercrawl. Hourly history covers the most recent ' +

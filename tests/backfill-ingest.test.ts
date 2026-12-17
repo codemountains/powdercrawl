@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test, { type TestContext } from 'node:test';
+import { sha256Hex } from '@powdercrawl/snow-data/digest';
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { runBackfill } from '../scripts/backfill/run.mjs';
@@ -210,4 +211,61 @@ test('upper-air repair rebuilds the ledger and the selected sounding from R2 wit
   assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
   assert.equal((await run('upper-air', [ref - 12 * HOUR])).totals.failed, 1);
   assert.equal(downloads, 1);
+});
+
+test('upper-air repair replays processed revisions after losing just the publication pointer', async (t) => {
+  const { db, raw, run } = await setup(t, () => assert.fail('unexpected JMA request'));
+  const ref = Date.parse('2026-12-17T00:00Z');
+  t.mock.method(Date, 'now', () => ref + 5 * HOUR);
+  const interim = await fixture('upper-air/IUKC61.bufr');
+  const final = await fixture('upper-air/IUSC61.bufr');
+  const correction = Buffer.concat([final.subarray(0, 18), Buffer.from(' CCA'), final.subarray(18)]);
+  correction[25 + 16] = 1;
+  for (const bytes of [interim, final, correction]) {
+    const heading = bytes.toString('ascii', 0, bytes.indexOf(13)).replaceAll(' ', '');
+    const bulletin = heading.slice(0, 10);
+    const sha256 = await sha256Hex(bytes);
+    const sourceUrl =
+      'https://wis2globalcache.s3.amazonaws.com/data/jp-jma-gts-to-wis2/data/core/I/U/' +
+      heading[2] +
+      '/C/61/RJTD/A_' +
+      heading +
+      '_C_RJTD_20261217010839_99.bufr';
+    const timestamp = String(ref + HOUR);
+    await raw.put('raw/wis2/2026121700/' + bulletin + '/' + sha256 + '.bufr', bytes, {
+      customMetadata: {
+        cache: 'uk_us',
+        sourceUrl,
+        sha256,
+        etag: '"abc"',
+        modified: timestamp,
+        fetchedAt: timestamp,
+        detected: timestamp,
+      },
+    });
+  }
+  const selected = () => db.prepare('SELECT report_id FROM upper_air_current').first('report_id');
+  const correctedId = await sha256Hex(correction);
+  assert.equal((await run('upper-air', [ref])).totals.completed, 1);
+  assert.equal(await selected(), correctedId);
+  await db.prepare('DELETE FROM upper_air_current').run();
+  assert.equal(await db.prepare("SELECT count(*) n FROM upper_air_ingests WHERE state='processed'").first('n'), 3);
+  const restored = await run('upper-air', [ref]);
+  assert.equal(restored.totals.completed, 1);
+  assert.equal(await selected(), correctedId);
+
+  // A second repair can stop after publishing the interim report. The
+  // remaining revisions must still be eligible when the operator retries.
+  await db.prepare('DELETE FROM upper_air_current').run();
+  await db
+    .prepare(`CREATE TRIGGER stop_finals BEFORE INSERT ON upper_air_current
+    WHEN (SELECT bulletin FROM upper_air_reports WHERE report_id=NEW.report_id)='IUSC61RJTD'
+    BEGIN SELECT RAISE(ABORT, 'stopped'); END`)
+    .run();
+  assert.equal((await run('upper-air', [ref])).totals.failed, 1);
+  assert.equal(await selected(), await sha256Hex(interim));
+  await db.prepare('DROP TRIGGER stop_finals').run();
+  assert.equal((await run('upper-air', [ref])).totals.completed, 1);
+  assert.equal(await selected(), correctedId);
+  assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
 });

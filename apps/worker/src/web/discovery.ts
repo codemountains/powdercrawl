@@ -87,7 +87,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
         '/en/regions.md) — browse local observations and follow the link to the regional ranking.',
       '- [Upper-air observations](' +
         origin +
-        '/en/upper-air.md) — compare JMA radiosonde temperatures at 850, 700 and 500 hPa for one sounding time. Follow a WMO station link for launch times, height and wind. Distributed via WIS 2.0 Core.',
+        '/en/upper-air.md) — compare JMA radiosonde temperatures, dew points and Powdercrawl-calculated relative humidity at 850, 700 and 500 hPa for one sounding time. Follow a WMO station link for launch times, height and wind. Distributed via WIS 2.0 Core.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
       '- [Regional ranking directory](' +
         origin +

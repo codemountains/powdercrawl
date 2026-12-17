@@ -94,7 +94,12 @@ async function setup(t: TestContext) {
   const env = { DB: db, RAW: raw };
   await db.prepare('CREATE TABLE web_revision (id INTEGER PRIMARY KEY,version INTEGER)').run();
   await db.prepare('INSERT INTO web_revision VALUES (1, 1)').run();
-  for (const name of ['0019_upper_air', '0020_upper_air_ingests', '0021_upper_air_releases']) {
+  for (const name of [
+    '0019_upper_air',
+    '0020_upper_air_ingests',
+    '0021_upper_air_releases',
+    '0022_upper_air_dew_point',
+  ]) {
     const sql = await readFile(new URL('../migrations/' + name + '.sql', import.meta.url), 'utf8');
     await db.batch(splitSql(sql).map((s) => db.prepare(s)));
   }

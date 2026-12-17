@@ -226,12 +226,14 @@ html {
   display: inline-block;
   min-width: 11ch;
 }
-/* Keep each measurement with its unit, and each temperature over its own time. */
+/* Keep each measurement with its unit, and its time on the line below. */
 #soundings td,
+#dew-point td,
+#humidity td,
 [id^="sounding-"] td {
   white-space: nowrap;
 }
-#soundings .reading-notes time {
+:is(#soundings, #dew-point, #humidity) .reading-notes time {
   min-width: 0;
   font-size: inherit;
 }

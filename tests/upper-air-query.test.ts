@@ -41,7 +41,9 @@ test('upper-air rounds keep a common time, expose gaps and retain precision inde
   const launch = ref - 1785_000;
   await db.batch([
     report.bind('new', '47412', ref, launch, 'IUSC61RJTD', ref + 1, ref + 2),
-    db.prepare("INSERT INTO upper_air_levels VALUES ('new',850,248,27155,1479,178,76),('new',700,NULL,NULL,2990,0,0)"),
+    db.prepare(
+      "INSERT INTO upper_air_levels VALUES ('new',850,248,27155,1479,178,76,23891),('new',700,NULL,NULL,2990,0,0,27315)",
+    ),
     current.bind(ref, '47412', 'new', ref + 3),
   ]);
   const snapshot = await query.upperAirObservations();
@@ -61,12 +63,18 @@ test('upper-air rounds keep a common time, expose gaps and retain precision inde
     status: 'reported',
     levelAt: '2026-12-16T23:34:23.000Z',
     temperatureC: -1.6,
+    dewPointC: -34.24,
+    relativeHumidityPercent: 6.2,
     geopotentialHeightGpm: 1479,
     windDirectionDeg: 178,
     windSpeedMs: 7.6,
   });
   assert.equal(site.levels[1].status, 'missing');
   assert.equal(site.levels[1].temperatureC, null);
+  assert.equal(site.levels[1].dewPointC, 0);
+  assert.equal(site.levels[1].relativeHumidityPercent, null);
+  assert.equal(site.levels[2].dewPointC, null);
+  assert.equal(site.levels[2].relativeHumidityPercent, null);
   assert.equal(site.levels[1].windSpeedMs, 0);
   assert.equal(site.levels[2].status, 'level_absent');
   await db
@@ -83,6 +91,20 @@ test('upper-air rounds keep a common time, expose gaps and retain precision inde
   assert.deepEqual(history.observations.at(-1)?.levels, [site.levels[0]]);
   assert.equal(history.observations.at(-2)?.status, 'not_received');
   assert.equal(history.observations.at(-3)?.status, 'before_start');
+  await db
+    .prepare("UPDATE upper_air_levels SET dew_point_centi_k=? WHERE report_id='new' AND pressure_hpa=850")
+    .bind(12300)
+    .run();
+  const outOfRange = (await query.upperAirHistory('47412', 1, 850))!.observations.at(-1)!.levels[0];
+  assert.equal(outOfRange.relativeHumidityPercent, null);
+  assert.equal(outOfRange.status, 'reported');
+  await db
+    .prepare("UPDATE upper_air_levels SET dew_point_centi_k=NULL WHERE report_id='new' AND pressure_hpa=850")
+    .run();
+  const missingDew = (await query.upperAirHistory('47412', 1, 850))!.observations.at(-1)!.levels[0];
+  assert.equal(missingDew.status, 'missing');
+  assert.equal(missingDew.temperatureC, -1.6);
+  assert.equal(missingDew.relativeHumidityPercent, null);
   await db.prepare('INSERT INTO upper_air_listing_failures VALUES (?)').bind(ref).run();
   const outage = await query.upperAirObservations();
   assert.equal(outage.receivedStations, 1);

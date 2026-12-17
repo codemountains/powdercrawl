@@ -29,14 +29,13 @@ export async function runBackfill(env, dataset, targets, onResult) {
       planRange(dataset, stamp, stamp, now);
       if (dataset === 'hourly') await ingestHour(env, target, { usage });
       else if (wis2) detail = await wis2(target, now, usage);
-      else if (dataset === 'upper-air') await restoreUpperAir(env, target, usage);
+      else if (dataset === 'upper-air') detail = await restoreUpperAir(env, target, usage);
       else if (dataset === 'amedas') await ingestStationMap(env.DB, target, now, usage, true);
       else if (dataset === 'daily') await ingestDay(env, target, { checkedFor: jstDayStart(now), usage });
       else await ingestSeason(env, stamp, { usage });
 
       if (sounding) {
         status = usage.files ? 'completed' : 'skipped';
-        detail ??= usage.files ? `R2の高層BUFR原本 ${usage.files}件を再処理` : '高層BUFR処理済み';
       } else if (usage.fetches === 0 && usage.r2Gets === 0) {
         status = 'skipped';
         detail = { season: '同日または新しい集計日を保存済み', amedas: 'アメダス保存済み' }[dataset] ?? 'CSV保存済み';

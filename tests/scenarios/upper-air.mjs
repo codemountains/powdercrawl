@@ -70,6 +70,16 @@ export async function verifyUpperAir(origin) {
           site.levels.map((l) => l.temperatureC),
           [-1.6, -13, -23.5],
         );
+        assert.deepEqual(
+          site.levels.map((l) => [l.dewPointC, l.relativeHumidityPercent]),
+          [
+            [-34.24, 6.2],
+            [-40.57, 7.9],
+            [-24.86, 88.5],
+          ],
+        );
+        const filtered = await call('get_upper_air_observations', { lang, pressure_hpa: 700 });
+        assert.deepEqual(filtered.stations.find((s) => s.wmoStationId === '47412').levels, [site.levels[1]]);
         for (const url of [all.url, history.url]) {
           for (const ext of ['', '.md']) {
             const response = await runtime.dispatchFetch(url + ext);
@@ -81,6 +91,12 @@ export async function verifyUpperAir(origin) {
               '-1.60',
               '-13.00',
               '-23.50',
+              '-34.24 °C',
+              '-40.57 °C',
+              '-24.86 °C',
+              '6.2 %',
+              '7.9 %',
+              '88.5 %',
               '850 hPa',
               'WIS 2.0',
             ]) {

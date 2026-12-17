@@ -229,7 +229,9 @@ test('upper-air tables link to the same sounding at the launch site in both lang
       (report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest)
       VALUES('a','47412',?,?,'IUKC61RJTD','',0,?,'https://cache.example/file.bufr',?,'digest')`)
       .bind(ref, ref - 1_785_000, ref + 1, ref + 2),
-    db.prepare("INSERT INTO upper_air_levels VALUES ('a',850,248,27155,1479,178,76), ('a',700,600,NULL,2990,0,0)"),
+    db.prepare(
+      "INSERT INTO upper_air_levels VALUES ('a',850,248,27155,1479,178,76,23891), ('a',700,600,NULL,2990,0,0,27315)",
+    ),
     db.prepare("INSERT INTO upper_air_current VALUES(?,'47412','a',?)").bind(ref, ref + 3),
   ]);
   const clock = (time: number) => new Date(time + 9 * HOUR).toISOString().slice(11, 19);
@@ -240,7 +242,8 @@ test('upper-air tables link to the same sounding at the launch site in both lang
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     const region = page.locator('.scroll[role="region"][tabindex="0"]');
-    assert.equal(await region.evaluate((el) => el.scrollWidth > el.clientWidth), width === 320);
+    for (const table of await region.all())
+      assert.equal(await table.evaluate((el) => el.scrollWidth > el.clientWidth), width === 320);
   };
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 800 });
@@ -251,29 +254,39 @@ test('upper-air tables link to the same sounding at the launch site in both lang
       await page.goto(origin + prefix + '/docs');
       await clickHeaderLink(page, 'a[href="' + prefix + '/upper-air"]');
       await checkTable(width);
-      const row = page.getByRole('row').filter({ hasText: station });
-      assert.deepEqual((await row.locator('td').allTextContents()).slice(0, 3), [
-        '-1.60 °C' + clock(ref - 1_785_000 + 248_000),
-        missing + clock(ref - 1_785_000 + 600_000),
-        absent + '—',
-      ]);
-      // Each time sits on its own line below the temperature it belongs to.
-      for (const below of await row.locator('td').evaluateAll((cells) =>
-        cells.slice(0, 3).map((cell) => {
-          const range = document.createRange();
-          range.selectNodeContents(cell.firstChild!);
-          return cell.querySelector('small')!.getBoundingClientRect().top >= range.getBoundingClientRect().bottom - 1;
-        }),
-      ))
-        assert.ok(below);
+      const times = [clock(ref - 1_785_000 + 248_000), clock(ref - 1_785_000 + 600_000), '—'];
+      for (const [id, values] of [
+        ['soundings', ['-1.60 °C', missing, absent]],
+        ['dew-point', ['-34.24 °C', '0.00 °C', absent]],
+        ['humidity', ['6.2 %', missing, absent]],
+      ] as const) {
+        const cells = page
+          .locator('#' + id)
+          .getByRole('row')
+          .filter({ hasText: station })
+          .locator('td');
+        assert.deepEqual(
+          (await cells.allTextContents()).slice(0, 3),
+          values.map((v, i) => v + times[i]),
+        );
+        for (const below of await cells.evaluateAll((cells) =>
+          cells.slice(0, 3).map((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell.firstChild!);
+            return cell.querySelector('small')!.getBoundingClientRect().top >= range.getBoundingClientRect().bottom - 1;
+          }),
+        ))
+          assert.ok(below);
+      }
+      const row = page.locator('#soundings').getByRole('row').filter({ hasText: station });
       await row.getByRole('link', { name: station + ' (47412)' }).click();
       const anchor = '#sounding-' + new Date(ref).toISOString().slice(0, 13).replace('T', '-');
       assert.equal(page.url(), origin + prefix + '/upper-air/47412' + anchor);
       assert.ok(await page.locator(anchor + ' table').isVisible());
       await checkTable(width);
       assert.deepEqual(
-        (await page.getByRole('row').filter({ hasText: '850 hPa' }).locator('td').allTextContents()).slice(0, 4),
-        ['-1.60 °C', '1479 gpm', '178°', '7.6 m/s'],
+        (await page.getByRole('row').filter({ hasText: '850 hPa' }).locator('td').allTextContents()).slice(0, 6),
+        ['-1.60 °C', '-34.24 °C', '6.2 %', '1479 gpm', '178°', '7.6 m/s'],
       );
       assert.equal(
         await page.getByRole('link', { name: 'IUKC61RJTD · BUFR' }).getAttribute('href'),

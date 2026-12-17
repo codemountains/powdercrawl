@@ -167,8 +167,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       return {
         title: t('Powdercrawl の使い方', 'Using Powdercrawl'),
         description: t(
-          'Powdercrawl は、AI エージェントが読むための積雪データです。AI エージェントにつなぐと、どこにどれだけ新雪が降ったかを聞くだけで調べられます。',
-          'Powdercrawl is snow data made for AI agents to read. Connect it to your AI agent, then ask where fresh snow has fallen and how much.',
+          'Powdercrawl は、AI エージェントが読むための雪と気象の観測データです。AI エージェントにつなぐと、どこにどれだけ新雪が降ったかを聞くだけで調べられます。',
+          'Powdercrawl serves snow and weather observations made for AI agents to read. Connect it to your AI agent, then ask where fresh snow has fallen and how much.',
         ),
         sections: [
           {

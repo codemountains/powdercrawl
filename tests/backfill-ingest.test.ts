@@ -269,3 +269,85 @@ test('upper-air repair replays processed revisions after losing just the publica
   assert.equal(await selected(), correctedId);
   assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
 });
+
+test('R2 repair upgrades the published Shionomisaki flight and resolves both quarantined copies of the relaunch', async (t) => {
+  const { db, raw, run } = await setup(t, () => assert.fail('unexpected JMA request'));
+  const ref = Date.parse('2026-12-16T00:00Z');
+  t.mock.method(Date, 'now', () => ref + DAY);
+  t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected cache request'));
+  const first = await fixture('upper-air/IUSC68-1.bufr');
+  const second = await fixture('upper-air/IUSC68-2.bufr');
+  const key = (sha: string) => 'raw/wis2/2026121600/IUSC68RJTD/' + sha + '.bufr';
+  const prefix =
+    'https://wis2globalcache.s3.amazonaws.com/data/jp-jma-gts-to-wis2/data/core/I/U/S/C/68/RJTD/A_IUSC68RJTD160000_C_RJTD_';
+  const modified = ref + 3 * HOUR;
+  async function save(bytes: Buffer, suffix: string) {
+    const sha256 = await sha256Hex(bytes);
+    const sourceUrl = prefix + suffix + '.bufr';
+    await raw.put(key(sha256), bytes, {
+      customMetadata: {
+        cache: 'uk_us',
+        sourceUrl,
+        sha256,
+        etag: '"abc"',
+        modified: String(modified),
+        fetchedAt: String(modified),
+        detected: String(modified),
+      },
+    });
+    return { sha256, sourceUrl };
+  }
+  const original = await save(first, '20261216001331_159');
+  assert.equal((await run('upper-air', [ref])).totals.completed, 1);
+  // Recreate a pre-migration report and the two ledger entries pointing
+  // to one immutable R2 object, which has only one cache's metadata.
+  await db
+    .prepare(`UPDATE upper_air_reports SET decoder_version=1,serial_number=NULL,
+    ascension_number=NULL,release_number=NULL`)
+    .run();
+  const replacement = await save(second, '20261216022342_222');
+  for (const cache of ['jp', 'uk_us']) {
+    const url = cache === 'uk_us' ? replacement.sourceUrl : 'https://example.org/other-cache';
+    await db
+      .prepare(`INSERT INTO upper_air_ingests
+      (cache,source_url,etag,size,cache_modified_at,reference_at,wmo_id,bulletin,bbb,detected_at,raw_key,sha256,state,last_error)
+      VALUES (?,?,'"abc"',?,?,?,'47778','IUSC68RJTD','',?,?,?,'quarantined','Error: conflicting bulletin contents or revision markers')`)
+      .bind(cache, url, second.length, modified, ref, modified, key(replacement.sha256), replacement.sha256)
+      .run();
+  }
+  const selected = () => db.prepare('SELECT report_id FROM upper_air_current').first('report_id');
+  assert.equal(await selected(), original.sha256);
+  // Do not assume an old report is release 1 when the bytes don't match
+  // the digest. A subsequent repair with a verified original must still work.
+  const stored = await raw.head(key(original.sha256));
+  const damaged = Buffer.from(first);
+  damaged[176] ^= 1;
+  await raw.put(key(original.sha256), damaged, { customMetadata: stored!.customMetadata });
+  const failed = await run('upper-air', [ref]);
+  assert.equal(failed.totals.failed, 1);
+  assert.match(failed.results[0].detail, /cannot verify original BUFR/);
+  assert.equal(await selected(), original.sha256);
+  await save(first, '20261216001331_159');
+  const result = await run('upper-air', [ref]);
+  assert.equal(result.totals.completed, 1, JSON.stringify(result.results));
+  assert.equal(await selected(), replacement.sha256);
+  assert.deepEqual(
+    (
+      await db
+        .prepare(`SELECT decoder_version,release_number,ascension_number,serial_number
+    FROM upper_air_reports ORDER BY release_number`)
+        .all()
+    ).results,
+    [
+      { decoder_version: 2, release_number: 1, ascension_number: 850, serial_number: '6201203' },
+      { decoder_version: 2, release_number: 2, ascension_number: 851, serial_number: '6200831' },
+    ],
+  );
+  assert.equal(
+    await db
+      .prepare("SELECT count(*) n FROM upper_air_ingests WHERE state='processed' AND last_error IS NULL")
+      .first('n'),
+    3,
+  );
+  assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
+});

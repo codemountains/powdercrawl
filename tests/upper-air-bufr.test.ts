@@ -35,6 +35,9 @@ test('Sapporo intermediate and completion reports agree with ecCodes including t
       wmoId: '47412',
       referenceAt: Date.parse('2026-12-17T00:00:00Z'),
       launchAt: Date.parse('2026-12-16T23:30:15Z'),
+      serialNumber: '5120176',
+      ascensionNumber: 733,
+      releaseNumber: 1,
       bulletin: name + 'RJTD',
       bbb: '',
       updateSequence: 0,
@@ -68,6 +71,49 @@ test('Sapporo intermediate and completion reports agree with ecCodes including t
   }
 });
 
+test('the two Shionomisaki releases share a nominal time and revision but have distinct radiosonde identities', () => {
+  const first = decodeUpperAir(fixture('IUSC68-1'));
+  const interim = decodeUpperAir(fixture('IUKC68-2'));
+  const second = decodeUpperAir(fixture('IUSC68-2'));
+  for (const report of [first, interim, second]) {
+    assert.equal(report.wmoId, '47778');
+    assert.equal(report.referenceAt, Date.parse('2026-12-16T00:00:00Z'));
+    assert.equal(report.bbb, '');
+    assert.equal(report.updateSequence, 0);
+  }
+  assert.deepEqual(
+    [first, second].map(({ releaseNumber, ascensionNumber, serialNumber, launchAt }) => [
+      releaseNumber,
+      ascensionNumber,
+      serialNumber,
+      launchAt,
+    ]),
+    [
+      [1, 850, '6201203', Date.parse('2026-12-15T23:32:05Z')],
+      [2, 851, '6200831', Date.parse('2026-12-16T00:43:39Z')],
+    ],
+  );
+  assert.deepEqual(interim, { ...second, bulletin: 'IUKC68RJTD' });
+  assert.deepEqual(
+    first.levels.map((l) => l.temperatureCentiK),
+    [28025, 27095, 25665],
+  );
+  assert.deepEqual(
+    second.levels.map((l) => l.temperatureCentiK),
+    [28035, 27125, 25745],
+  );
+});
+
+test('radiosonde serial numbers preserve leading zeros and reject malformed IA5', () => {
+  const bytes = fixture();
+  bytes.write('00AB-01', 66);
+  assert.equal(decodeUpperAir(bytes).serialNumber, '00AB-01');
+  bytes.fill(0x20, 66, 86);
+  assert.equal(decodeUpperAir(bytes).serialNumber, null);
+  bytes[66] = 0xff;
+  assert.throws(() => decodeUpperAir(bytes), /serial number/);
+});
+
 test('selects only the standard level at Tateno and leaves Fukuoka’s absent 500 hPa level out', () => {
   const tateno = decodeUpperAir(fixture('IUKC65'));
   assert.deepEqual(
@@ -89,6 +135,9 @@ test('a synthetic correction can carry both BBB and a nonzero BUFR update sequen
 
 test('returns null for each all-ones field without decoding its reference value or inventing a timestamp', () => {
   const bytes = fixture();
+  bytes.fill(0xff, 66, 86);
+  setBits(bytes, 160, 14, 0x3fff);
+  setBits(bytes, 174, 3, 7);
   setBits(bytes, 570, 6, 63);
   for (const [offset, width] of [
     [0, 15],
@@ -100,6 +149,9 @@ test('returns null for each all-ones field without decoding its reference value 
     setBits(bytes, at850 + offset, width, (1 << width) - 1);
   }
   const sounding = decodeUpperAir(bytes);
+  assert.equal(sounding.serialNumber, null);
+  assert.equal(sounding.ascensionNumber, null);
+  assert.equal(sounding.releaseNumber, null);
   assert.equal(sounding.launchAt, null);
   assert.deepEqual(sounding.levels[0], {
     pressureHpa: 850,

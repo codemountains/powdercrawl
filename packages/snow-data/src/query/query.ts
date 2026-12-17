@@ -16,6 +16,7 @@ import {
   snowAreas,
   stationIds,
 } from './stations.ts';
+import { upperAirHistory, upperAirObservations } from './upper-air.ts';
 
 export type { MetricState } from '../jma/csv.ts';
 export { type SnowfallHours, snowfallHours } from '../jma/snowfall-periods.ts';
@@ -25,6 +26,17 @@ export type { ObservationFilters } from './discovery.ts';
 export { snowDepthChangeHours } from './latest.ts';
 export { type PrecipitationMetric, precipitationHours } from './precipitation.ts';
 export { hasReading, type Metric, type Observation, type Station } from './readings.ts';
+export {
+  type UpperAirHistory,
+  type UpperAirLevel,
+  type UpperAirObservation,
+  type UpperAirSnapshot,
+  type UpperAirStation,
+  upperAirHistoryDays,
+  upperAirPressures,
+  upperAirReferenceAt,
+  upperAirSoundingId,
+} from './upper-air.ts';
 export type { DayExtremes, ExtremeReading, PresentWeatherReading, WeatherBlock, WeatherReading } from './weather.ts';
 
 /**
@@ -80,6 +92,12 @@ export class SnowData implements QueryContext {
     };
   }
 
+  upperAirObservations(referenceAt?: string, pressureHpa?: number) {
+    return upperAirObservations(this, referenceAt, pressureHpa);
+  }
+  upperAirHistory(wmoStationId: string, days?: number, pressureHpa?: number) {
+    return upperAirHistory(this, wmoStationId, days, pressureHpa);
+  }
   listStations(filters?: StationFilters) {
     return listStations(this, filters);
   }

@@ -81,9 +81,10 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
           {
             question: t('データはいつ更新されますか？', 'How often is the data updated?'),
             answer: t(
-              '気象庁が観測値を公開するたびに取得し、原則1時間ごとに新しい値に更新します。公開までに時間がかかるため、表示される最新値は少し前の観測です。各値の観測時刻は日本時間で表示しています。',
-              'Powdercrawl fetches readings as JMA publishes them and normally updates them every hour. Because JMA takes time to publish, the latest values are from a little while ago. Each value shows its observation time in Japan Standard Time (JST).',
+              '地上の観測値は原則1時間ごとに更新します。高層観測は日本時間9時と21時が基準で、WIS 2.0から取得できた地点から順に公開します。表示時刻は日本時間です。',
+              'Ground observations normally update hourly. Upper-air observations are scheduled for 09:00 and 21:00 JST. Powdercrawl publishes each station’s report as it arrives through WIS 2.0. Times are in Japan Standard Time (JST).',
             ),
+            link: localLink('全国の高層観測', 'Upper-air observations in Japan', '/upper-air'),
           },
         ],
       },

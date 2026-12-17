@@ -739,6 +739,7 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
     children.map((loc) => loc.slice(origin.length)),
     [
       '/sitemap-pages.xml',
+      '/sitemap-upper-air.xml',
       '/sitemap-regions.xml',
       '/sitemap-rankings.xml',
       '/sitemap-stations.xml',
@@ -756,6 +757,7 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
   }
   const expected: Record<string, string[]> = {
     '/sitemap-pages.xml': [...guidePaths, '/stations', '/regions', '/rankings'],
+    '/sitemap-upper-air.xml': ['/upper-air', '/upper-air/47412', '/upper-air/47991'],
     '/sitemap-regions.xml': ['/regions/nagano', '/regions/koshin', '/regions/tokai', '/regions/okinawa'],
     '/sitemap-rankings.xml': [
       '/rankings/snowfall/72h',

@@ -2,6 +2,7 @@ import { sha256Hex } from '@powdercrawl/snow-data/digest';
 import { jma } from '@powdercrawl/snow-data/jma/source';
 import { dailyHistoryLimitDays, type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
+import { upperAirStations } from '@powdercrawl/snow-data/stations/upper-air';
 import { capabilities, protocolVersions, serverInfo } from '../mcp/info';
 import { conditional } from './http';
 import {
@@ -33,6 +34,10 @@ const sitemapNamespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 // A sitemap may only list URLs under its own directory, so every child stays at the site root.
 const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
   ['/sitemap-pages.xml', async () => [...guidePaths, '/stations', '/regions', '/rankings']],
+  [
+    '/sitemap-upper-air.xml',
+    async () => ['/upper-air', ...upperAirStations.map((station) => '/upper-air/' + station.wmoId)],
+  ],
   ['/sitemap-regions.xml', async (data) => (await data.regions()).map((r) => '/regions/' + r.id)],
   [
     '/sitemap-rankings.xml',
@@ -81,6 +86,9 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '- [Regions](' +
         origin +
         '/en/regions.md) — browse local observations and follow the link to the regional ranking.',
+      '- [Upper-air observations](' +
+        origin +
+        '/en/upper-air.md) — compare JMA radiosonde temperatures at 850, 700 and 500 hPa for one sounding time. Follow a WMO station link for launch times, height and wind. Distributed via WIS 2.0 Core.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
       '- [Regional ranking directory](' +
         origin +

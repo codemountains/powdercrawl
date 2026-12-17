@@ -58,6 +58,14 @@ export function errorPage({ status, path, url, lang, detail, retryAfterSeconds }
   switch (status) {
     case 404:
       title = t('ページが見つかりません', 'Page not found');
+      if (path.startsWith('/upper-air/')) {
+        description = t(
+          'この高層観測地点は見つかりません。全国の一覧で5桁のWMO地点番号を確認してください。',
+          'Unknown upper-air station. Check the five-digit WMO station number in the national list.',
+        );
+        next = { links: [l('全国の高層観測', 'Upper-air stations in Japan', '/upper-air'), home] };
+        break;
+      }
       description = route
         ? t(
             '指定した観測所番号または地域のページはありません。番号や地域名は観測所一覧と地域一覧で確認できます。',

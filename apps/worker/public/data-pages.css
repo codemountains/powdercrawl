@@ -140,7 +140,7 @@ html {
   padding-top: 1.75rem;
   border-top: 1px solid var(--line);
 }
-.guide-page p {
+.guide-page :is(p, th, td) {
   overflow-wrap: anywhere;
 }
 /* In the guide the prompt card spans the column, like the client cards above it. */
@@ -212,6 +212,18 @@ html {
 .data-sections td time[datetime*="T"] {
   display: inline-block;
   min-width: 11ch;
+}
+/* Keep each measurement with its unit. The national table's publication date
+   can wrap so it still fits alongside the sticky station on narrow screens. */
+#soundings thead th:last-child {
+  white-space: normal;
+}
+#soundings td:not(:last-child),
+[id^="sounding-"] td {
+  white-space: nowrap;
+}
+[id^="sounding-"] h2 {
+  word-break: keep-all;
 }
 .quantity {
   white-space: nowrap;
@@ -491,6 +503,10 @@ html {
   .data-sections th,
   .data-sections td {
     padding: 0.5rem 0.55rem;
+  }
+  #soundings :is(th, td),
+  [id^="sounding-"] :is(th, td) {
+    padding-inline: 0.35rem;
   }
   .data-sections table:not(.latest-readings, .history-readings, .ranking-readings) th[scope="row"] {
     min-width: 5.4rem;

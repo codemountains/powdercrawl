@@ -17,6 +17,7 @@ import {
   stationLatestPage,
   stationStatisticsPage,
 } from './pages/station';
+import { upperAirPage, upperAirStationPage } from './pages/upper-air';
 
 /** The canonical spelling of a query value, or null when the edge cache does not store the page with it. */
 type QueryValue = (value: string) => string | null;
@@ -45,6 +46,13 @@ const snowfallRanking = '\\/rankings\\/snowfall\\/(' + snowfallHours.join('|') +
 
 /** Every data page. Guide pages and discovery files are served before these. */
 const routes: Route[] = [
+  { name: '/upper-air', pattern: /^\/upper-air$/, page: upperAirPage, cache: true },
+  {
+    name: '/upper-air/:wmoId',
+    pattern: /^\/upper-air\/(\d{5})$/,
+    page: (c, [, id]) => upperAirStationPage(c, id),
+    cache: true,
+  },
   {
     name: '/stations',
     pattern: /^\/stations$/,

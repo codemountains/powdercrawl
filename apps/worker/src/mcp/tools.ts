@@ -10,6 +10,7 @@ import {
   maxNearbyRadiusKm,
   minCompareStations,
   type SnowData,
+  upperAirHistoryDays,
 } from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import * as z from 'zod';
@@ -33,7 +34,11 @@ import {
   stationObservation,
   stationQuery,
   time,
+  upperAirHistory,
+  upperAirPressure,
+  upperAirSnapshot,
   weatherObservation,
+  wmoStationId,
 } from './schemas';
 
 export interface ToolConfig<Input> {
@@ -508,5 +513,44 @@ export function registerTools(registerTool: RegisterTool) {
         order,
         limit,
       }),
+  );
+
+  registerTool(
+    'get_upper_air_observations',
+    {
+      title: 'Compare upper-air observations in Japan',
+      description: [
+        'Read JMA radiosonde observations at one referenceAt across Japan, distributed via WIS 2.0 Core. Defaults to the latest sounding with a published report in seven days. Compare latestScheduledAt and receivedStations with expectedStations.',
+        'Cite the station URL, referenceAt, pressure level and source. Actual levelAt varies by station. Pressure levels are not fixed elevations or slope temperatures. Never fill gaps from another time or site.',
+      ].join(' '),
+      inputSchema: z.object({
+        reference_at: z.iso
+          .datetime({ offset: true })
+          .optional()
+          .describe('Scheduled time at 09:00 or 21:00 JST in the last seven days, with a timezone.'),
+        pressure_hpa: upperAirPressure.optional(),
+        lang: language,
+      }),
+      outputSchema: upperAirSnapshot,
+    },
+    (data, args) => data.upperAirObservations(args.reference_at, args.pressure_hpa),
+  );
+  registerTool(
+    'get_upper_air_history',
+    {
+      title: 'Get upper-air history at one WMO station',
+      description: [
+        'Read twice-daily JMA radiosonde reports via WIS 2.0 Core. Get wmo_station_id from get_upper_air_observations. Cite the station URL, referenceAt, pressure level and source.',
+        'IUKC is an interim report and IUSC covers the completed sounding. Reports may be corrected. Distinguish not_received, unavailable and before_start from absent levels and individual missing readings.',
+      ].join(' '),
+      inputSchema: z.object({
+        wmo_station_id: wmoStationId,
+        days: z.int().min(1).max(upperAirHistoryDays).default(upperAirHistoryDays),
+        pressure_hpa: upperAirPressure.optional(),
+        lang: language,
+      }),
+      outputSchema: upperAirHistory,
+    },
+    (data, args) => data.upperAirHistory(args.wmo_station_id, args.days, args.pressure_hpa),
   );
 }

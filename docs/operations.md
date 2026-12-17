@@ -134,13 +134,19 @@ When running staging and production in one account, count the [configured trigge
 
 ### Deploying
 
-Deploy only when asked, from `main` after merging:
+Deploy only when asked, from `main` after merging. In the [Deploy workflow](../.github/workflows/deploy.yml), leave `environment` set to `staging` (the default) to run CI, deploy to staging, and stop after verification. The equivalent CLI command is:
 
 ```sh
 gh workflow run deploy.yml --ref main
 ```
 
-Open the [Deploy workflow](../.github/workflows/deploy.yml) in Actions to follow the release. Starting it authorizes the same commit to advance from CI through staging verification to production. Check migration compatibility with the previous Worker during review because D1 migrations take effect before traffic switches to the new Worker.
+To release to production, select `production` or run:
+
+```sh
+gh workflow run deploy.yml --ref main -f environment=production
+```
+
+This starts a new run on the current `main`. It repeats CI, staging deployment, and verification before deploying the same commit to production. Check migration compatibility with the previous Worker during review because D1 migrations take effect before traffic switches to the new Worker.
 
 Open the run summary for the Worker version IDs reported by Wrangler and the version observed on staging. The production smoke check measures public availability only. Once the homepage and MCP ping pass, the run reconciles Grafana. If a job fails, correct the cause and select **Re-run failed jobs**. A failed production smoke check can be repeated against the public endpoints. If Grafana fails, production is already deployed. If `main` has advanced, start a new release to deploy or apply configuration. Use the [ingestion heartbeat](#ingestion-heartbeat) and [Grafana monitoring](#grafana-monitoring) to check scheduled collection after release.
 

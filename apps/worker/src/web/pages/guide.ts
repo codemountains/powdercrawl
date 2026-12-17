@@ -164,14 +164,22 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         ...cardText[key],
         action: t(client.name + ' で開く', 'Open in ' + client.name),
       }));
+      const lead = t(
+        'Powdercrawl は、AI エージェントが読むための雪と気象の観測データです。',
+        'Powdercrawl serves snow and weather observations made for AI agents to read.',
+      );
       return {
         title: t('Powdercrawl の使い方', 'Using Powdercrawl'),
-        description: t(
-          'Powdercrawl は、AI エージェントが読むための雪と気象の観測データです。AI エージェントにつなぐと、どこにどれだけ新雪が降ったかを聞くだけで調べられます。',
-          'Powdercrawl serves snow and weather observations made for AI agents to read. Connect it to your AI agent, then ask where fresh snow has fallen and how much.',
-        ),
+        lead,
+        description:
+          lead +
+          t(
+            'AI エージェントにつなぐと、どこにどれだけ新雪が降ったかを聞くだけで調べられます。',
+            ' Connect it to your AI agent, then ask where fresh snow has fallen and how much.',
+          ),
         sections: [
           {
+            id: 'roles',
             heading: t('Powdercrawl の役割', 'What Powdercrawl does'),
             paragraphs: [
               t(

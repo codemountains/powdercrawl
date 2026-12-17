@@ -41,7 +41,6 @@ function readMaster(bytes: Uint8Array, basename: string) {
   const names = Object.keys(files);
   if (names.length !== 1) throw new Error(`Unexpected ${basename} archive`);
   const content = new TextDecoder('shift_jis', { fatal: true, ignoreBOM: false }).decode(files[names[0]]);
-  // These two JMA files are one record per line, with comma-delimited fields.
   const records = content
     .trimEnd()
     .split(/\r?\n/)
@@ -94,7 +93,6 @@ function location(row: Record<string, string>): SensorSite {
 }
 
 function elementsAt(type: string, note: string) {
-  // Blank or dash denotes the ordinary instrument set; the notes can list inclusions or exclusions.
   const observes = (element: string) =>
     !note || note === '－' || (note.endsWith('を除く') ? !note.includes(element) : note.includes(element));
   const elements = [];
@@ -134,7 +132,6 @@ export function joinStationMasters(ameZip: Uint8Array, snowZip: Uint8Array) {
       elements.add('snow_depth');
     }
     if (!site) continue;
-    // Search and permalinks use a single station number, even when an instrument is at a separate address.
     const primary = location(site);
     const sensorSites: SensorSites = {};
     for (const row of rows) {
@@ -173,7 +170,6 @@ export function joinStationMasters(ameZip: Uint8Array, snowZip: Uint8Array) {
     stations.push(station);
   }
   if (!stations.length || matched.size !== snowById.size) throw new Error('Unmatched snow master records');
-  // Archives may change independently. Record both dates after validating the complete ID join.
   return { version: ame.version + '/' + snow.version, stations: stations.sort((a, b) => a.id.localeCompare(b.id)) };
 }
 

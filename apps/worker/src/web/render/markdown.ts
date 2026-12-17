@@ -42,7 +42,6 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
   for (const section of page.sections) {
     if (section.heading) lines.push('#'.repeat(section.headingLevel ?? 2) + ' ' + mdText(section.heading), '');
     for (const p of section.paragraphs ?? []) lines.push(mdText(p), '');
-    // The prompt keeps its line breaks so it can be copied as is.
     if (section.prompt) lines.push('```text', section.prompt, '```', '');
     if (section.clients?.length)
       lines.push(
@@ -61,7 +60,6 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
     }
     lines.push(...(section.links ?? []).map((item) => '- ' + mdLink(item)), '');
   }
-  // Every page closes with its URL, after the data it identifies.
   lines.push(mdText(closing.lead) + mdLink(closing.link), '');
   return lines.join('\n');
 }

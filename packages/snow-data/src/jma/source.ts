@@ -32,8 +32,6 @@ export function dailySourceUrl(kind: DailyCsvKind, day: number): string {
   return `${jma}${dir}_rct/alltable/${kind}${mmdd}.csv`;
 }
 
-// JMA's published CSV download calendar hides the three snow products May–October.
-// Accept real files throughout the year. Only a documented-season 404/410 is a suspension.
 export function canBeSuspended(kind: Kind, hour: number): boolean {
   const month = new Date(hour + JST).getUTCMonth() + 1;
   return dirs[kind] === 'snc' && month >= 5 && month < 11;

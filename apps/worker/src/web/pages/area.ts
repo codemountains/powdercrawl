@@ -154,10 +154,6 @@ export async function regionPage({ data, path, lang }: PageContext, id: string):
   };
 }
 
-/**
- * The ranking overview (`ranking` is null) shows the national top stations and links to every area.
- * A period ranking takes its area from the path, or from the `region` query when the redirect could not resolve it.
- */
 export async function rankingPage(
   { data, url, lang }: PageContext,
   ranking: { region?: string; hours: SnowfallHours } | null,
@@ -168,8 +164,6 @@ export async function rankingPage(
   const limit = overview ? rankingOverviewLimit : integerParam(query, 'limit', defaultResultLimit, maxResultLimit);
   const region = overview ? undefined : (ranking.region ?? query.get('region') ?? undefined);
   const hours = ranking?.hours ?? defaultSnowfallHours;
-  // A path takes only the names it took before, so no other spelling duplicates this page. The region
-  // query accepts every spelling of an area, and the app redirects one it resolves to the slug path.
   const area = ranking?.region ? areaByName(ranking.region) : resolveRegionFilter(region);
   if (!area || (ranking?.region && !area.id)) return null;
   const members = memberNames(area.id, lang);

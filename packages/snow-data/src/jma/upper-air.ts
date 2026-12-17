@@ -2,6 +2,8 @@ import { upperAirStations } from '../stations/upper-air.ts';
 import { HOUR } from './source.ts';
 
 const soundingInterval = 12 * HOUR;
+const bufrStartMarker = 0x42554652;
+const bufrEndMarker = 0x37373737;
 
 export interface UpperAirLevel {
   pressureHpa: 850 | 700 | 500;
@@ -43,10 +45,10 @@ export function decodeUpperAir(bytes: Uint8Array) {
   const lengthAt = (offset: number) => v.getUint32(offset) >>> 8;
   requireBufr(
     message.length >= 145 &&
-      v.getUint32(0) === 0x42554652 && // BUFR
+      v.getUint32(0) === bufrStartMarker &&
       lengthAt(4) === message.length &&
       message[7] === 4 &&
-      v.getUint32(message.length - 4) === 0x37373737, // 7777
+      v.getUint32(message.length - 4) === bufrEndMarker,
     'envelope',
   );
   // Section 1, centre 34, no optional section, category 2/4, table version 40.
@@ -78,8 +80,6 @@ export function decodeUpperAir(bytes: Uint8Array) {
   );
   requireBufr(lengthAt(41) === message.length - 45 && message[44] === 0, 'data length');
 
-  // Each numeric field fits in one unaligned big-endian 32-bit window.
-  // The end marker supplies padding for a window spanning the last data byte.
   const bits = (start: number, width: number) =>
     (v.getUint32(45 + (start >>> 3)) >>> (32 - width - (start & 7))) & ((1 << width) - 1);
   const value = (start: number, width: number, reference = 0) => {

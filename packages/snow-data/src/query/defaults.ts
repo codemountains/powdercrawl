@@ -2,8 +2,6 @@ import type { SnowfallHours } from '../jma/snowfall-periods.ts';
 import { dailyHistoryDefaultDays, dailyHistoryLimitDays } from './daily.ts';
 import { historyLimitHours } from './hourly-time.ts';
 
-// Defaults, limits and offered choices shared by queries, web pages, MCP tools and their descriptions.
-// Citation URLs omit a parameter that equals its default.
 export const defaultSnowfallHours: SnowfallHours = 24;
 
 export const defaultResultLimit = 20;

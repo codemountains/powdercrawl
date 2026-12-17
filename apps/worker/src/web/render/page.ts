@@ -14,7 +14,6 @@ function renderMain(page: Page, lang: Locale, closing: Closing) {
   const t = translator(lang);
   const sections = page.sections.map((section) => renderSection(section, page.title, lang)).join('');
   const { facts, navigation } = page.dataView ?? {};
-  // Every page keeps its heading for the content and closes with its other representation.
   const handoff = '<p class="data-format">' + escapeHtml(closing.lead) + a(closing.link) + '</p>';
   const context = facts?.length
     ? '<dl class="data-facts">' +
@@ -32,7 +31,6 @@ function renderMain(page: Page, lang: Locale, closing: Closing) {
       linkList(navigation, 'data-controls') +
       '</nav>'
     : '';
-  // Error pages list facts about the request but keep the guide's narrow column.
   const pageClass = page.dataView && !page.status ? 'wrap data-page' : 'wrap data-page guide-page';
   const lead = page.lead && page.description.startsWith(page.lead) ? page.lead : '';
   const rest = page.description.slice(lead.length).trim();
@@ -65,8 +63,6 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   const alternate = viewHref(localPath(path, otherLang));
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang));
   const method = l('指標と品質', 'Metrics and quality', '/methodology');
-  // Stated as facts rather than instructions, so they read the same to a person and to an AI reading the page.
-  // Markdown names the page URL to cite; HTML names the Markdown version by the page's title.
   const name = page.home ? 'Powdercrawl' : page.title;
   const closing: Closing = markdown
     ? { lead: t('このページのURL：', 'Page URL: '), link: link(name, viewHref(here)) }
@@ -74,7 +70,6 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
         lead: t('このページの Markdown 版：', 'Markdown version of this page: '),
         link: link(name + t('（Markdown）', ' (Markdown)'), mdPath),
       };
-  // The methodology link closes the facts, so the page explains its figures before showing them.
   const shown: Page =
     page.dataView && !page.status
       ? {
@@ -108,14 +103,12 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
       ? {
           isBasedOn: jma,
           creator: { '@type': 'Organization', name: 'Powdercrawl' },
-          // The terms section that lets anyone reuse the figures, including commercially.
           license: url.origin + localPath('/terms', lang) + '#reuse',
           ...page.dataset,
         }
       : {}),
   };
   const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
-  // The home page and the usage guide offer prompts to copy and AI clients to open.
   const connect = page.home || page.sections.some((section) => section.prompt || section.clients?.length);
   const title = escapeHtml(
     page.home ? 'Powdercrawl | ' + page.title.replace(/\.$/, '') : page.title + ' | Powdercrawl',
@@ -164,7 +157,6 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '<!doctype html><html lang="' +
     lang +
     '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    // Apply a saved choice before the first paint. Without storage the CSS follows the system.
     '<meta name="color-scheme" content="light dark">' +
     '<script>try{const theme=localStorage.getItem("powdercrawl-theme");if(theme==="dark"||theme==="light")document.documentElement.dataset.theme=theme}catch{}</script><title>' +
     title +

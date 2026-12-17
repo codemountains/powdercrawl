@@ -2,7 +2,6 @@ import { type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
 
 export type Locale = 'ja' | 'en';
 
-/** Picks the Japanese or English text for the page language. */
 export function translator(lang: Locale) {
   return (ja: string, en: string) => (lang === 'ja' ? ja : en);
 }
@@ -26,7 +25,6 @@ export function localPath(path: string, lang: Locale) {
   return lang === 'ja' ? path : path === '/' ? '/en' : '/en' + path;
 }
 
-// Each station has one page per view, in the order of its navigation tabs.
 export const stationViews = ['', '/hourly', '/daily', '/statistics'] as const;
 export function viewsForStation(elements: string[]) {
   const snow = elements.includes('snow_depth');
@@ -56,7 +54,6 @@ export function link(label: string, href: string): Link {
   return { label, href };
 }
 
-/** A configured AI client URL, or undefined unless it is an absolute https URL. */
 export function clientUrl(url: string | undefined) {
   const href = url?.trim();
   return href && /^https:\/\//i.test(href) && URL.canParse(href) ? href : undefined;
@@ -66,31 +63,24 @@ export type AgentUrls = { chatgpt?: string; claude?: string; muse?: string };
 
 export interface AgentClient {
   name: string;
-  /** The logo file in /clients. */
   asset: string;
-  /** Alt text when the logo stands alone, if it differs from the name. */
   logoLabel?: string;
-  /** The OpenAI mark has built-in padding, so it is drawn larger than the others. */
   size: number;
 }
 
-/** A client link with the text its card shows in the usage guide. */
 export interface ClientCard extends AgentClient {
   href: string;
   title: string;
   description: string;
-  /** Names where the link opens, at the foot of the card. */
   action: string;
 }
 
-/** AI clients that open Powdercrawl from a link, in menu order. */
 export const agentClients: Record<keyof AgentUrls, AgentClient> = {
   chatgpt: { name: 'ChatGPT', asset: 'openai', logoLabel: 'OpenAI', size: 40 },
   claude: { name: 'Claude', asset: 'claude', size: 20 },
   muse: { name: 'Muse', asset: 'muse', size: 20 },
 };
 
-/** The clients whose configured URL is usable, with that URL. */
 export function linkedAgentClients(urls: AgentUrls) {
   return (Object.keys(agentClients) as Array<keyof AgentUrls>).flatMap((key) => {
     const href = clientUrl(urls[key]);
@@ -170,16 +160,13 @@ export interface Section {
   heading?: string;
   headingLevel?: 2 | 3 | 4;
   paragraphs?: string[];
-  /** Text to paste into an AI agent, shown with a copy button. */
   prompt?: string;
-  /** AI clients to open Powdercrawl in, shown as cards with their logos. */
   clients?: ClientCard[];
   links?: Link[];
   controls?: Link[];
   table?: Table;
 }
 
-/** A home section heading: an uppercase label above a headline whose last words are emphasized. */
 export interface HomeSectionHeading {
   label: string;
   headline: readonly [opening: string, continuation: string, emphasis: string];
@@ -193,19 +180,16 @@ export interface HomeContent {
   gettingStarted: HomeSectionHeading & {
     instructionSteps: string[][];
     prompt: string;
-    /** The usage guide, for other ways to connect and what to ask. */
     guide: Link;
   };
   stationSearch: HomeSectionHeading & {
     descriptionPhrases: string[];
-    /** Station names the search field types out as examples while it is empty and unfocused. */
     queryExamples: string[];
   };
   chat: HomeSectionHeading & {
     descriptionPhrases: string[];
     scenes: Array<{
       title: string;
-      // A turn opens with the user's question, or with the scheduled task that made the AI speak first.
       turns: Array<
         ({ question: string } | { schedule: string }) & {
           answer: string;
@@ -224,7 +208,6 @@ export interface HomeContent {
   };
 }
 
-/** What a data page is built from: the request and the language-specific data source. */
 export interface PageContext {
   data: SnowData;
   path: string;
@@ -232,7 +215,6 @@ export interface PageContext {
   lang: Locale;
 }
 
-// The line that closes a page: a short lead and the page's other representation.
 export interface Closing {
   lead: string;
   link: Link;
@@ -241,10 +223,8 @@ export interface Closing {
 export interface Page {
   title: string;
   description: string;
-  /** The opening of the description, set larger than the rest on the HTML page. */
   lead?: string;
   sections: Section[];
-  /** The HTTP status of an error page. Its facts describe the request, so they skip the link to the metrics guide. */
   status?: number;
   dataset?: Record<string, unknown>;
   dataView?: {

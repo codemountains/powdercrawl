@@ -35,7 +35,6 @@ const currentFields = [
   { element: 'wind', key: 'windDirection', ja: '風向', en: 'Wind direction' },
   { element: 'wind', key: 'windSpeed', ja: '風速', en: 'Wind speed', unit: 'm/s' },
 ] as const;
-// Stations report these only where they have the instruments, so the readings decide the columns.
 const reportedFields = [
   { key: 'relativeHumidity', ja: '相対湿度', en: 'Relative humidity', unit: '%' },
   { key: 'sunshineDuration', ja: '日照時間', en: 'Sunshine duration', unit: 'h' },
@@ -50,7 +49,6 @@ const extremeFields = [
 ] as const;
 type WeatherRow = { weather?: WeatherBlock; dayExtremes?: DayExtremes };
 
-/** Formats one station's AMeDAS weather. Pass the weather blocks shown on the page to choose the reported columns. */
 export function stationWeather(station: Station, lang: Locale, shown: (WeatherBlock | undefined)[] = []) {
   const { t, tr, labels, reportingDate, timeLabel, timestamp } = dataFormat(lang);
   const reported = reportedFields.filter((field) => shown.some((weather) => weather?.[field.key]));
@@ -62,7 +60,6 @@ export function stationWeather(station: Station, lang: Locale, shown: (WeatherBl
   const direction = (code: string) => (lang === 'ja' ? (directions[code] ?? code) : code);
   const qualityText = (code: number | null | undefined, aqc: boolean, notObserved = false) => {
     if (code == null) return undefined;
-    // A not-observed cell already states its condition, so its quality code stands alone.
     const meaning = notObserved ? undefined : (aqc ? amedasQualityLabels : qualityLabels)[code];
     return (aqc ? 'AQC ' : '') + code + (meaning ? ' (' + tr(meaning) + ')' : '');
   };

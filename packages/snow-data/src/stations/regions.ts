@@ -15,8 +15,6 @@ export type AreaListing = Readonly<{
   prefectureIds?: readonly string[];
 }>;
 
-// Directory order runs from Hokkaido to Kyushu and Okinawa, with prefectures in prefecture-code order.
-// Each region gives its reading and lists its prefectures as name:slug:reading.
 const groups = [
   ['hokkaido', '北海道', 'Hokkaido', 'ほっかいどう', '北海道:hokkaido:ほっかいどう'],
   [
@@ -108,11 +106,8 @@ const katakana = (text: string) =>
 const regions = new Map<string, Area>();
 export const prefectures = new Map<string, Prefecture>();
 const multiPrefectureAreas = new Map<string, MultiPrefectureArea>();
-// Station search indexes these names, and search_stations matches a query against them.
 const aliases = new Map<string, Area>();
-// Readings and English spellings that a region argument also accepts.
 const spellings: Array<[string, Area]> = [];
-// Normalized names that an unresolved region argument is compared with.
 const suggestionNames = new Map<Area, string[]>();
 const regionListings: AreaListing[] = [];
 const multiPrefectureListings: AreaListing[] = [];
@@ -213,17 +208,14 @@ for (const [id, ja, en, reading, members] of multiPrefectureGroups) {
   suggestionNames.set(area, [...names, ...variants].map(normalizeAreaInput));
 }
 
-// Aliases win over spellings, and a prefecture over its region of the same name (Hokkaido).
 const inputs = new Map<string, Area>();
 for (const [name, area] of [...spellings, ...aliases]) inputs.set(normalizeAreaInput(name), area);
 
-// list_regions returns these objects on every call, so no caller may change them.
 for (const listing of [...regionListings, ...multiPrefectureListings, ...prefectureListings]) {
   if (listing.prefectureIds) Object.freeze(listing.prefectureIds);
   Object.freeze(listing);
 }
 
-/** Region slugs in directory order. */
 export const regionIds: readonly string[] = Object.freeze([...regions.keys()]);
 export const multiPrefectureAreaIds: readonly string[] = Object.freeze([...multiPrefectureAreas.keys()]);
 
@@ -264,7 +256,6 @@ export function areaSearchNames(id: string): string[] {
   return [...aliases].filter(([, area]) => area.id === id).map(([name]) => name);
 }
 
-/** Every supported area, grouped as in the directory. */
 export function areaDirectory(): AreaListing[] {
   return [...regionListings, ...multiPrefectureListings, ...prefectureListings];
 }
@@ -290,10 +281,6 @@ function editDistance(a: string, b: string) {
   return previous[b.length];
 }
 
-/**
- * Suggest names that start or end the input, then names sharing part of it, then romanized
- * names within one or two typing errors.
- */
 export function areaSuggestions(input: string, max = 8): Area[] {
   const text = normalizeAreaInput(input);
   const found = new Map<string, Area>();

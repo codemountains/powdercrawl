@@ -52,13 +52,10 @@ export function createWebApp() {
     const now = Date.now();
     const data = new SnowData(c.env.DB, url.origin, lang, now);
     const record = requestRecord(c.req.raw);
-    // The cache generation read happens outside the query context, so it has its own counter.
     const generation = { rowsRead: 0 };
     record.lang = lang;
     record.readers.push(data, generation);
     if (isSitemap(url.pathname) && typeof caches !== 'undefined') {
-      // Sitemaps list only the station catalog, which changes a few times a year.
-      // A day-old copy is acceptable, so this key skips the D1 revision read.
       const key = new Request(url.origin + url.pathname + '?__pc_build=' + (c.env.WORKER_VERSION?.id ?? 'local'));
       const cached = await caches.default.match(key);
       const response = cached ? new Response(cached.body, cached) : (await discovery(url.pathname, url.origin, data))!;
@@ -78,7 +75,6 @@ export function createWebApp() {
     if (format) record.format = format;
     if (!format) return errorResponse(c.req.raw, 406);
 
-    // Redirect the optional query spelling to the same citation URL used by MCP.
     const region = url.searchParams.get('region');
     const ranking = matchSnowfallRanking(path);
     const area = region !== null && ranking && !ranking.region ? resolveRegionFilter(region) : undefined;
@@ -89,8 +85,6 @@ export function createWebApp() {
       url.search = cacheQuery(target, url) ?? url.search;
       return c.redirect(url.href, 308);
     }
-    // Redirect parameters the page does not read, repeats and other spellings of a value to the one URL
-    // that the edge cache stores, so a query cannot bypass the cache.
     const query = cacheQuery(path, url);
     if (query !== null && query !== url.search) {
       url.search = query;
@@ -122,8 +116,6 @@ export function createWebApp() {
     if (!page) return errorResponse(c.req.raw, 404);
     const response = await pageResponse(page, { path, url, lang, format, request: c.req.raw });
     if (edge && key && response.status === 200) {
-      // Keep browser copies revalidating. The edge copy has a short, bounded life
-      // and is addressable only through a versioned, representation-specific key.
       const stored = response.clone();
       stored.headers.set('Cache-Control', edgeCacheControl);
       c.executionCtx.waitUntil(edge.put(key, stored));

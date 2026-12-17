@@ -26,7 +26,6 @@ export function resolveRegionFilter(region?: string | null) {
   return /^(全国|日本|japan|all)$/i.test(text) ? nationwide : areaByInput(text);
 }
 
-/** Explains an unresolved region argument with the closest areas and every accepted slug. */
 export function unknownRegionMessage(region: string) {
   const input = region.slice(0, maxRegionLength);
   const parts = [`Unknown region ${JSON.stringify(input)}.`];

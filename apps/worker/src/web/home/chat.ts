@@ -77,7 +77,6 @@ export function homeChatContent(lang: Locale): ChatDemo {
             ],
           },
           {
-            // A positive rolling total shows that snow fell during the period, not that it is still falling.
             question: t(
               '札幌の近くで、直近6時間に降ったところは？',
               'Where near Sapporo has it snowed in the last six hours?',

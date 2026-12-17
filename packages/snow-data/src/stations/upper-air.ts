@@ -1,5 +1,3 @@
-// WMO identifiers and launch coordinates from JMA's high-resolution BUFR soundings.
-// "number" is ii in IUKCii / IUSCii RJTD. These are not AMeDAS stations.
 export const upperAirStations = [
   { wmoId: '47401', number: 60, ja: '稚内', en: 'Wakkanai', latitude: 45.415, longitude: 141.6786 },
   { wmoId: '47412', number: 61, ja: '札幌', en: 'Sapporo', latitude: 43.06, longitude: 141.3286 },

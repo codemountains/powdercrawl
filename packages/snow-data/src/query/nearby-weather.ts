@@ -32,7 +32,6 @@ interface WeatherMatch {
   latest: { observedAt: string; value: number; label: string | null; quality: number; sourceUrl: string };
 }
 
-// The code and its AQC flag follow the station's earlier pairs of map cells.
 const codeCell = weatherKeys.indexOf('weather') * 2;
 
 export async function nearbyWeatherMatches(
@@ -44,8 +43,8 @@ export async function nearbyWeatherMatches(
   if (!ids.length) return matches;
   const rows = await q.read<{ station_id: string; reported: number; last_at: number; code: number; quality: number }>(
     'nearby',
-    // One indexed range per station group in the radius. SQLite takes bare code and quality
-    // from the row supplying the only MAX; each station appears once per hour.
+    // SQLite takes bare code and quality from the row supplying the only MAX;
+    // each station appears once per hour.
     `WITH samples AS (
       SELECT r.key AS station_id, w.observed_at AS hour, r.value->>${codeCell} AS code,
         r.value->>${codeCell + 1} AS quality

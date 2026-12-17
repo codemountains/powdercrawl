@@ -16,7 +16,6 @@ export function renderHome(home: HomeContent, lang: Locale) {
   const t = translator(lang);
   const path = (route: string) => localPath(route, lang);
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl');
-  // The trigger shows every client's logo; the menu lists only the clients with a usable link.
   const logos = Object.values(agentClients)
     .map((client) => clientLogo(client, client.logoLabel ?? client.name))
     .join('');

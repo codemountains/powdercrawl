@@ -92,7 +92,6 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             : [
                 'Search by station name or place to see its latest snow depth and snowfall, plus hourly and daily history.',
               ],
-        // Stations near major ski areas. Each English name is the station's own, so typing it finds the station.
         queryExamples: [
           t('白馬', 'Hakuba'),
           t('倶知安', 'Kutchan'),
@@ -135,7 +134,6 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       };
     }
     case '/docs': {
-      // Each card says what the link does: ChatGPT and Claude add Powdercrawl, and Muse opens with the onboarding prompt.
       const cardText = {
         chatgpt: {
           title: t('ChatGPT に追加', 'Add to ChatGPT'),

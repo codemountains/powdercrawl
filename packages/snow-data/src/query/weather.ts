@@ -57,7 +57,6 @@ export interface WeatherRow {
 
 export const latestWeatherHour =
   '(SELECT max(observed_at) FROM hourly_weather WHERE observed_at > ?1 AND observed_at <= ?2)';
-// Snow-station extrema have been in extras since before nationwide weather collection.
 export const snowExtremeCells = "json_remove(o.extras,'$.preall','$.mxsnc','$.sndall')";
 
 const directions = [
@@ -118,13 +117,11 @@ export function hourlyWeather(
   const temperature = station.elements.includes('temperature');
   const wind = station.elements.includes('wind');
   if (!temperature && !wind) return undefined;
-  // Cells follow weatherKeys in the AMeDAS map parser.
   const [temp, tq, direction, dq, speed, sq, humidity, hq, sunshine, sunq, code, cq, visibility, vq]: (
     | number
     | null
     | undefined
   )[] = JSON.parse(row?.cells ?? '[]');
-  // Humidity, sunshine, present weather and visibility appear only where the map reports them for this hour.
   const reported = (value: number | null | undefined, quality: number | null | undefined) =>
     value != null || quality != null;
   const presentWeather = (): PresentWeatherReading => {

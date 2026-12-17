@@ -9,8 +9,6 @@ import { dataFormat, schema } from '../data-format';
 import { elementControls, type Locale, link, type Page, type PageContext, type Section } from '../model';
 import { elementParam, numericParam, snowfallPeriodParam } from './params';
 
-// Pages whose query parameters define the view. Their canonical URLs keep the query.
-
 type SnapshotRows = Awaited<ReturnType<SnowData['compare']>>['rows'];
 
 function snapshotTable(lang: Locale, hours: SnowfallHours, rows: SnapshotRows): Section['table'] {

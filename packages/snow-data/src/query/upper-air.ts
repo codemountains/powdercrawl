@@ -89,8 +89,6 @@ interface Row {
   wind_speed_tenths: number | null;
 }
 
-// Form the grid before joining observations so gaps survive both filters.
-// Read the publication pointer and its levels in the same SQLite snapshot.
 const observationsSql = `
   SELECT s.*, t.reference_at, c.published_at, r.report_id, r.launch_at, r.bulletin, r.bbb,
     r.update_sequence,r.fetched_at,r.source_url,r.cache_modified_at,
@@ -210,7 +208,6 @@ export async function upperAirObservations(
   ) ${observationsSql} ORDER BY s.wmo_id`,
     [first, latest, pressureHpa ?? null, ref],
   );
-  // The national page rolls forward. Cite the selected UTC sounding on each station's history page.
   const stations = Array.from(grouped(rows, 'wmo_id'), (group) => {
     const site = station(q, group[0]);
     const report = observation(group, pressureHpa);

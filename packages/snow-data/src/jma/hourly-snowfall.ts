@@ -25,7 +25,6 @@ function reading(tuple: unknown, station: string): HourlySnowfallReading {
   if (value !== null && (!Number.isSafeInteger(value) || value < 0)) {
     throw new Error('Invalid AMeDAS snow1h value for ' + station);
   }
-  // The AMeDAS display uses the second tuple item to decide whether the first is a reading or a placeholder.
   if (quality === null || quality === 7) return { value: null, quality, state: 'not_observed' };
   if (value !== null && (quality === 0 || quality === 1 || quality === 4)) return { value, quality, state: 'observed' };
   return { value: null, quality, state: 'missing' };
@@ -61,9 +60,6 @@ export function snowfallFromMap(data: Record<string, unknown>, stations: Readonl
   return readings;
 }
 
-// Each station's cells pair a value with its AQC flag in this order. Only weather stations report
-// present weather and visibility, and only some AMeDAS stations humidity and sunshine.
-// Elements missing from the end of this list are left out of the station's cells.
 export const weatherKeys = ['temp', 'windDirection', 'wind', 'humidity', 'sun1h', 'weather', 'visibility'] as const;
 
 function validWeatherValue(key: (typeof weatherKeys)[number], value: unknown) {
@@ -75,7 +71,6 @@ function validWeatherValue(key: (typeof weatherKeys)[number], value: unknown) {
       return Number.isInteger(value) && value >= 0 && value <= 16;
     case 'humidity':
       return value >= 0 && value <= 100;
-    // Sunshine during the past hour, in hours.
     case 'sun1h':
       return value >= 0 && value <= 1;
     case 'weather':
@@ -94,8 +89,6 @@ export function weatherFromMap(data: Record<string, unknown>, stations: readonly
     if (row === undefined) continue;
     if (!isObject(row)) throw new Error('Invalid AMeDAS station row for ' + id);
     if (!weatherKeys.some((key) => Object.hasOwn(row, key))) continue;
-    // Push each pair onto the cells of a station. The national map has over 1,000 stations, and
-    // building a pair array per element only to flatten it costs measurable CPU on every collection.
     const cells: (number | null)[] = [];
     for (const key of weatherKeys) {
       if (!Object.hasOwn(row, key)) {

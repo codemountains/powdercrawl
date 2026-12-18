@@ -271,6 +271,60 @@ test('a national 24-hour total reads one row per hour, not one per station and h
   assert.equal(data.rowsRead, snowStations + 24 + 1);
 });
 
+/** Stores 24 hours of readings for every snow station, the size a full scan would show. */
+async function storeDay(db: D1Database, digests: boolean) {
+  const hours = Array.from({ length: 24 }, (_, i) => jst('2026-12-17T07:00') + i * HOUR);
+  await db.batch(
+    hours.flatMap((hour) => [
+      db
+        .prepare(`INSERT INTO hourly_snowfall SELECT id,?1,1,0,'observed',?1,?1 FROM stations
+        WHERE is_active=1 AND snow_id IS NOT NULL`)
+        .bind(hour),
+      ...(digests ? [db.prepare("INSERT INTO hourly_snowfall_ingests VALUES (?1,'test','digest',?1)").bind(hour)] : []),
+    ]),
+  );
+  const count = async (sql: string) => (await db.prepare(sql).first<number>('n'))!;
+  return {
+    hours,
+    stations: await count('SELECT count(*) AS n FROM stations'),
+    perHour: await count('SELECT count(*) AS n FROM stations WHERE is_active=1 AND snow_id IS NOT NULL'),
+  };
+}
+
+test('copying a published hour reads that hour by primary key, not every stored hour', async (t) => {
+  const db = await database(t);
+  const { hours, stations, perHour } = await storeDay(db, false);
+  const hour = hours.at(-1)!;
+  const added = await db
+    .prepare('INSERT INTO hourly_snowfall_ingests(observed_at,source_url,digest,last_attempt_at) VALUES (?1,?2,?3,?1)')
+    .bind(hour, 'test', 'first')
+    .run();
+  const revised = await db
+    .prepare('UPDATE hourly_snowfall_ingests SET digest=? WHERE observed_at=?')
+    .bind('second', hour)
+    .run();
+  const readings = await db
+    .prepare('SELECT readings FROM hourly_snowfall_ingests WHERE observed_at=?')
+    .bind(hour)
+    .first<string>('readings');
+  assert.equal(Object.keys(JSON.parse(readings!)).length, perHour);
+  // The station IDs and this hour's rows. Reading any other hour would cross the bound.
+  for (const { meta } of [added, revised]) assert.ok(meta.rows_read < stations + 2 * perHour, String(meta.rows_read));
+});
+
+test('the migration copies each published hour by primary key', async (t) => {
+  const db = await database(t, (file) => file < '0023');
+  const { hours, stations, perHour } = await storeDay(db, true);
+  const results = await applyMigrations(db, (file: string) => file.startsWith('0023'));
+  const backfill = results.at(-1)!.meta.rows_read;
+  // Per hour, the station IDs and that hour's rows, as the triggers read them.
+  assert.ok(backfill < hours.length * (stations + 2 * perHour), String(backfill));
+  const copied = await db
+    .prepare('SELECT count(*) AS n FROM hourly_snowfall_ingests WHERE readings IS NOT NULL')
+    .first<number>('n');
+  assert.equal(copied, hours.length);
+});
+
 test('the migration copies the readings of hours published before it', async (t) => {
   const db = await database(t, (file) => file < '0023');
   const hour = jst('2026-12-18T06:00');

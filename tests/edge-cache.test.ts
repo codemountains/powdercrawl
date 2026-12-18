@@ -3,6 +3,7 @@ import test, { mock } from 'node:test';
 import { SnowData } from '@powdercrawl/snow-data/query';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
+import { revisionReuseMs } from '../apps/worker/src/web/cache';
 import { database } from './support/database';
 
 const origin = 'https://powder.example';
@@ -93,7 +94,8 @@ test('upper-air pages and tools share their own revision and roll over at the ne
   const db = await database(t);
   const { fetch, points } = serve(db);
   const ref = Date.parse('2026-12-17T00:00:00Z');
-  let now = ref + 3600000;
+  // Away from an hourly boundary, so the reuse time below keeps the surface window.
+  let now = ref + 3600000 + 20 * 60000;
   t.mock.method(Date, 'now', () => now);
   const page = (path: string) => fetch(new Request(origin + path));
   const call = async (name: string, args = {}) => structured(await fetch(callTool(1, args, name)));
@@ -123,6 +125,9 @@ test('upper-air pages and tools share their own revision and roll over at the ne
     ),
     db.prepare("INSERT INTO upper_air_current VALUES(?,'47418','b',?)").bind(ref, ref + 4),
   ]);
+  // The isolate keeps the revision it read until the reuse time has passed.
+  assert.equal((await page('/upper-air')).headers.get('x-powdercrawl-cache'), 'hit');
+  now += revisionReuseMs;
   assert.equal((await page('/rankings')).headers.get('x-powdercrawl-cache'), 'hit');
   assert.equal((await page('/upper-air')).headers.get('x-powdercrawl-cache'), 'miss');
   const result = (await snapshot()).structuredContent;
@@ -217,6 +222,8 @@ test('upper-air pages and tools share their own revision and roll over at the ne
 
 test('MCP tool results are served from the edge cache until the next publication', async (t) => {
   const { fetch, queries, revisionReads, points, publish, store } = fixture(t);
+  let now = Date.parse('2026-12-08T12:30:00+09:00');
+  t.mock.method(Date, 'now', () => now);
   const args = { latitude: 36.7, longitude: 137.85 };
   const first = await structured(await fetch(callTool(1, args)));
   assert.equal(queries.mock.callCount(), 1);
@@ -225,13 +232,17 @@ test('MCP tool results are served from the edge cache until the next publication
   const second = await structured(await fetch(callTool(2, { ...args, limit: 20 })));
   assert.deepEqual(second, first);
   assert.equal(queries.mock.callCount(), 1);
-  assert.equal(revisionReads.mock.callCount(), 2);
+  assert.equal(revisionReads.mock.callCount(), 1, 'the isolate reuses the revision it read');
 
   await fetch(callTool(3, { ...args, limit: 5 }));
   assert.equal(queries.mock.callCount(), 2, 'other arguments are a separate entry');
 
   publish();
   await fetch(callTool(4, args));
+  assert.equal(queries.mock.callCount(), 2, 'a publication applies once the reuse time has passed');
+  now += revisionReuseMs;
+  await fetch(callTool(5, args));
+  assert.equal(revisionReads.mock.callCount(), 2);
   assert.equal(queries.mock.callCount(), 3, 'a publication starts a new generation');
   assert.deepEqual(
     points.map(({ blobs }) => blobs),
@@ -239,6 +250,7 @@ test('MCP tool results are served from the edge cache until the next publication
       ['ok', 'miss'],
       ['ok', 'hit'],
       ['ok', 'miss'],
+      ['ok', 'hit'],
       ['ok', 'miss'],
     ],
   );

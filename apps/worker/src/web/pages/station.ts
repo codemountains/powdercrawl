@@ -562,7 +562,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
           heading: t('積雪深の変化', 'Snow depth change'),
           paragraphs: [
             t(
-              'Powdercrawlが終了時の積雪深から開始時の積雪深を引いて計算します。',
+              'Powdercrawl が終了時の積雪深から開始時の積雪深を引いて計算します。',
               'Powdercrawl calculates the change by subtracting the starting snow depth from the ending snow depth.',
             ),
           ],

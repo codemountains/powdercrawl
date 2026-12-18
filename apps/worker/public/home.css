@@ -462,6 +462,22 @@ main {
   --isotherm-drift: 60s;
   background-image: url("/isotherms-near.svg");
 }
+/* The page picks the dark tiles. A query inside an SVG image follows the device in Safari, even when the
+   footer sets the site's appearance. */
+:root[data-theme="dark"] .getting-started::before {
+  background-image: url("/isotherms-far-dark.svg");
+}
+:root[data-theme="dark"] .getting-started::after {
+  background-image: url("/isotherms-near-dark.svg");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .getting-started::before {
+    background-image: url("/isotherms-far-dark.svg");
+  }
+  :root:not([data-theme]) .getting-started::after {
+    background-image: url("/isotherms-near-dark.svg");
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .getting-started::before,
   .getting-started::after {

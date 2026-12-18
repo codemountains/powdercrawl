@@ -3,6 +3,7 @@ import {
   defaultResultLimit,
   defaultSnowfallHours,
   maxResultLimit,
+  overnightStartHourJst,
   resultLimitChoices,
   type SnowfallHours,
   snowfallHours,
@@ -28,8 +29,11 @@ import {
   regionRanking,
   type Section,
   snowfallRankingPath,
+  snowfallTotalsPath,
+  snowfallTotalsUrl,
 } from '../model';
 import { integerParam } from './params';
+import { timeWindowSnowfallSection } from './query';
 
 function memberNames(id: string | undefined, lang: Locale) {
   return id
@@ -158,7 +162,7 @@ export async function rankingPage(
   { data, url, lang }: PageContext,
   ranking: { region?: string; hours: SnowfallHours } | null,
 ): Promise<Page | null> {
-  const { t, labels, href, stationCell, timestamp, annotatedMetric, prefectureLink } = dataFormat(lang);
+  const { t, labels, href, stationCell, timestamp, timeLabel, annotatedMetric, prefectureLink } = dataFormat(lang);
   const query = url.searchParams;
   const overview = ranking === null;
   const limit = overview ? rankingOverviewLimit : integerParam(query, 'limit', defaultResultLimit, maxResultLimit);
@@ -167,12 +171,14 @@ export async function rankingPage(
   const area = ranking?.region ? areaByName(ranking.region) : resolveRegionFilter(region);
   if (!area || (ranking?.region && !area.id)) return null;
   const members = memberNames(area.id, lang);
-  const [result, snowAreas] = await Promise.all([
+  const [result, snowAreas, timeWindow] = await Promise.all([
     data.rankings({ region: area.id, hours, limit }),
     overview ? data.snowAreas() : new Set<string>(),
+    overview ? data.snowfallTotals({ limit }) : undefined,
   ]);
   const resultPath = snowfallRankingPath(hours, area.id);
   const chooseArea = link(t('地域を選ぶ', 'Choose an area'), href('/rankings') + '#areas');
+  const timeWindowLink = link(t('時間帯', 'Time window'), href(snowfallTotalsUrl(area.id)));
   const description = t(
     area[lang] +
       'の観測所を、気象庁が同じ観測時刻に観測した' +
@@ -187,7 +193,7 @@ export async function rankingPage(
   const observed = { label: labels.observed, value: timestamp(result.observedAt) };
   const ranked: Section = {
     heading: overview
-      ? t('全国の上位' + limit + '地点', 'Top ' + limit + ' stations in Japan')
+      ? t('24時間降雪量の上位' + limit + '地点', 'Top ' + limit + ' by 24-hour snowfall')
       : t('順位と観測値', 'Ranked observations'),
     paragraphs: [
       t(
@@ -223,7 +229,7 @@ export async function rankingPage(
       ]),
     },
   };
-  if (overview) {
+  if (timeWindow) {
     const groups = new Map<string, Cell[]>();
     for (const prefecture of prefectures.values()) {
       const { id, regionId } = prefecture;
@@ -242,18 +248,63 @@ export async function rankingPage(
     const multiPrefectureRows = multiPrefectureAreaIds
       .filter((id) => snowAreas.has(id))
       .map((id) => [link(areaByName(id)![lang], href(regionRanking(id))), memberNames(id, lang)!]);
+    const windowSection = timeWindowSnowfallSection(lang, timeWindow);
+    const readings = t(
+      '（' + timeWindow.hours + '回）',
+      ' (' + timeWindow.hours + (timeWindow.hours === 1 ? ' reading)' : ' readings)'),
+    );
     return {
-      title: t('24時間降雪量ランキング', '24-hour snowfall rankings'),
-      description:
-        description +
-        t(
-          '地方・広域エリア・都道府県別のランキングも選べます。',
-          ' Rankings by region, multi-prefecture area and prefecture are also available.',
-        ),
+      title: t('降雪量ランキング', 'Snowfall rankings'),
+      description: t(
+        '全国の観測所を、24時間降雪量と時間帯降雪量の多い順に並べます。24時間降雪量は気象庁が同じ観測時刻に観測した値、時間帯降雪量は直近の' +
+          overnightStartHourJst +
+          '時から最新の公開時刻までの1時間降雪量を Powdercrawl が合計した値です。降雪量が同じ地点は同順位です。地方・広域エリア・都道府県別のランキングも選べます。',
+        'Stations across Japan ranked by 24-hour snowfall and by time-window snowfall. 24-hour snowfall is JMA’s value for one observation time. Time-window snowfall is Powdercrawl’s total of 1-hour snowfall from the latest ' +
+          overnightStartHourJst +
+          ':00 JST to the latest published hour. Equal totals share a rank. Rankings by region, multi-prefecture area and prefecture are also available.',
+      ),
       dataset: { isBasedOn: [jma, masterSource] },
-      dataView: { schemaType: 'CollectionPage', facts: [observed], navigation: [chooseArea] },
+      dataView: {
+        schemaType: 'CollectionPage',
+        facts: [
+          { label: t('24時間降雪量の観測時刻', '24-hour snowfall observed'), value: timestamp(result.observedAt) },
+          {
+            label: t('時間帯降雪量の期間', 'Time window'),
+            value: {
+              kind: 'parts',
+              parts: [timestamp(timeWindow.start), ' – ', timestamp(timeWindow.end), readings],
+            },
+          },
+        ],
+      },
       sections: [
-        { ...ranked, links: [link(t('全国ランキングを見る', 'View the national ranking'), href(rankingPath))] },
+        {
+          ...ranked,
+          links: [
+            link(
+              t('24時間降雪量の全国ランキングを見る', 'View the national 24-hour snowfall ranking'),
+              href(rankingPath),
+            ),
+          ],
+        },
+        {
+          heading: t('時間帯降雪量の上位' + limit + '地点', 'Top ' + limit + ' by time-window snowfall'),
+          ...windowSection,
+          // The 24-hour table sits between this table and the period at the top of the page.
+          paragraphs: [
+            t(
+              timeLabel(timeWindow.start) + ' から ' + timeLabel(timeWindow.end) + ' までの合計です' + readings + '。',
+              'Totals from ' + timeLabel(timeWindow.start) + ' to ' + timeLabel(timeWindow.end) + readings + '.',
+            ),
+            ...windowSection.paragraphs,
+          ],
+          links: [
+            link(
+              t('時間帯降雪量の全国ランキングを見る', 'View the national time-window snowfall ranking'),
+              href(snowfallTotalsPath),
+            ),
+          ],
+        },
         {
           id: 'areas',
           heading: t('地方・都道府県別のランキング', 'Rankings by region and prefecture'),
@@ -303,6 +354,7 @@ export async function rankingPage(
           ),
           current: period === hours,
         })),
+        timeWindowLink,
       ],
     },
     sections: [

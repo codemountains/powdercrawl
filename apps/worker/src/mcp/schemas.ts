@@ -40,6 +40,7 @@ export const stationQuery = z
   .refine((input) => normalizeStationQuery(input) !== null, queryLength)
   .describe(`Station name, number or Japanese address. ${queryLength}`);
 export const limit = z.int().min(1).max(maxResultLimit).default(defaultResultLimit);
+export const jstHour = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:00$/);
 export const snowfallPeriod = z.literal(snowfallHours).describe('Number of hours in the JMA rolling snowfall total.');
 export const citation = {
   url: z.url().describe('Cite this Powdercrawl page for the result.'),

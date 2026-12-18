@@ -231,6 +231,7 @@ try {
     'get_latest_observations',
     'get_observation_history',
     'get_rankings',
+    'get_snowfall_totals',
     'get_statistics',
     'get_upper_air_history',
     'get_upper_air_observations',
@@ -250,9 +251,11 @@ try {
     assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent, name);
     return result.structuredContent;
   }
-  async function formats(url, expected, absent = []) {
+  // A client address gives a scenario its own browser request budget.
+  async function formats(url, expected, absent = [], client = undefined) {
+    const headers = (accept) => (client ? { accept, 'cf-connecting-ip': client } : { accept });
     for (const accept of ['text/html', 'text/markdown']) {
-      const response = await runtime.dispatchFetch(url, { headers: { accept } });
+      const response = await runtime.dispatchFetch(url, { headers: headers(accept) });
       assert.equal(response.status, 200, url);
       assert.ok(response.headers.get('content-type').startsWith(accept));
       assert.equal(response.headers.get('x-powdercrawl-cache'), 'miss');
@@ -261,7 +264,7 @@ try {
       let hit = false;
       for (let attempt = 0; attempt < 10 && !hit; attempt++) {
         await delay(20);
-        const cached = await runtime.dispatchFetch(url, { headers: { accept } });
+        const cached = await runtime.dispatchFetch(url, { headers: headers(accept) });
         const cache = cached.headers.get('x-powdercrawl-cache');
         const nextBody = await cached.text();
         hit = cache === 'hit';
@@ -499,10 +502,21 @@ try {
     assert.ok(row?.includes(snowfall1h.value + ' cm') && row.includes('AQC ' + snowfall1h.quality));
   }
   await formats(history.url, ['白馬', '31 cm', '47 cm', '6 cm', snowfall.sourceUrl]);
+  const jstHour = (time) => new Date(time + 9 * HOUR).toISOString().slice(0, 16);
+  const totalArgs = { station_ids: ['48141'], from_jst: jstHour(recent - 3 * HOUR), to_jst: jstHour(recent) };
+  const hakubaTotal = ({ rows }) =>
+    rows.map(({ rank, station, snowfall: s }) => [rank, station.id, s.value, s.validCount, s.quasiNormalCount]);
+  const totals = await call('get_snowfall_totals', totalArgs);
+  assert.deepEqual(hakubaTotal(totals), [[1, '48141', 7, 3, 1]]);
+  const totalsClient = '192.0.2.5';
+  await formats(totals.url, ['白馬', '7 cm'], [], totalsClient);
   correctHourlySnow = true;
   await scheduled(snowfallCron, recent + HOUR + 7 * 60_000);
   assert.equal((await call('get_latest_observations', args)).observation.snowfall1h.value, 5);
   await formats(history.url, ['5 cm', snowfall.sourceUrl], ['6 cm']);
+  // The total follows the corrected hour.
+  assert.deepEqual(hakubaTotal(await call('get_snowfall_totals', totalArgs)), [[1, '48141', 6, 3, 1]]);
+  await formats(totals.url, ['6 cm'], ['7 cm'], totalsClient);
 
   for (const lang of ['ja', 'en']) {
     const daily = await call('get_observation_history', { ...args, interval: 'daily', lang });
@@ -620,7 +634,6 @@ try {
     ],
   );
 
-  const jstHour = (time) => new Date(time + 9 * HOUR).toISOString().slice(0, 16);
   const nearbyWeather = await call('find_nearby_stations', {
     latitude: 43.06,
     longitude: 141.33,
@@ -714,7 +727,7 @@ try {
     return new Response(response.body, { status: response.status, headers });
   });
   const webSamples = probe.filter((row) => row.surface === 'web');
-  assert.equal(webSamples.length, 88);
+  assert.equal(webSamples.length, 96);
   assert.ok(webSamples.some((row) => row.cache === 'hit'));
   assert.ok(webSamples.filter((row) => row.operation === 'search').every((row) => row.cache === 'bypass'));
   const mcpOperations = probe
@@ -733,6 +746,7 @@ try {
     'compare',
     'statistics',
     'searchObservations',
+    'snowfallTotals',
     'upperAirObservations',
     'upperAirHistory',
   ]);
@@ -746,7 +760,7 @@ try {
     const { id } = JSON.parse(init.body);
     return Response.json({ jsonrpc: '2.0', id, error: { code: -32603, message: 'Unavailable' } });
   });
-  assert.equal(unavailable.length, 89);
+  assert.equal(unavailable.length, 97);
   assert.ok(unavailable.every((row) => !row.ok));
   assert.equal(unavailable.at(-1).operation, 'initialize');
   assert.equal(unavailable.at(-1).status, 200);
@@ -789,7 +803,7 @@ try {
   );
   assert.equal(await db.prepare('SELECT count(*) AS n FROM observations').first('n'), snowDepths.size * count);
   console.log(
-    'Passed: scheduled hourly, daily and season ingestion, upper-air ingestion, 11 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
+    'Passed: scheduled hourly, daily and season ingestion, upper-air ingestion, 12 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
   );
 } finally {
   await client.close();

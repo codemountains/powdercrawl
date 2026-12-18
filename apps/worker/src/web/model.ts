@@ -10,6 +10,11 @@ export function snowfallRankingPath(hours: number, region?: string) {
 }
 
 export const rankingPath = snowfallRankingPath(24);
+export const snowfallTotalsPath = '/observations/snowfall-totals';
+
+export function snowfallTotalsUrl(region?: string) {
+  return snowfallTotalsPath + (region ? '?region=' + encodeURIComponent(region) : '');
+}
 
 export function matchSnowfallRanking(path: string) {
   const match = /^(?:\/regions\/([a-z][a-z0-9-]*))?\/rankings\/snowfall\/([1-9]\d?)h$/.exec(path);

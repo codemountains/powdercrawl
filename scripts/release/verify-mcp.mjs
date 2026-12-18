@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { hourlySnowfallSourceUrl } from '@powdercrawl/snow-data/jma/hourly-snowfall';
+import { amedas, hourlySnowfallSourceUrl } from '@powdercrawl/snow-data/jma/hourly-snowfall';
 import { HOUR, jma, sourceUrl } from '@powdercrawl/snow-data/jma/source';
 import { masterSource } from '@powdercrawl/snow-data/stations/master';
 
@@ -18,6 +18,7 @@ const filterArgs = {
   lang,
 };
 const comparisonIds = ['48141', '54816'];
+const totalsArgs = { region: 'nagano', limit: 3, lang };
 const requestAttempt = new AsyncLocalStorage();
 const inputs = {
   search_stations: Object.keys(searchArgs),
@@ -37,6 +38,7 @@ const inputs = {
   get_statistics: ['station_id', 'hours', 'lang'],
   get_rankings: Object.keys(rankArgs),
   compare_stations: ['station_ids', 'period_hours', 'lang'],
+  get_snowfall_totals: ['from_jst', 'to_jst', 'station_ids', ...Object.keys(totalsArgs)],
   search_observations: Object.keys(filterArgs),
   get_upper_air_observations: ['lang', 'reference_at', 'pressure_hpa'],
   get_upper_air_history: ['lang', 'wmo_station_id', 'days', 'pressure_hpa'],
@@ -46,6 +48,10 @@ function englishUrl(ctx, path, query = {}) {
   const url = new URL('/en' + path, ctx.origin);
   url.search = new URLSearchParams(query).toString();
   return url.href;
+}
+
+function jstHour(iso) {
+  return new Date(Date.parse(iso) + 9 * HOUR).toISOString().slice(0, 16);
 }
 
 function stamp(value) {
@@ -261,6 +267,7 @@ export async function verifyMcp(ctx) {
     lang,
   }));
   const filtered = (ctx.shared.filtered = await callTool(ctx, 'search_observations', filterArgs));
+  const totals = (ctx.shared.totals = await callTool(ctx, 'get_snowfall_totals', totalsArgs));
 
   ctx.check(
     'Station identity of latest, hourly, daily and statistics',
@@ -390,6 +397,13 @@ export async function verifyMcp(ctx) {
     { region: 'nagano', period_hours: 3, min_elevation: 500, min_snow_depth: 0, sort: 'snow_depth', limit: 3 },
     ['Nagano', 'Elevation at least: 500 m', 'Snow depth at least: 0 cm', 'Snowfall period: 3 hours'],
   );
+  await citation(
+    ctx,
+    totals,
+    '/observations/snowfall-totals',
+    { from_jst: jstHour(totals.start), to_jst: jstHour(totals.end), region: 'nagano', limit: 3 },
+    ['Nagano time-window snowfall ranking', '(' + totals.hours + (totals.hours === 1 ? ' reading)' : ' readings)')],
+  );
   ctx.check('SDK background protocol errors', [], [...sdkErrors]);
 }
 
@@ -403,9 +417,9 @@ function eligible(reading) {
 }
 
 export function verifyQueries(ctx) {
-  const { ranking, comparison, filtered } = ctx.shared;
-  if (!ranking || !comparison || !filtered)
-    ctx.blocked('MCP ranking, comparison or filtered search result unavailable');
+  const { ranking, comparison, filtered, totals } = ctx.shared;
+  if (!ranking || !comparison || !filtered || !totals)
+    ctx.blocked('MCP ranking, comparison, filtered search or snowfall totals result unavailable');
   for (const [label, result, hours] of [
     ['ranking', ranking, 24],
     ['comparison', comparison, 3],
@@ -461,6 +475,56 @@ export function verifyQueries(ctx) {
     comparison.rows.map(({ station }) => station.id),
   );
   ctx.check('Missing comparison IDs', [], comparison.missingStationIds);
+  ctx.evidence('snowfall totals', {
+    start: totals.start,
+    end: totals.end,
+    latestPublishedAt: totals.latestPublishedAt,
+    unpublishedHours: totals.unpublishedHours,
+    counts: [totals.total, totals.eligible, totals.excluded],
+    rows: totals.rows.map(({ rank, station, snowfall }) => ({ rank, station: station.id, ...snowfall })),
+  });
+  const start = Date.parse(totals.start);
+  const end = Date.parse(totals.end);
+  ctx.check(
+    'Snowfall totals run from the latest 21:00 JST to the latest published hour',
+    [end, 21, totals.hours, 'cm', amedas],
+    [
+      Date.parse(totals.latestPublishedAt),
+      new Date(start + 9 * HOUR).getUTCHours(),
+      (end - start) / HOUR,
+      totals.unit,
+      totals.source,
+    ],
+  );
+  ctx.check(
+    'An unpublished hour inside the period leaves no station with a total',
+    [true, 0],
+    [
+      totals.unpublishedHours.every((hour) => stamp(hour) && start < Date.parse(hour) && Date.parse(hour) <= end),
+      totals.unpublishedHours.length && totals.eligible,
+    ],
+  );
+  ctx.check(
+    'Snowfall total eligibility and truncation',
+    [totals.total, Math.min(totalsArgs.limit, totals.eligible)],
+    [totals.eligible + totals.excluded, totals.rows.length],
+  );
+  let totalRank = 0;
+  for (const [i, { rank, station, snowfall }] of totals.rows.entries()) {
+    const previous = totals.rows[i - 1]?.snowfall.value ?? Infinity;
+    if (previous !== snowfall.value) totalRank = i + 1;
+    ctx.check(
+      'Complete Nagano snowfall totals, descending, competition rank',
+      ['nagano', totals.hours, totals.hours, true, totalRank],
+      [
+        station.prefectureId,
+        snowfall.validCount,
+        snowfall.expectedCount,
+        Number.isInteger(snowfall.value) && snowfall.value >= 0 && snowfall.value <= previous,
+        rank,
+      ],
+    );
+  }
   ctx.check('Filtered result count', Math.min(filterArgs.limit, filtered.total), filtered.rows.length);
   for (const [i, { station, observation }] of filtered.rows.entries()) {
     const depth = observation.snowDepth;
@@ -525,6 +589,12 @@ export async function verifyInvalid(ctx) {
     'get_rankings',
     { region: 'unknown', lang },
     /Unknown region "unknown"[\s\S]*list_regions/,
+  );
+  await expectToolError(
+    ctx,
+    'get_snowfall_totals',
+    { to_jst: '2099-01-01T00:00', lang },
+    /Hourly snowfall is published through \d{4}-\d{2}-\d{2}T\d{2}:00 JST/,
   );
   // No catalog name, address or number can match this ASCII sentinel.
   const query = 'powdercrawl-no-such-station-00000';

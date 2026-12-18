@@ -4,11 +4,16 @@ import {
   dailyHistoryLimitDays,
   defaultHistoryHours,
   defaultNearbyRadiusKm,
+  defaultResultLimit,
   defaultSnowfallHours,
   defaultStatisticsHours,
+  earlyMorningStartHourJst,
   maxCompareStations,
   maxNearbyRadiusKm,
+  maxResultLimit,
+  maxSnowfallTotalHours,
   minCompareStations,
+  overnightStartHourJst,
   type SnowData,
   upperAirHistoryDays,
 } from '@powdercrawl/snow-data/query';
@@ -20,6 +25,7 @@ import {
   dailyRain,
   depthChange,
   element,
+  jstHour,
   language,
   limit,
   metric,
@@ -165,16 +171,12 @@ export function registerTools(registerTool: RegisterTool) {
         longitude: z.number().min(-180).max(180),
         radius_km: z.number().positive().max(maxNearbyRadiusKm).default(defaultNearbyRadiusKm),
         element,
-        weather_from_jst: z
-          .string()
-          .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:00$/)
+        weather_from_jst: jstHour
           .optional()
           .describe(
             `First weather observation hour in JST (YYYY-MM-DDTHH:00, e.g. 2026-12-07T21:00). Use a retained hour within the past ${historyLimitHours} hours.`,
           ),
-        weather_to_jst: z
-          .string()
-          .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:00$/)
+        weather_to_jst: jstHour
           .optional()
           .describe('Last observation hour in JST, inclusive. Requires weather_from_jst. Omit for an exact hour.'),
         limit,
@@ -266,9 +268,8 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Get station observation history',
       description: [
-        'Read hourly station history between any whole hours in JST. Count hours back from the latest row. At 15:00, use hours=18 for yesterday 21:00 to today 06:00. Sum snowfall1h.value (cm) for start < snowfall1h.observedAt ≤ end (22:00–06:00 here).',
-        'Keep explicit endpoints. For “overnight” without times, start yesterday at 21:00 JST. For an open end use the latest snowfall1h.observedAt with non-null snowfall1h.publishedAt, even if its value is missing.',
-        'Total only when all expected hours are numeric with AMeDAS quality 0 or 1. Flag 1 as quasi-normal. Report gaps and usable/expected hours. Cite endpoints and url.',
+        'Read hourly station history between any whole hours in JST. Count hours back from the latest row. At 15:00, use hours=18 for yesterday 21:00 to today 06:00.',
+        'For a snowfall total between chosen hours, such as overnight, use get_snowfall_totals instead of adding snowfall1h. Use these rows to show when the snow fell or which hour is missing. snowfall1h.quality is the AMeDAS flag: 0 normal, 1 quasi-normal (flag when citing).',
         'For rain after snowfall, humidity or sunshine, compare weather with snowfall1h on the same row. Only JMA weather stations report weather codes. For nearby weather use find_nearby_stations with weather_from_jst and optionally weather_to_jst, and name the reporting station.',
         'For completed days use interval="daily" and days. Read precipitationTotal and snowDepthMax. Each snowfall24hMax is a peak rolling total and adjacent days can overlap. Use hourly rows for temperature and wind.',
       ].join(' '),
@@ -374,6 +375,77 @@ export function registerTools(registerTool: RegisterTool) {
   );
 
   registerTool(
+    'get_snowfall_totals',
+    {
+      title: 'Time-window snowfall',
+      description: [
+        `Time-window snowfall: total each snow station's 1-hour snowfall (cm) between whole JST hours, such as overnight or early morning, to find where the most snow fell. Rank Japan or a region, or pass station_ids to compare up to ${maxCompareStations} stations, including a single one.`,
+        'The total excludes from_jst and includes to_jst: 21:00 to 06:00 adds the 9 readings for 22:00 through 06:00. It is snowfall, not a change in snow depth.',
+        `For “overnight” or “last night” without times, omit from_jst to start at the latest ${overnightStartHourJst}:00 JST before the end. For “early morning” or “dawn”, set from_jst to the latest ${String(earlyMorningStartHourJst).padStart(2, '0')}:00 JST before the end. Omit to_jst to end at latestPublishedAt, the latest hour published for every station, and state that time. A period lasts 1–${maxSnowfallTotalHours} hours within the past ${historyLimitHours} hours.`,
+        'A station has a total only when every hour has a numeric reading with AMeDAS quality 0 or 1. Other stations are excluded from a ranking and have a null rank and value when compared. Never report them as zero. unpublishedHours lists hours not yet published for any station.',
+        'Cite start and end in JST, each value with validCount/expectedCount, eligible and excluded, and url. Keep tied ranks. Flag quasiNormalCount when positive. Use get_observation_history for the hours behind one total.',
+      ].join(' '),
+      inputSchema: z
+        .object({
+          from_jst: jstHour
+            .optional()
+            .describe(
+              `Start hour in JST (YYYY-MM-DDTHH:00), excluded from the total. Defaults to the latest ${overnightStartHourJst}:00 before the end.`,
+            ),
+          to_jst: jstHour
+            .optional()
+            .describe('End hour in JST, included. Defaults to the latest published hour. A later hour is rejected.'),
+          station_ids: z
+            .array(stationId)
+            .min(1)
+            .max(maxCompareStations)
+            .refine((ids) => new Set(ids).size === ids.length, 'Use distinct station numbers.')
+            .optional()
+            .describe('Compare these snow stations instead of ranking. Do not combine with region or limit.'),
+          region,
+          limit: z
+            .int()
+            .min(1)
+            .max(maxResultLimit)
+            .optional()
+            .describe(`Ranked stations to return. Defaults to ${defaultResultLimit}.`),
+          lang: language,
+        })
+        .refine(
+          (input) => input.station_ids === undefined || (input.region === undefined && input.limit === undefined),
+          'Use station_ids without region or limit.',
+        ),
+      outputSchema: z.object({
+        start: z.iso.datetime().describe('Start of the period. The hour ending here is not included.'),
+        end: z.iso.datetime().describe('Last hour included in every total.'),
+        hours: z.int().min(1).max(maxSnowfallTotalHours),
+        latestPublishedAt: time.describe('Latest hour of 1-hour snowfall published for every station.'),
+        unpublishedHours: z.array(z.iso.datetime()),
+        unit: z.literal('cm'),
+        rows: z.array(
+          z.object({
+            rank: z.int().nullable().describe('Null when the station has no total.'),
+            station,
+            snowfall: z.object({
+              value: z.number().nullable().describe('Total in cm. Null unless every hour has a usable reading.'),
+              validCount: z.int(),
+              expectedCount: z.int(),
+              quasiNormalCount: z.int().describe('Hours with AMeDAS quality 1 (quasi-normal).'),
+            }),
+          }),
+        ),
+        total: z.int(),
+        eligible: z.int(),
+        excluded: z.int(),
+        missingStationIds: z.array(stationId).optional().describe('Requested IDs outside the active snow network.'),
+        ...citation,
+      }),
+    },
+    (data, { from_jst, to_jst, station_ids, region, limit }) =>
+      data.snowfallTotals({ from: from_jst, to: to_jst, stationIds: station_ids, region, limit }),
+  );
+
+  registerTool(
     'compare_stations',
     {
       title: 'Compare snow observations across stations',
@@ -408,7 +480,7 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Get snow depth statistics',
       description: [
-        'Get minimum, maximum and mean hourly snow depth (cm) at one snow station. For a 24-hour average, set hours=24. Use get_observation_history for a snowfall total between chosen times.',
+        'Get minimum, maximum and mean hourly snow depth (cm) at one snow station. For a 24-hour average, set hours=24. Use get_snowfall_totals for a snowfall total between chosen times.',
         'Read snowDepth.min, max and mean. Only numeric depths with CSV quality 8 or 5 qualify. Cite start and end in JST, validCount/expectedCount, coverage and url. Flag quasiNormalCount when positive. lastValidObservedAt is the time of the last usable depth. A null mean means no usable hours.',
       ].join(' '),
       inputSchema: z.object({

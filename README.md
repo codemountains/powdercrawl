@@ -61,6 +61,7 @@ All tools are read-only.
 | `get_statistics` | Minimum, maximum, and mean hourly snow depth with data coverage |
 | `search_observations` | Stations filtered by region, elevation, snow depth, and snowfall |
 | `get_rankings` | Snowfall rankings over 3, 6, 12, 24, 48, or 72 hours, nationwide or by region |
+| `get_snowfall_totals` | Time-window snowfall: 1-hour snowfall added up between chosen JST hours, such as overnight, ranked nationwide or by region, or compared for up to 10 stations |
 | `compare_stations` | Snow depth and snowfall for 2–10 stations at the same observation time |
 
 ### Example questions

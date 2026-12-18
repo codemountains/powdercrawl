@@ -440,6 +440,7 @@ test('guides, legal pages and error pages share the ranking layout on mobile and
             'get_latest_observations',
             'get_observation_history',
             'get_rankings',
+            'get_snowfall_totals',
             'compare_stations',
             'get_statistics',
             'search_observations',

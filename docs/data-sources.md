@@ -56,7 +56,7 @@ Fixtures in `tests/fixtures` reproduce these cases from real files. Their README
 
 ## Why the data rules look the way they do
 
-- **Use JMA's own aggregates.** Rolling 3–72-hour snowfall comes from JMA's `sndall` values rather than sums of hourly values. JMA quality-controls snowfall using temperature and humidity, and its aggregates carry their own quality codes.
+- **Use JMA's own aggregates.** Rolling 3–72-hour snowfall comes from JMA's `sndall` values rather than sums of hourly values. JMA quality-controls snowfall using temperature and humidity, and its aggregates carry their own quality codes. JMA publishes no total for chosen hours, so [time-window snowfall](../packages/snow-data/src/query/snowfall-totals.ts) adds hourly AMeDAS values and exists only when every hour has a usable reading.
 - **Snowfall is not snow depth gain.** An increase in snow depth and JMA's snowfall are separate metrics, and a decrease in snow depth is not melt or settling. Powdercrawl never converts one into the other.
 - **Daily maxima cannot be summed.** A day's maximum 24-hour snowfall can cover part of the previous day, so adding daily values does not give a multi-day total.
 - **Missing is not zero.** Missing, no phenomenon, out of season, and not observed each keep their own state. A displayed 0 cm is always a reported zero. Any assumption, such as a missing endpoint in a snow depth change, is labeled as an estimate.

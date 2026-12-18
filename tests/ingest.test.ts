@@ -120,6 +120,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     '0012_precipitation.sql',
     '0014_weather.sql',
     '0017_d1_access.sql',
+    '0023_hourly_snowfall_readings.sql',
   ]) {
     const migration = await readFile(new URL('migrations/' + file, root), 'utf8');
     await db.batch(splitSql(migration).map((sql) => db.prepare(sql)));
@@ -436,6 +437,22 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     const cron = '7,20,27,30,40,47,50,54 * * * *';
     const published = () => db.prepare('SELECT version FROM web_revision').first('version');
     const select = db.prepare('SELECT value,quality,state FROM hourly_snowfall WHERE station_id=? AND observed_at=?');
+    // Period totals read the hour's copy of its rows, which must follow every revision.
+    const copiedRows = async (hour: number) => {
+      const { results } = await db
+        .prepare('SELECT station_id,value,quality,state FROM hourly_snowfall WHERE observed_at=?')
+        .bind(hour)
+        .all<{ station_id: string; value: number | null; quality: number | null; state: string }>();
+      const readings = await db
+        .prepare('SELECT readings FROM hourly_snowfall_ingests WHERE observed_at=?')
+        .bind(hour)
+        .first<string>('readings');
+      assert.deepEqual(
+        JSON.parse(readings!),
+        Object.fromEntries(results.map((row) => [row.station_id, [row.value, row.quality, row.state]])),
+      );
+      return results.length;
+    };
     let enabled = false;
     let amount = 0;
     let temp = -2;
@@ -464,6 +481,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     assert.deepEqual(await select.bind('48141', midnight).first(), { value: 0, quality: 0, state: 'observed' });
     assert.deepEqual(await select.bind('20356', midnight).first(), { value: null, quality: 6, state: 'missing' });
     assert.deepEqual(await select.bind('11016', midnight).first(), { value: null, quality: null, state: 'missing' });
+    assert.equal(await copiedRows(midnight), stations.size);
     const source = await db
       .prepare('SELECT source_url FROM hourly_snowfall_ingests WHERE observed_at=?')
       .bind(midnight)
@@ -475,6 +493,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     await Promise.all([scheduledIngestion(cron, retry, env), scheduledIngestion(cron, retry, env)]);
     assert.equal(await published(), before + 3);
     assert.deepEqual(await select.bind('48141', midnight).first(), { value: 4, quality: 0, state: 'observed' });
+    await copiedRows(midnight);
 
     const weather = (id: string) =>
       db

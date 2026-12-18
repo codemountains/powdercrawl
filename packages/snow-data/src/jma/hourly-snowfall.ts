@@ -6,10 +6,12 @@ export interface HourlySnowfallReading {
   state: 'observed' | 'missing' | 'not_observed';
 }
 
+export const amedas = 'https://www.jma.go.jp/bosai/amedas/';
+
 export function hourlySnowfallSourceUrl(hour: number): string {
   if (!Number.isSafeInteger(hour) || hour % HOUR !== 0) throw new Error('AMeDAS map requires a whole observation hour');
   const stamp = new Date(hour + JST).toISOString().slice(0, 19).replace(/[-T:]/g, '');
-  return `https://www.jma.go.jp/bosai/amedas/data/map/${stamp}.json`;
+  return `${amedas}data/map/${stamp}.json`;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

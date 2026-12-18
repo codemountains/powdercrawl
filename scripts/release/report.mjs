@@ -12,6 +12,7 @@ const queries = [
   'compare',
   'statistics',
   'searchObservations',
+  'snowfallTotals',
   'upperAirObservations',
   'upperAirHistory',
 ];

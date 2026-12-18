@@ -247,6 +247,32 @@ for (const { reducedMotion, behavior, animation } of [
   });
 }
 
+// Safari reads a query inside an SVG image from the device, so the page itself chooses the tiles.
+test('GETTING STARTED isotherms follow the site theme over the device setting', async (t) => {
+  const page = await browser.newPage({ colorScheme: 'dark' });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const tiles = () =>
+    page
+      .locator('.getting-started')
+      .evaluate((section) =>
+        ['::before', '::after'].map(
+          (layer) => getComputedStyle(section, layer).backgroundImage.match(/\/[\w-]+\.svg/)?.[0],
+        ),
+      );
+  const dark = ['/isotherms-far-dark.svg', '/isotherms-near-dark.svg'];
+  const light = ['/isotherms-far.svg', '/isotherms-near.svg'];
+  assert.deepEqual(await tiles(), dark);
+  await page.getByRole('button', { name: 'ライトモード' }).click();
+  assert.deepEqual(await tiles(), light);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.getByRole('button', { name: 'ダークモード' }).click();
+  assert.deepEqual(await tiles(), dark);
+  await page.getByRole('button', { name: 'システム設定に従う' }).click();
+  assert.deepEqual(await tiles(), light);
+});
+
 for (const { reducedMotion, behavior, animation, falling } of [
   { reducedMotion: 'no-preference', behavior: 'move by default', animation: 'headline-shimmer', falling: true },
   { reducedMotion: 'reduce', behavior: 'stay still with reduced motion', animation: 'none', falling: false },

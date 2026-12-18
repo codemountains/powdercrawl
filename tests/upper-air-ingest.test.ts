@@ -558,8 +558,10 @@ test('WIS2 backfill preserves newer corrections and does not report partial down
     const item = items.find((i) => url.endsWith('/' + i.name))!;
     return item === items.at(-1) ? new Response(null, { status: 404 }) : new Response(item.bytes);
   });
+  const now = cycle + 61 * minute;
+  t.mock.method(Date, 'now', () => now);
   const usage = emptyUsage();
-  await assert.rejects(createWis2Backfill(env)(cycle, cycle + 61 * minute, usage), /1 WIS2 files unresolved/);
+  await assert.rejects(createWis2Backfill(env)(cycle, now, usage), /1 WIS2 files unresolved/);
   assert.equal(usage.files, 3);
   assert.equal(
     await db.prepare('SELECT bbb FROM upper_air_current JOIN upper_air_reports USING(report_id)').first('bbb'),

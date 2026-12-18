@@ -7,6 +7,7 @@ import { dailyHistory, history, statistics } from './history.ts';
 import { latest } from './latest.ts';
 import type { Station } from './readings.ts';
 import { compare, rankings, regionObservations, searchObservations } from './snapshots.ts';
+import { type SnowfallTotalsOptions, snowfallTotals } from './snowfall-totals.ts';
 import {
   listStations,
   nearby,
@@ -142,5 +143,8 @@ export class SnowData implements QueryContext {
   }
   rankings(options?: Parameters<typeof rankings>[1]) {
     return rankings(this, options);
+  }
+  snowfallTotals(options?: SnowfallTotalsOptions) {
+    return snowfallTotals(this, options);
   }
 }

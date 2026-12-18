@@ -1,6 +1,11 @@
 import { sha256Hex } from '@powdercrawl/snow-data/digest';
 import { jma } from '@powdercrawl/snow-data/jma/source';
-import { dailyHistoryLimitDays, type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
+import {
+  dailyHistoryLimitDays,
+  overnightStartHourJst,
+  type SnowData,
+  snowfallHours,
+} from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import { upperAirStations } from '@powdercrawl/snow-data/stations/upper-air';
 import { capabilities, protocolVersions, serverInfo } from '../mcp/info';
@@ -10,6 +15,7 @@ import {
   rankingOverviewLimit,
   rankingPath,
   snowfallRankingPath,
+  snowfallTotalsPath,
   stationPath,
   stationViews,
   statusPageUrl,
@@ -42,6 +48,7 @@ const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
     '/sitemap-rankings.xml',
     async (data) => [
       ...snowfallHours.map((hours) => snowfallRankingPath(hours)),
+      snowfallTotalsPath,
       ...(await data.regions()).flatMap((r) =>
         r.snowCount ? snowfallHours.map((hours) => snowfallRankingPath(hours, r.id)) : [],
       ),
@@ -89,11 +96,18 @@ export async function discovery(path: string, origin: string, data: SnowData) {
         origin +
         '/en/upper-air.md) — compare JMA radiosonde temperatures, dew points and Powdercrawl-calculated relative humidity at 850, 700 and 500 hPa for one sounding time. Follow a WMO station link for launch times, height and wind. Distributed via WIS 2.0 Core.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
+      '- [Time-window snowfall ranking](' +
+        origin +
+        '/en' +
+        snowfallTotalsPath +
+        '.md) — 1-hour snowfall added up from ' +
+        overnightStartHourJst +
+        ':00 JST through the latest published hour and ranked across Japan. Add from_jst and to_jst (YYYY-MM-DDTHH:00 JST), region or station_ids for other hours and places.',
       '- [Regional ranking directory](' +
         origin +
         '/en/rankings.md) — the top ' +
         rankingOverviewLimit +
-        ' stations nationwide and links to rankings for each area.',
+        ' stations nationwide by 24-hour and by time-window snowfall, and links to rankings for each area.',
       '- [Station directory in Japanese](' + origin + '/stations.md)',
       '',
       '## Access and interpretation',

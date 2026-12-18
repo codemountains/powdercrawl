@@ -16,7 +16,10 @@ test('hourly history only reads published rows for a sparse station', async (t) 
       VALUES (?,?,'missing','missing','{}',?,?)`)
       .bind(id, end - 12 * HOUR, end, end),
     db.prepare(`INSERT INTO hourly_snowfall VALUES (?,?,0,0,'observed',?,?)`).bind(id, end, end, end),
-    db.prepare(`INSERT INTO hourly_snowfall_ingests VALUES (?,'test','digest',?)`).bind(end, end),
+    db
+      .prepare(`INSERT INTO hourly_snowfall_ingests(observed_at,source_url,digest,last_attempt_at)
+      VALUES (?,'test','digest',?)`)
+      .bind(end, end),
   ]);
   const history = await data.history(id, 336);
   assert.ok(history);

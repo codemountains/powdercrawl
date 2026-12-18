@@ -1,4 +1,6 @@
-import { defaultSnowfallHours, snowfallHours } from '@powdercrawl/snow-data/query';
+import { defaultSnowfallHours, maxCompareStations, snowfallHours } from '@powdercrawl/snow-data/query';
+import { parseJstHour } from '@powdercrawl/snow-data/query/hourly-time';
+import { areaByName } from '@powdercrawl/snow-data/stations/regions';
 
 function count(input: string, max: number) {
   const value = Number(input);
@@ -45,6 +47,26 @@ export function integerSpelling(max: number) {
     const value = count(input, max);
     return value === undefined ? null : String(value);
   };
+}
+
+export function jstHourSpelling(input: string) {
+  try {
+    parseJstHour(input);
+    return input;
+  } catch {
+    return null;
+  }
+}
+
+export function stationIdsSpelling(input: string) {
+  const ids = input.split(',');
+  const valid = ids.length <= maxCompareStations && new Set(ids).size === ids.length;
+  return valid && ids.every((id) => /^\d{5}$/.test(id)) ? input : null;
+}
+
+/** Only an area slug is cached. Other spellings resolve to the same area without a cached copy. */
+export function areaSlugSpelling(input: string) {
+  return areaByName(input)?.id === input ? input : null;
 }
 
 export function wholeNumberSpelling(max: number) {

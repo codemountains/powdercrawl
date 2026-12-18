@@ -1,24 +1,16 @@
 import { hourlySnowfallSourceUrl, weatherKeys } from '../jma/hourly-snowfall.ts';
-import { HOUR, JST } from '../jma/source.ts';
+import { HOUR } from '../jma/source.ts';
 import { noWeatherCodes, weatherLabel } from '../jma/weather-codes.ts';
 import type { QueryContext } from './context.ts';
-import { retainedAfter } from './hourly-time.ts';
-
-function jstHour(input: string) {
-  const time = Date.parse(input + ':00+09:00');
-  if (!Number.isFinite(time) || new Date(time + JST).toISOString().slice(0, 16) !== input || time % HOUR !== 0) {
-    throw new RangeError('Use a whole JST hour in YYYY-MM-DDTHH:00 format.');
-  }
-  return time;
-}
+import { parseJstHour, retainedAfter } from './hourly-time.ts';
 
 export function nearbyWeatherWindow(from: string | undefined, to: string | undefined, now: number) {
   if (from === undefined) {
     if (to !== undefined) throw new RangeError('weather_to_jst requires weather_from_jst.');
     return undefined;
   }
-  const start = jstHour(from);
-  const end = to === undefined ? start : jstHour(to);
+  const start = parseJstHour(from);
+  const end = to === undefined ? start : parseJstHour(to);
   if (start > end || start <= retainedAfter(now) || end > now) {
     throw new RangeError(
       'Choose chronological JST observation hours within the retained history, through the current hour.',

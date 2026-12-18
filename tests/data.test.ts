@@ -221,7 +221,9 @@ test('AMeDAS snowfall keeps its own hour and never fills a missing hour with an 
   const now = Date.UTC(2026, 10, 30, 12);
   const data = new SnowData(db, 'https://powder.example', 'ja', now);
   await db.batch([
-    db.prepare('INSERT INTO hourly_snowfall_ingests VALUES (?,?,?,?)').bind(now, 'test-source', 'test-digest', now),
+    db
+      .prepare('INSERT INTO hourly_snowfall_ingests(observed_at,source_url,digest,last_attempt_at) VALUES (?,?,?,?)')
+      .bind(now, 'test-source', 'test-digest', now),
     db.prepare("INSERT INTO hourly_snowfall VALUES (?,?,2,0,'observed',?,?)").bind(station, now, now, now),
   ]);
   const beforeCsv = await data.latest(station);

@@ -1,13 +1,27 @@
+import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import {
   defaultNearbyRadiusKm,
   defaultResultLimit,
+  earlyMorningStartHourJst,
+  maxResultLimit,
+  overnightStartHourJst,
+  resultLimitChoices,
   type SnowData,
   type SnowfallHours,
 } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
-import { dataFormat, schema } from '../data-format';
-import { elementControls, type Locale, link, type Page, type PageContext, type Section } from '../model';
-import { elementParam, numericParam, snowfallPeriodParam } from './params';
+import { formatJstHour, latestJstHourBefore } from '@powdercrawl/snow-data/query/hourly-time';
+import { coverage, dataFormat, schema } from '../data-format';
+import {
+  elementControls,
+  type Locale,
+  link,
+  type Page,
+  type PageContext,
+  type Section,
+  snowfallTotalsPath,
+} from '../model';
+import { elementParam, integerParam, numericParam, snowfallPeriodParam } from './params';
 
 type SnapshotRows = Awaited<ReturnType<SnowData['compare']>>['rows'];
 
@@ -238,6 +252,165 @@ export async function searchPage({ data, url, lang }: PageContext): Promise<Page
           ? []
           : [t('この条件に一致する観測値はありません。', 'No readings match these conditions.')],
         table: snapshotTable(lang, hours, result.rows),
+      },
+    ],
+  };
+}
+
+/** Start hours offered as links: an afternoon start, the default overnight start and an early-morning start. */
+const presetStartHours = [16, overnightStartHourJst, earlyMorningStartHourJst];
+
+type TimeWindowSnowfall = Awaited<ReturnType<SnowData['snowfallTotals']>>;
+
+/** The counts, notes and table of time-window snowfall, which the rankings overview shares. */
+export function timeWindowSnowfallSection(lang: Locale, result: TimeWindowSnowfall) {
+  const { t, labels, stationCell, prefectureLink } = dataFormat(lang);
+  return {
+    paragraphs: [
+      t(
+        '対象 ' + result.total + '地点、採用 ' + result.eligible + '地点、除外 ' + result.excluded + '地点。',
+        result.total + ' stations considered, ' + result.eligible + ' eligible, ' + result.excluded + ' excluded.',
+      ),
+      ...(result.missingStationIds?.length
+        ? [
+            t('マスターに該当する観測所がない番号 ', 'Station numbers absent from the directory: ') +
+              result.missingStationIds.join(', '),
+          ]
+        : []),
+      ...(result.unpublishedHours.length
+        ? [
+            t(
+              'この期間には1時間降雪量が未公開の時刻があるため、合計を算出できる観測所はありません。',
+              'Some hours in this period are not published yet, so no station has a total.',
+            ),
+          ]
+        : result.eligible
+          ? []
+          : [t('この期間に合計を算出できる観測所はありません。', 'No station has a total for this period.')]),
+    ],
+    table: {
+      rowHeader: 1,
+      headers: [
+        t('順位', 'Rank'),
+        labels.station,
+        t('時間帯降雪量', 'Time-window snowfall'),
+        t('有効観測数 / 期待観測数', 'Valid / expected readings'),
+        t('準正常値（AQC 1）の観測数', 'Quasi-normal readings (AQC 1)'),
+        labels.prefecture,
+      ],
+      rows: result.rows.map(({ rank, station, snowfall }) => [
+        rank === null ? '—' : String(rank),
+        stationCell(station),
+        snowfall.value === null
+          ? t('算出不可', 'Unavailable')
+          : { kind: 'quantity' as const, unit: 'cm' as const, value: snowfall.value },
+        snowfall.validCount + ' / ' + snowfall.expectedCount,
+        String(snowfall.quasiNormalCount),
+        prefectureLink(station),
+      ]),
+    },
+  } satisfies Section;
+}
+
+export async function snowfallTotalsPage({ data, url, lang }: PageContext): Promise<Page> {
+  const { t, labels, href, name, timestamp, timeLabel } = dataFormat(lang);
+  const q = url.searchParams;
+  const stationIds = q.get('station_ids')?.split(',');
+  const region = q.get('region') ?? undefined;
+  const limit = q.has('limit') ? integerParam(q, 'limit', defaultResultLimit, maxResultLimit) : undefined;
+  const result = await data.snowfallTotals({
+    from: q.get('from_jst') ?? undefined,
+    to: q.get('to_jst') ?? undefined,
+    stationIds,
+    region,
+    limit,
+  });
+  const area = stationIds ? undefined : resolveRegionFilter(region)!;
+  const shown = limit ?? defaultResultLimit;
+  const end = Date.parse(result.end);
+  // Links keep the cached parameter order and an area's slug, so they need no redirect.
+  const pageHref = (from: string | null, to: string | null, count = limit) => {
+    const search = new URLSearchParams();
+    if (from !== null) search.set('from_jst', from);
+    if (to !== null) search.set('to_jst', to);
+    if (stationIds) search.set('station_ids', stationIds.join(','));
+    if (area?.id) search.set('region', area.id);
+    if (count !== undefined && count !== defaultResultLimit) search.set('limit', String(count));
+    return href(snowfallTotalsPath) + (search.size ? '?' + search : '');
+  };
+  // The default start keeps following the latest hour unless the page fixes an end.
+  const presets = presetStartHours.map((hour) => {
+    const start = latestJstHourBefore(end, hour);
+    const target =
+      hour === overnightStartHourJst
+        ? pageHref(null, q.get('to_jst'))
+        : pageHref(formatJstHour(start), formatJstHour(end));
+    return {
+      ...link(t(hour + '時から', 'From ' + String(hour).padStart(2, '0') + ':00'), target),
+      current: Date.parse(result.start) === start,
+    };
+  });
+  const place = area ? area[lang] : result.rows.map((row) => name(row.station)).join(', ');
+  return {
+    title: area
+      ? t(area[lang] + 'の時間帯降雪量ランキング', area[lang] + ' time-window snowfall ranking')
+      : t('観測所別の時間帯降雪量', 'Time-window snowfall by station'),
+    description: t(
+      '時間帯降雪量は、指定した時間帯の1時間降雪量を観測所ごとに Powdercrawl が合計した値です。多い順に並べ、降雪量が同じ地点は同順位です。開始時刻の観測は含まず、終了時刻の観測を含みます。時刻を指定しない場合は、直近の' +
+        overnightStartHourJst +
+        '時から最新の公開時刻までです。すべての時間にAQC 0または1の数値がある観測所だけを合計します。積雪深の増減とは別の値です。',
+      'Time-window snowfall is Powdercrawl’s total of each station’s 1-hour snowfall over the chosen hours, ranked from most to least. Equal totals share a rank. The total excludes the reading at the start hour and includes the one at the end hour. Without times, the window runs from the latest ' +
+        overnightStartHourJst +
+        ':00 JST to the latest published hour. Only stations with a numeric AQC 0 or 1 reading for every hour have a total. This is snowfall, not the change in snow depth.',
+    ),
+    dataset: schema(['Time-window snowfall'], place, coverage(result.start, result.end)),
+    dataView: {
+      facts: [
+        stationIds
+          ? { label: t('指定した観測所番号', 'Requested station numbers'), value: stationIds.join(', ') }
+          : { label: labels.area, value: place },
+        {
+          label: labels.period,
+          value: { kind: 'parts', parts: [timestamp(result.start), ' – ', timestamp(result.end)] },
+        },
+        {
+          label: t('合計した観測', 'Readings added'),
+          value: {
+            kind: 'parts',
+            parts: [
+              ...(result.hours === 1
+                ? []
+                : [timestamp(new Date(Date.parse(result.start) + HOUR).toISOString()), ' – ']),
+              timestamp(result.end),
+              t('（' + result.hours + '回）', ' (' + result.hours + (result.hours === 1 ? ' reading)' : ' readings)')),
+            ],
+          },
+        },
+        { label: t('1時間降雪量の最新公開時刻', 'Latest published hour'), value: timestamp(result.latestPublishedAt) },
+        ...(result.unpublishedHours.length
+          ? [
+              {
+                label: t('未公開の時刻', 'Unpublished hours'),
+                value: result.unpublishedHours.map(timeLabel).join(t('、', ', ')),
+              },
+            ]
+          : []),
+        { label: labels.source, value: link(t('気象庁 アメダス', 'JMA AMeDAS'), result.source) },
+      ],
+      navigation: presets,
+    },
+    sections: [
+      {
+        heading: t('時間帯降雪量の順位', 'Totals by station'),
+        ...timeWindowSnowfallSection(lang, result),
+        controls: stationIds
+          ? undefined
+          : [...new Set([...resultLimitChoices, shown])]
+              .sort((a, b) => a - b)
+              .map((count) => ({
+                ...link(t(count + '件', String(count)), pageHref(q.get('from_jst'), q.get('to_jst'), count)),
+                current: count === shown,
+              })),
       },
     ],
   };

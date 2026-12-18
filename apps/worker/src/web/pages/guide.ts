@@ -7,8 +7,11 @@ import {
   defaultResultLimit,
   defaultSnowfallHours,
   defaultStatisticsHours,
+  maxCompareStations,
   maxNearbyRadiusKm,
   maxResultLimit,
+  maxSnowfallTotalHours,
+  overnightStartHourJst,
 } from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import type { Env } from '../../env';
@@ -22,6 +25,7 @@ import {
   type Page,
   rankingPath,
   type Section,
+  snowfallTotalsPath,
   statusPageUrl,
   translator,
 } from '../model';
@@ -493,6 +497,25 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                   ),
                 ],
                 [
+                  'get_snowfall_totals',
+                  t(
+                    '時間帯降雪量（指定した正時の間の1時間降雪量の合計）を観測所ごとに求め、全国・地域で順位を付けるか、1〜' +
+                      maxCompareStations +
+                      '地点を比べる。時刻を省くと、直近の' +
+                      overnightStartHourJst +
+                      '時から最新の公開時刻までを合計する。期間は1〜' +
+                      maxSnowfallTotalHours +
+                      '時間',
+                    'Time-window snowfall: add up 1-hour snowfall between whole JST hours at each station, then rank Japan or an area, or compare 1–' +
+                      maxCompareStations +
+                      ' stations. Without times, the window runs from the latest ' +
+                      overnightStartHourJst +
+                      ':00 JST to the latest published hour. Windows last 1–' +
+                      maxSnowfallTotalHours +
+                      ' hours.',
+                  ),
+                ],
+                [
                   'compare_stations',
                   t(
                     '指定した2〜10地点の積雪深と期間降雪量を同一時刻で比較する',
@@ -822,7 +845,20 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 '同じ観測所で、対象期間のすべての時間にAQC 0または1の数値がある場合に合計します。AQC 1を含む場合は注意を添えます。1時間でも欠測や品質基準外の値があれば、その期間の合計は算出できません。',
                 'Sum hourly snowfall only when the same station has a numeric reading with AQC 0 or 1 for every hour in the period. A total that includes AQC 1 carries a note. A missing hour or a reading outside those quality criteria makes the total unavailable.',
               ),
+              t(
+                '時間帯降雪量は、この方法で観測所ごとに合計した値です。期間は開始時刻を含まず、終了時刻を含みます。21時から6時までの合計は、22時から6時までの9回分の観測を足します。開始時刻を省くと終了時刻より前の直近の' +
+                  overnightStartHourJst +
+                  '時から、終了時刻を省くと全観測所に共通する最新の公開時刻までを合計します。期間は1〜' +
+                  maxSnowfallTotalHours +
+                  '時間で、保持期間内に限ります。合計は降雪量であり、積雪深の増減ではありません。合計がない観測所は順位から除き、その数を示します。',
+                'Time-window snowfall is each station’s total by this rule. A period excludes its start hour and includes its end hour, so 21:00 to 06:00 adds the 9 readings for 22:00 through 06:00. Without a start, the period begins at the latest ' +
+                  overnightStartHourJst +
+                  ':00 JST before its end. Without an end, it ends at the latest hour published for every station. Periods last 1–' +
+                  maxSnowfallTotalHours +
+                  ' hours within the retention window. The total is snowfall, not the change in snow depth. Rankings leave out stations without a total and report how many.',
+              ),
             ],
+            links: [l('全国の時間帯降雪量ランキング', 'Time-window snowfall ranking for Japan', snowfallTotalsPath)],
           },
           {
             heading: t('観測状態・時刻・履歴の表示', 'Observation status, timestamps and history'),

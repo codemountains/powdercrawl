@@ -40,6 +40,7 @@ const cases = [
     tool: 'search_observations',
     args: { region: 'nagano', min_snowfall: 1, period_hours: 3 },
   },
+  { operation: 'snowfallTotals', path: '/observations/snowfall-totals', tool: 'get_snowfall_totals', args: {} },
   { operation: 'upperAirObservations', path: '/upper-air', tool: 'get_upper_air_observations', args: {} },
   {
     operation: 'upperAirHistory',

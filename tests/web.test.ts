@@ -792,6 +792,20 @@ test('indexes describe collections and reproduce station search conditions in bo
     { id: 'nagano', name: '長野県', count: 1, snowCount: 1 },
   ]);
   t.mock.method(SnowData.prototype, 'snowAreas', async () => new Set(['chubu', 'nagano', 'koshin']));
+  t.mock.method(SnowData.prototype, 'snowfallTotals', async () => ({
+    start: '2026-12-17T12:00:00.000Z',
+    end: '2026-12-17T13:00:00.000Z',
+    hours: 1,
+    latestPublishedAt: null,
+    unpublishedHours: ['2026-12-17T13:00:00.000Z'],
+    unit: 'cm' as const,
+    rows: [],
+    total: 1,
+    eligible: 0,
+    excluded: 1,
+    source: 'https://www.jma.go.jp/bosai/amedas/',
+    url: origin + '/observations/snowfall-totals',
+  }));
   t.mock.method(SnowData.prototype, 'rankings', async () => ({
     observedAt: null,
     total: 1,
@@ -809,8 +823,11 @@ test('indexes describe collections and reproduce station search conditions in bo
       assert.equal(schema.variableMeasured, undefined);
       if (path === '/rankings') {
         const md = await (await get(prefix + path + '.md')).text();
-        const message = prefix ? 'There are no eligible snowfall readings' : '順位付けできる降雪量はありません';
-        assert.ok(html.includes(message) && md.includes(message));
+        for (const message of prefix
+          ? ['There are no eligible snowfall readings', 'Some hours in this period are not published yet']
+          : ['順位付けできる降雪量はありません', '1時間降雪量が未公開の時刻がある']) {
+          assert.ok(html.includes(message) && md.includes(message), message);
+        }
         for (const area of ['', '/regions/chubu', '/regions/nagano', '/regions/koshin']) {
           const ranking = prefix + area + '/rankings/snowfall/24h';
           assert.ok(html.includes('href="' + ranking + '"'), ranking);

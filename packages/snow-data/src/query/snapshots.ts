@@ -184,6 +184,15 @@ export async function searchObservations(q: QueryContext, filters: ObservationFi
   };
 }
 
+/** Ranks rows already sorted by value. Equal values share a rank, and the next rank skips past them. */
+export function tiedRanks<T>(rows: readonly T[], value: (row: T) => number) {
+  let rank = 0;
+  return rows.map((row, index) => {
+    if (index === 0 || value(row) !== value(rows[index - 1])) rank = index + 1;
+    return rank;
+  });
+}
+
 export async function rankings(
   q: QueryContext,
   {
@@ -215,12 +224,11 @@ export async function rankings(
           .sort((a, b) => b.period_value! - a.period_value! || a.id.localeCompare(b.id));
   const eligible = candidates.length;
   const path = q.base + (id ? '/regions/' + id : '') + '/rankings/snowfall/' + hours + 'h';
-  let rank = 0;
+  const ranks = tiedRanks(candidates, (row) => row.period_value!);
   return {
     rows: candidates.slice(0, limit).map((row, index) => {
-      if (index === 0 || row.period_value !== candidates[index - 1].period_value) rank = index + 1;
       const { station, observation, snowfall: reading } = periodObservation(q, row, hours);
-      return { rank, station, observation, reading };
+      return { rank: ranks[index], station, observation, reading };
     }),
     observedAt: stamp(hour),
     hours,

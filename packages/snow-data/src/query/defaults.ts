@@ -18,3 +18,9 @@ export const maxNearbyRadiusKm = 200;
 
 export const minCompareStations = 2;
 export const maxCompareStations = 10;
+
+export const maxSnowfallTotalHours = 24;
+/** Without from_jst, a snowfall total starts at the latest 21:00 JST before its end. */
+export const overnightStartHourJst = 21;
+/** The early-morning start that pages link and the MCP description suggests: dawn in JMA forecasts runs 03:00–06:00. */
+export const earlyMorningStartHourJst = 3;

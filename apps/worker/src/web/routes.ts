@@ -8,8 +8,14 @@ import {
 import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import { type Locale, localPath, type Page, type PageContext } from './model';
 import { rankingPage, regionPage, regionsPage } from './pages/area';
-import { integerSpelling, wholeNumberSpelling } from './pages/params';
-import { comparePage, nearbyPage, searchPage } from './pages/query';
+import {
+  areaSlugSpelling,
+  integerSpelling,
+  jstHourSpelling,
+  stationIdsSpelling,
+  wholeNumberSpelling,
+} from './pages/params';
+import { comparePage, nearbyPage, searchPage, snowfallTotalsPage } from './pages/query';
 import {
   stationDailyPage,
   stationDirectoryPage,
@@ -97,6 +103,20 @@ const routes: Route[] = [
   { name: '/stations/nearby', pattern: /^\/stations\/nearby$/, page: nearbyPage, queryDefinesView: true },
   { name: '/stations/compare', pattern: /^\/stations\/compare$/, page: comparePage, queryDefinesView: true },
   { name: '/observations/search', pattern: /^\/observations\/search$/, page: searchPage, queryDefinesView: true },
+  {
+    name: '/observations/snowfall-totals',
+    pattern: /^\/observations\/snowfall-totals$/,
+    page: snowfallTotalsPage,
+    // Same order as the citation URL, which then needs no redirect.
+    cache: {
+      from_jst: jstHourSpelling,
+      to_jst: jstHourSpelling,
+      station_ids: stationIdsSpelling,
+      region: areaSlugSpelling,
+      limit: integerSpelling(maxResultLimit),
+    },
+    queryDefinesView: true,
+  },
 ];
 
 export function findRoute(path: string) {

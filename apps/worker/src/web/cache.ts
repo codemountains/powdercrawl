@@ -49,6 +49,41 @@ async function keyedDigest(secret: string, input: string) {
   return Array.from(mac, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * How long an isolate reuses the publication revisions it read. Most requests are edge cache hits,
+ * and reading the revisions on each of them was the most frequent D1 query. A publication therefore
+ * reaches the cached pages of an isolate within this time.
+ */
+export const revisionReuseMs = 60_000;
+
+interface Revision {
+  version: number;
+  upper_air_version: number;
+  cache_secret: string;
+}
+
+// Only settled values are kept: a pending read belongs to the request that started it.
+const revisions = new WeakMap<D1Database, { readAt: number; revision: Revision }>();
+
+async function publishedRevision(env: Env, now: number, reader?: { rowsRead: number }) {
+  const held = revisions.get(env.DB);
+  if (held && now >= held.readAt && now - held.readAt < revisionReuseMs) {
+    console.log(JSON.stringify({ operation: 'web.cache_revision', rowsRead: 0, rowsWritten: 0, reused: true }));
+    return held.revision;
+  }
+  const { results, meta } = await env.DB.prepare(
+    'SELECT version, upper_air_version, cache_secret FROM web_revision WHERE id=1',
+  ).all<Revision>();
+  console.log(JSON.stringify({ operation: 'web.cache_revision', rowsRead: meta.rows_read, rowsWritten: 0 }));
+  if (reader) reader.rowsRead += meta.rows_read;
+  revisions.set(env.DB, { readAt: now, revision: results[0] });
+  return results[0];
+}
+
+export function forgetRevision(env: Env) {
+  revisions.delete(env.DB);
+}
+
 export async function cacheKey(
   env: Env,
   url: URL,
@@ -64,20 +99,12 @@ export async function cacheKey(
     return new Request(key);
   }
 
-  const revisionSql = upperAir
-    ? 'SELECT upper_air_version AS version, cache_secret FROM web_revision WHERE id=1'
-    : 'SELECT version, cache_secret FROM web_revision WHERE id=1';
-  const { results, meta } = await env.DB.prepare(revisionSql).all<{
-    version: number;
-    cache_secret: string;
-  }>();
-  console.log(JSON.stringify({ operation: 'web.cache_revision', rowsRead: meta.rows_read, rowsWritten: 0 }));
-  if (reader) reader.rowsRead += meta.rows_read;
-  key.searchParams.set('__pc_revision', String(results[0].version));
+  const revision = await publishedRevision(env, now, reader);
+  key.searchParams.set('__pc_revision', String(upperAir ? revision.upper_air_version : revision.version));
   key.searchParams.set('__pc_window', upperAir ? String(upperAirReferenceAt(now)) : hourlyWindowKey(now));
   if (season) key.searchParams.set('__pc_season', expectedSeasonDate(now));
   if (privateInput !== undefined)
-    key.searchParams.set('__pc_input', await keyedDigest(results[0].cache_secret, privateInput));
+    key.searchParams.set('__pc_input', await keyedDigest(revision.cache_secret, privateInput));
   return new Request(key);
 }
 

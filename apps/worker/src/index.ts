@@ -4,6 +4,7 @@ import type { createMcpApp } from './mcp';
 import { logError, logRequest, rowsReadBy, type Surface } from './observability';
 import { chargeReads, checkBudgets, clientKey, tooManyRequests } from './rate-limit';
 import { createWebApp } from './web';
+import { forgetRevision } from './web/cache';
 import { errorResponse } from './web/respond';
 import { routeName } from './web/route-name';
 
@@ -44,6 +45,11 @@ export default {
     return response;
   },
   async scheduled({ cron, scheduledTime }, env) {
-    await runScheduled(cron, scheduledTime, env);
+    try {
+      await runScheduled(cron, scheduledTime, env);
+    } finally {
+      // This isolate serves what it may have just published at once; others within the reuse time.
+      forgetRevision(env);
+    }
   },
 } satisfies ExportedHandler<Env>;

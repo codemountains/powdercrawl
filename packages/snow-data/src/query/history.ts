@@ -92,9 +92,12 @@ export async function history(q: QueryContext, id: string, hours?: number, range
     );
   }
   const rowCount = start === null ? counted : (endAt - start) / HOUR;
-  // Like the default window, hours counted back from to_jst skip the hours already deleted.
-  if (start !== null ? start + HOUR <= cutoff : end !== null && end <= cutoff) {
-    throw new RangeError(`Use a period within the last ${historyLimitHours} hours.`);
+  // A requested period returns every one of its hours, so its citation URL opens the same rows.
+  // Only the default window, which ends at the latest hour, skips hours already deleted.
+  if ((start !== null || end !== null) && endAt - (rowCount - 1) * HOUR <= cutoff) {
+    throw new RangeError(
+      `Use a period within the last ${historyLimitHours} hours: from_jst ${formatJstHour(Math.floor(cutoff / HOUR) * HOUR)} JST or later.`,
+    );
   }
   const spanMs = (rowCount - 1) * HOUR;
   const station = q.station(header);

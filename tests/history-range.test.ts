@@ -88,8 +88,26 @@ test('a JST range is rejected rather than shortened', async (t) => {
   await rejects(undefined, { from: '2026-12-04T05:00' }, /within the last 336 hours/);
   await rejects(undefined, { to: '2026-12-04T06:00' }, /within the last 336 hours/);
   await rejects(undefined, { from: '2026-12-18T3:00' }, /YYYY-MM-DDTHH:00/);
-  // The oldest retained start still works.
+  await rejects(undefined, { from: '2026-12-04T05:00' }, /from_jst 2026-12-04T06:00 JST or later/);
+  // Hours counted back from to_jst must all be retained too, whether given or by default (#284).
+  await rejects(24, { to: '2026-12-05T05:00' }, /within the last 336 hours/);
+  await rejects(undefined, { to: '2026-12-05T05:00' }, /within the last 336 hours/);
+  // The oldest retained start still works, and its citation URL opens the same hours.
+  assert.equal((await data.history(hakuba, undefined, { from: '2026-12-04T06:00' }))?.hours, 336);
   assert.equal((await data.history(hakuba, undefined, { from: '2026-12-04T07:00' }))?.hours, 335);
+  const oldest = await data.history(hakuba, 24, { to: '2026-12-05T06:00' });
+  assert.equal(oldest?.hours, 24);
+  assert.equal(oldest?.observations.length, 24);
+  const cited = new URL(oldest!.url).searchParams;
+  assert.equal(cited.get('from_jst'), '2026-12-04T06:00');
+  const reopened = await data.history(hakuba, undefined, {
+    from: cited.get('from_jst') ?? undefined,
+    to: cited.get('to_jst') ?? undefined,
+  });
+  assert.deepEqual(
+    reopened?.observations.map((o) => o.observedAt),
+    oldest?.observations.map((o) => o.observedAt),
+  );
 });
 
 test('a past JST range reads only its own hours', async (t) => {

@@ -268,7 +268,7 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Get station observation history',
       description: [
-        'Read hourly station history between whole JST hours. For a fixed period set from_jst and to_jst: rows exclude from_jst and include to_jst, so 21:00 to 06:00 returns 22:00 through 06:00, the hours get_snowfall_totals adds. Otherwise hours counts back from to_jst or the latest row.',
+        `Read hourly station history between whole JST hours. For a fixed period set from_jst and to_jst: rows exclude from_jst and include to_jst, so 21:00 to 06:00 returns 22:00 through 06:00, the hours get_snowfall_totals adds. Otherwise hours counts back from to_jst or the latest row. With from_jst or to_jst, every hour must be within the past ${historyLimitHours} hours.`,
         'For a snowfall total between chosen hours, such as overnight, use get_snowfall_totals instead of adding snowfall1h. Use these rows to show when the snow fell or which hour is missing. snowfall1h.quality is the AMeDAS flag: 0 normal, 1 quasi-normal (flag when citing).',
         'For rain after snowfall, humidity or sunshine, compare weather with snowfall1h on the same row. Only JMA weather stations report weather codes; elsewhere rain is unknown, and precipitation or temperature alone does not show it. weather holds readings at the hour, not the day highs, lows and gusts in dayExtremes. For nearby weather use find_nearby_stations with weather_from_jst and optionally weather_to_jst, and name the reporting station.',
         'For completed days use interval="daily" and days. Read precipitationTotal and snowDepthMax. Each snowfall24hMax is a peak rolling total and adjacent days can overlap. Use hourly rows for temperature and wind.',

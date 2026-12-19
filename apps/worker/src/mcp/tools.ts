@@ -1,4 +1,5 @@
 import type { StandardSchemaWithJSON } from '@modelcontextprotocol/server';
+import { amedas } from '@powdercrawl/snow-data/jma/hourly-snowfall';
 import {
   dailyHistoryDefaultDays,
   dailyHistoryLimitDays,
@@ -28,6 +29,7 @@ import {
   dailyRain,
   depthChange,
   element,
+  hourlySnowfall,
   jstHour,
   jstTime,
   language,
@@ -97,6 +99,11 @@ const pad = (hour: number) => String(hour).padStart(2, '0');
 
 const resortHint =
   'No matching station measures snow depth. For a ski resort or mountain, resolve its coordinates and call find_nearby_stations with element "snow_depth". Report each station\'s elevation and distance.';
+
+/** Row elements that hourly history can return alone, named as in each row. */
+const historyElements = ['snowfall1h'] as const;
+const noHourlySnowfall =
+  'This station does not measure snow, so it reports no 1-hour snowfall. Omit elements, or find a snow station with search_stations or find_nearby_stations and element "snow_depth".';
 
 export function registerTools(registerTool: RegisterTool) {
   registerTool(
@@ -280,8 +287,8 @@ export function registerTools(registerTool: RegisterTool) {
       title: 'Get station observation history',
       description: [
         `Read hourly station history between whole JST hours. For a fixed period set from_jst and to_jst: rows exclude from_jst and include to_jst, so 21:00 to 06:00 returns 22:00 through 06:00, the hours get_snowfall_totals adds. Otherwise hours counts back from to_jst or the latest row. With from_jst or to_jst, every hour must be within the past ${historyLimitHours} hours.`,
-        'For a snowfall total between chosen hours, such as overnight, use get_snowfall_totals instead of adding snowfall1h. Use these rows to show when the snow fell or which hour is missing. snowfall1h.quality is the AMeDAS flag: 0 normal, 1 quasi-normal (flag when citing).',
-        'For rain after snowfall, humidity or sunshine, compare weather with snowfall1h on the same row. Only JMA weather stations report weather codes; elsewhere rain is unknown, and precipitation or temperature alone does not show it. weather holds readings at the hour, not the day highs, lows and gusts in dayExtremes. For nearby weather use find_nearby_stations with weather_from_jst and optionally weather_to_jst, and name the reporting station.',
+        'For a snowfall total between chosen hours, such as overnight, use get_snowfall_totals instead of adding snowfall1h. To show when the snow fell or which hour is missing, set "elements":["snowfall1h"] for rows of snowfall1h alone. snowfall1h.quality is the AMeDAS flag: 0 normal, 1 quasi-normal (flag when citing).',
+        'For rain after snowfall, humidity or sunshine, omit elements and compare weather with snowfall1h on the same row. Only JMA weather stations report weather codes; elsewhere rain is unknown, and precipitation or temperature alone does not show it. weather holds readings at the hour, not the day highs, lows and gusts in dayExtremes. For nearby weather use find_nearby_stations with weather_from_jst and optionally weather_to_jst, and name the reporting station.',
         'For completed days use interval="daily" and days. Read precipitationTotal and snowDepthMax. Each snowfall24hMax is a peak rolling total and adjacent days can overlap. Use hourly rows for temperature and wind.',
       ].join(' '),
       inputSchema: z
@@ -304,6 +311,14 @@ export function registerTools(registerTool: RegisterTool) {
           to_jst: jstHour
             .optional()
             .describe('End hour in JST, included. Defaults to the latest history hour. A later hour is rejected.'),
+          elements: z
+            .array(z.enum(historyElements))
+            .min(1)
+            .refine((list) => new Set(list).size === list.length, 'List each element once.')
+            .optional()
+            .describe(
+              'Keep only these elements in each hourly row. ["snowfall1h"] keeps 1-hour snowfall with its time, quality, state, publication and source, and lists unpublishedHours: report those hours as not yet published, not as missing. Omit for every element. Snow stations only.',
+            ),
           days: z
             .int()
             .min(1)
@@ -317,9 +332,12 @@ export function registerTools(registerTool: RegisterTool) {
         .refine(
           (input) =>
             input.interval === 'daily'
-              ? input.hours === undefined && input.from_jst === undefined && input.to_jst === undefined
+              ? input.hours === undefined &&
+                input.from_jst === undefined &&
+                input.to_jst === undefined &&
+                input.elements === undefined
               : input.days === undefined,
-          'Use days with daily history, and hours, from_jst or to_jst with hourly history.',
+          'Use days with daily history, and hours, from_jst, to_jst or elements with hourly history.',
         )
         .refine(
           (input) => input.from_jst === undefined || input.hours === undefined,
@@ -334,10 +352,18 @@ export function registerTools(registerTool: RegisterTool) {
             dailyObservation,
             dailyRain,
             weatherObservation,
+            z.object({ snowfall1h: hourlySnowfall }).describe('Hourly row with elements ["snowfall1h"].'),
           ]),
         ),
         availableFrom: availableBound.describe('First hour or date with data from any source for this station.'),
         availableTo: availableBound.describe('Last hour or date with data from any source for this station.'),
+        elements: z.array(z.enum(historyElements)).optional().describe('The only elements in each row, as requested.'),
+        unpublishedHours: z
+          .array(jstTime)
+          .optional()
+          .describe(
+            'With elements: hours whose 1-hour snowfall is not published yet. Their rows read missing until it is.',
+          ),
         interval: z.literal('daily').optional(),
         hours: z.int().optional(),
         start: jstTime.optional().describe('Hourly: start of the period. The hour ending here is not included.'),
@@ -346,7 +372,7 @@ export function registerTools(registerTool: RegisterTool) {
         ...citation,
       }),
     },
-    async (data, { station_id, interval, hours, days, from_jst, to_jst }) => {
+    async (data, { station_id, interval, hours, days, from_jst, to_jst, elements }) => {
       if (interval === 'daily') {
         const result = await data.dailyHistory(station_id, days);
         if (!result || result.station.elements.includes('snow_depth')) return result;
@@ -365,7 +391,25 @@ export function registerTools(registerTool: RegisterTool) {
         };
       }
       const result = await data.history(station_id, hours, { from: from_jst, to: to_jst });
-      if (!result || result.station.elements.includes('snow_depth')) return result;
+      if (!result) return result;
+      const snow = result.station.elements.includes('snow_depth');
+      if (elements) {
+        if (!snow) throw new RangeError(noHourlySnowfall);
+        // Every value left is AMeDAS 1-hour snowfall, so cite its source as get_snowfall_totals does.
+        // A published hour stores a row for every snow station, so an hour without publishedAt is unpublished.
+        const { observations, ...period } = result;
+        const rows = observations.map(({ snowfall1h }) => ({ snowfall1h }));
+        return {
+          ...period,
+          source: amedas,
+          elements,
+          unpublishedHours: rows.flatMap(({ snowfall1h }) =>
+            snowfall1h.publishedAt === null && snowfall1h.observedAt !== null ? [snowfall1h.observedAt] : [],
+          ),
+          observations: rows,
+        };
+      }
+      if (snow) return result;
       return {
         ...result,
         observations: result.observations.map((row) =>
@@ -418,7 +462,7 @@ export function registerTools(registerTool: RegisterTool) {
         'A station has a total only when every hour has a numeric reading with AMeDAS quality 0 or 1. Other stations are excluded from a ranking and have a null rank and value when compared. Never report them as zero. unpublishedHours lists hours not yet published for any station.',
         'Cite start and end in JST, each value with validCount/expectedCount, eligible and excluded, and url. Flag quasiNormalCount when positive.',
         tiedRanking,
-        'To read the same hours again, pass start and end as from_jst and to_jst: to get_snowfall_totals for other stations or a region, or to hourly get_observation_history for the hours behind one total.',
+        'To read the same hours again, pass start and end as from_jst and to_jst: to get_snowfall_totals for other stations or a region, or to get_observation_history with that station_id and "elements":["snowfall1h"] for the hours behind one total.',
       ].join(' '),
       inputSchema: z
         .object({

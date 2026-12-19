@@ -247,26 +247,23 @@ export const precipitationObservation = weatherObservation.extend({
   precipitationToday: precipitationMetric.describe('Precipitation since the start of this JST reporting day, in mm.'),
 });
 export const snowfallRow = z.object({ station, observation, snowfall: metric });
-export const stationObservation = observation.extend({
-  snowfall1h: metric
-    .extend({
-      observedAt: time.describe('End of the one-hour snowfall period. Cite this time for snowfall1h.'),
-      fetchedAt: time,
-      publishedAt: time.describe(
-        'Publication timestamp for this station’s snowfall row. Null for an unpublished hour.',
+export const hourlySnowfall = metric
+  .extend({
+    observedAt: time.describe('End of the one-hour snowfall period. Cite this time for snowfall1h.'),
+    fetchedAt: time,
+    publishedAt: time.describe('Publication timestamp for this station’s snowfall row. Null for an unpublished hour.'),
+    qualitySystem: z.literal('amedas_aqc'),
+    quality: z
+      .number()
+      .nullable()
+      .describe(
+        'AMeDAS AQC flag: 0 normal, 1 quasi-normal (qualify when citing), 4 insufficient data. Other flags have no reportable value.',
       ),
-      qualitySystem: z.literal('amedas_aqc'),
-      quality: z
-        .number()
-        .nullable()
-        .describe(
-          'AMeDAS AQC flag: 0 normal, 1 quasi-normal (qualify when citing), 4 insufficient data. Other flags have no reportable value.',
-        ),
-    })
-    .describe(
-      'Snowfall reported by JMA in centimetres over the hour ending at this metric’s observedAt. A missing value is unknown.',
-    ),
-});
+  })
+  .describe(
+    'Snowfall reported by JMA in centimetres over the hour ending at this metric’s observedAt. A missing value is unknown.',
+  );
+export const stationObservation = observation.extend({ snowfall1h: hourlySnowfall });
 const date = z.iso.date().describe('Calendar date in Japan (JST)');
 /** History availability: an hour for hourly history, a date for daily history. */
 export const availableBound = z.union([jstTime, date]).nullable();

@@ -24,7 +24,7 @@ const inputs = {
   search_stations: Object.keys(searchArgs),
   list_regions: ['lang'],
   get_latest_observations: ['station_id', 'lang'],
-  get_observation_history: ['station_id', 'hours', 'from_jst', 'to_jst', 'days', 'interval', 'lang'],
+  get_observation_history: ['station_id', 'hours', 'from_jst', 'to_jst', 'elements', 'days', 'interval', 'lang'],
   find_nearby_stations: [
     'latitude',
     'longitude',
@@ -273,6 +273,14 @@ export async function verifyMcp(ctx) {
   const period = { from_jst: totals.start, to_jst: totals.end };
   const behindTotal =
     totalled && (await callTool(ctx, 'get_observation_history', { station_id: totalled.station.id, ...period, lang }));
+  const snowfallOnly =
+    totalled &&
+    (await callTool(ctx, 'get_observation_history', {
+      station_id: totalled.station.id,
+      ...period,
+      elements: ['snowfall1h'],
+      lang,
+    }));
 
   ctx.check(
     'Station identity of latest, hourly, daily and statistics',
@@ -341,6 +349,16 @@ export async function verifyMcp(ctx) {
         behindTotal.observations.length,
         behindTotal.observations.reduce((sum, row) => sum + row.snowfall1h.value, 0),
       ],
+    );
+    const { observations: rows, ...context } = behindTotal;
+    const { observations: snowfallRows, ...snowfallContext } = snowfallOnly;
+    ctx.check(
+      'Hourly history with elements ["snowfall1h"] keeps the period and each 1-hour snowfall, cited to AMeDAS',
+      [
+        { ...context, source: totals.source, elements: ['snowfall1h'], unpublishedHours: totals.unpublishedHours },
+        rows.map(({ snowfall1h }) => ({ snowfall1h })),
+      ],
+      [snowfallContext, snowfallRows],
     );
   }
   ctx.check(

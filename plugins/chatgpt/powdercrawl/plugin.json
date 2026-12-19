@@ -49,7 +49,7 @@
               "description": "Read the three most recent hourly snowfall observations at Hakuba and check them against the hourly history.",
               "prompt": "How much snow fell each hour at Hakuba over the last three hours? Answer in English and cite the English hourly history.",
               "tools_triggered": "search_stations, get_observation_history",
-              "expected_behavior": "Resolve Hakuba to station 48141 and request hours 3 with the hourly interval and lang en. List the end time in JST and snowfall1h.value in cm for each hour, using the metric's observedAt. Report gaps as missing, qualify AMeDAS quality 1, and link to the returned English history page at /en/stations/48141/hourly?hours=3."
+              "expected_behavior": "Resolve Hakuba to station 48141 and request hours 3 with the hourly interval, elements [\"snowfall1h\"] and lang en. List the end time in JST and snowfall1h.value in cm for each hour, using the metric's observedAt. Report gaps as missing and hours in unpublishedHours as not yet published, qualify AMeDAS quality 1, and link to the returned English history page at /en/stations/48141/hourly?hours=3."
             },
             {
               "description": "Find nearby stations that reported weather for an inclusive window two days ago, then check the closest station's hourly weather history.",
@@ -100,7 +100,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Compare upper-air temperature and wind across Japan at 850, 700 and 500 hPa for the same observation time. Explore up to seven days of twice-daily balloon observations at each station, including the height of each pressure level. The data come from the Japan Meteorological Agency via WIS 2.0 Core. Add up hourly snowfall between hours you choose, such as overnight, and rank stations across Japan or a region. Read a station's hourly readings between the same hours to see when the snow fell. When stations beyond the number shown tie with the last one, rankings say how many more stations share that rank.",
+        "release_notes": "Compare upper-air temperature and wind across Japan at 850, 700 and 500 hPa for the same observation time. Explore up to seven days of twice-daily balloon observations at each station, including the height of each pressure level. The data come from the Japan Meteorological Agency via WIS 2.0 Core. Add up hourly snowfall between hours you choose, such as overnight, and rank stations across Japan or a region. Read a station's hourly readings between the same hours to see when the snow fell. When stations beyond the number shown tie with the last one, rankings say how many more stations share that rank. Read only a station's hourly snowfall, without its other readings, when that is all a question needs.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",

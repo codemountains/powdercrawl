@@ -53,7 +53,7 @@ Normal collection, retries, and gap filling are automatic. Step in only in these
 - **Quarantined sounding.** Look up the object ID in `upper_air_ingests` and inspect its failure reason, key and SHA-256. Compare the heading, update number and selected levels with a trusted decoder. Keep the last validated report in service while investigating a conflict. Test new formats against the raw bytes before retrying.
 - **R2 budget.** When monthly R2 usage approaches the budget, stop any replay testing first. If normal collection alone would exceed it, set `RAW_WRITES_ENABLED` to the string `false` for that environment in the [Wrangler configuration](../wrangler.jsonc) and deploy. R2 reads and writes stop and the affected hours are recorded as failures in D1. After re-enabling, check automatic gap filling for hourly observations. For soundings, check both caches before the [retention window](data-sources.md#radiosondes) closes and use R2 for files already stored.
 
-When citing observations, include the target date and the Powdercrawl station page URL, because JMA only keeps its files for a limited time.
+Cite the Powdercrawl station page and the observation time or reporting date. For upper-air observations, credit JMA via WIS 2.0 Core and include the sounding reference time and pressure level. Links to JMA surface files and WIS 2.0 bulletins expire.
 
 ### Station master updates
 

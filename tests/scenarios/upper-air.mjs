@@ -85,6 +85,13 @@ export async function verifyUpperAir(origin) {
             assert.equal(response.status, 200, url);
             assert.equal(response.headers.get('content-language'), lang);
             const body = await response.text();
+            if (!ext) {
+              const json = body.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
+              assert.ok(json, url);
+              const dataset = JSON.parse(json);
+              assert.equal(dataset['@type'], 'Dataset');
+              assert.match(dataset.description, /(?:気象庁|JMA).*WIS 2\.0 Core.*Powdercrawl/);
+            }
             for (const needle of [
               lang === 'ja' ? '札幌' : 'Sapporo',
               '-1.60',

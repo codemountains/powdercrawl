@@ -20,15 +20,15 @@ export function termsPage(lang: Locale): Page {
     },
     {
       id: 'sources',
-      heading: t('気象庁の公表値と Powdercrawl の計算', 'JMA observations and Powdercrawl calculations'),
+      heading: t('観測データの出典と Powdercrawl の計算', 'Observation sources and Powdercrawl calculations'),
       paragraphs: [
         t(
-          '高層観測には、気象庁のラジオゾンデ観測を世界気象機関（WMO）のWIS 2.0が配信するCoreデータを使います。Powdercrawl は電文から指定気圧面の値を抽出し、単位を変換します。引用時は観測機関、配信元、地点、基準時刻と気圧面をお示しください。',
-          'JMA radiosonde observations reach Powdercrawl as Core data through the World Meteorological Organization’s WIS 2.0 network. Powdercrawl extracts standard pressure levels and converts units. Please credit JMA and WIS 2.0 and include the station, reference time and pressure level.',
+          '気象庁のラジオゾンデ観測の電文は、世界気象機関（WMO）のWIS 2.0を通じてCoreデータとして配信されます。Powdercrawl は電文から指定気圧面の値を抽出し、単位を変換します。上空の相対湿度は気温と露点温度から計算します。引用時は観測機関、配信元、地点、基準時刻と気圧面をお示しください。',
+          'Radiosonde observations from the Japan Meteorological Agency (JMA) reach Powdercrawl as Core data through the World Meteorological Organization’s WIS 2.0 network. Powdercrawl extracts standard pressure levels, converts units and calculates relative humidity from temperature and dew point. Please credit JMA and WIS 2.0 and include the station, reference time and pressure level.',
         ),
         t(
           '観測所の積雪深や過去24時間の降雪量には、気象庁が公表した観測値と集計値を使います。たとえば、ある観測所の積雪深が3日前から何cm変わったかを計算するのは Powdercrawl です。降雪量ランキングも、気象庁の公表値をもとに Powdercrawl が作成します。各指標のデータソース、計算方法、欠測時の扱いは「指標と品質」で確認できます。',
-          'Station snow depth and 24-hour snowfall come from observations and totals published by the Japan Meteorological Agency (JMA). Powdercrawl calculates, for example, how much the snow depth at a station has changed since three days earlier. It also ranks stations by snowfall using published JMA figures. The metrics and quality guide explains the source of each figure, how it is calculated and how missing observations are handled.',
+          'Station snow depth and 24-hour snowfall come from observations and totals published by JMA. Powdercrawl calculates, for example, how much the snow depth at a station has changed since three days earlier. It also ranks stations by snowfall using published JMA figures. The metrics and quality guide explains the source of each figure, how it is calculated and how missing observations are handled.',
         ),
       ],
       links: [
@@ -137,8 +137,8 @@ export function termsPage(lang: Locale): Page {
       heading: t('本サービスの変更・中断と規約の改定', 'Service changes, interruptions and revisions to these terms'),
       paragraphs: [
         t(
-          '保守、障害、気象庁の配信中断などにより、更新が遅れたり、観測データの配信やMCPツールを一時停止したりする場合があります。運営者は、本サービスの内容を変更し、または提供を終了することがあります。本規約を改定する際は、変更内容と適用開始日を事前にこのページでお知らせします。',
-          'Maintenance, outages or interruptions to the JMA feed can delay updates or temporarily interrupt data delivery or access to the MCP tools. The operator may change the service or stop providing it. When the operator revises these terms, it will publish the changes and their effective date on this page in advance.',
+          '保守、障害、配信元でのデータ提供の中断などにより、更新が遅れたり、観測データの配信やMCPツールを一時停止したりする場合があります。運営者は、本サービスの内容を変更し、または提供を終了することがあります。本規約を改定する際は、変更内容と適用開始日を事前にこのページでお知らせします。',
+          'Maintenance, outages or interruptions to upstream data feeds can delay updates or temporarily interrupt data delivery or access to the MCP tools. The operator may change the service or stop providing it. When the operator revises these terms, it will publish the changes and their effective date on this page in advance.',
         ),
       ],
     },

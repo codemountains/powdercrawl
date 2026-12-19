@@ -197,8 +197,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 [
                   'Powdercrawl',
                   t(
-                    '気象庁の観測値を集めて計算し、観測時刻と出典を付けて AI エージェントに渡す',
-                    'Collects JMA observations, calculates from them, and hands them to your AI agent with observation times and sources',
+                    '地上と上空の観測値を集め、観測値とそこから計算した値に観測時刻と出典を付けて AI エージェントに渡す',
+                    'Collects surface and upper-air observations and gives your AI agent the readings and derived values with observation times and sources',
                   ),
                 ],
                 [
@@ -330,8 +330,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'The data Powdercrawl gives your AI includes the station, observation time, value and unit, and a source page. Open that page to check a figure in the answer. If the answer does not link to it, ask your AI for the source.',
               ),
               t(
-                '値は気象庁の観測所で測ったもので、スキー場のゲレンデや山頂の値ではありません。観測所の標高と、行き先からの距離もあわせて確かめてください。',
-                'Readings come from JMA stations, not from ski slopes or summits. Check each station’s elevation and how far it is from where you plan to ride.',
+                '地上の観測値を使うときは、観測所の標高と行き先からの距離を確かめてください。上空を観測する気球は風で流されます。どちらの値もゲレンデや山頂の状況とは異なる場合があります。',
+                'For surface readings, check the station’s elevation and distance from your destination. Weather balloons drift with the wind. Conditions on a slope or summit may differ from either reading.',
               ),
               t(
                 '積雪深と降雪量の違いや、観測時刻と品質情報の見方は「指標と品質」で説明しています。',
@@ -593,11 +593,11 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       return {
         title: t('指標と品質', 'Metrics and quality'),
         description: t(
-          '気象庁は積雪深・降雪量・降水量・気温・風の観測値と品質情報を公表しています。Powdercrawl は各指標の観測時刻や対象日を示し、積雪深の変化や降雪量の順位を求めます。',
-          'The Japan Meteorological Agency (JMA) publishes snow, precipitation, temperature and wind observations with quality information. Powdercrawl gives the observation time or reporting date for each metric, calculates changes in snow depth and ranks stations by snowfall.',
+          '地上と上空の観測データでは、時刻や品質情報の読み方が異なります。ここでは、観測機関が公表する値の見方と、積雪深の変化量や上空の相対湿度などを Powdercrawl が計算する方法を説明します。',
+          'Times and quality information differ between surface and upper-air observations. Learn how to read the reported values and how Powdercrawl calculates figures such as changes in snow depth and relative humidity aloft.',
         ),
         sections: [
-          { heading: t('気象庁が公表する観測値と品質情報', 'JMA observations and quality information') },
+          { heading: t('観測値と品質情報', 'Observations and quality information') },
           {
             id: 'upper-air',
             headingLevel: 3,

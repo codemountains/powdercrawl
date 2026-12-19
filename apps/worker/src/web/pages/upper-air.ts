@@ -132,6 +132,7 @@ export async function upperAirPage({ data, lang }: PageContext): Promise<Page> {
       '同じ基準時刻の上空の気温、露点温度、算出相対湿度を比較できます。地点名を選ぶと、放球時刻や気圧面ごとの高度・風を確認できます。',
       'Compare temperature, dew point and calculated relative humidity at the same sounding time. Select a station for launch times, heights and winds at each pressure level.',
     ),
+    datasetSource: source.label,
     dataset: upperAirDataset('Japan', result.receivedStations ? result.referenceAt : null),
     dataView: {
       facts: [
@@ -243,6 +244,7 @@ export async function upperAirStationPage({ data, lang }: PageContext, id: strin
       '過去7日間の定時観測を新しい順に表示します。気球は風に流され、各気圧面の高度も変わります。原電文へのリンクには有効期限があります。',
       'Scheduled soundings over the last seven days, newest first. Balloons drift with the wind and pressure levels vary in height. Links to raw reports expire.',
     ),
+    datasetSource: source.label,
     dataset: upperAirDataset(
       station.name,
       coverage(received[0]?.referenceAt ?? null, received.at(-1)?.referenceAt ?? null),

@@ -82,7 +82,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
     const body = [
       '# Powdercrawl',
       '',
-      '> Find your next powder day. Snow depth, snowfall, precipitation, temperature and wind at JMA stations across Japan.',
+      '> Find your next powder day. Compare snow and weather observations across Japan, from surface readings to upper-air soundings.',
       '',
       '## Data',
       '',
@@ -118,9 +118,9 @@ export async function discovery(path: string, origin: string, data: SnowData) {
         dailyHistoryLimitDays +
         ' completed days. Cite the station, observation time or reporting date, unit and source. Missing data is unknown. Rankings only include readings observed within the past ' +
         comparisonWindowHours +
-        ' hours. Station observations describe conditions at the sensor site.',
+        ' hours. Surface readings describe conditions at the sensor site. For upper-air data, cite JMA via WIS 2.0 Core, the launch site, sounding time and pressure level.',
       '',
-      '- [JMA source](' + jma + ') — normalized and ranked by Powdercrawl.',
+      '- [JMA surface data](' + jma + ') — normalized and ranked by Powdercrawl.',
       '- [Definitions and quality](' + origin + '/en/methodology)',
       '- [MCP connection instructions](' + origin + '/en/docs/mcp) — read-only Streamable HTTP at ' + origin + '/mcp',
       '- [Instructions for AI agents](' +
@@ -222,7 +222,7 @@ export async function serverCard(request: Request) {
     name: 'com.powdercrawl/powdercrawl',
     version: serverInfo.version,
     title: serverInfo.name,
-    description: 'Look up snow and weather observations across Japan using Japan Meteorological Agency data.',
+    description: 'Compare snow, surface weather and upper-air observations across Japan.',
     websiteUrl: origin + localPath('/docs/mcp', 'en'),
     repository: { url: 'https://github.com/codemountains/powdercrawl', source: 'github' },
     icons: [{ src: origin + '/powdercrawl-icon.png', mimeType: 'image/png', sizes: ['256x256'] }],

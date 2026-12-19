@@ -83,18 +83,18 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
   if (markdown) return renderMarkdown(shown, url, lang, closing);
 
   const schemaType = page.dataView?.schemaType ?? (page.dataset ? 'Dataset' : page.home ? 'WebSite' : 'WebPage');
+  const datasetSource = page.datasetSource ?? t('気象庁', 'Japan Meteorological Agency (JMA)');
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': schemaType,
     name: page.home ? 'Powdercrawl' : page.title,
-    // Google requires a Dataset description of 50 to 5,000 characters. Naming JMA as the source and Powdercrawl as the editor
-    // follows the JMA attribution practice and keeps even the shortest page description above that minimum.
+    // Include attribution even for short pages to meet the 50-character minimum for Google Dataset descriptions.
     description:
       schemaType === 'Dataset'
         ? page.description +
           t(
-            '出典は気象庁で、Powdercrawl が気象庁のデータを編集・加工して作成しています。',
-            ' Source: Japan Meteorological Agency (JMA), edited and processed by Powdercrawl.',
+            `出典は${datasetSource}です。Powdercrawl が観測データを編集・加工しています。`,
+            ` Source: ${datasetSource}, edited and processed by Powdercrawl.`,
           )
         : page.description,
     url: page.dataView && !page.status ? url.origin + here + url.search : canonical,

@@ -238,8 +238,9 @@ export const observation = z.object({
   snowfall24h: metric,
 });
 const precipitationMetric = metric.extend({ unit: z.literal('mm') });
+const precipitationPeriod = precipitationMetric.extend({ hours: z.literal(precipitationHours) });
 export const precipitationObservation = weatherObservation.extend({
-  precipitationPeriods: z.array(precipitationMetric.extend({ hours: z.literal(precipitationHours) })),
+  precipitationPeriods: z.array(precipitationPeriod),
   precipitationDate: z.iso
     .date()
     .nullable()
@@ -264,6 +265,16 @@ export const hourlySnowfall = metric
     'Snowfall reported by JMA in centimetres over the hour ending at this metric’s observedAt. A missing value is unknown.',
   );
 export const stationObservation = observation.extend({ snowfall1h: hourlySnowfall });
+export const selectedHourlyRow = z
+  .object({
+    observedAt: time.describe('End of the hour. Every element in the row is for the hour ending here.'),
+    snowfall1h: hourlySnowfall.optional(),
+    precipitation1h: precipitationPeriod
+      .optional()
+      .describe('The 1-hour entry of precipitationPeriods: precipitation in mm over the hour ending at observedAt.'),
+    weather: weatherObservation.shape.weather,
+  })
+  .describe('Hourly row with only the requested elements.');
 const date = z.iso.date().describe('Calendar date in Japan (JST)');
 export const availableBound = z.union([jstTime, date]).nullable();
 export const dailyRain = z.object({

@@ -12,6 +12,8 @@ const now = jst('2026-12-18T06:30');
 const origin = 'https://powder.example';
 const hakuba = '48141';
 const hachijojima = '44263';
+/** A snow station that measures neither temperature nor wind. */
+const sounkyo = '12471';
 const period = { station_id: hakuba, from_jst: '2026-12-17T21:00', to_jst: '2026-12-18T06:00', lang: 'en' };
 const snowfallOnly = { elements: ['snowfall1h'] };
 
@@ -84,7 +86,11 @@ test('elements ["snowfall1h"] keeps every hour of the full history with only its
   const narrowed = result.structuredContent!;
 
   assert.equal(narrowed.observations.length, 9);
-  for (const row of narrowed.observations) assert.deepEqual(Object.keys(row), ['snowfall1h']);
+  for (const row of narrowed.observations) assert.deepEqual(Object.keys(row), ['observedAt', 'snowfall1h']);
+  assert.deepEqual(
+    narrowed.observations.map((row) => row.observedAt),
+    full.observations.map((row) => row.observedAt),
+  );
   assert.deepEqual(
     narrowed.observations.map((row) => row.snowfall1h),
     full.observations.map((row) => row.snowfall1h),
@@ -150,14 +156,141 @@ test('elements rejects unsupported values, daily history and stations without sn
     assert.equal(result.isError, true, JSON.stringify(args));
     assert.match(result.content[0].text, message, JSON.stringify(args));
   };
-  await rejected({ elements: ['snowDepth'] }, /expected "snowfall1h"/);
-  await rejected({ elements: ['snow_depth'] }, /expected "snowfall1h"/);
+  await rejected({ elements: ['snowDepth'] }, /expected one of "snowfall1h"/);
+  await rejected({ elements: ['snow_depth'] }, /expected one of "snowfall1h"/);
+  await rejected({ elements: ['windSpeed'] }, /expected one of "snowfall1h"/);
   await rejected({ elements: [] }, /elements/);
   await rejected({ elements: ['snowfall1h', 'snowfall1h'] }, /List each element once/);
   await rejected({ elements: 'snowfall1h' }, /elements/);
   await rejected({ interval: 'daily', ...snowfallOnly }, /elements with hourly history/);
   await rejected({ interval: 'daily', days: 2, ...snowfallOnly }, /elements with hourly history/);
   await rejected({ station_id: hachijojima, ...snowfallOnly }, /does not measure snow.*find_nearby_stations/);
+  for (const name of ['temperature', 'wind']) {
+    await rejected({ station_id: sounkyo, elements: [name] }, new RegExp(`does not measure ${name}.*"${name}"`));
+  }
+  await rejected({ station_id: sounkyo, elements: ['presentWeather'] }, /no weather codes.*weather_from_jst/);
+  await rejected({ station_id: sounkyo, elements: ['snowfall1h', 'wind'] }, /does not measure wind/);
 
   assert.equal((await call({ station_id: hachijojima })).isError, undefined);
+});
+
+/** Hakuba's AMeDAS weather cells: temperature, wind direction and speed, humidity, sunshine, then a weather code. */
+const weatherCells = (temperature: number, code?: number) => [
+  temperature,
+  0,
+  2,
+  0,
+  3.4,
+  1,
+  90,
+  0,
+  0,
+  0,
+  ...(code === undefined ? [] : [code, 0]),
+];
+
+test('weather and precipitation elements keep those readings of the full row, hour by hour', async (t) => {
+  const db = await database(t);
+  await publishHours(db, '2026-12-17T21:00', '2026-12-18T06:00', (hour) => [
+    hour < jst('2026-12-18T03:00') ? 2 : 0,
+    0,
+    'observed',
+  ]);
+  const statements = [];
+  for (let hour = jst('2026-12-17T22:00'); hour <= jst('2026-12-18T06:00'); hour += HOUR) {
+    const after = hour >= jst('2026-12-18T03:00');
+    const code = hour === jst('2026-12-18T05:00') ? undefined : after ? 7 : 10;
+    statements.push(
+      db
+        .prepare(`INSERT INTO observations
+        (station_id,observed_at,snow_depth_status,snowfall_24h_status,extras,fetched_at,published_at)
+        VALUES (?,?,'missing','missing',?,?,?)`)
+        .bind(hakuba, hour, JSON.stringify({ preall: [after ? 1.5 : 0.5, 8] }), hour, hour),
+      db
+        .prepare("INSERT INTO hourly_weather VALUES ('48',?,?,?,?)")
+        .bind(hour, JSON.stringify({ [hakuba]: weatherCells(after ? 1.2 : -3.5, code) }), hour, hour),
+    );
+  }
+  await db.batch(statements);
+  const call = mcp(t, db);
+  const full = (await call(period)).structuredContent!;
+  const elements = ['snowfall1h', 'temperature', 'wind', 'precipitation1h', 'presentWeather'];
+  const result = await call({ ...period, elements });
+  assert.equal(result.isError, undefined, result.content[0]?.text);
+  const narrowed = result.structuredContent!;
+  assert.deepEqual(narrowed.elements, elements);
+  assert.equal(narrowed.source, full.source, 'precipitation is cited to the JMA CSV pages');
+  assert.deepEqual(narrowed.unpublishedHours, []);
+
+  assert.equal(narrowed.observations.length, 9);
+  narrowed.observations.forEach((row, i) => {
+    const whole = full.observations[i] as Row & {
+      precipitationPeriods: { hours: number }[];
+      weather: Record<string, unknown>;
+    };
+    const { relativeHumidity: _humidity, sunshineDuration: _sunshine, ...weather } = whole.weather;
+    assert.deepEqual(row, {
+      observedAt: whole.observedAt,
+      snowfall1h: whole.snowfall1h,
+      precipitation1h: whole.precipitationPeriods.find(({ hours }) => hours === 1),
+      weather,
+    });
+  });
+  const at = (time: string) =>
+    narrowed.observations.find((row) => row.observedAt === iso(time)) as Row & {
+      precipitation1h: Record<string, unknown>;
+      weather: Record<string, Record<string, unknown>>;
+    };
+  const rain = at('2026-12-18T04:00');
+  assert.deepEqual([rain.weather.temperature.value, rain.weather.presentWeather.label], [1.2, 'Rain']);
+  assert.deepEqual(
+    [rain.weather.windSpeed.value, rain.weather.windSpeed.quality, rain.weather.windDirection.value],
+    [3.4, 1, 'NE'],
+  );
+  assert.deepEqual(
+    [rain.precipitation1h.value, rain.precipitation1h.unit, rain.precipitation1h.quality],
+    [1.5, 'mm', 8],
+  );
+  assert.equal('presentWeather' in at('2026-12-18T05:00').weather, false, 'an hour without a weather code has none');
+
+  // Elements from the AMeDAS map alone are cited to it, and only snowfall1h lists unpublished hours.
+  const weatherOnly = (await call({ ...period, elements: ['temperature'] })).structuredContent!;
+  assert.equal(weatherOnly.source, amedas);
+  assert.equal('unpublishedHours' in weatherOnly, false);
+  for (const row of weatherOnly.observations) {
+    assert.deepEqual(Object.keys(row), ['observedAt', 'weather']);
+    assert.deepEqual(Object.keys(row.weather as object), [
+      'observedAt',
+      'fetchedAt',
+      'publishedAt',
+      'sourceUrl',
+      'qualitySystem',
+      'temperature',
+    ]);
+  }
+});
+
+test('weather elements work at a station without snow', async (t) => {
+  const db = await database(t);
+  const hour = jst('2026-12-18T06:00');
+  await db
+    .prepare("INSERT INTO hourly_weather VALUES ('44',?,?,?,?)")
+    .bind(hour, JSON.stringify({ [hachijojima]: weatherCells(14.2, 1) }), hour, hour)
+    .run();
+  const call = mcp(t, db);
+  const result = await call({
+    station_id: hachijojima,
+    hours: 1,
+    elements: ['temperature', 'presentWeather'],
+    lang: 'en',
+  });
+  assert.equal(result.isError, undefined, result.content[0]?.text);
+  const [row] = result.structuredContent!.observations as (Row & {
+    weather: Record<string, Record<string, unknown>>;
+  })[];
+  assert.deepEqual(
+    [row.observedAt, row.weather.temperature.value, row.weather.presentWeather.label],
+    [iso('2026-12-18T06:00'), 14.2, 'Cloudy'],
+  );
+  assert.equal('windSpeed' in row.weather, false);
 });

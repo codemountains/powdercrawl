@@ -55,6 +55,17 @@ export async function verifyReadTools(call, runtime, latest) {
         [2, '48061', 17, 'cm'],
       ],
     );
+    assert.equal(topThree.omittedTiedStations, 0);
+    // Two rows cut the tie for second place, so the result counts the station left out.
+    const topTwo = await call('get_rankings', { region: 'nagano', period_hours: 24, limit: 2, lang });
+    assert.deepEqual(
+      topTwo.rows.map(({ rank, station }) => [rank, station.id]),
+      [
+        [1, '48141'],
+        [2, '48031'],
+      ],
+    );
+    assert.deepEqual([topTwo.omittedTiedStations, topTwo.eligible], [1, 4]);
     const observed = new Date(topThree.observedAt);
     const date = observed.toLocaleDateString(lang === 'ja' ? 'ja-JP' : 'en-US', {
       timeZone: 'Asia/Tokyo',

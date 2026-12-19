@@ -162,7 +162,8 @@ export async function rankingPage(
   { data, url, lang }: PageContext,
   ranking: { region?: string; hours: SnowfallHours } | null,
 ): Promise<Page | null> {
-  const { t, labels, href, stationCell, timestamp, timeLabel, annotatedMetric, prefectureLink } = dataFormat(lang);
+  const { t, labels, href, stationCell, timestamp, timeLabel, annotatedMetric, prefectureLink, rankingCounts } =
+    dataFormat(lang);
   const query = url.searchParams;
   const overview = ranking === null;
   const limit = overview ? rankingOverviewLimit : integerParam(query, 'limit', defaultResultLimit, maxResultLimit);
@@ -196,10 +197,7 @@ export async function rankingPage(
       ? t('24時間降雪量の上位' + limit + '地点', 'Top ' + limit + ' by 24-hour snowfall')
       : t('順位と観測値', 'Ranked observations'),
     paragraphs: [
-      t(
-        '対象 ' + result.total + '地点、採用 ' + result.eligible + '地点、除外 ' + result.excluded + '地点。',
-        result.total + ' stations considered, ' + result.eligible + ' eligible, ' + result.excluded + ' excluded.',
-      ),
+      rankingCounts(result),
       ...(result.rows.length
         ? []
         : [

@@ -434,6 +434,16 @@ function eligible(reading) {
   );
 }
 
+/** Tied stations left out past the limit are eligible, and only a ranking that fills its limit leaves any out. */
+function tiesPastLimit(result, limit) {
+  const omitted = result.omittedTiedStations;
+  return (
+    Number.isInteger(omitted) &&
+    result.rows.length + omitted <= result.eligible &&
+    (result.rows.length === limit || omitted === 0)
+  );
+}
+
 export function verifyQueries(ctx) {
   const { ranking, comparison, filtered, totals } = ctx.shared;
   if (!ranking || !comparison || !filtered || !totals)
@@ -471,10 +481,14 @@ export function verifyQueries(ctx) {
       );
     }
   }
+  ctx.evidence('ranking counts', {
+    counts: [ranking.total, ranking.eligible, ranking.excluded],
+    omittedTiedStations: ranking.omittedTiedStations,
+  });
   ctx.check(
     'Ranking eligibility and truncation',
-    [ranking.total, Math.min(rankArgs.limit, ranking.eligible)],
-    [ranking.eligible + ranking.excluded, ranking.rows.length],
+    [ranking.total, Math.min(rankArgs.limit, ranking.eligible), true],
+    [ranking.eligible + ranking.excluded, ranking.rows.length, tiesPastLimit(ranking, rankArgs.limit)],
   );
   let expectedRank = 0;
   for (const [i, { rank, reading, observation, station }] of ranking.rows.entries()) {
@@ -499,6 +513,7 @@ export function verifyQueries(ctx) {
     latestPublishedAt: totals.latestPublishedAt,
     unpublishedHours: totals.unpublishedHours,
     counts: [totals.total, totals.eligible, totals.excluded],
+    omittedTiedStations: totals.omittedTiedStations,
     rows: totals.rows.map(({ rank, station, snowfall }) => ({ rank, station: station.id, ...snowfall })),
   });
   const start = Date.parse(totals.start);
@@ -524,8 +539,8 @@ export function verifyQueries(ctx) {
   );
   ctx.check(
     'Snowfall total eligibility and truncation',
-    [totals.total, Math.min(totalsArgs.limit, totals.eligible)],
-    [totals.eligible + totals.excluded, totals.rows.length],
+    [totals.total, Math.min(totalsArgs.limit, totals.eligible), true],
+    [totals.eligible + totals.excluded, totals.rows.length, tiesPastLimit(totals, totalsArgs.limit)],
   );
   let totalRank = 0;
   for (const [i, { rank, station, snowfall }] of totals.rows.entries()) {

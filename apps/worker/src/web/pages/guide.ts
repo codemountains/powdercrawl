@@ -813,10 +813,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               t(
                 '最新の同一観測時刻で、指定期間の降雪量を多い順に並べます。期間は3・6・12・24・48・72時間から選べます。観測から' +
                   comparisonWindowHours * 60 +
-                  '分以内で、CSV品質コード8（正常値）と5（準正常値）の数値を採用し、5には注記を付けます。同じ降雪量は同順位です。',
+                  '分以内で、CSV品質コード8（正常値）と5（準正常値）の数値を採用し、5には注記を付けます。同じ降雪量は同順位です。表示件数の上限で同順位の地点が途切れるときは、表示していない同順位の地点数を示します。',
                 'Powdercrawl ranks snowfall totals at the latest common observation time, highest first, for periods of 3, 6, 12, 24, 48 or 72 hours. Numeric readings up to ' +
                   comparisonWindowHours * 60 +
-                  ' minutes old with CSV quality code 8 (normal) or 5 (quasi-normal) qualify, with a note for code 5. Equal totals share a rank.',
+                  ' minutes old with CSV quality code 8 (normal) or 5 (quasi-normal) qualify, with a note for code 5. Equal totals share a rank. When the row limit cuts through a tie, the ranking says how many tied stations it does not show.',
               ),
             ],
           },
@@ -851,12 +851,12 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                   overnightStartHourJst +
                   '時から、終了時刻を省くと全観測所に共通する最新の公開時刻までを合計します。期間は1〜' +
                   maxSnowfallTotalHours +
-                  '時間で、保持期間内に限ります。合計は降雪量であり、積雪深の増減ではありません。合計がない観測所は順位から除き、その数を示します。「内訳」列の「毎時」から、その観測所の同じ期間の毎時観測値を確認できます。',
+                  '時間で、保持期間内に限ります。合計は降雪量であり、積雪深の増減ではありません。合計がない観測所は順位から除き、その数を示します。同じ合計は同順位で、表示件数の上限で途切れた同順位の地点数も示します。「内訳」列の「毎時」から、その観測所の同じ期間の毎時観測値を確認できます。',
                 'Time-window snowfall is each station’s total by this rule. A period excludes its start hour and includes its end hour, so 21:00 to 06:00 adds the 9 readings for 22:00 through 06:00. Without a start, the period begins at the latest ' +
                   overnightStartHourJst +
                   ':00 JST before its end. Without an end, it ends at the latest hour published for every station. Periods last 1–' +
                   maxSnowfallTotalHours +
-                  ' hours within the retention window. The total is snowfall, not the change in snow depth. Rankings leave out stations without a total and report how many. The “Hourly” link in the Breakdown column shows that station’s hourly readings for the same period.',
+                  ' hours within the retention window. The total is snowfall, not the change in snow depth. Rankings leave out stations without a total and report how many. Equal totals share a rank, and when the row limit cuts through a tie, the ranking says how many tied stations it does not show. The “Hourly” link in the Breakdown column shows that station’s hourly readings for the same period.',
               ),
             ],
             links: [l('全国の時間帯降雪量ランキング', 'Time-window snowfall ranking for Japan', snowfallTotalsPath)],

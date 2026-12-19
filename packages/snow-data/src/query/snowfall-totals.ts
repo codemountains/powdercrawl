@@ -20,7 +20,7 @@ import {
   retainedAfter,
 } from './hourly-time.ts';
 import { stamp } from './readings.ts';
-import { tiedRanks } from './snapshots.ts';
+import { omittedTies, tiedRanks } from './snapshots.ts';
 
 export interface SnowfallTotalsOptions {
   /** Compares these stations instead of ranking an area. */
@@ -140,15 +140,18 @@ export async function snowfallTotals(q: QueryContext, options: SnowfallTotalsOpt
     snowfall: total.snowfall,
   });
   const byId = new Map(totals.map((total) => [total.row.id, total]));
+  // A comparison returns every requested station, so only a ranking's limit can leave out a tie.
+  const shown = stationIds ? complete.length : (limit ?? defaultResultLimit);
+  const ranked = complete.slice(0, shown).map((total, index) => output(total, ranks[index]));
   const rows = stationIds
     ? [
-        ...complete.map((total, index) => output(total, ranks[index])),
+        ...ranked,
         ...stationIds.flatMap((id) => {
           const total = byId.get(id);
           return total && total.snowfall.value === null ? [output(total, null)] : [];
         }),
       ]
-    : complete.slice(0, limit ?? defaultResultLimit).map((total, index) => output(total, ranks[index]));
+    : ranked;
   return {
     start: jstTimestamp(startAt),
     end: jstTimestamp(endAt),
@@ -160,6 +163,7 @@ export async function snowfallTotals(q: QueryContext, options: SnowfallTotalsOpt
     total: stations.length,
     eligible: complete.length,
     excluded: stations.length - complete.length,
+    omittedTiedStations: omittedTies(ranks, shown),
     ...(stationIds && { missingStationIds: stationIds.filter((id) => !byId.has(id)) }),
     source,
     url: citationUrl(q.base + '/observations/snowfall-totals', {

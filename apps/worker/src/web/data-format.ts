@@ -111,6 +111,15 @@ export function dataLabels(lang: Locale) {
   };
 }
 
+/** The counts that every snowfall ranking reports, with its rows' ranks. */
+interface RankingCounts {
+  total: number;
+  eligible: number;
+  excluded: number;
+  omittedTiedStations: number;
+  rows: readonly { rank: number | null }[];
+}
+
 export function dataFormat(lang: Locale) {
   const t = translator(lang);
   const tr = (labels: [string, string]) => t(...labels);
@@ -176,6 +185,27 @@ export function dataFormat(lang: Locale) {
       ...(s.elements.includes('wind') ? [t('風', 'Wind')] : []),
     ].join(t('、', ', '));
   const periodPrecipitation = (hours: number) => t(hours + '時間降水量', hours + '-hour precipitation');
+  /** How many stations a ranking considered, ranked and excluded, and how many past its limit tie with the last row. */
+  const rankingCounts = ({ total, eligible, excluded, omittedTiedStations: omitted, rows }: RankingCounts) => {
+    const counts = t(
+      '対象 ' + total + '地点、採用 ' + eligible + '地点、除外 ' + excluded + '地点。',
+      total + ' stations considered, ' + eligible + ' eligible, ' + excluded + ' excluded.',
+    );
+    const rank = rows.at(-1)?.rank;
+    if (!omitted || !rank) return counts;
+    return (
+      counts +
+      t(
+        rank + '位と同順位の地点がほかに' + omitted + '地点ありますが、表示件数の上限により省略しています。',
+        ' ' +
+          omitted +
+          (omitted === 1 ? ' more station shares rank ' : ' more stations share rank ') +
+          rank +
+          (omitted === 1 ? ' but is' : ' but are') +
+          ' not shown because of the limit.',
+      )
+    );
+  };
   const labels = dataLabels(lang);
   return {
     t,
@@ -187,6 +217,7 @@ export function dataFormat(lang: Locale) {
     stationLocation,
     observationElements,
     periodPrecipitation,
+    rankingCounts,
     stationCell,
     prefectureLink,
     timeLabel,

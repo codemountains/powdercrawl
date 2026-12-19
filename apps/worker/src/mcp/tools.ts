@@ -88,6 +88,10 @@ function nonSnowObservation(row: z.infer<typeof precipitationObservation>, rain:
 const selectedSnowfall =
   'For period_hours read rows[].snowfall.value. The adjacent observation.snowfall24h always covers 24 hours.';
 
+/** How both rankings report equal values, including a tie that limit cuts short. */
+const tiedRanking = `Keep tied ranks: equal values share a rank, so never call one station the highest while another shares rank 1. omittedTiedStations counts stations past limit that share the last row's rank: when it is above 0, say how many more share it, or raise limit (up to ${maxResultLimit}) to list them. These stations are eligible, not excluded.`;
+const omittedTiedStations = z.int().min(0).describe("Eligible stations past limit that share the last row's rank.");
+
 /** Writes an hour of the day as two digits, as in 06:00. */
 const pad = (hour: number) => String(hour).padStart(2, '0');
 
@@ -377,7 +381,9 @@ export function registerTools(registerTool: RegisterTool) {
       title: 'Rank stations by snowfall',
       description: [
         'Find where the most snow fell across Japan or within a region, prefecture or multi-prefecture area. Set period_hours for the JMA rolling snowfall total and limit for the number of stations. Use search_observations for depth or elevation filters.',
-        `Cite rows[].rank and rows[].reading.value (cm) at the common observedAt in JST, with url. Keep tied ranks and flag CSV quality 5. eligible and excluded count stations before limit. An empty ranking means no qualifying readings. The reference hour must be within the last ${comparisonWindowHours} hours.`,
+        'Cite rows[].rank and rows[].reading.value (cm) at the common observedAt in JST, with url. Flag CSV quality 5. eligible and excluded count stations before limit.',
+        tiedRanking,
+        `An empty ranking means no qualifying readings. The reference hour must be within the last ${comparisonWindowHours} hours.`,
       ].join(' '),
       inputSchema: z.object({
         region,
@@ -392,6 +398,7 @@ export function registerTools(registerTool: RegisterTool) {
         total: z.int(),
         eligible: z.int(),
         excluded: z.int(),
+        omittedTiedStations,
         ...citation,
       }),
     },
@@ -409,7 +416,9 @@ export function registerTools(registerTool: RegisterTool) {
         `For a night, set from_jst from the user's current JST date and time, because from ${overnightStartHourJst + 1}:00 the default start is tonight. A night starts at ${overnightStartHourJst}:00 and ends by ${pad(morningEndHourJst)}:00. “Last night” or “last night to this morning”: from_jst ${overnightStartHourJst}:00 yesterday, to_jst ${pad(morningEndHourJst)}:00 today, or omit to_jst until that hour is published. “Tonight”: ${overnightStartHourJst}:00 today; before ${pad(morningStartHourJst)}:00 it is the night that began yesterday, and from ${pad(morningStartHourJst)}:00 to ${overnightStartHourJst}:00 it has not begun, so say so. “Since last night”: ${overnightStartHourJst}:00 yesterday without to_jst. Beyond ${maxSnowfallTotalHours} hours, say so; for a station, add totals split at ${overnightStartHourJst}:00 today only if both are non-null; rankings cannot be added. Use the night of a date the user names. Never switch nights silently.`,
         `For “early morning” or “dawn”, set from_jst to the latest ${pad(earlyMorningStartHourJst)}:00 JST before the end.`,
         'A station has a total only when every hour has a numeric reading with AMeDAS quality 0 or 1. Other stations are excluded from a ranking and have a null rank and value when compared. Never report them as zero. unpublishedHours lists hours not yet published for any station.',
-        'Cite start and end in JST, each value with validCount/expectedCount, eligible and excluded, and url. Keep tied ranks. Flag quasiNormalCount when positive. To read the same hours again, pass start and end as from_jst and to_jst: to get_snowfall_totals for other stations or a region, or to hourly get_observation_history for the hours behind one total.',
+        'Cite start and end in JST, each value with validCount/expectedCount, eligible and excluded, and url. Flag quasiNormalCount when positive.',
+        tiedRanking,
+        'To read the same hours again, pass start and end as from_jst and to_jst: to get_snowfall_totals for other stations or a region, or to hourly get_observation_history for the hours behind one total.',
       ].join(' '),
       inputSchema: z
         .object({
@@ -463,6 +472,7 @@ export function registerTools(registerTool: RegisterTool) {
         total: z.int(),
         eligible: z.int(),
         excluded: z.int(),
+        omittedTiedStations,
         missingStationIds: z.array(stationId).optional().describe('Requested IDs outside the active snow network.'),
         ...citation,
       }),

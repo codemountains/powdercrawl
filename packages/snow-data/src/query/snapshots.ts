@@ -193,6 +193,14 @@ export function tiedRanks<T>(rows: readonly T[], value: (row: T) => number) {
   });
 }
 
+/**
+ * Counts the rows after the first `shown` that share the last shown rank, so a ranking that a limit cuts
+ * in the middle of a tie says how many tied stations it leaves out.
+ */
+export function omittedTies(ranks: readonly number[], shown: number) {
+  return ranks.slice(shown).filter((rank) => rank === ranks[shown - 1]).length;
+}
+
 export async function rankings(
   q: QueryContext,
   {
@@ -235,6 +243,7 @@ export async function rankings(
     total,
     excluded: total - eligible,
     eligible,
+    omittedTiedStations: omittedTies(ranks, limit),
     source,
     url: citationUrl(path, { limit: limit === defaultResultLimit ? undefined : limit }),
   };

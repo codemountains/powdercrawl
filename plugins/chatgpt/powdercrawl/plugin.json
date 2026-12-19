@@ -43,7 +43,7 @@
               "description": "Check Nagano’s 24-hour snowfall ranking, then compare six-hour snowfall at the first two stations.",
               "prompt": "長野県で過去24時間の降雪量が多い上位3地点を教えて。そのうち上位2地点では、直近6時間にそれぞれ何cm降った？",
               "tools_triggered": "get_rankings, compare_stations",
-              "expected_behavior": "Request Nagano Prefecture with period_hours 24 and limit 3. List each returned station, rank and reading.value in cm in the returned order. Preserve ties, flag a quasi-normal reading (quality 5), and give the common observedAt in JST and the ranking URL. Report the available rows. When at least two stations qualify, pass the first two returned station IDs to compare_stations with period_hours 6. Report each station’s snowfall.value in cm at the comparison’s common observedAt in JST and cite its URL. Identify missing or quasi-normal readings. With fewer than two stations, explain why a comparison is unavailable."
+              "expected_behavior": "Request Nagano Prefecture with period_hours 24 and limit 3. List each returned station, rank and reading.value in cm in the returned order. Preserve ties and, if omittedTiedStations is above 0, say how many more stations share the last rank. Flag a quasi-normal reading (quality 5), and give the common observedAt in JST and the ranking URL. Report the available rows. When at least two stations qualify, pass the first two returned station IDs to compare_stations with period_hours 6. Report each station’s snowfall.value in cm at the comparison’s common observedAt in JST and cite its URL. Identify missing or quasi-normal readings. With fewer than two stations, explain why a comparison is unavailable."
             },
             {
               "description": "Read the three most recent hourly snowfall observations at Hakuba and check them against the hourly history.",
@@ -61,13 +61,13 @@
               "description": "Rank the three highest snowfall totals across Hokuriku's four prefectures in one call.",
               "prompt": "北陸全体で過去24時間の降雪量が多い上位3地点を教えて。",
               "tools_triggered": "get_rankings",
-              "expected_behavior": "Call get_rankings once for 北陸 or hokuriku with period_hours 24 and limit 3. This ranks stations across Niigata, Toyama, Ishikawa and Fukui together. Report each returned station, prefecture, rank and reading.value in cm, keep tied ranks, give the common observedAt in JST and cite the returned Hokuriku ranking URL. Flag quasi-normal readings (quality 5). If fewer than three stations qualify, report the available rows."
+              "expected_behavior": "Call get_rankings once for 北陸 or hokuriku with period_hours 24 and limit 3. This ranks stations across Niigata, Toyama, Ishikawa and Fukui together. Report each returned station, prefecture, rank and reading.value in cm, keep tied ranks, say how many more stations share the last rank if omittedTiedStations is above 0, give the common observedAt in JST and cite the returned Hokuriku ranking URL. Flag quasi-normal readings (quality 5). If fewer than three stations qualify, report the available rows."
             },
             {
               "description": "Rank Nagano stations by snowfall between 16:00 yesterday and 06:00 today, leaving out stations with a missing hour.",
               "prompt": "昨日の16時から今朝6時までに、長野県で雪が一番多く降った観測所はどこ？ 上位3地点を教えて。",
               "tools_triggered": "get_snowfall_totals",
-              "expected_behavior": "Call get_snowfall_totals once with region nagano, limit 3, from_jst at 16:00 JST yesterday and to_jst at 06:00 JST today, both as YYYY-MM-DDTHH:00. If 06:00 is not published yet, follow the error: use the latest published hour or omit to_jst, and state the actual end. Report each returned station, rank and snowfall.value in cm, keep tied ranks, give start and end in JST and cite the returned URL. Report excluded out of total as stations without a complete total, never as 0 cm. Flag a total whose quasiNormalCount is above 0 as quasi-normal."
+              "expected_behavior": "Call get_snowfall_totals once with region nagano, limit 3, from_jst at 16:00 JST yesterday and to_jst at 06:00 JST today, both as YYYY-MM-DDTHH:00. If 06:00 is not published yet, follow the error: use the latest published hour or omit to_jst, and state the actual end. Report each returned station, rank and snowfall.value in cm, keep tied ranks, say how many more stations share the last rank if omittedTiedStations is above 0, give start and end in JST and cite the returned URL. Report excluded out of total as stations without a complete total, never as 0 cm. Flag a total whose quasiNormalCount is above 0 as quasi-normal."
             },
             {
               "description": "Compare two launch sites at the same sounding time and check Sapporo's recent upper-air history.",
@@ -100,7 +100,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Compare upper-air temperature and wind across Japan at 850, 700 and 500 hPa for the same observation time. Explore up to seven days of twice-daily balloon observations at each station, including the height of each pressure level. The data come from the Japan Meteorological Agency via WIS 2.0 Core. Add up hourly snowfall between hours you choose, such as overnight, and rank stations across Japan or a region. Read a station's hourly readings between the same hours to see when the snow fell.",
+        "release_notes": "Compare upper-air temperature and wind across Japan at 850, 700 and 500 hPa for the same observation time. Explore up to seven days of twice-daily balloon observations at each station, including the height of each pressure level. The data come from the Japan Meteorological Agency via WIS 2.0 Core. Add up hourly snowfall between hours you choose, such as overnight, and rank stations across Japan or a region. Read a station's hourly readings between the same hours to see when the snow fell. When stations beyond the number shown tie with the last one, rankings say how many more stations share that rank.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",

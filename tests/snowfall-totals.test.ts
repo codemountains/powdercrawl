@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { formatJstHour } from '@powdercrawl/snow-data/query/hourly-time';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 import { createWebApp } from '../apps/worker/src/web';
@@ -241,6 +242,118 @@ test('equal totals share a rank, zero totals rank and quasi-normal hours are cou
   assert.equal(limited.rows.length, 1);
   assert.equal(limited.eligible, 4);
   assert.match(limited.url, /&region=nagano&limit=1$/);
+});
+
+test('a limit that cuts a tie counts the tied stations it leaves out, apart from excluded ones', async (t) => {
+  const db = await database(t);
+  // One case per hour, each read as a 1-hour period.
+  const cases: Record<string, Record<string, Reading>> = {
+    // Sugadaira's 16 cm has AQC 2, so it is excluded rather than tied.
+    '2026-12-18T03:00': {
+      '48141': observed(23),
+      '48097': observed(16),
+      '48156': observed(16),
+      '48191': observed(5),
+      '48216': observed(16, 2),
+    },
+    // Two stations share the most.
+    '2026-12-18T04:00': { '48097': observed(16), '48156': observed(16), '48141': observed(5) },
+    // No snow fell at any station with a reading.
+    '2026-12-18T05:00': { '48097': observed(0), '48141': observed(0), '48156': observed(0), '48191': observed(0) },
+    // No station has a usable reading.
+    '2026-12-18T06:00': { '48141': [null, null, 'missing'] },
+  };
+  await publishHours(db, '2026-12-18T02:00', '2026-12-18T06:00', (hour) => cases[formatJstHour(hour)]);
+  const data = new SnowData(db, 'https://powder.example', 'en', now);
+  const cut = (result: Awaited<ReturnType<SnowData['snowfallTotals']>>) => {
+    assert.equal(result.excluded, result.total - result.eligible);
+    return [
+      result.rows.map(({ rank, station, snowfall }) => [rank, station.id, snowfall.value]),
+      result.omittedTiedStations,
+      result.eligible,
+    ];
+  };
+  const ranked = async (to: string, limit: number) =>
+    cut(await data.snowfallTotals({ from: formatJstHour(jst(to) - HOUR), to, region: 'nagano', limit }));
+  const top = [1, '48141', 23];
+  const second = [2, '48097', 16];
+  assert.deepEqual(await ranked('2026-12-18T03:00', 2), [[top, second], 1, 4]);
+  // Japan cuts the same tie, since only these stations have readings.
+  assert.deepEqual(cut(await data.snowfallTotals({ from: '2026-12-18T02:00', to: '2026-12-18T03:00', limit: 2 })), [
+    [top, second],
+    1,
+    4,
+  ]);
+  assert.deepEqual(await ranked('2026-12-18T03:00', 3), [[top, second, [2, '48156', 16]], 0, 4]);
+  assert.deepEqual(await ranked('2026-12-18T03:00', 1), [[top], 0, 4]);
+  assert.deepEqual(await ranked('2026-12-18T04:00', 1), [[[1, '48097', 16]], 1, 3]);
+  assert.deepEqual(await ranked('2026-12-18T05:00', 2), [
+    [
+      [1, '48097', 0],
+      [1, '48141', 0],
+    ],
+    2,
+    4,
+  ]);
+  assert.deepEqual(await ranked('2026-12-18T06:00', 2), [[], 0, 0]);
+  // A comparison returns every requested station, so it leaves no tie out.
+  const compared = await data.snowfallTotals({
+    from: '2026-12-18T03:00',
+    to: '2026-12-18T04:00',
+    stationIds: ['48156', '48097'],
+  });
+  assert.deepEqual(summary(compared), [
+    [1, '48097', 16, 1, 0],
+    [1, '48156', 16, 1, 0],
+  ]);
+  assert.equal(compared.omittedTiedStations, 0);
+
+  // Both page formats state the stations left out with the counts.
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const env = {
+    DB: db,
+    REQUEST_LIMIT: { limit: async () => ({ success: true }) },
+    READ_LIMIT: { limit: async () => ({ success: true }) },
+  } as unknown as Env;
+  const app = createWebApp();
+  const page = async (path: string, from: string, to: string) => {
+    const query = new URLSearchParams({ from_jst: from, to_jst: to, region: 'nagano', limit: '2' });
+    const url = 'https://powder.example' + path + '/observations/snowfall-totals?' + query;
+    const bodies = [];
+    for (const accept of ['text/html', 'text/markdown']) {
+      const response = await app.request(url, { headers: { accept } }, env);
+      assert.equal(response.status, 200, url);
+      bodies.push(accept === 'text/html' ? (await response.text()).replace(/<[^>]+>/g, '') : await response.text());
+    }
+    return bodies;
+  };
+  for (const [path, from, to, expected] of [
+    [
+      '/en',
+      '2026-12-18T02:00',
+      '2026-12-18T03:00',
+      '13 stations considered, 4 eligible, 9 excluded. 1 more station shares rank 2 but is not shown because of the limit.',
+    ],
+    [
+      '',
+      '2026-12-18T02:00',
+      '2026-12-18T03:00',
+      '対象 13地点、採用 4地点、除外 9地点。2位と同順位の地点がほかに1地点ありますが、表示件数の上限により省略しています。',
+    ],
+    [
+      '/en',
+      '2026-12-18T04:00',
+      '2026-12-18T05:00',
+      '2 more stations share rank 1 but are not shown because of the limit.',
+    ],
+  ]) {
+    for (const body of await page(path, from, to)) assert.ok(body.includes(expected), expected);
+  }
+  // Both stations tied for the most fit within the limit, so nothing is left out.
+  for (const body of await page('/en', '2026-12-18T03:00', '2026-12-18T04:00')) {
+    assert.ok(body.includes('13 stations considered, 3 eligible, 10 excluded.'));
+    assert.ok(!body.includes('because of the limit'));
+  }
 });
 
 test('a region ranks only its own stations', async (t) => {

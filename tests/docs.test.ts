@@ -4,7 +4,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { dailyHistoryLimitDays } from '@powdercrawl/snow-data/query';
+import { dailyHistoryLimitDays, maxResultLimit } from '@powdercrawl/snow-data/query';
 import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
@@ -138,6 +138,7 @@ test('numbers restated in Markdown match the code that defines them', () => {
     [/daily (?:values for|\(up to) (\d+) days/g, dailyHistoryLimitDays],
     [/day (\d+) \(hourly retention reached\)/g, hourlyDays + 1],
     [/day (\d+) \(daily retention reached\)/g, dailyHistoryLimitDays + 1],
+    [/larger `limit`, up to (\d+)/g, maxResultLimit],
   ];
   const npmVersion = /\d+\.\d+\.\d+/.exec(packageJson.devEngines.packageManager.version)?.[0];
   const wrong: string[] = [];

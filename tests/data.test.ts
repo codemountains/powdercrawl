@@ -216,6 +216,82 @@ test('shared station search, ranking eligibility, gaps, quality, ties and retent
   await assert.rejects(repo.rankings({ region: 'unmapped' }), RangeError);
 });
 
+test('a ranking whose limit cuts through a tie counts the tied stations it leaves out', async (t) => {
+  const db = await database(t);
+  const insert = db.prepare(`INSERT INTO observations VALUES (?,?,0,8,?,?,'observed',?,'{}',?,?)`);
+  // One case per reference hour, each the latest when read half an hour later.
+  const hour = (index: number) => Date.parse('2026-12-18T05:00:00+09:00') + index * HOUR;
+  const reading = (index: number, id: string, snowfall: number | null, quality = 8) =>
+    insert.bind(
+      id,
+      hour(index),
+      snowfall,
+      quality,
+      snowfall === null ? 'missing' : 'observed',
+      hour(index),
+      hour(index),
+    );
+  await db.batch([
+    // Sugadaira's 16 cm has quality 4, so it is excluded rather than tied.
+    reading(0, '48141', 23),
+    reading(0, '48097', 16),
+    reading(0, '48156', 16),
+    reading(0, '48191', 5),
+    reading(0, '48216', 16, 4),
+    // Two stations share the most.
+    reading(1, '48097', 16),
+    reading(1, '48156', 16),
+    reading(1, '48141', 5),
+    // No snow fell at any station with a reading.
+    ...['48097', '48141', '48156', '48191'].map((id) => reading(2, id, 0)),
+    // No station has a usable reading.
+    reading(3, '48141', null),
+  ]);
+  const cut = (result: Awaited<ReturnType<SnowData['rankings']>>) => {
+    assert.equal(result.excluded, result.total - result.eligible);
+    return [
+      result.rows.map(({ rank, station, reading }) => [rank, station.id, reading.value]),
+      result.omittedTiedStations,
+      result.eligible,
+    ];
+  };
+  const read = (index: number) => new SnowData(db, 'https://powder.example', 'en', hour(index) + HOUR / 2);
+  const ranked = async (index: number, limit: number) => cut(await read(index).rankings({ region: 'nagano', limit }));
+  const top = [1, '48141', 23];
+  const second = [2, '48097', 16];
+  assert.deepEqual(await ranked(0, 2), [[top, second], 1, 4]);
+  // Japan cuts the same tie, since only these stations have readings.
+  assert.deepEqual(cut(await read(0).rankings({ limit: 2 })), [[top, second], 1, 4]);
+  assert.deepEqual(await ranked(0, 3), [[top, second, [2, '48156', 16]], 0, 4]);
+  assert.deepEqual(await ranked(0, 1), [[top], 0, 4]);
+  assert.deepEqual(await ranked(1, 1), [[[1, '48097', 16]], 1, 3]);
+  assert.deepEqual(await ranked(2, 2), [
+    [
+      [1, '48097', 0],
+      [1, '48141', 0],
+    ],
+    2,
+    4,
+  ]);
+  assert.deepEqual(await ranked(3, 2), [[], 0, 0]);
+
+  // The ranking page states the stations left out with the counts.
+  t.mock.timers.enable({ apis: ['Date'], now: hour(0) + HOUR / 2 });
+  const url = 'https://powder.example/en/regions/nagano/rankings/snowfall/24h?limit=2';
+  for (const accept of ['text/html', 'text/markdown']) {
+    const response = await createWebApp().request(url, { headers: { accept } }, { DB: db });
+    assert.equal(response.status, 200);
+    assert.ok(
+      (await response.text())
+        .replace(/<[^>]+>/g, '')
+        .includes(
+          '13 stations considered, 4 eligible, 9 excluded. 1 more station shares rank 2 but is not shown because of the limit.',
+        ),
+      accept,
+    );
+  }
+});
+
 test('AMeDAS snowfall keeps its own hour and never fills a missing hour with an older value', async (t) => {
   const db = await database(t);
   const station = '48141';

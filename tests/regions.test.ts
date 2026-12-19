@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SnowData } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter, unknownRegionMessage } from '@powdercrawl/snow-data/query/filters';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import {
   areaByInput,
   areaByName,
@@ -191,7 +192,7 @@ test('rankings and searches use the combined prefectures at one reference hour',
   const three = await data.rankings({ region: '北陸三県' });
   assert.equal(four.url, origin + '/en/regions/hokuriku/rankings/snowfall/24h');
   assert.equal(three.url, origin + '/en/regions/hokuriku-3/rankings/snowfall/24h');
-  assert.equal(four.observedAt, new Date(now).toISOString());
+  assert.equal(four.observedAt, jstTimestamp(now));
   assert.deepEqual(
     four.rows.map(({ rank }) => rank),
     [1, 2, 2, 4],

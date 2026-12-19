@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { database } from './support/database.ts';
 
 test('nearby weather matches reported AMeDAS codes before applying the result limit', async (t) => {
@@ -45,16 +46,20 @@ test('nearby weather matches reported AMeDAS codes before applying the result li
       value: 10,
       label: '雪',
       quality: 1,
-      observedAt: new Date(day + DAY).toISOString(),
+      observedAt: jstTimestamp(day + DAY),
       sourceUrl: 'https://www.jma.go.jp/bosai/amedas/data/map/20261208000000.json',
     },
   });
   assert.deepEqual(result.weatherWindow, {
-    from: new Date(day + 21 * HOUR).toISOString(),
-    to: new Date(day + DAY).toISOString(),
+    from: jstTimestamp(day + 21 * HOUR),
+    to: jstTimestamp(day + DAY),
     requestedHours: 4,
   });
   assert.equal(new URL(result.url).searchParams.get('weather_to_jst'), to);
+  // The returned window reads the same hours again, and the citation keeps the short JST hours.
+  const window = result.weatherWindow;
+  assert.ok(window);
+  assert.deepEqual(await data.nearby({ ...location, weatherFromJst: window.from, weatherToJst: window.to }), result);
   const single = await data.nearby({ ...location, weatherFromJst: to, element: 'snow_depth' });
   assert.equal(single.weatherWindow?.requestedHours, 1);
   assert.equal(single.stations[0].weatherMatch?.reportedHours, 1);
@@ -83,6 +88,7 @@ test('nearby weather matches reported AMeDAS codes before applying the result li
     { weatherFromJst: '' },
     { weatherFromJst: '2026-12-07T21:20' },
     { weatherFromJst: '2026-11-31T00:00' },
+    { weatherFromJst: '2026-12-07T24:00:00+09:00' },
     { weatherFromJst: '2026-12-08T02:00' },
     { weatherFromJst: '2026-11-24T01:00' },
     { weatherFromJst: to, weatherToJst: from },

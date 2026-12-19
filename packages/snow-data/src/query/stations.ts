@@ -5,6 +5,7 @@ import { areaFilter, areaId, integer, type QueryContext } from './context.ts';
 import { defaultNearbyRadiusKm, defaultResultLimit, maxNearbyRadiusKm, maxResultLimit } from './defaults.ts';
 import { citationUrl, distanceKm, within } from './discovery.ts';
 import { normalizeStationQuery } from './filters.ts';
+import { formatJstHour, jstTimestamp } from './hourly-time.ts';
 import { nearbyWeatherMatches, nearbyWeatherWindow } from './nearby-weather.ts';
 
 const minKmPerLatitudeDegree = 110;
@@ -160,8 +161,8 @@ export async function nearby(
     latitude,
     longitude,
     element,
-    weather_from_jst: weatherFromJst,
-    weather_to_jst: weatherToJst,
+    weather_from_jst: window && formatJstHour(window.start),
+    weather_to_jst: window && weatherToJst !== undefined ? formatJstHour(window.end) : undefined,
     radius_km: radiusKm === defaultNearbyRadiusKm ? undefined : radiusKm,
     limit: limit === defaultResultLimit ? undefined : limit,
   });
@@ -174,8 +175,8 @@ export async function nearby(
     total: matched.length,
     ...(window && {
       weatherWindow: {
-        from: new Date(window.start).toISOString(),
-        to: new Date(window.end).toISOString(),
+        from: jstTimestamp(window.start),
+        to: jstTimestamp(window.end),
         requestedHours: window.requestedHours,
       },
     }),

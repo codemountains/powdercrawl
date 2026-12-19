@@ -1,5 +1,6 @@
 import type { MetricState } from '../jma/csv.ts';
 import { expectedSeasonDate, seasonSourceUrl } from '../jma/season.ts';
+import { jstTimestamp } from './hourly-time.ts';
 
 export const seasonSnowfallSql = `SELECT p.end_date,p.raw_key,p.fetched_at,p.published_at,
   r.start_date,r.snowfall,r.quality,r.state FROM season_publication p
@@ -43,7 +44,7 @@ export function seasonSnowfall(row: SeasonSnowfallRow | undefined, now: number):
     quality: row.quality,
     state,
     sourceUrl: row.raw_key ? seasonSourceUrl(row.end_date) : null,
-    fetchedAt: new Date(row.fetched_at).toISOString(),
-    publishedAt: new Date(row.published_at).toISOString(),
+    fetchedAt: jstTimestamp(row.fetched_at),
+    publishedAt: jstTimestamp(row.published_at),
   };
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { localWorker } from '../support/local-worker.mjs';
 
 // Keep the real GTS header and the launch time in section 4 intact. Only the
@@ -59,7 +60,7 @@ export async function verifyUpperAir(origin) {
       }
       for (const lang of ['ja', 'en']) {
         const all = await call('get_upper_air_observations', { lang });
-        assert.equal(all.referenceAt, new Date(reference).toISOString());
+        assert.equal(all.referenceAt, jstTimestamp(reference));
         assert.equal(all.receivedStations, 1);
         const site = all.stations.find((s) => s.wmoStationId === '47412');
         const history = await call('get_upper_air_history', { lang, wmo_station_id: '47412' });

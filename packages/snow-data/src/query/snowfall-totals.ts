@@ -14,6 +14,7 @@ import {
   expectedObservationHour,
   formatJstHour,
   historyLimitHours,
+  jstTimestamp,
   latestJstHourBefore,
   parseJstHour,
   retainedAfter,
@@ -25,7 +26,7 @@ export interface SnowfallTotalsOptions {
   /** Compares these stations instead of ranking an area. */
   stationIds?: string[];
   region?: string;
-  /** Whole JST hours (YYYY-MM-DDTHH:00). A total excludes the start hour and includes the end hour. */
+  /** Whole JST hours, as parseJstHour reads them. A total excludes the start hour and includes the end hour. */
   from?: string;
   to?: string;
   limit?: number;
@@ -112,7 +113,7 @@ export async function snowfallTotals(q: QueryContext, options: SnowfallTotalsOpt
   const expectedCount = (endAt - startAt) / HOUR;
   const unpublishedHours: string[] = [];
   for (let hour = startAt + HOUR; hour <= endAt; hour += HOUR) {
-    if (!published.has(hour)) unpublishedHours.push(new Date(hour).toISOString());
+    if (!published.has(hour)) unpublishedHours.push(jstTimestamp(hour));
   }
   const stations = result[1].results as StationRecord[];
   const totals = stations.map((row) => {
@@ -149,8 +150,8 @@ export async function snowfallTotals(q: QueryContext, options: SnowfallTotalsOpt
       ]
     : complete.slice(0, limit ?? defaultResultLimit).map((total, index) => output(total, ranks[index]));
   return {
-    start: new Date(startAt).toISOString(),
-    end: new Date(endAt).toISOString(),
+    start: jstTimestamp(startAt),
+    end: jstTimestamp(endAt),
     hours: expectedCount,
     latestPublishedAt: stamp(latest),
     unpublishedHours,

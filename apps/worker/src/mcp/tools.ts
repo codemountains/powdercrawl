@@ -22,12 +22,14 @@ import {
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import * as z from 'zod';
 import {
+  availableBound,
   citation,
   dailyObservation,
   dailyRain,
   depthChange,
   element,
   jstHour,
+  jstTime,
   language,
   limit,
   metric,
@@ -179,7 +181,7 @@ export function registerTools(registerTool: RegisterTool) {
         weather_from_jst: jstHour
           .optional()
           .describe(
-            `First weather observation hour in JST (YYYY-MM-DDTHH:00, e.g. 2026-12-07T21:00). Use a retained hour within the past ${historyLimitHours} hours.`,
+            `First weather observation hour in JST (YYYY-MM-DDTHH:00, e.g. 2026-12-07T21:00, or a returned time on the hour). Use a retained hour within the past ${historyLimitHours} hours.`,
           ),
         weather_to_jst: jstHour
           .optional()
@@ -196,7 +198,7 @@ export function registerTools(registerTool: RegisterTool) {
               .object({
                 reportedHours: z.int().positive(),
                 latest: z.object({
-                  observedAt: z.iso.datetime(),
+                  observedAt: jstTime,
                   value: z.int(),
                   label: z.string().nullable(),
                   quality: z.int().describe('AMeDAS AQC flag: 0 normal, 1 quasi-normal, 4 insufficient data.'),
@@ -208,8 +210,8 @@ export function registerTools(registerTool: RegisterTool) {
         ),
         weatherWindow: z
           .object({
-            from: z.iso.datetime(),
-            to: z.iso.datetime(),
+            from: jstTime,
+            to: jstTime,
             requestedHours: z.int().positive(),
           })
           .optional()
@@ -292,7 +294,9 @@ export function registerTools(registerTool: RegisterTool) {
             ),
           from_jst: jstHour
             .optional()
-            .describe('Start hour in JST (YYYY-MM-DDTHH:00), excluded from the rows. Hourly only.'),
+            .describe(
+              'Start hour in JST (YYYY-MM-DDTHH:00 or a returned time on the hour), excluded from the rows. Hourly only.',
+            ),
           to_jst: jstHour
             .optional()
             .describe('End hour in JST, included. Defaults to the latest history hour. A later hour is rejected.'),
@@ -328,15 +332,12 @@ export function registerTools(registerTool: RegisterTool) {
             weatherObservation,
           ]),
         ),
-        availableFrom: z.string().nullable(),
-        availableTo: z.string().nullable().describe('Last hour or date with data from any source for this station.'),
+        availableFrom: availableBound.describe('First hour or date with data from any source for this station.'),
+        availableTo: availableBound.describe('Last hour or date with data from any source for this station.'),
         interval: z.literal('daily').optional(),
         hours: z.int().optional(),
-        start: z.iso
-          .datetime()
-          .optional()
-          .describe('Hourly: start of the period. The hour ending here is not included.'),
-        end: z.iso.datetime().optional().describe('Hourly: last hour included.'),
+        start: jstTime.optional().describe('Hourly: start of the period. The hour ending here is not included.'),
+        end: jstTime.optional().describe('Hourly: last hour included.'),
         days: z.int().optional(),
         ...citation,
       }),
@@ -408,14 +409,14 @@ export function registerTools(registerTool: RegisterTool) {
         `For a night, set from_jst from the user's current JST date and time, because from ${overnightStartHourJst + 1}:00 the default start is tonight. A night starts at ${overnightStartHourJst}:00 and ends by ${pad(morningEndHourJst)}:00. “Last night” or “last night to this morning”: from_jst ${overnightStartHourJst}:00 yesterday, to_jst ${pad(morningEndHourJst)}:00 today, or omit to_jst until that hour is published. “Tonight”: ${overnightStartHourJst}:00 today; before ${pad(morningStartHourJst)}:00 it is the night that began yesterday, and from ${pad(morningStartHourJst)}:00 to ${overnightStartHourJst}:00 it has not begun, so say so. “Since last night”: ${overnightStartHourJst}:00 yesterday without to_jst. Beyond ${maxSnowfallTotalHours} hours, say so; for a station, add totals split at ${overnightStartHourJst}:00 today only if both are non-null; rankings cannot be added. Use the night of a date the user names. Never switch nights silently.`,
         `For “early morning” or “dawn”, set from_jst to the latest ${pad(earlyMorningStartHourJst)}:00 JST before the end.`,
         'A station has a total only when every hour has a numeric reading with AMeDAS quality 0 or 1. Other stations are excluded from a ranking and have a null rank and value when compared. Never report them as zero. unpublishedHours lists hours not yet published for any station.',
-        'Cite start and end in JST, each value with validCount/expectedCount, eligible and excluded, and url. Keep tied ranks. Flag quasiNormalCount when positive. For the hours behind one total, call get_observation_history with the same from_jst and to_jst.',
+        'Cite start and end in JST, each value with validCount/expectedCount, eligible and excluded, and url. Keep tied ranks. Flag quasiNormalCount when positive. To read the same hours again, pass start and end as from_jst and to_jst: to get_snowfall_totals for other stations or a region, or to hourly get_observation_history for the hours behind one total.',
       ].join(' '),
       inputSchema: z
         .object({
           from_jst: jstHour
             .optional()
             .describe(
-              `Start hour in JST (YYYY-MM-DDTHH:00), excluded from the total. Defaults to the latest ${overnightStartHourJst}:00 before the end.`,
+              `Start hour in JST (YYYY-MM-DDTHH:00 or a returned time on the hour), excluded from the total. Defaults to the latest ${overnightStartHourJst}:00 before the end.`,
             ),
           to_jst: jstHour
             .optional()
@@ -441,11 +442,11 @@ export function registerTools(registerTool: RegisterTool) {
           'Use station_ids without region or limit.',
         ),
       outputSchema: z.object({
-        start: z.iso.datetime().describe('Start of the period. The hour ending here is not included.'),
-        end: z.iso.datetime().describe('Last hour included in every total.'),
+        start: jstTime.describe('Start of the period, not included. Pass as from_jst to read the same hours.'),
+        end: jstTime.describe('Last hour included in every total. Pass as to_jst.'),
         hours: z.int().min(1).max(maxSnowfallTotalHours),
         latestPublishedAt: time.describe('Latest hour of 1-hour snowfall published for every station.'),
-        unpublishedHours: z.array(z.iso.datetime()),
+        unpublishedHours: z.array(jstTime),
         unit: z.literal('cm'),
         rows: z.array(
           z.object({
@@ -516,8 +517,8 @@ export function registerTools(registerTool: RegisterTool) {
       outputSchema: z.object({
         station,
         hours: z.int(),
-        start: time,
-        end: time,
+        start: jstTime.describe('First hour included. For the same hours, pass the hour before as from_jst.'),
+        end: jstTime.describe('Last hour included.'),
         unit: z.literal('cm'),
         snowDepth: z.object({
           min: z.number().nullable(),
@@ -627,7 +628,9 @@ export function registerTools(registerTool: RegisterTool) {
         reference_at: z.iso
           .datetime({ offset: true })
           .optional()
-          .describe('Scheduled time at 09:00 or 21:00 JST in the last seven days, with a timezone.'),
+          .describe(
+            'Scheduled time at 09:00 or 21:00 JST in the last seven days with its offset, such as a returned referenceAt.',
+          ),
         pressure_hpa: upperAirPressure.optional(),
         lang: language,
       }),

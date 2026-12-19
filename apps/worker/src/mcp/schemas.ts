@@ -7,6 +7,7 @@ import {
   upperAirPressures,
 } from '@powdercrawl/snow-data/query';
 import { maxRegionLength, maxStationQueryLength, normalizeStationQuery } from '@powdercrawl/snow-data/query/filters';
+import { jstHourInput } from '@powdercrawl/snow-data/query/hourly-time';
 import { multiPrefectureAreaIds, regionIds } from '@powdercrawl/snow-data/stations/regions';
 import * as z from 'zod';
 
@@ -40,7 +41,7 @@ export const stationQuery = z
   .refine((input) => normalizeStationQuery(input) !== null, queryLength)
   .describe(`Station name, number or Japanese address. ${queryLength}`);
 export const limit = z.int().min(1).max(maxResultLimit).default(defaultResultLimit);
-export const jstHour = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:00$/);
+export const jstHour = z.string().regex(jstHourInput);
 export const snowfallPeriod = z.literal(snowfallHours).describe('Number of hours in the JMA rolling snowfall total.');
 export const citation = {
   url: z.url().describe('Cite this Powdercrawl page for the result.'),
@@ -81,7 +82,16 @@ export const metric = z.object({
     .describe('no_phenomenon is JMA’s observed -- symbol. The numeric value stays null.'),
   sourceUrl: z.url().nullable(),
 });
-export const time = z.string().nullable().describe('ISO 8601 timestamp with timezone, when available');
+/**
+ * Every returned time is JST with its offset, so it reads as Japan time without conversion. The SDK
+ * checks each result against this pattern, so a time in another format fails the call.
+ */
+const jstTimeFormat = 'JST with offset, e.g. 2026-12-18T21:00:00+09:00';
+export const jstTime = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/)
+  .meta({ format: 'date-time', description: jstTimeFormat });
+export const time = jstTime.nullable().describe(jstTimeFormat + ', when available');
 
 export const wmoStationId = z
   .string()
@@ -96,7 +106,7 @@ const upperAirStation = z.object({
   url: z.url(),
 });
 const upperAirObservation = z.object({
-  referenceAt: z.string().describe('Scheduled sounding time, 00 or 12 UTC.'),
+  referenceAt: jstTime.describe('Scheduled sounding time, 09:00 or 21:00 JST.'),
   status: z.enum(['received', 'not_received', 'unavailable', 'before_start']),
   launchAt: time,
   levels: z.array(
@@ -125,9 +135,9 @@ const upperAirObservation = z.object({
       bulletin: z.string(),
       bbb: z.string(),
       updateSequence: z.int(),
-      cacheModifiedAt: z.string(),
-      fetchedAt: z.string(),
-      publishedAt: z.string(),
+      cacheModifiedAt: jstTime,
+      fetchedAt: jstTime,
+      publishedAt: jstTime,
       sha256: z.string(),
       objectUrl: z.url().describe('Temporary WIS 2.0 object. Cite the Powdercrawl station URL.'),
     })
@@ -140,8 +150,8 @@ const upperAirSource = z.object({
   processing: z.string(),
 });
 export const upperAirSnapshot = z.object({
-  referenceAt: z.string(),
-  latestScheduledAt: z.string(),
+  referenceAt: jstTime,
+  latestScheduledAt: jstTime,
   expectedStations: z.int(),
   receivedStations: z.int(),
   stations: z.array(upperAirStation.extend(upperAirObservation.shape)),
@@ -258,6 +268,8 @@ export const stationObservation = observation.extend({
     ),
 });
 const date = z.iso.date().describe('Calendar date in Japan (JST)');
+/** History availability: an hour for hourly history, a date for daily history. */
+export const availableBound = z.union([jstTime, date]).nullable();
 export const dailyRain = z.object({
   date,
   observedAt: time,
@@ -277,8 +289,8 @@ export const seasonSnowfall = metric
   .extend({
     startDate: date.nullable(),
     endDate: date,
-    fetchedAt: z.string(),
-    publishedAt: z.string(),
+    fetchedAt: jstTime,
+    publishedAt: jstTime,
   })
   .nullable()
   .describe('JMA season snowfall total in cm through endDate, inclusive. Null before collection.');

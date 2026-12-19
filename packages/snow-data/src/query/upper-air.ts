@@ -1,8 +1,10 @@
 import { HOUR } from '../jma/source.ts';
 import { integer, type QueryContext } from './context.ts';
 import { RequestInputError } from './filters.ts';
+import { jstTimestamp } from './hourly-time.ts';
 
 export const upperAirReferenceAt = (now: number) => Math.floor(now / (12 * HOUR)) * 12 * HOUR;
+/** Anchors a sounding by the JST date and hour of its returned referenceAt, such as sounding-2026-12-18-21. */
 export const upperAirSoundingId = (referenceAt: string) => 'sounding-' + referenceAt.slice(0, 13).replace('T', '-');
 export interface UpperAirStation {
   wmoStationId: string;
@@ -63,7 +65,6 @@ const source = {
 const interval = 12 * HOUR;
 export const upperAirHistoryDays = 7;
 export const upperAirPressures = [850, 700, 500] as const;
-const iso = (time: number) => new Date(time).toISOString();
 
 interface Row {
   wmo_id: string;
@@ -169,7 +170,8 @@ function observation(rows: Row[], pressure?: number): UpperAirObservation {
       levels.push({
         pressureHpa,
         status: !l ? 'level_absent' : full ? 'reported' : 'missing',
-        levelAt: launch !== null && l && l.offset_seconds !== null ? iso(launch + l.offset_seconds * 1000) : null,
+        levelAt:
+          launch !== null && l && l.offset_seconds !== null ? jstTimestamp(launch + l.offset_seconds * 1000) : null,
         temperatureC: l && l.temperature_centi_k !== null ? (l.temperature_centi_k - 27315) / 100 : null,
         dewPointC: l && l.dew_point_centi_k !== null ? (l.dew_point_centi_k - 27315) / 100 : null,
         relativeHumidityPercent: humidity === null ? null : Number(humidity.toFixed(1)),
@@ -179,8 +181,8 @@ function observation(rows: Row[], pressure?: number): UpperAirObservation {
       });
     }
   return {
-    referenceAt: iso(r.reference_at),
-    launchAt: launch === null ? null : iso(launch),
+    referenceAt: jstTimestamp(r.reference_at),
+    launchAt: launch === null ? null : jstTimestamp(launch),
     status: received ? 'received' : beforeStart ? 'before_start' : r.failed ? 'unavailable' : 'not_received',
     levels,
     source:
@@ -190,9 +192,9 @@ function observation(rows: Row[], pressure?: number): UpperAirObservation {
             bulletin: r.bulletin,
             bbb: r.bbb,
             updateSequence: r.update_sequence,
-            cacheModifiedAt: iso(r.cache_modified_at),
-            fetchedAt: iso(r.fetched_at),
-            publishedAt: iso(r.published_at),
+            cacheModifiedAt: jstTimestamp(r.cache_modified_at),
+            fetchedAt: jstTimestamp(r.fetched_at),
+            publishedAt: jstTimestamp(r.published_at),
             sha256: r.report_id,
             objectUrl: r.source_url,
           },
@@ -224,7 +226,7 @@ export async function upperAirObservations(
       ref > latest)
   ) {
     throw new RequestInputError(
-      'Use a scheduled time (00 or 12 UTC) in the last seven days, including a time zone.',
+      'Use a scheduled time at 09:00 or 21:00 JST in the last seven days, such as 2026-12-18T21:00:00+09:00.',
       'Invalid upper-air time',
     );
   }
@@ -241,8 +243,8 @@ export async function upperAirObservations(
     return { ...site, ...report, url: site.url + '#' + upperAirSoundingId(report.referenceAt) };
   });
   return {
-    referenceAt: iso(rows[0].reference_at),
-    latestScheduledAt: iso(latest),
+    referenceAt: jstTimestamp(rows[0].reference_at),
+    latestScheduledAt: jstTimestamp(latest),
     expectedStations: stations.length,
     receivedStations: stations.filter((s) => s.status === 'received').length,
     stations,

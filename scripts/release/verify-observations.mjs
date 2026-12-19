@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { morningReleaseHour } from '@powdercrawl/snow-data/jma/release-slots';
 import { DAY, HOUR, JST, jstDayStart } from '@powdercrawl/snow-data/jma/source';
-import { comparisonCutoff, expectedObservationHour } from '@powdercrawl/snow-data/query/hourly-time';
+import { comparisonCutoff, expectedObservationHour, jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 
 // The smallest hourly window offered in the UI also exercises the edge cache.
 const station = '48141';
@@ -33,7 +33,7 @@ function observedHour(label) {
   const date = /^(\w{3}) (\d{1,2}), (\d{4}) (\d{2}):00 JST$/.exec(label);
   const month = months.indexOf(date?.[1]);
   if (month === -1) throw new Error('Invalid English observation time: ' + label.slice(0, 80));
-  return new Date(Date.UTC(+date[3], month, +date[2], +date[4]) - JST).toISOString();
+  return jstTimestamp(Date.UTC(+date[3], month, +date[2], +date[4]) - JST);
 }
 
 const plain = (cell) => cell.replace(/<[^>]*>/g, '');
@@ -363,7 +363,7 @@ export async function verifyFreshness(ctx) {
     ctx.blocked('No numeric daily reading in the due JST reporting window ' + earliest + ' to ' + yesterday);
   ctx.check(
     'Daily reporting date ends at the next JST midnight',
-    new Date(Date.parse(freshDay.date + 'T00:00:00+09:00') + DAY).toISOString(),
+    jstTimestamp(Date.parse(freshDay.date + 'T00:00:00+09:00') + DAY),
     freshDay.observedAt,
   );
 

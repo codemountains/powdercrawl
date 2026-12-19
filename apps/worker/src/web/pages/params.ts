@@ -1,5 +1,5 @@
 import { defaultSnowfallHours, maxCompareStations, snowfallHours } from '@powdercrawl/snow-data/query';
-import { parseJstHour } from '@powdercrawl/snow-data/query/hourly-time';
+import { formatJstHour, parseJstHour } from '@powdercrawl/snow-data/query/hourly-time';
 import { areaByName } from '@powdercrawl/snow-data/stations/regions';
 
 function count(input: string, max: number) {
@@ -49,10 +49,10 @@ export function integerSpelling(max: number) {
   };
 }
 
+/** A returned time such as 2026-12-18T21:00:00+09:00 redirects to its cited spelling, 2026-12-18T21:00. */
 export function jstHourSpelling(input: string) {
   try {
-    parseJstHour(input);
-    return input;
+    return formatJstHour(parseJstHour(input));
   } catch {
     return null;
   }

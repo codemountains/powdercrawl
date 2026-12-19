@@ -8,6 +8,7 @@ import {
   expectedObservationHour,
   formatJstHour,
   historyLimitHours,
+  jstTimestamp,
   parseJstHour,
   retainedAfter,
 } from './hourly-time.ts';
@@ -24,7 +25,7 @@ import {
 import { dayExtremes, hourlyWeather, latestWeatherHour, snowExtremeCells, type WeatherRow } from './weather.ts';
 
 export interface HistoryRange {
-  /** Whole JST hours (YYYY-MM-DDTHH:00). Rows exclude the from hour and include the to hour. */
+  /** Whole JST hours, as parseJstHour reads them. Rows exclude the from hour and include the to hour. */
   from?: string;
   to?: string;
 }
@@ -147,8 +148,8 @@ export async function history(q: QueryContext, id: string, hours?: number, range
   return {
     station,
     hours: rowCount,
-    start: new Date(endAt - rowCount * HOUR).toISOString(),
-    end: new Date(endAt).toISOString(),
+    start: jstTimestamp(endAt - rowCount * HOUR),
+    end: jstTimestamp(endAt),
     observations,
     availableFrom: stamp(firstAvailable),
     availableTo: stamp(lastAvailable),
@@ -243,8 +244,8 @@ export async function statistics(q: QueryContext, id: string, hours = defaultSta
   return {
     station,
     hours,
-    start: new Date(row.end_hour - (hours - 1) * HOUR).toISOString(),
-    end: new Date(row.end_hour).toISOString(),
+    start: jstTimestamp(row.end_hour - (hours - 1) * HOUR),
+    end: jstTimestamp(row.end_hour),
     unit: 'cm' as const,
     snowDepth: {
       min: row.minimum,

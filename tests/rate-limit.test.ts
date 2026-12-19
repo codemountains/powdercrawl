@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { Env } from '../apps/worker/src/env';
+import worker from '../apps/worker/src/index';
 import { chargeReads, checkBudgets, clientKey } from '../apps/worker/src/rate-limit';
 
 function budgets(requests: boolean, reads: boolean, mode?: string) {
@@ -68,5 +70,28 @@ test('a served request pays one read unit per ten rows, including the unit the c
       deltas.map((delta) => ({ budget: 'reads', key: '192.0.2.1', delta })),
       String(rowsRead),
     );
+  }
+});
+
+test('a refused client is told to retry after the period of both budgets in every environment', async () => {
+  const refuse = { limit: async () => ({ success: false }) };
+  const env = { DB: {}, REQUEST_LIMIT: refuse, READ_LIMIT: refuse } as unknown as Env;
+  const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
+  const headers = { 'CF-Connecting-IP': '192.0.2.1' };
+  const retryAfter = async (request: Request) => {
+    const response = await worker.fetch(request, env, ctx);
+    assert.equal(response.status, 429, request.url);
+    return Number(response.headers.get('retry-after'));
+  };
+  const wait = await retryAfter(new Request('https://powder.example/stations/48141', { headers }));
+  assert.equal(await retryAfter(new Request('https://powder.example/mcp', { method: 'POST', headers })), wait);
+
+  type Environment = { name: string; ratelimits: { name: string; simple: { period: number } }[] };
+  const config: Environment & { env: Record<string, Environment> } = JSON.parse(
+    readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'),
+  );
+  for (const { name, ratelimits } of [config, ...Object.values(config.env)]) {
+    const periods = Object.fromEntries(ratelimits.map((limit) => [limit.name, limit.simple.period]));
+    assert.deepEqual(periods, { REQUEST_LIMIT: wait, READ_LIMIT: wait }, name);
   }
 });

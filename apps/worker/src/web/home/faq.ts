@@ -14,8 +14,8 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
           {
             question: t('Powdercrawl とは何ですか？', 'What is Powdercrawl?'),
             answer: t(
-              '日本全国の積雪深と降雪量を、気象庁の観測データ（アメダス）から調べられる無料サービスです。スキーやスノーボードの行き先を決める前に、白馬や関山（妙高）など気になる地点に今どれだけ積もっているか、どこで新雪が多く降ったかを確認できます。',
-              'Powdercrawl is a free service for checking snow depth and snowfall across Japan, using observations from the Japan Meteorological Agency (JMA) AMeDAS network. Before you choose where to ski or snowboard, see how much snow is on the ground at stations such as Hakuba or Sekiyama (Myoko) and where the most fresh snow has fallen.',
+              '日本全国の雪と気象の観測データを検索・比較できる無料サービスです。スキーやスノーボードの行き先を決める前に、どこで新雪が多く降ったか、今どれだけ積もっているか、上空の気温や風はどうかを調べられます。',
+              'Powdercrawl is a free service for comparing snow and weather observations across Japan. Before you choose where to ski or snowboard, check where the most fresh snow fell, how deep the snow is and how cold or windy it is aloft.',
             ),
             link: localLink('観測所一覧', 'Station directory', '/stations'),
           },
@@ -73,8 +73,8 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
           {
             question: t('データの出典はどこですか？', 'Where does the data come from?'),
             answer: t(
-              '気象庁が公開している観測データです。Powdercrawl はそれを取得して整理し、積雪深の変化や降雪量ランキングを計算しています。計算値は気象庁の公表値ではありません。',
-              'The data comes from observations published by the Japan Meteorological Agency (JMA). Powdercrawl collects and organizes them and calculates figures such as snow depth changes and snowfall rankings. Those calculated figures are not published by JMA.',
+              '地上の観測値は気象庁の「最新の気象データ」とアメダスから取得しています。上空の観測値は、世界気象機関（WMO）のWIS 2.0を通じて配信される気象庁のラジオゾンデ観測に基づきます。積雪深の変化量や上空の相対湿度は Powdercrawl が計算した値です。',
+              'Surface observations come from the Japan Meteorological Agency (JMA) through its latest data files and AMeDAS network. We receive JMA balloon observations through the World Meteorological Organization’s WIS 2.0 network. Powdercrawl calculates changes in snow depth and relative humidity aloft.',
             ),
             link: methodology,
           },

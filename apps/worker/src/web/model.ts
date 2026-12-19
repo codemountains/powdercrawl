@@ -248,6 +248,7 @@ export interface Page {
   sections: Section[];
   status?: number;
   dataset?: Record<string, unknown>;
+  datasetSource?: string;
   dataView?: {
     facts?: Array<{ label: string; value: Cell }>;
     navigation?: Link[];

@@ -179,7 +179,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     return new Response(Buffer.from(data, 'latin1'));
   });
 
-  await assert.rejects(scheduledIngestion('0,5,10,55 * * * *', midnight + 55 * 60_000, env), /503/);
+  await assert.rejects(scheduledIngestion(hourlyCron, midnight + 53 * 60_000, env), /503/);
   assert.equal(await db.prepare('SELECT count(*) FROM observations').first('count(*)'), 0);
   assert.equal((await raw.list()).objects.length, 7);
   await t.test('a failed D1 error record keeps the upstream error and known usage', async (t) => {
@@ -189,7 +189,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
       .run();
     const log = t.mock.method(console, 'log', () => {});
     try {
-      await assert.rejects(scheduledIngestion('0,5,10,55 * * * *', midnight + 55 * 60_000, env), /gust: JMA HTTP 503/);
+      await assert.rejects(scheduledIngestion(hourlyCron, midnight + 53 * 60_000, env), /gust: JMA HTTP 503/);
       assert.equal(log.mock.callCount(), 1);
       const usage = JSON.parse(log.mock.calls[0].arguments[0]);
       assert.equal(usage.operation, 'hourly');
@@ -210,10 +210,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     .run();
   await t.test("a rejected publication keeps earlier reads and the subsequent failure record's writes", async (t) => {
     const log = t.mock.method(console, 'log', () => {});
-    await assert.rejects(
-      scheduledIngestion('0,5,10,55 * * * *', midnight + HOUR, env),
-      /interrupted before publication/,
-    );
+    await assert.rejects(scheduledIngestion(hourlyCron, midnight + HOUR, env), /interrupted before publication/);
     assert.equal(log.mock.callCount(), 1);
     const usage = JSON.parse(log.mock.calls[0].arguments[0]);
     assert.equal(usage.usageComplete, false);
@@ -228,10 +225,10 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
   await db.prepare('DROP TRIGGER fail_publication').run();
   requested.length = 0;
   assert.equal(heartbeats, 0);
-  await scheduledIngestion('0,5,10,55 * * * *', midnight + HOUR + 5 * 60_000, env);
+  await scheduledIngestion(hourlyCron, midnight + HOUR + 5 * 60_000, env);
   assert.deepEqual(requested, []);
   assert.equal(heartbeats, 1);
-  await scheduledIngestion('0,5,10,55 * * * *', midnight + HOUR + 10 * 60_000, env);
+  await scheduledIngestion(hourlyCron, midnight + HOUR + 10 * 60_000, env);
   assert.equal(heartbeats, 1);
   assert.deepEqual((await db.prepare('SELECT outcome FROM ingest_events ORDER BY event_at').all()).results, [
     { outcome: 'failed' },
@@ -334,7 +331,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     if (!missed.includes(hour) && hour !== midnight) await ingestHour(env, hour);
   }
   for (const [i, hour] of missed.entries()) {
-    await scheduledIngestion('20,30,40,50 * * * *', now + (20 + 10 * i) * 60_000, env);
+    await scheduledIngestion(recoveryCron, now + (20 + 10 * i) * 60_000, env);
     assert.equal(await db.prepare('SELECT count(*) n FROM observations WHERE observed_at=?').bind(hour).first('n'), 3);
   }
   assert.equal(await db.prepare('SELECT max(observed_at) m FROM ingest_hours').first('m'), missed.at(-1));

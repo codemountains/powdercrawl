@@ -15,16 +15,13 @@
   "javascript": {
     "formatter": { "quoteStyle": "single", "semicolons": "always" }
   },
-  // Prose stays as written; padded tables would make every documentation edit noisy.
   "markdown": { "formatter": { "enabled": false } },
   "linter": {
     "enabled": true,
     "rules": {
       "preset": "recommended",
       "style": {
-        // String concatenation builds HTML and SQL throughout the code.
         "useTemplate": "off",
-        // Non-null assertions mark invariants that the surrounding code has already checked.
         "noNonNullAssertion": "off",
         // Stylesheets are ordered by component; reordering selectors would change the cascade.
         "noDescendingSpecificity": "off",
@@ -40,7 +37,6 @@
           }
         }
       },
-      // `groups[key] ??= {}` is the idiom for building grouped payloads.
       "suspicious": { "noAssignInExpressions": "off" },
       "nursery": {
         // Work left unawaited can be cut off when a Worker invocation ends. Biome's type inference

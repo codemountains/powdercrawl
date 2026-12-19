@@ -15,7 +15,6 @@ export async function verifyReadTools(call, runtime, latest) {
       assert.equal(response.status, 200, target.href);
       assert.equal(response.headers.get('content-language'), lang);
       if (!target.pathname.includes('/rankings/')) {
-        // Each representation names the canonical page and the other representation of the same view.
         const markdownUrl = new URL(url);
         markdownUrl.pathname += '.md';
         const alternate = markdown
@@ -56,7 +55,6 @@ export async function verifyReadTools(call, runtime, latest) {
       ],
     );
     assert.equal(topThree.omittedTiedStations, 0);
-    // Two rows cut the tie for second place, so the result counts the station left out.
     const topTwo = await call('get_rankings', { region: 'nagano', period_hours: 24, limit: 2, lang });
     assert.deepEqual(
       topTwo.rows.map(({ rank, station }) => [rank, station.id]),

@@ -16,7 +16,6 @@ test('nearby weather matches reported AMeDAS codes before applying the result li
     const reads = data.rowsRead - before;
     assert.ok(reads < 500, `nearby ${element ?? 'stations'} scanned ${reads} rows`);
   }
-  // Weather code and AQC by station: Hakuba (48141), Nagano (48156). Otari (48097) reports no weather.
   const codes: Record<string, Record<string, [number | null, number]>> = {
     '2026-12-07T00:00': { '48156': [4, 0] },
     '2026-12-07T20:00': { '48141': [10, 0] },
@@ -56,7 +55,6 @@ test('nearby weather matches reported AMeDAS codes before applying the result li
     requestedHours: 4,
   });
   assert.equal(new URL(result.url).searchParams.get('weather_to_jst'), to);
-  // The returned window reads the same hours again, and the citation keeps the short JST hours.
   const window = result.weatherWindow;
   assert.ok(window);
   assert.deepEqual(await data.nearby({ ...location, weatherFromJst: window.from, weatherToJst: window.to }), result);
@@ -76,7 +74,6 @@ test('nearby weather matches reported AMeDAS codes before applying the result li
     (await english.nearby({ ...location, weatherFromJst: from })).stations[0].weatherMatch?.latest.label,
     'Rain',
   );
-  // Neither a missing reading nor code 30 (unknown) reports weather.
   for (const hour of ['2026-12-07T22:00', '2026-12-07T23:00']) {
     const empty = await data.nearby({ ...location, weatherFromJst: hour });
     assert.equal(empty.total, 0);

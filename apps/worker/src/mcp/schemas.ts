@@ -265,7 +265,6 @@ export const hourlySnowfall = metric
   );
 export const stationObservation = observation.extend({ snowfall1h: hourlySnowfall });
 const date = z.iso.date().describe('Calendar date in Japan (JST)');
-/** History availability: an hour for hourly history, a date for daily history. */
 export const availableBound = z.union([jstTime, date]).nullable();
 export const dailyRain = z.object({
   date,

@@ -1,4 +1,3 @@
--- D1 parameters contain the station number and the selected range in Unix milliseconds.
 WITH RECURSIVE bounds AS (
   SELECT max(CAST(?2 AS INTEGER), unixepoch('now', '-14 days') * 1000 + 1) AS earliest,
          min(CAST(?3 AS INTEGER), unixepoch() * 1000) AS latest

@@ -64,7 +64,6 @@ def dimensions(spec):
         raise ValueError(f"比率は 9:16 や 4:5 のように指定してください: {spec}")
     ratio = Fraction(pair[1]) / Fraction(pair[2])
     a, b = ratio.numerator, ratio.denominator
-    # Use even multiples for exact ratios, with Full HD as the usual envelope.
     unit = min(1080 / min(a, b), 1920 / max(a, b))
     if unit < 2:
         unit = 2
@@ -78,7 +77,6 @@ def sheet(source, output):
     video, duration, audio = inspect(source)
     if duration <= 0:
         raise ValueError(f"動画の長さを取得できません: {source}")
-    # Center each sample in its interval. Keep the actual display orientation.
     run("-i", source, "-map", f"0:{video['index']}", "-an", "-vf",
         f"fps=12/{duration},scale=320:280:force_original_aspect_ratio=decrease,"
         "pad=320:280:(ow-iw)/2:(oh-ih)/2:color=0x15252a,tile=4x3",
@@ -88,7 +86,6 @@ def sheet(source, output):
 
 
 def track(values, frames):
-    """Interpolate normalized focus points at equal intervals."""
     expr = str(values[-1])
     for i in reversed(range(len(values) - 1)):
         t = f"clip(n*{len(values)-1}/{max(1, frames-1)}-{i},0,1)"
@@ -166,8 +163,6 @@ def ending(name, w, h, destination):
     if plate.exists():
         shutil.copyfile(plate, destination)
         return
-    # Preserve the complete wordmark and URL. Extend only the outer paper if
-    # the requested frame is narrower or wider than the two original masters.
     portrait = w/h < 1.35
     plate = ASSETS / ("end-9x16.mp4" if portrait else "end-16x9.mp4")
     sw, sh = (1080, 1920) if portrait else (1920, 1080)

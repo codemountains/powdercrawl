@@ -9,7 +9,6 @@ import { database } from './support/database';
 
 const origin = 'https://powder.example';
 
-// Workers' Cache API, reduced to what the Worker uses: keys are URLs and stored copies never expire here.
 function edgeCache(t: test.TestContext) {
   const store = new Map<string, Response>();
   const cache = {
@@ -27,7 +26,6 @@ function edgeCache(t: test.TestContext) {
   return store;
 }
 
-// The Worker with a database binding, returning each response after its waitUntil work.
 function serve(db: unknown) {
   const pending: Promise<unknown>[] = [];
   const points: AnalyticsEngineDataPoint[] = [];
@@ -95,7 +93,6 @@ test('upper-air pages and tools share their own revision and roll over at the ne
   const db = await database(t);
   const { fetch, points } = serve(db);
   const ref = Date.parse('2026-12-17T00:00:00Z');
-  // Away from an hourly boundary, so the reuse time below keeps the surface window.
   let now = ref + 3600000 + 20 * 60000;
   t.mock.method(Date, 'now', () => now);
   const page = (path: string) => fetch(new Request(origin + path));
@@ -116,7 +113,6 @@ test('upper-air pages and tools share their own revision and roll over at the ne
       "INSERT INTO upper_air_levels VALUES ('a',850,248,27155,1479,178,76,23891), ('a',700,600,NULL,2990,0,0,27315)",
     ),
     db.prepare("INSERT INTO upper_air_current VALUES(?,'47412','a',?)").bind(ref, ref + 3),
-    // A launch before midnight JST, so the 700 hPa time falls on the day before the reference date.
     db
       .prepare(`INSERT INTO upper_air_reports(report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest)
       VALUES('b','47418',?,?,'IUSC62RJTD','',0,?,'https://cache.example/late.bufr',?,'digest')`)
@@ -126,7 +122,6 @@ test('upper-air pages and tools share their own revision and roll over at the ne
     ),
     db.prepare("INSERT INTO upper_air_current VALUES(?,'47418','b',?)").bind(ref, ref + 4),
   ]);
-  // The isolate keeps the revision it read until the reuse time has passed.
   assert.equal((await page('/upper-air')).headers.get('x-powdercrawl-cache'), 'hit');
   now += revisionReuseMs;
   assert.equal((await page('/rankings')).headers.get('x-powdercrawl-cache'), 'hit');
@@ -156,7 +151,6 @@ test('upper-air pages and tools share their own revision and roll over at the ne
       const otherDay = ja ? '2026年12月16日 23:50:00' : 'Dec 16, 2026 23:50:00';
       const nationalTimes = html
         ? [
-            // Same-day times omit the date, but the datetime attribute keeps the full instant.
             '<time datetime="2026-12-17T08:34:23+09:00">08:34:23</time>',
             '<time datetime="2026-12-17T08:40:15+09:00">08:40:15</time>',
             '<time datetime="2026-12-16T23:50:00+09:00">' + otherDay + '</time>',
@@ -229,7 +223,6 @@ test('MCP tool results are served from the edge cache until the next publication
   const first = await structured(await fetch(callTool(1, args)));
   assert.equal(queries.mock.callCount(), 1);
 
-  // Explicit defaults validate to the same arguments.
   const second = await structured(await fetch(callTool(2, { ...args, limit: 20 })));
   assert.deepEqual(second, first);
   assert.equal(queries.mock.callCount(), 1);
@@ -255,7 +248,6 @@ test('MCP tool results are served from the edge cache until the next publication
       ['ok', 'miss'],
     ],
   );
-  // Traces record cache key URLs, so the keys hold a keyed digest of the arguments, not the arguments.
   assert.equal(store.size, 3);
   for (const url of store.keys()) {
     assert.match(url, /^https:\/\/powder\.example\/mcp\/tools\/find_nearby_stations\?/);
@@ -352,7 +344,6 @@ test('a cached page redirects a query it does not read, repeats and other spelli
     ['/stations?x=1', '/stations'],
     ['/stations/48141?__pc_format=markdown', '/stations/48141'],
     ['/rankings/snowfall/24h?limit=010&x=1', '/rankings/snowfall/24h?limit=10'],
-    // A resolved area moves into the path in the same redirect.
     ['/rankings/snowfall/24h?x=1&region=nagano&limit=0100', '/regions/nagano/rankings/snowfall/24h?limit=100'],
     ['/rankings/snowfall/24h?region=japan&x=1', '/rankings/snowfall/24h'],
     ['/regions/nagano/rankings/snowfall/24h?region=tokyo', '/regions/nagano/rankings/snowfall/24h'],
@@ -367,7 +358,6 @@ test('a cached page redirects a query it does not read, repeats and other spelli
   assert.equal(queries.mock.callCount(), 0);
   assert.equal(revisionReads.mock.callCount(), 0);
   assert.equal(store.size, 0);
-  // A page that rejects the query or is never cached answers it as before.
   for (const [path, status] of [
     ['/stations/48141/hourly?hours=337&x=1', 400],
     ['/rankings/snowfall/24h?region=atlantis&x=1', 404],
@@ -419,7 +409,6 @@ test('MCP citation URLs with any window or limit are served as they are and cach
   const data = new SnowData(db, origin, 'en', now);
   const statistics = await data.statistics('48141', 18);
   assert.ok(statistics);
-  // Each citation with the page URL its canonical link names: only statistics keep their query.
   const citations = [
     [(await data.history('48141', 100))?.url, origin + '/en/stations/48141/hourly'],
     [(await data.dailyHistory('48141', 3))?.url, origin + '/en/stations/48141/daily'],

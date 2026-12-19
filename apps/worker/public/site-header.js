@@ -24,9 +24,7 @@ function initTheme() {
       try {
         if (theme === 'system') localStorage.removeItem(storageKey);
         else localStorage.setItem(storageKey, theme);
-      } catch {
-        // The choice still works on this page when storage is disabled.
-      }
+      } catch {}
     });
   }
   system.addEventListener('change', () => {
@@ -60,9 +58,7 @@ function initStatus() {
         signal: AbortSignal.timeout(5000),
       });
       if (response.ok) normal = (await response.json()).data?.attributes?.aggregate_state === 'operational';
-    } catch {
-      // Keep the status page reachable without claiming that the service is healthy.
-    }
+    } catch {}
     pending = false;
     link.toggleAttribute('data-normal', normal);
     link.toggleAttribute('data-checked', true);

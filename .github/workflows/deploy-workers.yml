@@ -85,7 +85,6 @@ jobs:
           npx wrangler d1 migrations apply DB --remote --force
           export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/deploy.jsonl"
           npx wrangler deploy "${deploy_args[@]}"
-          # Use only the main Worker record. Staging must also match the verification origin.
           worker="powdercrawl-${CLOUDFLARE_ENV:-staging}"
           version=$(jq -ers --arg worker "$worker" --arg host "$STAGING_HOSTNAME" '
             [.[] | select(.type == "deploy" and .worker_name == $worker)]

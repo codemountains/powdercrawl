@@ -3,8 +3,6 @@ import { measureD1, type Usage } from '../shared/usage';
 import { candidate } from './cache';
 import { decodeChecked, type Job, publish, Quarantine, rawPrefix, readVerified } from './publish';
 
-// Manual repair uses the same input validation and publication rules as Cron.
-// It never contacts the upstream caches, including when an object expires mid-run.
 function prepareRecovery(db: D1Database, referenceAt: number, object: R2Object) {
   const m = object.customMetadata;
   if (!m || (m.cache !== 'jp' && m.cache !== 'uk_us')) throw new Error('missing cache identity');
@@ -64,8 +62,6 @@ async function recover(env: IngestEnv, job: Job, usage: Usage) {
   }
 }
 
-// A decoder upgrade belongs to the immutable report, independent of the
-// ingest ledger and of which revision is currently published.
 async function upgradeReports(env: IngestEnv, referenceAt: number, usage: Usage, failures: string[]) {
   const db = env.DB;
   const { results } = await measureD1(
@@ -145,9 +141,6 @@ export async function restoreUpperAir(env: IngestEnv, referenceAt: number, usage
       failures.push(object.key + ' ' + String(error));
     }
   }
-  // Queue every revision against the same publication state. Publishing an
-  // interim report must not hide a processed final or correction, even if
-  // the repair stops and resumes between those publications.
   if (candidates.length) {
     const queued = await measureD1(
       usage,

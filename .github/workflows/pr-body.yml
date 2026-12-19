@@ -5,7 +5,6 @@ on:
 permissions:
   contents: read
   pull-requests: read
-# Run every step in the Nix development shell, with the same tools as local development.
 defaults:
   run:
     shell: nix develop --command bash --noprofile --norc -eo pipefail {0}
@@ -13,7 +12,6 @@ jobs:
   template:
     # The ruleset requires this check by name.
     name: PR description
-    # Automated pull requests, such as the station master update, write their own bodies.
     if: github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-latest
     steps:

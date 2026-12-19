@@ -26,7 +26,6 @@ async function entries(db: D1Database, referenceAt: number, usage: Usage) {
 
 export function createWis2Backfill(env: IngestEnv) {
   const db = env.DB;
-  // A listing covers all rounds. Keep it local to this workflow invocation.
   const listings = new Map<Cache, Candidate[]>();
 
   return async (referenceAt: number, now: number, usage: Usage) => {
@@ -52,8 +51,6 @@ export function createWis2Backfill(env: IngestEnv) {
       const items = files.filter((item) => item.referenceAt === referenceAt && !done.has(identity(item)));
       if (!items.length) continue;
       await enqueue(db, items, now, usage);
-      // Include jobs already discovered by Cron, but never drain another round
-      // or fetch an obsolete version just because it is still pending.
       const results = await entries(db, referenceAt, usage);
       for (const row of results) if (row.state === 'processed') done.add(identity(row));
       for (const item of items) {
@@ -76,7 +73,6 @@ export function createWis2Backfill(env: IngestEnv) {
           usage.files++;
           done.add(key);
         } catch (error) {
-          // The listing and earlier downloads may already have taken minutes.
           const failedAt = Date.now();
           if (isCacheFailure(error)) await coolDown(cache, error, failedAt);
           await recordFailure(db, job, error, failedAt, usage);
@@ -86,8 +82,6 @@ export function createWis2Backfill(env: IngestEnv) {
     }
     if (!listed) throw new Error('No WIS2 cache available');
     if (!expected.size) throw new Error('No WIS2 BUFR for this round');
-    // Cron can win the publication race. A successful download alone does
-    // not mean that the conditional ledger update committed.
     for (const entry of await entries(db, referenceAt, usage)) {
       if (entry.state === 'processed') expected.delete(identity(entry));
     }

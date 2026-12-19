@@ -7,7 +7,6 @@ import { database } from './support/database';
 
 const app = createWebApp();
 const origin = 'https://powder.example';
-// No D1 binding: an error page that reads data would throw.
 const get = (path: string, headers: Record<string, string> = {}) => app.request(origin + path, { headers }, { DB: {} });
 const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
 const allow = { limit: async () => ({ success: true }) };
@@ -27,9 +26,7 @@ test('error pages share the data page layout and state the status as facts', asy
     assert.ok(html.includes('<h1>' + title + '</h1>'), path);
     assert.match(html, /<dl class="data-facts">/);
     assert.ok(html.includes('<dd>' + statusText + '</dd>'), path);
-    // The facts describe the request, not observations, so they do not link to the metrics guide.
     assert.doesNotMatch(html, /指標の見方|Reading the figures/);
-    // People and agents learn how to query the data instead.
     assert.ok(html.includes(origin + '/agent-onboarding/SKILL.md'), path);
     assert.match(html, /\/docs\/mcp"/);
   }

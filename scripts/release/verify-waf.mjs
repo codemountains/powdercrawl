@@ -66,8 +66,6 @@ export async function verifyWaf(env, fetchImpl = fetch, sleep = delay, log = con
   }
   log('Access denied anonymous requests and accepted the authenticated Web and MCP probes.');
 
-  // An unverified, self-declared bot keeps the home page, which uptime monitors call, but is
-  // challenged on data pages. The challenge comes from the zone edge, before the Worker.
   const bot = { headers: { Accept: 'text/html', 'User-Agent': 'powdercrawl-waf-verification-bot/1.0' } };
   const botHome = await request('/', bot);
   await botHome.body?.cancel();
@@ -84,7 +82,6 @@ export async function verifyWaf(env, fetchImpl = fetch, sleep = delay, log = con
   log('Cloudflare challenged the unverified bot on a data page and left the homepage open.');
 
   async function sampleRateLimit() {
-    // The protected path rejects this media type before looking up any observations.
     const response = await request('/observations/search', { headers: { Accept: 'application/json' } });
     if (response.status === 429) {
       const error = await response.json().catch(() => null);
@@ -102,7 +99,6 @@ export async function verifyWaf(env, fetchImpl = fetch, sleep = delay, log = con
 
   if (await sampleRateLimit()) throw new Error('The protected path was already rate-limited before the burst.');
 
-  // Bound both concurrency and the total number of requests below the Worker limit.
   for (let burst = 0; burst < maxBursts; burst += 1) {
     // Cloudflare can take a few seconds to propagate the counter after the initial burst.
     if (burst >= maxBursts - 2) await sleep(1_000);

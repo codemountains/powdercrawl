@@ -50,8 +50,7 @@ let correctHourlySnow = false;
 let dailySnowUnavailable = false;
 const dailyRequests = [];
 
-// Shift the fixture's ASCII timestamps without re-encoding the original Shift_JIS
-// fields. Distinct numbers make cross-format or cached-hour mixups observable.
+// Shift the fixture's ASCII timestamps without re-encoding the original Shift_JIS fields.
 async function jma(request) {
   const path = new URL(request.url).pathname;
   const map = path.match(/^\/bosai\/amedas\/data\/map\/(\d{4})(\d\d)(\d\d)(\d\d)0000\.json$/);
@@ -73,7 +72,6 @@ async function jma(request) {
     data['48141'].humidity = [93, 0];
     data['48141'].sun1h = [0.1, 0];
     data['50066'] = { temp: [-7.4, 0] };
-    // Sapporo is a weather station, so its row also has present weather and visibility.
     const code = new Map([
       [recent - 2 * HOUR, [30, 0]],
       [recent, [10, 1]],
@@ -123,7 +121,6 @@ async function jma(request) {
     if (cells[0] === '48141' && (kind === 'snc' || kind === 'sndall')) {
       cells[kind === 'snc' ? 9 : 33] = String(value);
       if (kind === 'sndall') {
-        // Give each official current value and daily maximum distinct numbers.
         for (const [index, amount] of [11, 13, 18, value, 31, 41].entries()) {
           cells.splice(21 + 4 * index, 4, String(amount), '8', String(amount + 50), '8');
         }
@@ -134,7 +131,6 @@ async function jma(request) {
         if (correct) cells[9] = '';
       }
     }
-    // Wakkanai recorded 2 cm at each earlier hour, then its latest reading went missing.
     if (cells[0] === '11016' && kind === 'snc' && stamp === recent) {
       cells[9] = '';
       cells[10] = '1';
@@ -142,7 +138,6 @@ async function jma(request) {
     rows[index] = cells.join(',');
   }
   if (kind === 'sndall' && stamp === recent) {
-    // Add three eligible Nagano stations for the 24-hour top-three cutoff and tie.
     for (const [id, amount] of [
       ['48031', 17],
       ['48061', 17],
@@ -217,7 +212,6 @@ try {
   assert.equal(await db.prepare('SELECT count(*) AS n FROM observations').first('n'), snowDepths.size * count);
   const transport = new StreamableHTTPClientTransport(new URL('/mcp', origin), {
     fetch(url, init) {
-      // Model the MCP client and the browser opening its citations as independent clients.
       const headers = new Headers(init.headers);
       headers.set('cf-connecting-ip', '192.0.2.1');
       return runtime.dispatchFetch(url.toString(), { ...init, headers });
@@ -251,7 +245,6 @@ try {
     assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent, name);
     return result.structuredContent;
   }
-  // A client address gives a scenario its own browser request budget.
   async function formats(url, expected, absent = [], client = undefined) {
     const headers = (accept) => (client ? { accept, 'cf-connecting-ip': client } : { accept });
     for (const accept of ['text/html', 'text/markdown']) {
@@ -260,7 +253,6 @@ try {
       assert.ok(response.headers.get('content-type').startsWith(accept));
       assert.equal(response.headers.get('x-powdercrawl-cache'), 'miss');
       let body = await response.text();
-      // Cache.put runs in waitUntil. Wait for that write to become visible.
       let hit = false;
       for (let attempt = 0; attempt < 10 && !hit; attempt++) {
         await delay(20);
@@ -271,7 +263,6 @@ try {
         if (hit) {
           assert.equal(nextBody, body);
         } else {
-          // The cache key can change at a reporting boundary.
           assert.equal(cache, 'miss');
           assert.equal(cached.status, 200, url);
           body = nextBody;
@@ -290,7 +281,6 @@ try {
   const { stations } = hakuba;
   assert.equal(stations[0].id, '48141');
   assert.ok(!('hint' in hakuba));
-  // A name that matches no snow depth station points the client to find_nearby_stations.
   for (const query of ['宗谷岬', '苗場スキー場']) {
     assert.match((await call('search_stations', { query })).hint, /find_nearby_stations/, query);
   }
@@ -514,7 +504,6 @@ try {
   await scheduled(snowfallCron, recent + HOUR + 7 * 60_000);
   assert.equal((await call('get_latest_observations', args)).observation.snowfall1h.value, 5);
   await formats(history.url, ['5 cm', snowfall.sourceUrl], ['6 cm']);
-  // The total follows the corrected hour.
   assert.deepEqual(hakubaTotal(await call('get_snowfall_totals', totalArgs)), [[1, '48141', 6, 3, 1]]);
   await formats(totals.url, ['6 cm'], ['7 cm'], totalsClient);
 
@@ -540,7 +529,6 @@ try {
       true,
     );
   }
-  // The afternoon update revises the morning's value on the same citation URL.
   correctDaily = true;
   await scheduled(dailyCron, seasonCheck + 8 * HOUR);
   const correctedDaily = await call('get_observation_history', { ...args, interval: 'daily' });
@@ -572,7 +560,6 @@ try {
     [koshinSnow, '/en/observations/search?region=koshin', 'Hakuba'],
   ]) {
     assert.equal(result.url, origin + path);
-    // Open this scenario's citations with its own browser request budget.
     for (const accept of ['text/html', 'text/markdown']) {
       const response = await runtime.dispatchFetch(result.url, {
         headers: { accept, 'cf-connecting-ip': '192.0.2.4' },
@@ -599,7 +586,6 @@ try {
 
   await verifyReadTools(call, runtime, latest);
 
-  // Weather stations also report present weather and visibility in the hourly AMeDAS map.
   const sapporoArgs = { station_id: '14163', lang: 'en' };
   const sapporoLatest = await call('get_latest_observations', sapporoArgs);
   const sapporoWeather = sapporoLatest.observation.weather;
@@ -620,7 +606,6 @@ try {
   assert.equal(sapporoWeather.presentWeather.label, 'Snow');
   await formats(sapporoLatest.url, ['Sapporo', 'Snow (10)', '87 %', '6250 m', sapporoWeather.sourceUrl]);
   const sapporoHistory = await call('get_observation_history', { ...sapporoArgs, hours: 3 });
-  // Code 30 means the weather is unknown, so neither it nor a missing code reports weather.
   assert.deepEqual(
     sapporoHistory.observations.map((row) => [
       row.weather.presentWeather.value,
@@ -664,8 +649,6 @@ try {
     }
   }
 
-  // Exercise the release command against this built Worker, its static assets and the
-  // same ingested observations. All browser and SDK traffic stays inside Miniflare.
   const { versionId } = await (await runtime.dispatchFetch(origin + '/.well-known/powdercrawl-release')).json();
   const verification = await runVerification({
     checks: releaseChecks,
@@ -717,7 +700,6 @@ try {
   }
 
   const probe = await runReleaseProbe(origin, async (url, init) => {
-    // The release probe is a separate client from the acceptance-test browser.
     const probeHeaders = new Headers(init.headers);
     assert.equal(probeHeaders.get('user-agent'), 'powdercrawl-release-probe/1.0');
     probeHeaders.set('cf-connecting-ip', '192.0.2.2');
@@ -765,15 +747,12 @@ try {
   assert.equal(unavailable.at(-1).operation, 'initialize');
   assert.equal(unavailable.at(-1).status, 200);
 
-  // Re-run the hour after JMA changes the snowfall field. Previous HTML/MD
-  // requests have already populated any caches for the same citation URLs.
   correct = true;
   await scheduled(snowfallCron, recent + 23 * HOUR + 50 * 60_000);
   const revised = await call('get_rankings', { region: 'nagano' });
   assert.equal(revised.rows[0].observation.snowfall24h.value, 29);
   await formats(ranking.url, ['白馬', '29 cm']);
   await formats(latest.url, ['29 cm', '+28 cm', '-18 cm']);
-  // A correction at the older endpoint must invalidate the cached comparison.
   await scheduled(snowfallCron, threeDaysAgo + 23 * HOUR + 50 * 60_000);
   const correctedLatest = await call('get_latest_observations', args);
   const [threeDay, sevenDay] = correctedLatest.snowDepthChanges;

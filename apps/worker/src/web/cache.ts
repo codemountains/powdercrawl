@@ -49,11 +49,6 @@ async function keyedDigest(secret: string, input: string) {
   return Array.from(mac, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/**
- * How long an isolate reuses the publication revisions it read. Most requests are edge cache hits,
- * and reading the revisions on each of them was the most frequent D1 query. A publication therefore
- * reaches the cached pages of an isolate within this time.
- */
 export const revisionReuseMs = 60_000;
 
 interface Revision {

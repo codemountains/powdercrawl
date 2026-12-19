@@ -27,7 +27,6 @@ on:
 permissions:
   contents: read
 
-# Run every step in the Nix development shell, with the same tools as local development.
 defaults:
   run:
     shell: nix develop --command bash --noprofile --norc -eo pipefail {0}

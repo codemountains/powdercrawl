@@ -40,7 +40,6 @@ test('reassembles an invocation split across Workers Logs pages and only exports
   const report = await releaseReport(traces, [
     {
       rayId: '1234abcd',
-      // MCP calls also read the cache generation; an uncached Web request logs only its query.
       surface: 'web',
       format: 'html',
       operation: 'history',

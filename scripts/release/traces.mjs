@@ -1,4 +1,3 @@
-// Export billing counters and invocation timings from Workers Logs for release-report.
 const counterNames = [
   'target',
   'elapsedMs',

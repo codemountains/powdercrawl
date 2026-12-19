@@ -1,4 +1,3 @@
-/* Linked sections start a little below the sticky site header. */
 html {
   scroll-padding-top: calc(6.25rem + 1.25rem);
 }
@@ -14,7 +13,6 @@ html {
   color: var(--deep);
   font-family: var(--display);
 }
-/* The page title matches the home page section headings. */
 .data-page > h1 {
   margin: 0;
   font-size: clamp(1.5rem, 1rem + 1.5vw, 2.1rem);
@@ -42,7 +40,6 @@ html {
   color: var(--muted);
   font-size: 0.9rem;
 }
-/* A lead states what the page is about before the muted description. */
 .data-lead {
   margin: 0.7rem 0 0;
   color: var(--deep);
@@ -144,7 +141,6 @@ html {
 .guide-page section:has(> h3) {
   margin-top: 1.4rem;
 }
-/* Text pages separate major sections with a rule, like the home page. Data tables draw their own rules. */
 .guide-page .data-sections section:has(> h2):not(:first-child) {
   padding-top: 1.75rem;
   border-top: 1px solid var(--line);
@@ -152,11 +148,9 @@ html {
 .guide-page :is(p, th, td) {
   overflow-wrap: anywhere;
 }
-/* Keep “Powdercrawl” whole in the roles table on narrow screens. */
 #roles tbody th {
   overflow-wrap: break-word;
 }
-/* In the guide the prompt card spans the column, like the client cards above it. */
 .guide-page .prompt-snippet {
   max-width: none;
   margin-top: 0.75rem;
@@ -226,7 +220,6 @@ html {
   display: inline-block;
   min-width: 11ch;
 }
-/* Keep each measurement with its unit, and its time on the line below. */
 #soundings td,
 #dew-point td,
 #humidity td,
@@ -548,7 +541,6 @@ html {
   .latest-readings td {
     font-size: 0.78rem;
   }
-  /* Every column stays visible; the table scrolls sideways past the sticky time column. */
   .history-readings {
     table-layout: auto;
   }

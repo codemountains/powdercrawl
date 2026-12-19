@@ -13,7 +13,6 @@ apps/worker/public/.well-known/openai-apps-challenge
 apps/worker/public/.well-known/security.txt
 .dev.vars*
 .env*
-# Tracked, because it only loads the Nix development shell.
 !/.envrc
 .direnv/
 /result

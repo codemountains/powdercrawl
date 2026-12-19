@@ -89,7 +89,6 @@ test('station migrations update metadata, add, retire and reactivate sites, and 
   );
   assert.equal(db.prepare("SELECT is_active FROM stations WHERE id = '11016'").get()?.is_active, 0);
 
-  // Hakuba is the first row in both archive excerpts.
   await apply(
     revise(ame, '20260410', (rows) => rows.slice(1)),
     revise(snow, '20260410', (rows) => rows.slice(1)),
@@ -102,7 +101,6 @@ test('station migrations update metadata, add, retire and reactivate sites, and 
   );
   assert.deepEqual(stations(), [...rainSites, hakuba, fuji, kochi]);
 
-  // Comparing both effective dates prevents a stale AMeDAS ZIP from rolling back one half of the join.
   const files = readdirSync(dir).sort();
   const newerSnow = revise(snow, '20260412', (rows) => rows.map((row) => row.replace(',703,', ',705,')));
   await assert.rejects(updateStationMaster(dir, ame, newerSnow));

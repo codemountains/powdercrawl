@@ -1,4 +1,3 @@
-// Exercise the built Worker with isolated, in-memory D1/R2. No remote bindings.
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
@@ -7,7 +6,6 @@ import { applyMigrations } from './migrations.mjs';
 export async function localWorker(outboundService, assetsDirectory, { now, upstream } = {}) {
   const root = new URL('../../', import.meta.url);
   const config = JSON.parse(await readFile(new URL('wrangler.jsonc', root), 'utf8'));
-  // Keep public HTTP queries in the replay retention window, preserving elapsed-time measurements.
   const replayClock =
     now === undefined
       ? {}

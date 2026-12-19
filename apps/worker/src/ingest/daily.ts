@@ -50,8 +50,6 @@ async function download<K extends DailyCsvKind>(
   usage.fetches++;
   const response = await fetchJma(url);
   const fetchedAt = Date.now();
-  // Record the content address before the PUT. A retry can resume an existing object,
-  // or fetch again if the Worker stopped just before storing it.
   async function stage(hash: string | null) {
     const ingests = kind === 'predaily' ? 'daily_precipitation_ingests' : 'daily_ingests';
     await measureD1(
@@ -104,7 +102,6 @@ const writeRows = `INSERT INTO daily_observations
 
 export function scheduledDaily(now: number, env: IngestEnv) {
   return measureCron('daily', async (usage) => {
-    // The legacy 06 JST trigger checks earlier days against the morning release, like 07–12 JST.
     const { day, checkedFor } = dailyCheck(now);
     usage.target = day;
     await recordingFailure(
@@ -123,10 +120,8 @@ export function scheduledDaily(now: number, env: IngestEnv) {
 }
 
 export interface DayOptions {
-  /** The release slot this check covers. A day already checked for this slot or a later one is skipped. */
   checkedFor: number;
   usage?: Usage;
-  /** Re-fetch an already published day when checkedFor is a later slot. */
   checkCorrections?: boolean;
 }
 
@@ -190,7 +185,6 @@ export async function ingestDay(
   );
 }
 
-// Rain and snow publish independently so either source can be corrected or retried on its own.
 export function scheduledDailyPrecipitation(now: number, env: IngestEnv) {
   return measureCron('daily_precipitation', async (usage) => {
     const { day, checkedFor } = dailyCheck(now);

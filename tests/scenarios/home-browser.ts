@@ -31,7 +31,6 @@ async function serveHome(page: Page, siteOrigin = origin) {
   await page.route('https://status.powdercrawl.com/index.json', (route) => route.abort());
   await page.route(siteOrigin + '/**', async (route) => {
     const url = new URL(route.request().url());
-    // The usage guide shares the home page's prompt card and AI client links.
     if (['/', '/en', '/docs', '/en/docs'].includes(url.pathname)) {
       const response = await app.request(url.href, {}, { DB: {}, ...agentUrls });
       assert.equal(response.status, 200);
@@ -161,7 +160,6 @@ test('the usage guide copies the home page prompts and opens each AI client from
   t.after(() => page.close());
   await serveHome(page, siteOrigin);
   await page.goto(siteOrigin + '/docs');
-  // Each card copies its own prompt.
   const snippets = page.locator('.prompt-snippet');
   assert.deepEqual(await snippets.locator('code').allInnerTexts(), expected);
   for (const [index, prompt] of expected.entries()) {
@@ -177,7 +175,6 @@ test('the usage guide copies the home page prompts and opens each AI client from
     await cards.evaluateAll((links) => links.map((link) => [link.getAttribute('href'), link.getAttribute('target')])),
     [agentUrls.CHATGPT_URL, agentUrls.CLAUDE_URL, agentUrls.MUSE_URL_JA].map((href) => [href, '_blank']),
   );
-  // Every logo, including the padded OpenAI mark, is centred in its box.
   const offsets = await page.locator('.client-logo').evaluateAll((boxes) =>
     boxes.map((box) => {
       const outer = box.getBoundingClientRect();
@@ -195,7 +192,6 @@ test('the usage guide prompt cards span their column with the same copy button a
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   t.after(() => page.close());
   await serveHome(page);
-  // The data pages style plain buttons and links, so the shared card must not pick those styles up.
   const buttonStyle = () =>
     page
       .locator('.prompt-copy')
@@ -285,7 +281,6 @@ for (const { reducedMotion, behavior, animation, falling } of [
     const name = await page.locator('.headline-line em').evaluate((element) => getComputedStyle(element).animationName);
     assert.equal(name, animation);
 
-    // Compare two frames of the scene alone, once it has faded in, without the shimmering headline over it.
     const scene = page.locator('.hero-scene.is-drawn');
     await scene.waitFor();
     await page.addStyleTag({ content: '.hero-copy, .hero-actions { visibility: hidden }' });
@@ -294,8 +289,6 @@ for (const { reducedMotion, behavior, animation, falling } of [
     await page.waitForTimeout(500);
     assert.equal(!before.equals(await scene.screenshot()), falling);
 
-    // The snow alone also changes the frames, so check that the land is there too: with it, about half the scene
-    // differs from the plain sky; with the snow alone, under 1%.
     await page.addStyleTag({ content: '.hero-scene canvas { visibility: hidden }' });
     const sky = await scene.screenshot();
     const changed = await page.evaluate(
@@ -331,7 +324,6 @@ test('the snowflake follows the theme and moves only when motion is allowed', as
   await serveHome(page);
   await page.goto(origin);
   const crystal = page.locator('.home-snowflake canvas');
-  // Compare the canvas itself so a changing page background cannot count as a redraw.
   const frame = () => crystal.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
   const waitForRedraw = (previous: string) =>
     page.waitForFunction(
@@ -364,7 +356,6 @@ test('connect button logos have equal visible widths and spacing on mobile', asy
         await logo.decode();
         const box = logo.getBoundingClientRect();
         const style = getComputedStyle(logo);
-        // Ignore transparent margins and faint antialiased edges when measuring each mark.
         const canvas = document.createElement('canvas');
         canvas.width = logo.naturalWidth;
         canvas.height = logo.naturalHeight;
@@ -597,13 +588,11 @@ for (const [path, language, placeholder, first, second] of [
       page.waitForFunction((text) => document.querySelector('.station-query-typing')?.textContent === text, name);
     assert.equal(await query.getAttribute('placeholder'), placeholder);
     await form.scrollIntoViewIfNeeded();
-    // Each name is typed out, held, deleted, and followed by the next.
     await typed(first);
     assert.equal(await form.getAttribute('data-typing'), '');
     assert.ok(await typing.isVisible());
     assert.equal(await typing.getAttribute('aria-hidden'), 'true');
     await typed(second);
-    // Focus stops the typing and shows what the field accepts. Leaving the field empty starts over.
     await query.focus();
     assert.equal(await form.getAttribute('data-typing'), null);
     assert.ok(await typing.isHidden());
@@ -624,7 +613,6 @@ test('with reduced motion the search field shows only its placeholder', async (t
   await page.goto(origin);
   const form = page.locator('.station-search');
   await form.scrollIntoViewIfNeeded();
-  // The search script has run once it makes the field a combobox.
   await page.locator('#station-query[role="combobox"]').waitFor();
   assert.equal(await page.locator('#station-query').getAttribute('placeholder'), '観測所名・地名で検索');
   assert.equal(await form.getAttribute('data-typing'), null);
@@ -783,7 +771,6 @@ test('the footer shows confirmed status beside three theme controls on narrow sc
   const color = () => status.evaluate((link) => getComputedStyle(link).color);
   await status.scrollIntoViewIfNeeded();
   await request;
-  // The placeholder stays hidden until the check finishes, so it never flashes before the result.
   assert.equal(await color(), 'rgba(0, 0, 0, 0)');
   release();
   await page.getByText('All systems normal').waitFor({ timeout: 5000 });
@@ -945,7 +932,6 @@ test('a tap outside the mobile menu closes it, and a tap inside keeps it open', 
   await menu.locator('nav').dispatchEvent('pointerdown');
   assert.notEqual(await menu.getAttribute('open'), null);
 
-  // Plain heading text takes no focus, so only the outside-tap handler can close the menu here.
   await page
     .locator('h1')
     .first()
@@ -1081,7 +1067,6 @@ test('playback makes each conversation’s data link available in turn before lo
     assert.ok(href);
     if (openings.at(-1) !== href) openings.push(href);
     if (await shown.locator('[data-chat-schedule]').count()) {
-      // The AI speaks first in a scheduled conversation, so the composer never moves to the top to type.
       assert.equal(await demo.getAttribute('data-chat-typing'), null);
     }
     const count = await links.count();

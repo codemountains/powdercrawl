@@ -18,7 +18,6 @@ function initDepthRace(demo) {
   let interval;
   let animation = null;
 
-  // Move each reading from its old slot while the rank numbers stay in place.
   function draw(progress) {
     for (const row of rows) {
       const depth = row.depths[frame - 1] ?? row.depths[frame];
@@ -28,7 +27,6 @@ function initDepthRace(demo) {
       if (row.value.textContent !== text) row.value.textContent = text;
       const offset = row.move * (1 - progress);
       row.reading.style.transform = offset ? `translateY(${offset * 100}%)` : '';
-      // Fade overtaken stations as they pass behind the rising ones.
       row.reading.style.opacity = offset < 0 ? Math.max(0, Math.abs(progress - 0.5) * 3 - 0.5) : '';
     }
   }
@@ -43,7 +41,6 @@ function initDepthRace(demo) {
       row.move = previous.indexOf(row) - rank;
     });
     list.replaceChildren(...rows.map((row) => row.item));
-    // Reset directly on repeat instead of animating a day of snow in reverse.
     if (frame === 0) return draw(1);
 
     const start = performance.now();

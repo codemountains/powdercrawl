@@ -17,8 +17,6 @@ main {
   padding: 0;
 }
 
-/* Only the home page draws the grid: vertical rules through the header, page and footer,
-   with a joint where they cross the line under the header. */
 .site-header-frame,
 .home-frame,
 .foot {
@@ -117,7 +115,6 @@ main {
   isolation: isolate;
   padding-top: clamp(8.8125rem, 9.09vw + 3.085rem, 9.625rem);
   text-align: center;
-  /* Match the distant ridges in home-scene.js, then fade into the page. */
   background: radial-gradient(
     ellipse 75% 70% at 50% 0,
     light-dark(#ecedee, #192b3a),
@@ -125,9 +122,6 @@ main {
     transparent 100%
   );
 }
-/* Snow falling on a mountain range, drawn by /home-scene.js. It sits behind the hero copy and reaches a little into
-   the top padding of the next section, fading out before that section's label. It fades in once the first frame is
-   drawn, so a slow load or missing WebGL leaves only the sky. */
 .landing-hero .hero-scene {
   position: absolute;
   z-index: -1;
@@ -193,7 +187,6 @@ main {
   font-weight: 600;
   white-space: nowrap;
 }
-/* The mountains fade to the sky color behind the label and the blue-to-teal headline. */
 @supports (background-clip: text) {
   .headline-line em,
   .headline-phrase em {
@@ -202,8 +195,6 @@ main {
     background-clip: text;
     color: transparent;
   }
-  /* In the hero, the same two colors repeat across a gradient twice the word's width and drift through it.
-     One loop moves the gradient by one repeat, so it has no seam. */
   .headline-line em {
     background:
       linear-gradient(100deg, var(--glacier), var(--teal) 25%, var(--glacier) 50%, var(--teal) 75%, var(--glacier)) 0 0
@@ -228,7 +219,6 @@ main {
     color: CanvasText;
   }
 }
-/* Soften the contour lines directly behind the text. */
 .hero-description {
   margin: 2rem auto 0;
   color: var(--deep);
@@ -290,7 +280,6 @@ main {
   flex-direction: column;
   align-items: center;
 }
-/* Keep the connect button distinct from the relief behind it. */
 .connect-trigger {
   gap: 0.55rem;
   min-height: 3rem;
@@ -432,17 +421,13 @@ main {
   isolation: isolate;
   overflow: clip;
   margin: 0;
-  /* Extra space above the label holds the −16°C isotherm, and extra space below keeps 0°C in view. */
   padding: calc(var(--getting-started-space) + 2.5rem) clamp(1.25rem, 4vw, 3.5rem)
     calc(var(--getting-started-space) + 2rem);
-  /* Tall enough to show every contour down to 0°C when the copy is short. */
   min-height: calc(var(--getting-started-space) + 23rem);
   border-top: 1px solid var(--line);
   background: var(--paper);
   text-align: center;
 }
-/* Isotherms drift east behind the copy, like a winter weather map. Each layer repeats one tile, so moving by one
-   tile loops without a seam; the two layers move at different speeds. */
 .getting-started::before,
 .getting-started::after {
   content: "";
@@ -450,8 +435,6 @@ main {
   z-index: -1;
   inset: 0 0 0 calc(-1 * var(--isotherm-tile));
   pointer-events: none;
-  /* Both tiles share one vertical position, so their contours interleave without crossing. It is measured from
-     the top, so the −16°C contour sits just above the label however the copy wraps. */
   background: left 0 top calc(var(--getting-started-space) - 0.5rem) / var(--isotherm-tile) 440px repeat-x;
 }
 .getting-started::before {
@@ -495,7 +478,6 @@ main {
     display: none;
   }
 }
-/* Fade the contours behind the text. The prompt card is opaque. */
 .getting-started h2,
 .getting-started > p {
   width: fit-content;
@@ -516,7 +498,6 @@ main {
 .headline-phrase {
   display: inline-block;
 }
-/* Only the section's own paragraphs: the search status inside the form is styled as a dropdown. */
 :is(.getting-started, .station-finder) > p {
   margin: 1rem auto;
   color: var(--muted);
@@ -525,7 +506,6 @@ main {
 :is(.getting-started, .station-finder) h2 + p {
   color: var(--ink);
 }
-/* Below the prompt card, the usage guide covers other ways to connect and what to ask. */
 .getting-started > .getting-started-guide {
   margin-top: 1.5rem;
 }
@@ -533,7 +513,6 @@ main {
   margin: 1.5rem auto 0;
 }
 
-/* The station search sits in its own section. It does not clip, so the suggestions can overlap the FAQ. */
 .station-finder {
   position: relative;
   margin: 0;
@@ -589,7 +568,6 @@ main {
 .station-search input:placeholder-shown {
   text-overflow: ellipsis;
 }
-/* While the field is empty and idle, an example station name is typed out over the placeholder. */
 .station-query-field {
   position: relative;
   display: flex;

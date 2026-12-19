@@ -265,7 +265,6 @@ test('MCP tool calls answered by the edge count only the cache generation read',
   const [group] = report.groups;
   assert.equal(group.samples, 3);
   assert.equal(group.usageSamples, 2);
-  // Totals keep partial samples. The missing generation read marks the last one incomplete.
   assert.equal(group.usage.rowsRead, 62);
   assert.equal(report.coverage.incompleteUsage, 1);
 });

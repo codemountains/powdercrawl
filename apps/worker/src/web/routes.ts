@@ -65,7 +65,6 @@ const routes: Route[] = [
     name: '/stations/:id/hourly',
     pattern: new RegExp('^' + station + '\\/hourly$'),
     page: (c, [, id]) => stationHourlyPage(c, id),
-    // The citation URL of a fixed period has from_jst and to_jst in this order.
     cache: { hours: integerSpelling(historyLimitHours), from_jst: jstHourSpelling, to_jst: jstHourSpelling },
   },
   {
@@ -108,7 +107,6 @@ const routes: Route[] = [
     name: '/observations/snowfall-totals',
     pattern: /^\/observations\/snowfall-totals$/,
     page: snowfallTotalsPage,
-    // Same order as the citation URL, which then needs no redirect.
     cache: {
       from_jst: jstHourSpelling,
       to_jst: jstHourSpelling,

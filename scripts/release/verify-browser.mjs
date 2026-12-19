@@ -103,7 +103,6 @@ async function inspectPage(ctx, name, options, inspect) {
         await route.abort().catch(() => {});
       }
     }
-    // Browser redirects and asset bursts all pass through this same bounded queue.
     const pending = new Set();
     await context.route('**/*', async (route) => {
       while (pending.size >= 4) await Promise.race(pending);
@@ -124,7 +123,6 @@ async function inspectPage(ctx, name, options, inspect) {
       if (error !== 'net::ERR_ABORTED') failures.push(request.resourceType() + ': ' + error);
     });
     await inspect(page, loaded);
-    // Include any asset failures that complete after the final navigation.
     await page.waitForLoadState('networkidle');
     if (transportError) throw transportError;
     ctx.check(name + ' browser and resource errors', [], failures);

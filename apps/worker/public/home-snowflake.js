@@ -1,5 +1,3 @@
-// Draw the logo in the 64 × 64 coordinate system of powdercrawl-icon.svg.
-// The arms sway while the characters stay upright.
 const canvas = document.querySelector('.home-snowflake canvas');
 const context = canvas.getContext('2d');
 const columns = 55;
@@ -9,7 +7,6 @@ const cellHeight = 64 / rows;
 const shades = ' .:;!i+~=txow8B@@';
 const grid = new Uint8Array(columns * rows);
 
-// Shade each cell by its distance to a round-ended stroke. A single point draws a grain.
 function stroke([x, y], [endX, endY], radius = 2.7, light = 1) {
   const dx = endX - x;
   const dy = endY - y;

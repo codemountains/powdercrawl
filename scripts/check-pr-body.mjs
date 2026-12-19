@@ -7,8 +7,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// Each `## Heading` in the template with its guidance comment. Guidance that says
-// "Omit this section" marks the section optional.
 export function templateSections(template) {
   return [...template.matchAll(/^## (.+)\n+<!--([\s\S]*?)-->/gm)].map(([, heading, guidance]) => ({
     heading: heading.trim(),
@@ -16,7 +14,6 @@ export function templateSections(template) {
   }));
 }
 
-// Blanks fenced code blocks, keeping offsets, so examples inside them are not parsed as Markdown.
 function outsideCode(body) {
   return body.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gm, (block) =>
     block.replace(/[^\n]/g, ' '),
@@ -81,7 +78,6 @@ export function checkPullRequestBody(text, template, { changedFiles = [], localI
     errors.push('Move images into the Screenshots <details> block.');
   }
 
-  // Web changes need screenshots unless the author states that users see no difference.
   const web = changedFiles.filter((path) => webPaths.test(path));
   const notes = parts.find(({ heading }) => heading === 'Impact and review notes')?.content ?? '';
   if (web.length && !screenshots && !noVisibleChange.test(notes)) {
@@ -93,7 +89,6 @@ export function checkPullRequestBody(text, template, { changedFiles = [], localI
   return { errors };
 }
 
-// Files a local branch changes, committed or not, against origin/main or else main.
 function branchChanges() {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   for (const base of ['origin/main', 'main']) {

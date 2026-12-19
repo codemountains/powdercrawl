@@ -71,8 +71,6 @@ for (const [newer, older, otherSeries] of [
   test(`${newer} keeps the original body and prevents a late ${older} from replacing it`, async (t) => {
     const { db, send, current } = await setup(t);
     await send('IUSC');
-    // Only the GTS heading changes. The earlier revision with a different
-    // BUFR body arrives after the bulletin that restored the original.
     const advanced = await send('IUSC', newer);
     const selected = await current();
     const rolledBack = await send('IUSC', older, 0, 1);
@@ -126,7 +124,6 @@ test('a late corrected interim report cannot roll back a completion', async (t) 
 
 test('Shionomisaki selects the second completed launch in all six arrival orders', async (t) => {
   const { db, submit, current } = await setup(t);
-  // Index by priority: either completion outranks the second launch's interim.
   const files = ['IUKC68-2', 'IUSC68-1', 'IUSC68-2'].map(fixture);
   const ids = await Promise.all(files.map((bytes) => sha256Hex(bytes)));
   for (const order of [

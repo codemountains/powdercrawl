@@ -2,14 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import plans from '../../infra/cloudflare-plans.json' with { type: 'json' };
 
-// Releases are measured in the environment named by releaseMeasurement, against its plan's daily limits.
 const { workers } = plans;
 const releasePlan = workers.plans[workers.environments[workers.releaseMeasurement]];
 if (releasePlan.workers?.period !== 'day' || releasePlan.d1.period !== 'day') {
   throw new Error(`The release budget needs daily limits, but ${releasePlan.name} has none`);
 }
 
-// One five-query batch preserves the release plan's traffic mix exactly.
 const mix = { rankings: 2, search: 1, latest: 1, history: 1 };
 const batchSize = 5;
 const targetQueriesPerDay = 5000;
@@ -34,7 +32,6 @@ export function releaseBudget(input) {
     const cost = input.queries?.[operation];
     if (!cost) throw new Error(`Missing queries.${operation}`);
     readsPerBatch += weight * number(cost, 'maxUncachedRowsRead');
-    // Includes the tool call plus its share of initialization and other MCP requests.
     requestsPerBatch += weight * number(cost, 'workerRequestsPerQuery', { integer: false, min: 1 });
   }
 
@@ -59,7 +56,6 @@ export function releaseBudget(input) {
   ];
 
   function scenario(day, reads = readsPerBatch, requests = requestsPerBatch) {
-    // Only Workers requests and D1 reads grow with public read-only queries.
     const resources = [
       [
         'workerRequestsPerDay',
@@ -112,8 +108,6 @@ export function releaseBudget(input) {
     };
   }
 
-  // Keep the historical mix comparable. Also test an all-upper-air day,
-  // taking the larger measured cost for each resource independently.
   const upperCosts = ['upperAirObservations', 'upperAirHistory'].map((name) => input.queries[name]);
   let upperAir = null;
   if (upperCosts.some((cost) => cost !== undefined)) {

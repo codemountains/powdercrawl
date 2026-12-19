@@ -52,7 +52,6 @@ export async function updateStationMaster(
     if (!changed.length && !retired.length) return;
 
     const baseline = db.prepare('SELECT version FROM station_master WHERE id=1').get().version;
-    // Each source can advance independently; old seeds only stored one date for both files.
     if (version.slice(0, 8) < baseline.slice(0, 8) || version.slice(-8) < baseline.slice(-8)) {
       throw new Error(`Refusing older JMA master ${version}; repository has ${baseline}`);
     }

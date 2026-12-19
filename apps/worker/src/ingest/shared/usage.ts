@@ -12,7 +12,6 @@ export interface Usage {
   dbSize: number;
   files: number;
   stations: number;
-  /** The job committed a newly fetched and validated revision of its target to D1. */
   published?: true;
 }
 
@@ -66,8 +65,6 @@ export async function measureCron<T>(operation: string, work: (usage: CronUsage)
   } finally {
     try {
       console.log(JSON.stringify({ ...usage, outcome, elapsedMs: Date.now() - started, error }));
-    } catch {
-      // A logging failure must preserve the job's result and its original error.
-    }
+    } catch {}
   }
 }

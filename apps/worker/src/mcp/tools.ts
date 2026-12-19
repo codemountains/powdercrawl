@@ -13,6 +13,8 @@ import {
   maxResultLimit,
   maxSnowfallTotalHours,
   minCompareStations,
+  morningEndHourJst,
+  morningStartHourJst,
   overnightStartHourJst,
   type SnowData,
   upperAirHistoryDays,
@@ -83,6 +85,9 @@ function nonSnowObservation(row: z.infer<typeof precipitationObservation>, rain:
 
 const selectedSnowfall =
   'For period_hours read rows[].snowfall.value. The adjacent observation.snowfall24h always covers 24 hours.';
+
+/** Writes an hour of the day as two digits, as in 06:00. */
+const pad = (hour: number) => String(hour).padStart(2, '0');
 
 const resortHint =
   'No matching station measures snow depth. For a ski resort or mountain, resolve its coordinates and call find_nearby_stations with element "snow_depth". Report each station\'s elevation and distance.';
@@ -399,7 +404,9 @@ export function registerTools(registerTool: RegisterTool) {
       description: [
         `Time-window snowfall: total each snow station's 1-hour snowfall (cm) between whole JST hours, such as overnight or early morning, to find where the most snow fell. Rank Japan or a region, or pass station_ids to compare up to ${maxCompareStations} stations, including a single one.`,
         'The total excludes from_jst and includes to_jst: 21:00 to 06:00 adds the 9 readings for 22:00 through 06:00. It is snowfall, not a change in snow depth.',
-        `For “overnight” or “last night” without times, omit from_jst to start at the latest ${overnightStartHourJst}:00 JST before the end. For “early morning” or “dawn”, set from_jst to the latest ${String(earlyMorningStartHourJst).padStart(2, '0')}:00 JST before the end. Omit to_jst to end at latestPublishedAt, the latest hour published for every station, and state that time. A period lasts 1–${maxSnowfallTotalHours} hours within the past ${historyLimitHours} hours.`,
+        `Omitting from_jst starts at the latest ${overnightStartHourJst}:00 JST before the end. Omit to_jst to end at latestPublishedAt, the latest hour published for every station, and state that time. A period lasts 1–${maxSnowfallTotalHours} hours within the past ${historyLimitHours} hours.`,
+        `For a night, set from_jst from the user's current JST date and time, because from ${overnightStartHourJst + 1}:00 the default start is tonight. A night starts at ${overnightStartHourJst}:00 and ends by ${pad(morningEndHourJst)}:00. “Last night” or “last night to this morning”: from_jst ${overnightStartHourJst}:00 yesterday, to_jst ${pad(morningEndHourJst)}:00 today, or omit to_jst until that hour is published. “Tonight”: ${overnightStartHourJst}:00 today; before ${pad(morningStartHourJst)}:00 it is the night that began yesterday, and from ${pad(morningStartHourJst)}:00 to ${overnightStartHourJst}:00 it has not begun, so say so. “Since last night”: ${overnightStartHourJst}:00 yesterday without to_jst. Beyond ${maxSnowfallTotalHours} hours, say so; for a station, add totals split at ${overnightStartHourJst}:00 today only if both are non-null; rankings cannot be added. Use the night of a date the user names. Never switch nights silently.`,
+        `For “early morning” or “dawn”, set from_jst to the latest ${pad(earlyMorningStartHourJst)}:00 JST before the end.`,
         'A station has a total only when every hour has a numeric reading with AMeDAS quality 0 or 1. Other stations are excluded from a ranking and have a null rank and value when compared. Never report them as zero. unpublishedHours lists hours not yet published for any station.',
         'Cite start and end in JST, each value with validCount/expectedCount, eligible and excluded, and url. Keep tied ranks. Flag quasiNormalCount when positive. For the hours behind one total, call get_observation_history with the same from_jst and to_jst.',
       ].join(' '),

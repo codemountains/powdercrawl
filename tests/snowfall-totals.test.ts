@@ -107,6 +107,61 @@ test('the default start is the latest 21:00 JST before the end', async (t) => {
   assert.match(afternoon.url, /^https:\/\/powder\.example\/en\/observations\/snowfall-totals\?from_jst=/);
 });
 
+test('the night questions in the MCP description resolve to the night the user means at any hour', async (t) => {
+  const db = await database(t);
+  const data = (asked: string) => new SnowData(db, 'https://powder.example', 'en', jst(asked));
+  const window = async (asked: string, options: { from?: string; to?: string }) => {
+    const result = await data(asked).snowfallTotals({ ...options, stationIds: ['48141'] });
+    return [result.start, result.end, result.rows[0].snowfall.value];
+  };
+  const night = (from: string, to: string, hours: number) => [iso(from), iso(to), hours];
+  // Each hour adds 1 cm, and each question is asked 30 minutes or less after the hour it reads.
+  let published = '2026-12-18T18:00';
+  const publishThrough = async (to: string) => {
+    await publishHours(db, published, to, () => ({ '48141': observed(1) }));
+    published = to;
+  };
+
+  // 06:30 on 19 December: last night is still running into this morning, and tonight is the same night.
+  await publishThrough('2026-12-19T06:00');
+  assert.deepEqual(
+    await window('2026-12-19T06:30', { from: '2026-12-18T21:00' }),
+    night('2026-12-18T21:00', '2026-12-19T06:00', 9),
+  );
+  assert.deepEqual(await window('2026-12-19T06:30', {}), night('2026-12-18T21:00', '2026-12-19T06:00', 9));
+
+  // 21:00 on 19 December: last night ended at 09:00, and tonight has no hour yet.
+  await publishThrough('2026-12-19T21:00');
+  const lastNight = { from: '2026-12-18T21:00', to: '2026-12-19T09:00' };
+  assert.deepEqual(await window('2026-12-19T21:30', lastNight), night('2026-12-18T21:00', '2026-12-19T09:00', 12));
+  await assert.rejects(
+    data('2026-12-19T21:30').snowfallTotals({ from: '2026-12-19T21:00' }),
+    /before the latest published hour/,
+  );
+
+  // 22:00 on 19 December: the default start is tonight, so last night needs from_jst.
+  await publishThrough('2026-12-19T22:00');
+  assert.deepEqual(await window('2026-12-19T22:30', {}), night('2026-12-19T21:00', '2026-12-19T22:00', 1));
+  assert.deepEqual(await window('2026-12-19T22:30', lastNight), night('2026-12-18T21:00', '2026-12-19T09:00', 12));
+  assert.deepEqual(
+    await window('2026-12-19T22:30', { from: '2026-12-19T21:00' }),
+    night('2026-12-19T21:00', '2026-12-19T22:00', 1),
+  );
+  // Since last night is 25 hours: one station's total splits at 21:00 today.
+  await assert.rejects(data('2026-12-19T22:30').snowfallTotals({ from: '2026-12-18T21:00' }), /at most 24 hours/);
+  const day = await window('2026-12-19T22:30', { from: '2026-12-18T21:00', to: '2026-12-19T21:00' });
+  const tonight = await window('2026-12-19T22:30', { from: '2026-12-19T21:00' });
+  assert.equal(Number(day[2]) + Number(tonight[2]), 25);
+
+  // Ten minutes after midnight, 23:00 is the latest hour: yesterday's date is the 19th, and its night has begun.
+  await publishThrough('2026-12-19T23:00');
+  assert.deepEqual(
+    await window('2026-12-20T00:10', { from: '2026-12-19T21:00' }),
+    night('2026-12-19T21:00', '2026-12-19T23:00', 2),
+  );
+  assert.deepEqual(await window('2026-12-20T00:10', {}), night('2026-12-19T21:00', '2026-12-19T23:00', 2));
+});
+
 test('a missing, unobserved or AQC 4 hour leaves a station without a total instead of a zero', async (t) => {
   const db = await database(t);
   const gap = jst('2026-12-18T03:00');

@@ -24,3 +24,6 @@ export const maxSnowfallTotalHours = 24;
 export const overnightStartHourJst = 21;
 /** The early-morning start that pages link and the MCP description suggests: dawn in JMA forecasts runs 03:00–06:00. */
 export const earlyMorningStartHourJst = 3;
+/** Morning in JMA forecasts runs 06:00–09:00: a night ends by 09:00, and before 06:00 the night that began at 21:00 is still tonight. */
+export const morningStartHourJst = 6;
+export const morningEndHourJst = 9;

@@ -19,21 +19,13 @@ const queries = [
 const protocols = ['initialize', 'notifications/initialized', 'tools/list', 'stream'];
 const dailyCron = '15,25,35,45 0-4,10,16,20,22-23 * * *';
 const cronOperations = new Map([
-  ['55 * * * *', 'hourly'],
-  ['0,5,10 * * * *', 'retry'],
-  ['0,5,10,55 * * * *', 'hourly_or_retry'],
-  ['15,25,35,45 0-3,20-23 * * *', 'season_or_daily'],
   ['0,5,10,53,55 * * * *', 'hourly_or_retry'],
   [dailyCron, 'daily'],
-  ['20,30,40,50 * * * *', 'backfill_or_correction'],
   ['7,20,27,30,40,47,50,54 * * * *', 'snowfall_or_csv_recovery'],
   ['17 18 * * *', 'expire'],
   ['1-56/5 * * * *', 'upper_air'],
-  ['3 18,20 * * *', 'obsdl'],
-  ['13 18,20 * * *', 'obsdl'],
-  ['32 18 * * SUN', 'station_master'],
 ]);
-const ingestOperations = [
+const scheduledOperations = [
   'hourly',
   'retry',
   'backfill',
@@ -44,9 +36,7 @@ const ingestOperations = [
   'season',
   'hourly_snowfall',
   'upper_air',
-  'obsdl',
 ];
-const scheduledOperations = [...ingestOperations, 'station_master'];
 const upperAirEvents = new Set([
   'upper_air.coverage',
   'upper_air.list',
@@ -205,9 +195,7 @@ function groupFor(trace, probe) {
   let activity = 'unknown';
   if (trace.failed) activity = 'failed';
   else if (log && trace.outcome === 'ok') {
-    if (operation === 'station_master' && nonnegative(log.rowsWritten))
-      activity = log.rowsWritten ? 'updated' : 'unchanged';
-    else if (operation === 'expire') activity = 'active';
+    if (operation === 'expire') activity = 'active';
     else if (operation === 'upper_air' && trace.upperAir.some((row) => row.restored || row.attempts > 1))
       activity = 'recovery';
     else if (

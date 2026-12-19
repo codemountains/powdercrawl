@@ -9,8 +9,7 @@ import { scheduledUpperAir } from './upper-air/schedule';
 
 export async function runScheduled(cron: string, scheduledTime: number, env: IngestEnv) {
   if (cron === '1-56/5 * * * *') return scheduledUpperAir(scheduledTime, env);
-  // Cloudflare can deliver either expression while the new triggers propagate.
-  if (cron === '15,25,35,45 0-4,10,16,20,22-23 * * *' || cron === '15,25,35,45 0-3,20-23 * * *') {
+  if (cron === '15,25,35,45 0-4,10,16,20,22-23 * * *') {
     const reports = [scheduledDaily(scheduledTime, env), scheduledDailyPrecipitation(scheduledTime, env)];
     if (isDailyReleaseHour(scheduledTime)) reports.push(scheduledSeason(scheduledTime, env));
     await settleAll(reports);

@@ -135,12 +135,8 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
           usage.operation = 'expire';
           await expire(env, now, usage);
           return;
-        // Cloudflare can deliver the previous triggers while the combined schedule propagates.
-        case '55 * * * *':
-        case '0,5,10 * * * *':
-        case '0,5,10,55 * * * *':
         case '0,5,10,53,55 * * * *': {
-          if (minute === 53 || (minute === 55 && cron !== '0,5,10,53,55 * * * *')) {
+          if (minute === 53) {
             usage.target = currentHour;
             break;
           }
@@ -160,7 +156,6 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
           if (!due) return;
           break;
         }
-        case '20,30,40,50 * * * *':
         case '7,20,27,30,40,47,50,54 * * * *': {
           usage.operation = 'backfill';
           const target = await recoveryTarget(env, now, minute, usage);

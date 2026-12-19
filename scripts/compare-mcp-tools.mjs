@@ -1,0 +1,112 @@
+import { appendFile, readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+
+export async function snapshot(root) {
+  const { serverFor } = await import(resolve(root, 'apps/worker/src/mcp/server.ts'));
+  const { toolUpdate } = await import(resolve(root, 'apps/worker/src/mcp/tools.ts'));
+  const skill = await readFile(resolve(root, 'plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md'), 'utf8');
+  const client = new Client({ name: 'tool-review', version: '1' });
+  const server = serverFor({}, {}, 'https://powder.example');
+  const [local, remote] = InMemoryTransport.createLinkedPair();
+  const tools = [];
+  try {
+    await server.connect(remote);
+    await client.connect(local);
+    let cursor;
+    do {
+      const page = await client.listTools({ cursor });
+      tools.push(...page.tools);
+      cursor = page.nextCursor;
+    } while (cursor);
+  } finally {
+    await client.close();
+    await server.close();
+  }
+  // Compare the wire representation, dropping optional SDK fields with undefined values.
+  return JSON.parse(JSON.stringify({ tools, toolUpdate, skill }));
+}
+
+const unordered = new Set(['required', 'enum', 'type', 'allOf', 'anyOf', 'oneOf']);
+
+function normalize(value, key) {
+  if (Array.isArray(value)) {
+    const items = value.map((item) => normalize(item));
+    if (unordered.has(key)) items.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    return items;
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((k) => [k, normalize(value[k], k)]),
+    );
+  }
+  return value;
+}
+
+function definitions(tools) {
+  return normalize(Object.fromEntries(tools.map((tool) => [tool.name, tool])));
+}
+
+function diff(before, after, path, lines) {
+  if (isDeepStrictEqual(before, after)) return;
+  if (
+    before &&
+    after &&
+    typeof before === 'object' &&
+    typeof after === 'object' &&
+    !Array.isArray(before) &&
+    !Array.isArray(after)
+  ) {
+    for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      diff(
+        Object.hasOwn(before, key) ? before[key] : undefined,
+        Object.hasOwn(after, key) ? after[key] : undefined,
+        path ? path + '.' + key : key,
+        lines,
+      );
+    }
+    return;
+  }
+  if (before !== undefined) lines.push('- ' + path + ': ' + JSON.stringify(before));
+  if (after !== undefined) lines.push('+ ' + path + ': ' + JSON.stringify(after));
+}
+
+export function review(base, current) {
+  const lines = [];
+  const warnings = [];
+  diff(definitions(base.tools), definitions(current.tools), '', lines);
+  if (lines.length) {
+    const { toolsRevision: oldRevision, ...oldNotice } = base.toolUpdate;
+    const { toolsRevision, ...notice } = current.toolUpdate;
+    if (!toolsRevision || toolsRevision === oldRevision) warnings.push('Update toolsRevision.');
+    if (isDeepStrictEqual(normalize(oldNotice), normalize(notice)))
+      warnings.push('Review the unchanged capability notice.');
+    if (base.skill === current.skill) warnings.push('Review the unchanged onboarding skill.');
+  }
+  return { lines, warnings };
+}
+
+if (import.meta.main) {
+  const { lines, warnings } = review(await snapshot(process.argv[2]), await snapshot('.'));
+  const summary = ['## MCP tools/list', ''];
+  if (lines.length) {
+    summary.push(
+      'Review the revision, capability notice and onboarding skill. Intentional breaking changes are allowed.',
+      '',
+    );
+    for (const warning of warnings) {
+      console.log('::warning::MCP tools changed. ' + warning);
+      summary.push('- ' + warning);
+    }
+    // Keep generated text inside the code block, even for Markdown in tool descriptions.
+    summary.push('', '```diff', ...lines, '```');
+  } else {
+    summary.push('No tool definition changes.');
+  }
+  const report = summary.join('\n') + '\n';
+  process.stdout.write(report);
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report);
+}

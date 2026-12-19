@@ -71,6 +71,26 @@ function mcp(t: TestContext, db: D1Database) {
   };
 }
 
+test('old and current history inputs receive the same tool update separately from observations', async (t) => {
+  const db = await database(t);
+  await publishHours(db, period.from_jst, period.to_jst, () => [1, 0, 'observed']);
+  const call = mcp(t, db);
+  const old = await call({ station_id: hakuba, hours: 9 });
+  const current = await call({ ...period, ...snowfallOnly });
+  for (const result of [old, current]) {
+    assert.ok(result.structuredContent);
+    assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+    assert.ok(!('toolsRevision' in result.structuredContent));
+    assert.equal(result.content.length, 2);
+    assert.equal(result.content[1].type, 'text');
+  }
+  assert.deepEqual(old.content[1], current.content[1]);
+  const update = JSON.parse(old.content[1].text);
+  assert.ok(update.toolsRevision);
+  assert.deepEqual(update.addedInputs.get_observation_history, ['from_jst', 'to_jst', 'elements']);
+  assert.ok(update.addedTools.includes('get_snowfall_totals'));
+});
+
 test('elements ["snowfall1h"] keeps every hour of the full history with only its 1-hour snowfall', async (t) => {
   const db = await database(t);
   await publishHours(db, '2026-12-17T12:00', '2026-12-18T06:00', (hour) => {
@@ -154,6 +174,7 @@ test('elements rejects unsupported values, daily history and stations without sn
   const rejected = async (args: Record<string, unknown>, message: RegExp) => {
     const result = await call({ station_id: hakuba, ...args });
     assert.equal(result.isError, true, JSON.stringify(args));
+    assert.equal(result.content.length, 1);
     assert.match(result.content[0].text, message, JSON.stringify(args));
   };
   await rejected({ elements: ['snowDepth'] }, /expected one of "snowfall1h"/);

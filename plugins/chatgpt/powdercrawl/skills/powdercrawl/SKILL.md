@@ -33,6 +33,8 @@ Use Powdercrawl only for observations. If a request is entirely outside its scop
 - For lift operations, direct the user to the resort's current operating information.
 - For dates outside the available history, explain the limits: 14 days for hourly surface observations, 30 days for daily surface observations and 7 days for upper-air observations. Do not substitute another date or estimate missing values.
 
+Use only tools and arguments your connection exposes, even when following the examples below. When a Powdercrawl result includes `toolsRevision`, compare the listed changes with the tool schemas available to you. If a missing feature limits your answer, name it and suggest checking for a plugin or connector update. Otherwise, skip the notice. Mention each update at most once per conversation.
+
 | What the user wants to know | How to look it up |
 | --- | --- |
 | Which station serves this area? | Call `search_stations` with a place name or station number. Use `region` to narrow the search. Check the station name and prefecture, then pass its `id` to the next tool. |

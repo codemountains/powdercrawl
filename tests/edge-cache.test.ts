@@ -216,8 +216,8 @@ test('upper-air pages and tools share their own revision and roll over at the ne
   assert.match(await missing.text(), /WMO地点番号/);
 });
 
-test('MCP tool results are served from the edge cache until the next publication', async (t) => {
-  const { fetch, queries, revisionReads, points, publish, store } = fixture(t);
+test('MCP tool results are served from the edge cache until the next publication or build', async (t) => {
+  const { fetch, queries, revisionReads, points, publish, store, version } = fixture(t);
   let now = Date.parse('2026-12-08T12:30:00+09:00');
   t.mock.method(Date, 'now', () => now);
   const args = { latitude: 36.7, longitude: 137.85 };
@@ -226,6 +226,7 @@ test('MCP tool results are served from the edge cache until the next publication
 
   const second = await structured(await fetch(callTool(2, { ...args, limit: 20 })));
   assert.deepEqual(second, first);
+  assert.ok(JSON.parse(second.content[1].text).toolsRevision);
   assert.equal(queries.mock.callCount(), 1);
   assert.equal(revisionReads.mock.callCount(), 1, 'the isolate reuses the revision it read');
 
@@ -255,6 +256,10 @@ test('MCP tool results are served from the edge cache until the next publication
     assert.match(new URL(url).searchParams.get('__pc_input') ?? '', /^[0-9a-f]{64}$/);
     assert.doesNotMatch(decodeURIComponent(url), /36\.7|137\.85|latitude/);
   }
+  version.id = 'next-build';
+  const rebuilt = await structured(await fetch(callTool(6, args)));
+  assert.equal(points.at(-1)?.blobs?.[1], 'miss', 'a deployment cannot reuse the previous tool update');
+  assert.deepEqual(rebuilt.content[1], first.content[1]);
 });
 
 test('the release report counts the logs of an MCP edge cache hit as complete usage', async (t) => {

@@ -195,7 +195,7 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'List regions, prefectures and multi-prefecture areas',
       description: [
-        'List the areas accepted by the region argument of search_stations, search_observations and get_rankings. Pass areas[].id as region.',
+        'List the areas accepted by the region argument of search_stations, search_observations, get_rankings and get_snowfall_totals. Pass areas[].id as region.',
         'Regions and multi-prefecture areas list their prefectureIds. Multi-prefecture areas can overlap or span regions. Each prefecture lists its regionId. hokkaido is both a region and a prefecture.',
       ].join(' '),
       inputSchema: z.object({ lang: language }),

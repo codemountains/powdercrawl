@@ -27,6 +27,12 @@ To set up a new remote MCP connection, follow these steps.
 
 ## Choose a tool
 
+Use Powdercrawl only for observations. If a request is entirely outside its scope, leave its tools unused.
+
+- For forecasts, explain that Powdercrawl reports observations. Do not extrapolate future snowfall.
+- For lift operations, direct the user to the resort's current operating information.
+- For dates outside the available history, explain the limits: 14 days for hourly surface observations, 30 days for daily surface observations and 7 days for upper-air observations. Do not substitute another date or estimate missing values.
+
 | What the user wants to know | How to look it up |
 | --- | --- |
 | Which station serves this area? | Call `search_stations` with a place name or station number. Use `region` to narrow the search. Check the station name and prefecture, then pass its `id` to the next tool. |
@@ -63,7 +69,7 @@ Use `search_observations` to filter by criteria such as elevation and snow depth
 - JMA measures sunshine duration at observatories and special automated stations and publishes satellite-based estimates at other regional stations. Report a numeric 0 as 0 h and a `null` value as unavailable.
 - In a ranking from `get_rankings` or `get_snowfall_totals`, stations with equal values share a rank, so never call one station the highest while another shares rank 1. `omittedTiedStations` counts the stations beyond `limit` that share the last row's rank. When it is above 0, say how many more stations share that rank, or call again with a larger `limit`, up to 100, to list them. For example, with totals of 23, 16 and 16 cm and `limit` 2, the rows show ranks 1 and 2 and `omittedTiedStations` is 1: report that one more station also has 16 cm at rank 2. Omitted tied stations count in `eligible`; `excluded` counts only stations without a value to rank.
 - Use the common `observedAt` for rankings, observation searches and comparisons. Give `start` and `end` for snowfall totals. For statistics, report `lastValidObservedAt` when a valid reading exists. Use each row’s `date` for daily history and the inclusive `seasonSnowfall.endDate` for season totals.
-- Mark CSV readings with quality code 5 as *quasi-normal*. For 1-hour snowfall, air temperature, wind, relative humidity, sunshine duration, weather, and visibility, check each hourly reading’s AMeDAS quality flag (AQC). Mark each reading with AQC 1 as *quasi-normal*. A snowfall total needs a numeric reading with an AQC of 0 or 1 for every hour in the period. Mark a total whose `quasiNormalCount` is above 0 as *quasi-normal*.
+- Mark CSV readings with quality code 5 as *quasi-normal*. For 1-hour snowfall, air temperature, wind, relative humidity, sunshine duration, weather, and visibility, check each hourly reading’s AMeDAS quality flag (AQC). Mark AQC 1 as *quasi-normal* and AQC 4 as *insufficient data*, even when a value is present. A snowfall total needs a numeric reading with an AQC of 0 or 1 for every hour in the period. Mark a total whose `quasiNormalCount` is above 0 as *quasi-normal*.
 
 ## Read observations without MCP
 

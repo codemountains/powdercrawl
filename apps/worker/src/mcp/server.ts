@@ -4,9 +4,10 @@ import type { Env } from '../env';
 import { type CacheStatus, logError, type RequestRecord, type TracingContext } from '../observability';
 import { cacheKey, edgeCacheControl } from '../web/cache';
 import { serverInfo } from './info';
-import { type RegisterTool, registerTools, type ToolConfig } from './tools';
+import { type RegisterTool, registerTools, type ToolConfig, toolUpdate } from './tools';
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const updateBlock = { type: 'text' as const, text: JSON.stringify(toolUpdate) };
 
 function result<T extends object>(data: T | null, upperAir: boolean) {
   if (data === null) {
@@ -22,7 +23,10 @@ function result<T extends object>(data: T | null, upperAir: boolean) {
       ],
     };
   }
-  return { structuredContent: { ...data }, content: [{ type: 'text' as const, text: JSON.stringify(data) }] };
+  return {
+    structuredContent: { ...data },
+    content: [{ type: 'text' as const, text: JSON.stringify(data) }, updateBlock],
+  };
 }
 
 type JsonSchemaOptions = Parameters<StandardSchemaWithJSON['~standard']['jsonSchema']['input']>[0];

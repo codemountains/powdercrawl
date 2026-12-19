@@ -238,11 +238,18 @@ try {
     assert.ok(tool.title?.trim(), `Missing display title for ${tool.name}`);
     assert.doesNotMatch(JSON.stringify(tool.outputSchema), /"freshness":/, tool.name);
   }
+  const inputs = new Map(tools.map((tool) => [tool.name, tool.inputSchema.properties]));
   async function call(name, args) {
     const result = await client.callTool({ name, arguments: args });
     assert.ok(!result.isError, JSON.stringify(result.content));
     assert.doesNotMatch(JSON.stringify(result.structuredContent), /"freshness":/, name);
     assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent, name);
+    const update = JSON.parse(result.content[1].text);
+    for (const tool of update.addedTools) assert.ok(inputs.has(tool), tool);
+    for (const [tool, fields] of Object.entries(update.addedInputs)) {
+      for (const field of fields) assert.ok(Object.hasOwn(inputs.get(tool), field), tool + '.' + field);
+    }
+    assert.deepEqual(update.historyElements, inputs.get('get_observation_history').elements.items.enum);
     return result.structuredContent;
   }
   async function formats(url, expected, absent = [], client = undefined) {

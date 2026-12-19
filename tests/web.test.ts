@@ -52,8 +52,32 @@ test('staging excludes pages from search while allowing crawlers to read their h
       assert.equal(response.headers.get('x-robots-tag'), NOINDEX ? 'noindex, follow' : null);
       if (path === '/robots.txt') {
         const robots = await response.text();
-        assert.match(robots, /^Allow: \/$/m);
         assert.match(robots, /^Content-Signal: search=yes, ai-input=yes, ai-train=yes$/m);
+        const groups = robots.split('\n\n').map((group) => {
+          const lines = group.split('\n').map((line) => line.split(': '));
+          return {
+            agents: lines.filter(([key]) => key === 'User-agent').map(([, value]) => value!.toLowerCase()),
+            lines,
+          };
+        });
+        const rulesFor = (agent: string) =>
+          (groups.find((group) => group.agents.includes(agent.toLowerCase())) ??
+            groups.find((group) => group.agents.includes('*')))!.lines
+            .filter(([key]) => key === 'Allow' || key === 'Disallow')
+            .map((line) => line.join(': '));
+        for (const agent of ['SemrushBot', 'DataForSeoBot', 'MJ12bot'])
+          assert.deepEqual(rulesFor(agent), ['Disallow: /']);
+        for (const agent of [
+          'Googlebot',
+          'Applebot',
+          'AhrefsBot',
+          'ClaudeBot',
+          'GPTBot',
+          'OAI-SearchBot',
+          'Reflectionbot',
+        ]) {
+          assert.deepEqual(rulesFor(agent), ['Allow: /']);
+        }
       }
     }
     const revalidated = await request('/', { headers: { 'If-None-Match': '*' } });

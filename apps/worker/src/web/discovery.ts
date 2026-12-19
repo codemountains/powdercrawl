@@ -69,7 +69,7 @@ const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
 export async function discovery(path: string, origin: string, data: SnowData) {
   if (path === '/robots.txt') {
     return new Response(
-      'User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\nSitemap: ' +
+      'User-agent: SemrushBot\nUser-agent: DataForSeoBot\nUser-agent: MJ12bot\nDisallow: /\n\nUser-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\nSitemap: ' +
         origin +
         sitemapIndexPath +
         '\n',

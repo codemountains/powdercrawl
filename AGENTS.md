@@ -3,6 +3,7 @@
 - Think, answer, and write plans in Japanese. Technical terms, identifiers, and commands may be in English.
 - Write commit messages, pull request titles, and pull request descriptions in English.
 - Open pull requests that pass CI. Before opening one, write the description from the [pull request template](.github/pull_request_template.md) to `.tmp/pr-body.md` and fix what [`node scripts/check-pr-body.mjs .tmp/pr-body.md`](scripts/check-pr-body.mjs) reports.
+- Assess the validity of each pull request review comment. Make any necessary fixes and run the relevant tests. Reply to each comment with what changed and how you verified it, or explain why no change was needed. Resolve each thread after addressing all its comments.
 - Report results and get the user's approval before merging a pull request. Deploy only when the user asks. After merging, run `git pull --ff-only origin main` on `main`.
 - Read [Product](docs/product.md) for goals and non-goals, and [Architecture](docs/architecture.md#where-things-are-defined) for where each behavior is defined in code.
 

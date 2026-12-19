@@ -219,7 +219,6 @@ export async function runVerification({
           headers.set('CF-Access-Client-Id', env.CF_ACCESS_CLIENT_ID);
           headers.set('CF-Access-Client-Secret', env.CF_ACCESS_CLIENT_SECRET);
         }
-        // The Worker logs this as the release-check client, which the AI budget alert leaves out.
         headers.set('User-Agent', releaseUserAgent);
         const entry = {
           case: stage,

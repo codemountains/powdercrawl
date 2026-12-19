@@ -26,7 +26,7 @@ test('official master joins snow station IDs and combines elements across sites'
   );
   const [horonobe, onahama, hakuba, fuji, kochi] = joined.stations;
   assert.deepEqual(JSON.parse(horonobe.elements), ['precipitation']);
-  assert.equal(onahama.elevation, 3); // The rain gauge and wind sensor have different addresses.
+  assert.equal(onahama.elevation, 3);
   assert.ok(JSON.parse(onahama.elements).includes('wind'));
   assert.equal(JSON.parse(onahama.sensor_sites!).wind.elevation, 5);
   assert.equal(JSON.parse(kochi.sensor_sites!).wind.address, '高知市江陽町');
@@ -54,8 +54,6 @@ test('weather station discovery uses observed elements and the actual sensor sit
 
 test('snow areas match the regional counts and scan only active snow stations', async (t) => {
   const db = await database(t);
-  // Retire every snow station in Tokyo and Kyushu, and keep Kanagawa's stations active without snow depth.
-  // Their other stations stay active, so each area still has a station count.
   await db.batch([
     db.prepare(
       "UPDATE stations SET is_active=0 WHERE snow_id IS NOT NULL AND (prefecture_id='tokyo' OR region_id='kyushu')",
@@ -72,7 +70,6 @@ test('snow areas match the regional counts and scan only active snow stations', 
   const found = await areas.snowAreas();
   assert.deepEqual([...found].sort(), expected.sort());
   for (const id of excluded) assert.ok(!found.has(id), id);
-  // Hokkaido is both a region and a prefecture.
   for (const id of ['kanto', 'hokkaido', 'nagano']) assert.ok(found.has(id), id);
   const snowStations = await db
     .prepare('SELECT count(*) AS n FROM stations WHERE is_active=1 AND snow_id IS NOT NULL')
@@ -219,7 +216,6 @@ test('shared station search, ranking eligibility, gaps, quality, ties and retent
 test('a ranking whose limit cuts through a tie counts the tied stations it leaves out', async (t) => {
   const db = await database(t);
   const insert = db.prepare(`INSERT INTO observations VALUES (?,?,0,8,?,?,'observed',?,'{}',?,?)`);
-  // One case per reference hour, each the latest when read half an hour later.
   const hour = (index: number) => Date.parse('2026-12-18T05:00:00+09:00') + index * HOUR;
   const reading = (index: number, id: string, snowfall: number | null, quality = 8) =>
     insert.bind(
@@ -232,19 +228,15 @@ test('a ranking whose limit cuts through a tie counts the tied stations it leave
       hour(index),
     );
   await db.batch([
-    // Sugadaira's 16 cm has quality 4, so it is excluded rather than tied.
     reading(0, '48141', 23),
     reading(0, '48097', 16),
     reading(0, '48156', 16),
     reading(0, '48191', 5),
     reading(0, '48216', 16, 4),
-    // Two stations share the most.
     reading(1, '48097', 16),
     reading(1, '48156', 16),
     reading(1, '48141', 5),
-    // No snow fell at any station with a reading.
     ...['48097', '48141', '48156', '48191'].map((id) => reading(2, id, 0)),
-    // No station has a usable reading.
     reading(3, '48141', null),
   ]);
   const cut = (result: Awaited<ReturnType<SnowData['rankings']>>) => {
@@ -260,7 +252,6 @@ test('a ranking whose limit cuts through a tie counts the tied stations it leave
   const top = [1, '48141', 23];
   const second = [2, '48097', 16];
   assert.deepEqual(await ranked(0, 2), [[top, second], 1, 4]);
-  // Japan cuts the same tie, since only these stations have readings.
   assert.deepEqual(cut(await read(0).rankings({ limit: 2 })), [[top, second], 1, 4]);
   assert.deepEqual(await ranked(0, 3), [[top, second, [2, '48156', 16]], 0, 4]);
   assert.deepEqual(await ranked(0, 1), [[top], 0, 4]);
@@ -275,7 +266,6 @@ test('a ranking whose limit cuts through a tie counts the tied stations it leave
   ]);
   assert.deepEqual(await ranked(3, 2), [[], 0, 0]);
 
-  // The ranking page states the stations left out with the counts.
   t.mock.timers.enable({ apis: ['Date'], now: hour(0) + HOUR / 2 });
   const url = 'https://powder.example/en/regions/nagano/rankings/snowfall/24h?limit=2';
   for (const accept of ['text/html', 'text/markdown']) {
@@ -366,7 +356,6 @@ test('station depth changes compare exact endpoints in the retained national sna
   assert.match(sevenDays.start.snowDepth.sourceUrl, /snc00_202611230900.csv$/);
   assert.deepEqual(sevenDays.end, { observedAt: time(0), snowDepth: missingStart.observation.snowDepth });
 
-  // With valid endpoints, filling intermediate hours must not increase read costs.
   await depth(-72, 7).run();
   const sparse = repository();
   await sparse.latest(station);
@@ -520,7 +509,6 @@ test('latest station observations take one D1 round trip', async (t) => {
     VALUES(?,?,30,8,'observed','missing','{}',?,?)`);
   await db.batch([-168, -72, 0].map((hours) => insert.bind(station, now + hours * HOUR, now, now)));
   let batches = 0;
-  // Bound statements can only run in a batch, so a separate query fails this test.
   const batchOnly = {
     prepare: (sql: string) => ({ bind: (...values: unknown[]) => ({ bound: db.prepare(sql).bind(...values) }) }),
     batch: (statements: { bound: D1PreparedStatement }[]) => {

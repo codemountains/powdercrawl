@@ -9,7 +9,6 @@ run "preview_public_rules" {
   command = plan
 
   assert {
-    # The first-activation check in the WAF workflow locates rules by ref.
     condition = (
       cloudflare_ruleset.rate_limit.rules[0].ref == "powdercrawl_public_burst_limit" &&
       cloudflare_ruleset.custom.rules[0].ref == "powdercrawl_rate_limit_host_filter" &&
@@ -54,7 +53,6 @@ run "preview_public_rules" {
   }
 
   assert {
-    # Uptime monitors call / and /mcp, and the release probes send powdercrawl-* user agents.
     condition = alltrue([
       for excluded in ["\"/mcp", "\"/\"", "robots", "well-known", "*crawl*"] :
       !strcontains(cloudflare_ruleset.custom.rules[3].expression, excluded)

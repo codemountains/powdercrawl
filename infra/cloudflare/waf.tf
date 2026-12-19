@@ -1,5 +1,4 @@
 locals {
-  # The zone plan's rule limits, recorded with the Workers plans.
   zone_plans = jsondecode(file("${path.module}/../cloudflare-plans.json")).zone
   zone_plan  = local.zone_plans.plans[local.zone_plans.plan]
 
@@ -17,18 +16,13 @@ locals {
   RULE
   )
 
-  # Data pages read D1. The home page, /mcp, robots.txt and the discovery files stay open, so
-  # uptime monitors, MCP clients and crawlers reading robots.txt are never challenged.
   data_paths = join("\n", [
     for path in ["/stations*", "/regions*", "/rankings*", "/observations*"] :
     "or http.request.uri.path strict wildcard ${jsonencode(path)} or http.request.uri.path strict wildcard ${jsonencode("/en${path}")}"
   ])
 
-  # The same hosts as the rate limit, listed apart so either rule can be rolled back on its own.
   bot_challenge_hosts = ["powdercrawl.com", var.waf_verify_hostname]
 
-  # Networks whose browser-like clients scraped data pages without a verified identity.
-  # Review the list against the ASNs in Worker traces when new scrapers appear.
   hosting_asns = [
     24940,  # Hetzner
     8560,   # IONOS

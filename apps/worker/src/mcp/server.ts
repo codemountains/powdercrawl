@@ -36,7 +36,6 @@ export function cacheJsonSchema<Input, Output>(
   const cached = (io: 'input' | 'output') => {
     const byTarget = new Map<string, Record<string, unknown>>();
     return (options: JsonSchemaOptions) => {
-      // Other options can change the result, so only a conversion for a target alone is cached.
       if (Object.keys(options).some((key) => key !== 'target')) return standard.jsonSchema[io](options);
       let json = byTarget.get(options.target);
       if (!json) byTarget.set(options.target, (json = standard.jsonSchema[io](options)));
@@ -53,7 +52,6 @@ export function cacheJsonSchema<Input, Output>(
   };
 }
 
-// Tool definitions do not depend on the request. Build their schemas once per isolate, not per server.
 let tools: Parameters<RegisterTool>[] | undefined;
 function definedTools() {
   if (!tools) {
@@ -67,7 +65,6 @@ function definedTools() {
   return tools;
 }
 
-/** Names of the registered tools, the only tool names that logs record. */
 let names: ReadonlySet<string> | undefined;
 export function toolNames() {
   names ??= new Set(definedTools().map(([name]) => name));
@@ -104,7 +101,6 @@ export function serverFor(
         const key = edge ? await cacheKey(env, keyUrl, now, scope, generation) : null;
         const cached = edge && key ? await edge.match(key) : undefined;
         if (cached) {
-          // Release reports tell an edge answer from a missing query log by this line.
           console.log(JSON.stringify({ operation: 'mcp.cache_hit', rowsRead: 0, rowsWritten: 0 }));
           cacheStatus = 'hit';
           outcome = 'ok';
@@ -134,9 +130,7 @@ export function serverFor(
             blobs: [outcome, cacheStatus],
             doubles: [performance.now() - started],
           });
-        } catch {
-          // Telemetry must preserve the result of the tool call, including its original error.
-        }
+        } catch {}
       }
     });
   }

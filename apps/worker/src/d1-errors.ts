@@ -17,5 +17,4 @@ export function isTransientD1Error(error: unknown) {
   return transientMessages.some((message) => error.message.includes(message));
 }
 
-/** Seconds a client waits before sending a request that failed with a transient D1 error again. */
 export const transientRetryAfterSeconds = 30;

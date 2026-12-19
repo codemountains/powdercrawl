@@ -24,7 +24,6 @@ export async function runBackfill(env, dataset, targets, onResult) {
     let status;
     let detail;
     try {
-      // The oldest slot can expire while the remote session is starting.
       const now = Date.now();
       planRange(dataset, stamp, stamp, now);
       if (dataset === 'hourly') await ingestHour(env, target, { usage });

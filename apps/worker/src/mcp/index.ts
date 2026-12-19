@@ -19,7 +19,6 @@ export function createMcpApp() {
   const app = new Hono<{ Bindings: Env }>();
   app.use(
     '/mcp',
-    // Public read-only data without credentials: a browser Origin grants nothing a plain HTTP client lacks.
     cors({
       origin: '*',
       allowHeaders: [
@@ -53,9 +52,7 @@ export function createMcpApp() {
 }
 
 interface PostBody {
-  /** The parsed JSON-RPC message, or undefined when the body is missing, too large or not JSON. */
   message?: unknown;
-  /** Options for the legacy transport when the message uses it. */
   legacy?: { parsedBody?: unknown };
 }
 

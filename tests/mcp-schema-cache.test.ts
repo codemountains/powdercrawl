@@ -71,7 +71,6 @@ test('a cached schema keeps the original validation and converts once per direct
       assert.equal(cached.jsonSchema[io]({ target: draft }), json);
     }
   }
-  // The default makes limit optional as input but always present as output.
   assert.notDeepEqual(cached.jsonSchema.input({ target }), cached.jsonSchema.output({ target }));
   const options = { target, libraryOptions: { unrepresentable: 'any' } };
   const converted = cached.jsonSchema.input(options);
@@ -80,8 +79,6 @@ test('a cached schema keeps the original validation and converts once per direct
 });
 
 test('tools/list advertises unchanged tool schemas on every protocol, request after request', async () => {
-  // Called directly, registerTools passes the Zod schemas themselves, so these are fresh conversions.
-  // The server's cached conversions must keep matching them after the SDK has used them.
   const expected = new Map<string, { inputSchema: unknown; outputSchema: unknown }>();
   registerTools(((name, { inputSchema, outputSchema }) => {
     expected.set(name, {

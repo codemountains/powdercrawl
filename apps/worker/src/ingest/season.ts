@@ -36,8 +36,6 @@ async function loadSeason(
 ): Promise<SeasonFile> {
   const url = seasonSourceUrl(endDate);
   const prefix = 'raw/season/' + endDate + '/smsnd';
-  // A retry can resume a changed file even if the Worker died before its D1 commit.
-  // The first morning publication can also resume a raw file saved by the legacy schedule.
   const initial = checkedFor === null || (!previous && jstHour(checkedFor) === morningReleaseHour);
   const recoveryKey = initial ? prefix + '.csv' : prefix + '-' + checkedFor + '.csv';
   async function recover() {
@@ -76,17 +74,12 @@ async function loadSeason(
   return { key, readings: () => readings, digest: sha256, fetchedAt };
 }
 
-// A delayed invocation may overlap the next day or another correction.
-// An incoming scheduled slot takes precedence over all earlier slots for its report.
-// Manual refreshes compare both the digest and completed slot they originally read.
 const canPublish = `NOT EXISTS (SELECT 1 FROM season_publication
   WHERE end_date > ?1 OR (end_date = ?1 AND (checked_for > ?3 OR (checked_for = ?3 AND (?2 IS NULL OR digest <> ?2)))))`;
 
 export interface SeasonOptions {
-  /** Re-fetch the report already published for endDate to pick up a JMA correction. */
   refresh?: boolean;
   usage?: Usage;
-  /** The scheduled release slot this check covers. Omit for a manual run. */
   checkedFor?: number;
 }
 
@@ -119,8 +112,6 @@ export async function ingestSeason(env: IngestEnv, endDate: string, options: Sea
         .run(),
     );
     if (result.meta.changes) return usage;
-    // A concurrent slot committed after we loaded the digest. Apply this complete snapshot
-    // if the competing slot was older; the transaction guard handles a newer one.
   }
   const readings = file.readings();
   usage.files = file.key ? 1 : 0;

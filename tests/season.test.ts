@@ -124,7 +124,6 @@ test('daily season collection retries, restores raw, corrects and replaces the n
   assert.equal((await env.RAW.list()).objects.length, 2);
   assert.equal((await latest('48141'))?.value, 70);
   assert.equal((await latest('48141'))?.quality, 5);
-  // The 01 JST file matches the 13 JST publication, but 19 JST finishes while it is in flight.
   const waiting = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
   pauseNext = () => {

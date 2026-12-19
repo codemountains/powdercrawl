@@ -215,7 +215,6 @@ test('WebMCP reports Retry-After seconds and all three HTTP-date formats in UTC'
   }
 });
 
-// Narrow screens list the header links in a disclosure menu.
 async function clickHeaderLink(page: Page, selector: string) {
   const menu = page.locator('.site-mobile-nav');
   if ((await menu.isVisible()) && (await menu.getAttribute('open')) === null) await menu.locator('summary').click();
@@ -333,7 +332,6 @@ test('every page shares the home header and footer, but only the home page draws
     };
   };
   const transparent = 'rgba(0, 0, 0, 0)';
-  // 1000px sits between the menu breakpoint and the desktop width, where the inline header links still fit.
   for (const width of [1280, 1000, 375]) {
     await page.setViewportSize({ width, height: 800 });
     for (const [home, paths] of [
@@ -358,7 +356,6 @@ test('every page shares the home header and footer, but only the home page draws
         assert.deepEqual(actual.grid, [transparent, 'none', transparent], path);
       }
     }
-    // The header stays at the top, so linked sections must start below it.
     await page.goto(origin + '/terms#liability');
     const { scrolled, header, section, insets } = await page.evaluate(() => {
       const { top, bottom } = document.querySelector('header')!.getBoundingClientRect();
@@ -398,7 +395,6 @@ test('guides, legal pages and error pages share one layout on mobile and desktop
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     for (const prefix of ['', '/en']) {
-      // Data pages such as /rankings use a wider frame; reading pages share the guide's.
       await page.goto(site + prefix + '/docs');
       const expectedLayout = await headingLayout();
       for (const [path, status] of [
@@ -416,7 +412,6 @@ test('guides, legal pages and error pages share one layout on mobile and desktop
         assert.deepEqual(await headingLayout(), expectedLayout, page.url());
         const markdown = page.getByRole('main').getByRole('link', { name: /Markdown/i });
         assert.equal(await markdown.getAttribute('href'), url.pathname + '.md' + url.search);
-        // The Markdown version closes the page, below its last section.
         const linkBox = await markdown.boundingBox();
         const lastSection = await page.locator('main section').last().boundingBox();
         assert.ok(linkBox && lastSection && linkBox.y >= lastSection.y + lastSection.height, page.url());
@@ -476,7 +471,6 @@ async function checkDataTable(page: Page, expectedValue: string, name: string | 
   const current = new URL(page.url());
   assert.equal(target.pathname, current.pathname + '.md');
   assert.deepEqual([...target.searchParams].sort(), [...current.searchParams].sort());
-  // The methodology link explains the figures before the first table; the Markdown version follows the data.
   const precedesFirstTable = (link: Element) => {
     const firstTable = link.closest('main')?.querySelector('table');
     return Boolean(firstTable && link.compareDocumentPosition(firstTable) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -666,7 +660,6 @@ for (const { prefix, query, name, width } of [
       source: sourceUrl('snc', hour),
       updated: [hour + 60_000, hour + 120_000, hour + 180_000, hour + 240_000],
     });
-    // At 320px the hourly columns overflow; the region scrolls sideways instead of hiding them.
     const hourlyRegion = history.locator('xpath=..');
     assert.ok(await hourlyRegion.evaluate((el) => el.scrollWidth > el.clientWidth));
     await hourlyRegion.press('ArrowRight');

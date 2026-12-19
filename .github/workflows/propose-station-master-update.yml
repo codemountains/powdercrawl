@@ -9,7 +9,6 @@ permissions:
 
 concurrency: station-master-update
 
-# Run every step in the Nix development shell, with the same tools as local development.
 defaults:
   run:
     shell: nix develop --command bash --noprofile --norc -eo pipefail {0}
@@ -44,7 +43,6 @@ jobs:
           echo '[気象庁の地域気象観測所一覧](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html)' >> "$body"
       - name: Preserve manual commits on the update branch
         run: |
-          # Check the actual remote tip at push time, including edits made during this run.
           hooks="$RUNNER_TEMP/station-master-hooks"
           mkdir -p "$hooks"
           git config core.hooksPath "$hooks"

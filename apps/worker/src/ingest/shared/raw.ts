@@ -4,7 +4,6 @@ import { measureD1, type Usage } from './usage';
 
 export type IngestEnv = Pick<Env, 'DB' | 'RAW'> & {
   RAW_WRITES_ENABLED?: string;
-  /** The heartbeat Worker. Hourly ingestion asks it to ping the external monitor after each publication. */
   HEARTBEAT?: HeartbeatService;
 };
 
@@ -12,7 +11,6 @@ export function assertRawWrites(env: IngestEnv) {
   if (env.RAW_WRITES_ENABLED === 'false') throw new Error('R2 operations suspended by RAW_WRITES_ENABLED');
 }
 
-/** IDs of the active snow stations in ID order. Parsers keep only these stations. */
 export async function activeStations(db: D1Database, usage: Usage): Promise<Set<string>> {
   const { results } = await measureD1(
     usage,
@@ -29,7 +27,6 @@ export interface RawFile {
   fetchedAt: number;
 }
 
-/** A stored JMA file, or null when nothing is stored at the key. */
 export async function readRaw(env: IngestEnv, key: string, usage: Usage): Promise<RawFile | null> {
   usage.r2Gets++;
   const object = await env.RAW.get(key);

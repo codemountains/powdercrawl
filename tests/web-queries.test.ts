@@ -63,7 +63,6 @@ test('nearby empty results retain the coordinates in HTML, Markdown, and languag
   assert.ok(body.includes('href="' + path + query.replaceAll('&', '&amp;') + '"'));
   assert.ok(body.includes('href="/en' + path + '.md' + query.replaceAll('&', '&amp;') + '"'));
   const mdResponse = await get('/en' + path + '.md' + query);
-  // The Markdown response points back to the HTML view it represents.
   assert.ok(
     mdResponse.headers
       .get('link')

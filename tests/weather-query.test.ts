@@ -82,7 +82,6 @@ test('weather stations add humidity, sunshine, present weather and visibility fr
       VALUES (?,?,'missing','missing','{}',?,?)`)
       .bind(id, hour, hour, hour),
     row(hour, [-3.1, 0, 16, 0, 2.5, 0, 87, 0, 0, 0, 10, 1, 6250, 4]),
-    // The station stopped reporting visibility, so the stored cells end at the weather code.
     row(previous, [-3, 0, 16, 0, 2, 0, null, 6, null, 5, 30, 0]),
   ]);
   const weather = (await english.latest(id))!.observation.weather!;
@@ -97,7 +96,6 @@ test('weather stations add humidity, sunshine, present weather and visibility fr
   assert.equal(earlier.observedAt, jstTimestamp(previous));
   assert.deepEqual(earlier.weather?.relativeHumidity, { value: null, unit: '%', quality: 6, state: 'missing' });
   assert.deepEqual(earlier.weather?.sunshineDuration, { value: null, unit: 'h', quality: 5, state: 'missing' });
-  // JMA labels code 30 unknown weather, so the hour reports no weather.
   assert.deepEqual(earlier.weather?.presentWeather, {
     value: null,
     unit: 'code',

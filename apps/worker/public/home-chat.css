@@ -1,5 +1,4 @@
 .chat-stage {
-  /* Colors that only the chat demo uses. Everything else comes from the shared palette. */
   --chat-border: light-dark(#dedfe0, var(--line));
   --chat-bubble: light-dark(#ebeef0, #25333d);
   --chat-idle: light-dark(#315e70, #a7c6d6);
@@ -124,7 +123,6 @@
   font-size: 0.9375rem;
   line-height: 1.55;
 }
-/* Marks a conversation that a scheduled task started, in place of the user's question. */
 .chat-schedule {
   display: inline-flex;
   justify-self: start;
@@ -199,8 +197,6 @@
   padding-top: 24px;
 }
 
-/* Reserve the tallest scene's height even while the playback script is loading.
-   If it never loads, the static scenes can still be scrolled horizontally. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   [data-chat-demo]:not([data-chat-enhanced]) .chat-window {
     padding: 0 0 72px;
@@ -228,7 +224,6 @@
 [data-chat-enhanced] .chat-reply > * {
   grid-area: 1 / 1;
 }
-/* Keep the complete transcripts in reading order throughout playback. */
 [data-chat-concealed] {
   clip-path: inset(50%);
   pointer-events: none;

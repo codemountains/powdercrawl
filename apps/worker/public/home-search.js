@@ -256,9 +256,6 @@ if (typeof document.modelContext?.registerTool === 'function') {
   }
 }
 
-// While the field is empty and unfocused, type example station names over the placeholder.
-// The overlay is hidden from assistive technology: the label and the static placeholder describe the field.
-// The typing is decoration: it runs after search and WebMCP are set up, and stops quietly when its markup is missing.
 function startTyping() {
   const typing = input.form.querySelector('.station-query-typing');
   if (!typing?.dataset.examples) return;

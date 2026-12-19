@@ -236,8 +236,6 @@ test('a half-hourly listing can rescue a failed file whose retry falls between p
     mirrorGets++;
     return new Response(item.bytes);
   });
-  // The primary still lists the file. After these retries its next GET is
-  // due at minute 216, between the two listings at minutes 211 and 241.
   for (const minutes of [181, 186, 196]) await step(minutes);
   assert.equal(mirrorGets, 0);
   await step(211);
@@ -305,7 +303,6 @@ test('publishes verified soundings, survives interruptions and never reverts a c
   });
   await assert.rejects(scheduledUpperAir(cycle, { ...env, RAW_WRITES_ENABLED: 'false' }), /suspended/);
   assert.equal(jpCalls, 0);
-  // Simulate an outage after R2 storage, before the D1 publication completes.
   await db
     .prepare("CREATE TRIGGER stop BEFORE INSERT ON upper_air_current BEGIN SELECT RAISE(ABORT,'stopped'); END")
     .run();
@@ -369,14 +366,12 @@ test('publishes verified soundings, survives interruptions and never reverts a c
   objects = [snapshot(final, 6)];
   await step(81);
   assert.deepEqual(await version(), corrected);
-  // Repeating the correction body under a new GTS envelope is idempotent.
   const repeated = Buffer.from(correction);
   repeated.write('RRA', 19);
   objects = [snapshot(repeated, 7)];
   await step(86);
   assert.deepEqual(await version(), corrected);
   assert.equal((await first("SELECT state FROM upper_air_ingests WHERE bbb='RRA'"))!.state, 'processed');
-  // Listing succeeded on both sides, but only one cache could deliver the file.
   objects = [snapshot(await file('IUKC69'))];
   failPrimaryGet = true;
   await step(91);
@@ -386,7 +381,6 @@ test('publishes verified soundings, survives interruptions and never reverts a c
   const mirror = await first("SELECT source_url FROM upper_air_reports WHERE wmo_id='47807'");
   assert.match(String(mirror?.source_url), /^https:\/\/wis2globalcache\.s3\.amazonaws\.com\//);
   failPrimaryGet = false;
-  // The ledger can already have a raw key if R2 rejected the first PUT.
   objects = [snapshot(await file('IUKC65'))];
   await scheduledUpperAir(cycle + 101 * minute, {
     ...env,
@@ -407,8 +401,6 @@ test('publishes verified soundings, survives interruptions and never reverts a c
   objects = [snapshot(await file('IUKC65')), snapshot(await file('IUKC69'))];
   await step(121);
   assert.equal((await first("SELECT count(*) n FROM upper_air_ingests WHERE state='failed'"))!.n, 0);
-  // A full off-peak scan enqueues all objects, but the next five-minute
-  // tick drains the remainder without re-listing either cache.
   objects = Array.from({ length: 6 }, (_, i) => snapshot(final, 20 + i));
   await step(181);
   assert.equal(

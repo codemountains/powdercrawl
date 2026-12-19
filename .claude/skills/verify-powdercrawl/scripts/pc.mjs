@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Drive an isolated local Powdercrawl instance for verification. Run from the repository root:
-//   node .claude/skills/verify-powdercrawl/scripts/pc.mjs <command> [args]
-// Scratch state lives in .tmp/verify-runs/<run>; evidence in .tmp/verify-evidence/<run> survives `stop`.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -65,7 +62,6 @@ const commands = {
   async launch() {
     if (existsSync(instanceFile) && alive(instance().pid)) fail(`Run "${run}" is already up at ${base()}.`);
     mkdirSync(runDir, { recursive: true });
-    // Migrations include the station master, so an empty state dir becomes a usable site.
     execFileSync(wrangler, ['d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', stateDir], {
       cwd: root,
       stdio: ['ignore', 'ignore', 'inherit'],
@@ -113,7 +109,6 @@ const commands = {
   },
 
   async ingest() {
-    // The previous full hour of real JMA hourly CSVs and AMeDAS snowfall, as docs/operations.md describes.
     const hour = (Math.floor(Date.now() / 3_600_000) - 1) * 3_600_000;
     for (const [cron, minute] of [
       ['0,5,10,53,55 * * * *', 53],
@@ -191,7 +186,6 @@ const commands = {
   },
 
   async browser() {
-    // browser <path> [--fill <selector>=<text>] [--click <selector>] [--press <key>] [--wait <selector>] [--width <px>] [--as <name>]
     const { chromium } = await import('playwright-core');
     const path = args[0];
     const name = args.includes('--as') ? args[args.indexOf('--as') + 1] : slug(path);
@@ -232,7 +226,6 @@ const commands = {
   async stop() {
     if (!existsSync(instanceFile)) return console.log(`Nothing to stop for run "${run}".`);
     const { pid } = instance();
-    // Kill the process group launch started (wrangler and its workerd children), never by name.
     try {
       process.kill(-pid, 'SIGTERM');
     } catch {}

@@ -11,7 +11,6 @@ export function isUnpublished(response: Response): boolean {
   return response.status === 404 || response.status === 410;
 }
 
-/** Reads a whole body, cancelling the download as soon as it exceeds maxBytes. */
 export async function readBounded(body: ReadableStream<Uint8Array>, maxBytes: number, oversized: string) {
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];

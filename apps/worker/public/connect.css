@@ -1,6 +1,3 @@
-/* Ways to connect an AI agent, shared by the home page and the usage guide (render/connect.ts). */
-
-/* Selectors are scoped to the card or list so the data pages' own button and link styles do not override them. */
 .prompt-snippet,
 .client-cards .client-card {
   border: 1px solid light-dark(#d6e6ec, var(--control-border));
@@ -54,7 +51,6 @@
   }
 }
 
-/* One card per AI client: the logo and an outbound arrow, what the link does, and where it opens. */
 .client-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));

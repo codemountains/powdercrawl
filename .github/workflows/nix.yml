@@ -4,7 +4,6 @@ on:
     paths:
       - flake.nix
       - flake.lock
-      # `engines` and `devEngines` must stay within the shell's Node.js and npm.
       - package.json
       - package-lock.json
       - .npmrc
@@ -23,7 +22,6 @@ jobs:
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - run: nix flake check --all-systems
 
-  # The other workflows run in the x86_64 Linux shells. These runners cover the other systems.
   shells:
     strategy:
       fail-fast: false

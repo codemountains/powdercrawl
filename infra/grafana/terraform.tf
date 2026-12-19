@@ -96,11 +96,10 @@ variable "tempo_datasource_uid" {
 locals {
   slack_alerts_enabled = nonsensitive(var.slack_webhook_url != null && var.slack_webhook_url != "")
 
-  datasources = { for env, ds in grafana_data_source.cloudflare : env => { type = ds.type, uid = ds.uid } }
-  loki        = { type = "loki", uid = var.loki_datasource_uid }
-  tempo       = { type = "tempo", uid = var.tempo_datasource_uid }
-  wrangler    = jsondecode(file("${path.module}/../../wrangler.jsonc"))
-  # Each environment's Workers plan and its D1 allowances, shared with scripts/release/budget.mjs.
+  datasources   = { for env, ds in grafana_data_source.cloudflare : env => { type = ds.type, uid = ds.uid } }
+  loki          = { type = "loki", uid = var.loki_datasource_uid }
+  tempo         = { type = "tempo", uid = var.tempo_datasource_uid }
+  wrangler      = jsondecode(file("${path.module}/../../wrangler.jsonc"))
   workers_plans = jsondecode(file("${path.module}/../cloudflare-plans.json")).workers
   environments = {
     for name, id in var.d1_database_ids : name => {

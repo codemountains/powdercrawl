@@ -7,7 +7,6 @@ import worker from '../apps/worker/src/index';
 import { database } from './support/database.ts';
 
 const jst = (time: string) => Date.parse(time + ':00+09:00');
-/** A JST wall time as results return it. */
 const iso = (time: string) => time + ':00+09:00';
 const now = jst('2026-12-18T06:30');
 const origin = 'https://powder.example';
@@ -23,11 +22,6 @@ interface ToolResult {
   structuredContent?: Record<string, unknown> & { observations: Row[] };
 }
 
-/**
- * Publishes Hakuba's 1-hour snowfall for every hour after from through to, as the ingest does: each
- * published hour has a row for the station, even a missing reading. Hours that reading() leaves out
- * stay unpublished.
- */
 async function publishHours(
   db: D1Database,
   from: string,
@@ -100,7 +94,6 @@ test('elements ["snowfall1h"] keeps every hour of the full history with only its
   assert.deepEqual(context, fullContext, 'station, period, availability and url are unchanged');
   assert.deepEqual(elements, ['snowfall1h']);
 
-  // Every value left is AMeDAS 1-hour snowfall, so the source and unpublished hours match the totals.
   const totals = (await call({ ...period, station_ids: [hakuba], station_id: undefined }, 'get_snowfall_totals'))
     .structuredContent!;
   assert.notEqual(csvSource, amedas);
@@ -121,7 +114,6 @@ test('elements ["snowfall1h"] keeps every hour of the full history with only its
     'an unpublished hour keeps its row, never 0 cm',
   );
 
-  // Without elements the response is unchanged.
   assert.equal('elements' in full, false);
   assert.equal('unpublishedHours' in full, false);
   for (const key of ['snowDepth', 'snowfall24h', 'precipitationPeriods', 'snowfall1h']) {
@@ -167,6 +159,5 @@ test('elements rejects unsupported values, daily history and stations without sn
   await rejected({ interval: 'daily', days: 2, ...snowfallOnly }, /elements with hourly history/);
   await rejected({ station_id: hachijojima, ...snowfallOnly }, /does not measure snow.*find_nearby_stations/);
 
-  // The same station without elements still answers.
   assert.equal((await call({ station_id: hachijojima })).isError, undefined);
 });

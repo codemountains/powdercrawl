@@ -11,7 +11,6 @@ import { scheduledHourlySnowfall } from './snowfall';
 const MINUTE = HOUR / 60;
 
 async function expire(env: IngestEnv, now: number, usage: Usage) {
-  // Include hours for which Cron never ran, but don't label pre-service history a failure.
   const horizon = Math.ceil((now - 7 * DAY) / HOUR) * HOUR;
   const before = now - DAY;
   const statements = [
@@ -50,13 +49,6 @@ async function expire(env: IngestEnv, now: number, usage: Usage) {
   await measureD1(usage, env.DB.batch(statements));
 }
 
-/**
- * What each recovery minute may do besides filling the oldest unpublished hours.
- * A gap approaching expiry wins at :20 and :50, and its cooldown shortens.
- * At :20 a recently failed latest hour gets one additional chance, while other gaps keep their cooldown,
- * and a published latest hour is checked for corrections. :40 and :50 run the final check
- * of the hour approaching expiry, which goes first at :50.
- */
 function recoveryPolicy(minute: number) {
   return {
     expiringFirst: minute === 20 || minute === 50,
@@ -154,8 +146,6 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
           }
           usage.operation = 'retry';
           usage.target = minute === 55 ? currentHour : currentHour - HOUR;
-          // Unpublished hours also include jobs killed before recording a failure.
-          // Each scheduled slot gets a chance even when :53 and :55 are two minutes apart.
           const {
             results: [due],
           } = await measureD1(
@@ -184,7 +174,6 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
         default:
           throw new Error(`unknown ingest cron: ${cron}`);
       }
-      // A snow CSV missing during the early probe may still appear at the normal publication time.
       await ingestHour(env, usage.target, { refresh, usage, deferSuspension: minute === 53, finalCheckAt });
     },
     async (detail) => {
@@ -200,6 +189,5 @@ async function runIngestion(cron: string, now: number, env: IngestEnv, usage: Cr
       await measureD1(usage, env.DB.batch([failure, event]));
     },
   );
-  // Only after the fetched files passed parsing and their rows were committed to D1.
   if (usage.published) await sendHeartbeat(env.HEARTBEAT);
 }

@@ -79,7 +79,6 @@ function format(lang: Locale) {
     const jst = jstTime(iso);
     return calendarDate(jst, lang) + ' ' + jst.slice(11, 19) + ' JST';
   };
-  // Each level has its own time. Never substitute the reference, publication or another level's time.
   const levelTime = (l: UpperAirLevel, referenceAt?: string): Cell => {
     if (l.status === 'level_absent') return '—';
     if (!l.levelAt) return t('不明', 'Unknown');

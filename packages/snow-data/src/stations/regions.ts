@@ -4,7 +4,6 @@ type Area = { id: string; ja: string; en: string };
 type Prefecture = Area & { regionId: string };
 type MultiPrefectureArea = Area & { prefectureIds: readonly string[] };
 
-/** An area as list_regions reports it. */
 export type AreaListing = Readonly<{
   id: string;
   type: 'region' | 'prefecture' | 'multi_prefecture';

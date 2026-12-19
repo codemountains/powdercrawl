@@ -34,9 +34,6 @@
           ) systems
         );
 
-      # HashiCorp's release binary rather than nixpkgs' source build, so that the infra shell
-      # starts quickly and local runs and CI use the same version. The checksums are from the
-      # release's SHA256SUMS file.
       terraform =
         pkgs:
         let
@@ -106,7 +103,6 @@
         {
           inherit default;
 
-          # A separate shell, so that only the infra/ procedures and workflows download Terraform.
           infra = pkgs.mkShellNoCC {
             inputsFrom = [ default ];
             packages = [ (terraform pkgs) ];

@@ -1,5 +1,3 @@
-// Local release rehearsal using a directory of 24 consecutive hours of JMA files.
-// Invoke with npm run test:replay -- <directory> after npm run build.
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -132,7 +130,6 @@ async function verifyWeather(time, stations, snowRows, hasMap) {
     const row = mapRaw[id];
     if (row && weatherKeys.some((key) => row[key])) {
       const cells = weatherKeys.flatMap((key) => row[key] ?? [null, null]);
-      // Stored cells end at the last element the station reports.
       while (cells.length && cells.at(-1) === null && cells.at(-2) === null) cells.length -= 2;
       expectedWeather.set(id, cells);
     }
@@ -167,7 +164,7 @@ try {
   const rainStations = stations.filter((s) => JSON.parse(s.elements).includes('precipitation'));
   const rainOnly = rainStations.filter((s) => s.snow_id === null);
   const rainGroups = new Set(rainOnly.map((s) => s.id.slice(0, 2)));
-  const rainOnlyId = '13011'; // Horonobe has a rain gauge and no snow sensor.
+  const rainOnlyId = '13011';
   assert.ok(rainOnly.some((station) => station.id === rainOnlyId));
   const referenceRain = new Map();
   let verifiedPrecipitationReadings = 0;
@@ -221,8 +218,6 @@ try {
   await scheduled(combinedCron, end + hour + 20 * 60_000);
   assert.equal((await raw.list()).objects.length, 192);
 
-  // Reuse the complete measured day, including ancillary readings, to fill the
-  // preceding 14 days of the isolated D1. No synthetic data leaves this runtime.
   const payload =
     'snow_depth,snow_depth_quality,snowfall_24h,snowfall_24h_quality,snow_depth_status,snowfall_24h_status,extras,fetched_at,published_at';
   const groupedWeather = amedasHours ? ['hourly_weather_extremes', 'hourly_weather'] : ['hourly_weather_extremes'];
@@ -333,7 +328,7 @@ try {
       stamp(time) + ' ' + id,
     );
   }
-  const weatherStation = '36846'; // Onahama measures wind separately from the rain gauge and has no snow sensor.
+  const weatherStation = '36846';
   const weatherLatest = await profile('weatherStationLatest', () => query.latest(weatherStation));
   const weatherHistory = await profile('weatherStationHistory', () => query.history(weatherStation, 336));
   const temperatureOnly = await profile('temperatureOnlyLatest', () => query.latest('50066'));
@@ -405,7 +400,6 @@ try {
     ]) {
       if (!metric) continue;
       const [value, quality] = map?.[key] ?? [null, null];
-      // JMA labels weather code 30 unknown and 31 missing.
       const reported = [0, 1, 4].includes(quality) && value !== null && !(key === 'weather' && value >= 30);
       const expected = reported ? (key === 'windDirection' ? compass[value] : value) : null;
       assert.deepEqual([metric.value, metric.quality], [expected, quality], id + ' ' + stamp(target) + ' ' + key);

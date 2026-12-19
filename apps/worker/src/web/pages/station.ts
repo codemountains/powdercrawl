@@ -367,7 +367,6 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
     sections: [
       {
         heading: t('時間ごとの観測値', 'Hourly observations'),
-        // A from_jst/to_jst page is its own choice; the presets always count back from the latest hour.
         controls: [
           ...(ranged
             ? [{ ...link(t('指定期間', 'Selected period'), href(ctx.path) + ctx.url.search), current: true }]

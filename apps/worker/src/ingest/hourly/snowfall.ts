@@ -10,13 +10,8 @@ import { recordingFailure } from '../shared/failures';
 import { fetchJma, readJmaBody } from '../shared/fetch';
 import { measureCron, measureD1, type Usage } from '../shared/usage';
 
-// A slower fetch must not overwrite a correction published after its initial read.
 const sameRevision = '(SELECT digest FROM hourly_snowfall_ingests WHERE observed_at=?1) IS ?2';
 
-/**
- * Publishes the hour's snowfall and weather from one AMeDAS map. A backfill fetches only an hour
- * missing either product, and also stores weather for hours before scheduled collection began.
- */
 export async function ingestStationMap(db: D1Database, hour: number, attempt: number, usage: Usage, backfill = false) {
   const url = hourlySnowfallSourceUrl(hour);
   const {
@@ -56,7 +51,6 @@ export async function ingestStationMap(db: D1Database, hour: number, attempt: nu
   usage.files++;
   usage.stations = stations.length;
 
-  // A delayed or malformed product should not prevent publishing the other product in the same map.
   const writes = [publishSnowfall(db, hour, attempt, url, fetchedAt, previous.snow, map, snowStations, usage)];
   if (withWeather)
     writes.push(
@@ -165,8 +159,6 @@ export async function scheduledHourlySnowfall(now: number, db: D1Database) {
   await measureCron('hourly_snowfall', async (usage) => {
     const hour = Math.floor(now / HOUR) * HOUR;
     const minute = new Date(now).getUTCMinutes();
-    // Newly published maps may be delayed or corrected. Independent slots keep
-    // the eight hourly CSVs publishable when the map is unavailable and vice versa.
     let target: number | undefined;
     if (minute === 54) target = hour;
     else if (minute === 7) target = hour - HOUR;
@@ -176,8 +168,6 @@ export async function scheduledHourlySnowfall(now: number, db: D1Database) {
     }
     if (target === undefined) return;
     usage.target = target;
-    // Leave prior good revisions intact, and avoid repeatedly fetching the
-    // same failed hour while other missing hours still need recovery.
     await recordingFailure(
       usage,
       () => ingestStationMap(db, target, now, usage),

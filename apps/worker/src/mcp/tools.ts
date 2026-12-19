@@ -90,17 +90,14 @@ function nonSnowObservation(row: z.infer<typeof precipitationObservation>, rain:
 const selectedSnowfall =
   'For period_hours read rows[].snowfall.value. The adjacent observation.snowfall24h always covers 24 hours.';
 
-/** How both rankings report equal values, including a tie that limit cuts short. */
 const tiedRanking = `Keep tied ranks: equal values share a rank, so never call one station the highest while another shares rank 1. omittedTiedStations counts stations past limit that share the last row's rank: when it is above 0, say how many more share it, or raise limit (up to ${maxResultLimit}) to list them. These stations are eligible, not excluded.`;
 const omittedTiedStations = z.int().min(0).describe("Eligible stations past limit that share the last row's rank.");
 
-/** Writes an hour of the day as two digits, as in 06:00. */
 const pad = (hour: number) => String(hour).padStart(2, '0');
 
 const resortHint =
   'No matching station measures snow depth. For a ski resort or mountain, resolve its coordinates and call find_nearby_stations with element "snow_depth". Report each station\'s elevation and distance.';
 
-/** Row elements that hourly history can return alone, named as in each row. */
 const historyElements = ['snowfall1h'] as const;
 const noHourlySnowfall =
   'This station does not measure snow, so it reports no 1-hour snowfall. Omit elements, or find a snow station with search_stations or find_nearby_stations and element "snow_depth".';
@@ -134,9 +131,6 @@ export function registerTools(registerTool: RegisterTool) {
     },
     async (data, filters) => {
       const found = await data.search(filters);
-      // Resort and mountain names rarely match a station, or match one without snow depth (Niseko).
-      // Point the AI client to a coordinate search instead of letting the answer stop here.
-      // Powdercrawl keeps no resort master data (docs/product.md), so the client resolves the coordinates.
       const snowless =
         filters.query !== undefined &&
         !filters.element &&
@@ -395,8 +389,6 @@ export function registerTools(registerTool: RegisterTool) {
       const snow = result.station.elements.includes('snow_depth');
       if (elements) {
         if (!snow) throw new RangeError(noHourlySnowfall);
-        // Every value left is AMeDAS 1-hour snowfall, so cite its source as get_snowfall_totals does.
-        // A published hour stores a row for every snow station, so an hour without publishedAt is unpublished.
         const { observations, ...period } = result;
         const rows = observations.map(({ snowfall1h }) => ({ snowfall1h }));
         return {

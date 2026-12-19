@@ -32,7 +32,6 @@ export interface SnowfallTotalsOptions {
   limit?: number;
 }
 
-/** Each station's 1-hour snowfall as [value, AQC, state], built by the hourly_snowfall_readings triggers. */
 type HourReadings = Record<string, [value: number | null, quality: number | null, state: string]>;
 
 interface PeriodRow {
@@ -63,8 +62,6 @@ export async function snowfallTotals(q: QueryContext, options: SnowfallTotalsOpt
     : areaFilter(area, 1);
   const retained = retainedAfter(q.now);
   const result = await q.db.batch([
-    // Without from_jst, read the longest period and choose the start below. A period that fails a
-    // check below reads no hours, because its range then starts at its end.
     q.db
       .prepare(`WITH latest(at) AS (SELECT ${latestSnowfallHour}),
       period AS (SELECT at AS latest, coalesce(?3, at, ?4) AS end_at FROM latest),
@@ -140,7 +137,6 @@ export async function snowfallTotals(q: QueryContext, options: SnowfallTotalsOpt
     snowfall: total.snowfall,
   });
   const byId = new Map(totals.map((total) => [total.row.id, total]));
-  // A comparison returns every requested station, so only a ranking's limit can leave out a tie.
   const shown = stationIds ? complete.length : (limit ?? defaultResultLimit);
   const ranked = complete.slice(0, shown).map((total, index) => output(total, ranks[index]));
   const rows = stationIds

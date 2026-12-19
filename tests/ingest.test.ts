@@ -204,8 +204,6 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
   });
   unavailable = false;
   requested.length = 0;
-  // Fail inside the D1 batch after all eight objects reached R2. Both observation
-  // inserts and the publication event must roll back with the failed manifest write.
   await db
     .prepare(`CREATE TRIGGER fail_publication BEFORE INSERT ON ingest_hours
     BEGIN SELECT RAISE(ABORT, 'interrupted before publication'); END`)
@@ -229,12 +227,10 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
   assert.equal(await db.prepare('SELECT count(*) n FROM ingest_hours').first('n'), 0);
   await db.prepare('DROP TRIGGER fail_publication').run();
   requested.length = 0;
-  // Neither an upstream failure nor a rolled-back publication reports success.
   assert.equal(heartbeats, 0);
   await scheduledIngestion('0,5,10,55 * * * *', midnight + HOUR + 5 * 60_000, env);
   assert.deepEqual(requested, []);
   assert.equal(heartbeats, 1);
-  // An hour that is already published has nothing new to report.
   await scheduledIngestion('0,5,10,55 * * * *', midnight + HOUR + 10 * 60_000, env);
   assert.equal(heartbeats, 1);
   assert.deepEqual((await db.prepare('SELECT outcome FROM ingest_events ORDER BY event_at').all()).results, [
@@ -245,15 +241,12 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
   assert.equal(await db.prepare('SELECT count(*) FROM observations').first('count(*)'), 3);
   const unchanged = await ingestHour(env, midnight, { refresh: true });
   assert.equal(unchanged.rowsWritten, 0);
-  // Files matching the published digests are neither parsed nor checked against the station master.
   assert.equal(unchanged.stations, 0);
   assert.equal(unchanged.d1Statements, 1);
   correction = true;
   const revised = await ingestHour(env, midnight, { refresh: true });
   assert.equal(revised.r2Puts, 3);
   assert.equal(revised.stations, stations.size + 1);
-  // Three changed files parse concurrently but share one station read: the slot, the station master,
-  // then a publication batch of eight statements.
   assert.equal(revised.d1Statements, 10);
   await t.test('D1 preserves both snow measurements and per-product extras', async () => {
     const select = db.prepare(`SELECT snow_depth, snow_depth_quality, snow_depth_status,
@@ -335,7 +328,6 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     },
   );
 
-  // Simulate a day with three missing hours across midnight. Recovery should select oldest first.
   const now = midnight + 2 * HOUR;
   const missed = [midnight - 2 * HOUR, midnight - HOUR, midnight + HOUR];
   for (let hour = now - 23 * HOUR; hour < now; hour += HOUR) {
@@ -373,7 +365,6 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     await db.prepare('SELECT attempts FROM ingest_failures WHERE observed_at=?').bind(now).first('attempts'),
     5,
   );
-  // The :20 slot recovers the delayed latest file, then :30 handles an older gap.
   const olderGap = now - 2 * HOUR;
   await db.prepare('DELETE FROM ingest_hours WHERE observed_at=?').bind(olderGap).run();
   unavailable = false;
@@ -437,7 +428,6 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     const cron = '7,20,27,30,40,47,50,54 * * * *';
     const published = () => db.prepare('SELECT version FROM web_revision').first('version');
     const select = db.prepare('SELECT value,quality,state FROM hourly_snowfall WHERE station_id=? AND observed_at=?');
-    // Period totals read the hour's copy of its rows, which must follow every revision.
     const copiedRows = async (hour: number) => {
       const { results } = await db
         .prepare('SELECT station_id,value,quality,state FROM hourly_snowfall WHERE observed_at=?')
@@ -511,7 +501,6 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     await scheduledIngestion(cron, retry, env);
     assert.equal(await published(), before + 4);
 
-    // A new failed backfill stays eligible next hour without blocking the next missed slot.
     enabled = false;
     await assert.rejects(scheduledIngestion(cron, midnight + 27 * 60_000, env), /404/);
     enabled = true;

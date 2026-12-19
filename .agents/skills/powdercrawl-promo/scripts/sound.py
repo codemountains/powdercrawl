@@ -1,5 +1,3 @@
-"""添付動画の環境音だけを編集し、ロゴ区間には無音を入れる。"""
-
 import re
 import subprocess
 
@@ -7,11 +5,10 @@ import subprocess
 RATE = 48000
 SAMPLES_PER_FRAME = RATE // 30
 END_FRAMES = 104
-STEREO_BYTES = 2 * 4  # 32-bit float
+STEREO_BYTES = 2 * 4
 
 
 def _gain(report, max_gain):
-    """小さな背景ノイズの増幅を抑えながら、録画機材による音量差を調整する。"""
     summary = report.decode(errors="replace").rsplit("Summary:", 1)[-1]
     loudness = re.search(r"I:\s+(-?[\d.]+|-inf) LUFS", summary)
     if not loudness:
@@ -49,7 +46,6 @@ def build_audio(ffmpeg, clips, output, mute=False):
             pcm_input + ["-v", "error", "-af", f"volume={gain:.3f}dB", "-f", "f32le", "-"],
             input=result.stdout, stdout=subprocess.PIPE, check=True,
         )
-        # 音声が映像より短くても、次のカットが始まる時刻を変えない。
         mix.extend(adjusted.stdout[:length].ljust(length, b"\0"))
     mix.extend(bytes(END_FRAMES * SAMPLES_PER_FRAME * STEREO_BYTES))
     measured = subprocess.run(
@@ -57,7 +53,6 @@ def build_audio(ffmpeg, clips, output, mute=False):
         input=mix, stderr=subprocess.PIPE, check=True,
     )
     gain = _gain(measured.stderr, 2)
-    # 4 倍のサンプリング周波数で突発音を抑え、AAC 圧縮に備えて約 -18 dBTP に制限。
     master = (
         f"volume={gain:.3f}dB,aresample=192000,"
         f"alimiter=limit=0.122:attack=4:release=80:level=false:latency=true,aresample={RATE}"

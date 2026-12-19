@@ -9,9 +9,6 @@ import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 
-// Documentation rules that would otherwise be prose in AGENTS.md. Markdown restates as little of
-// the code as possible; where it must (the README is the public front page), these tests keep it true.
-
 const root = fileURLToPath(new URL('../', import.meta.url));
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
 const markdownFiles = git('ls-files', '--cached', '--others', '--exclude-standard', '*.md')
@@ -19,7 +16,6 @@ const markdownFiles = git('ls-files', '--cached', '--others', '--exclude-standar
   .filter((path) => path && existsSync(join(root, path)));
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 
-// Markdown with fenced code blocks blanked out, keeping line numbers.
 function prose(markdown: string) {
   return markdown.replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1[ \t]*$/gm, (block) => block.replace(/[^\n]/g, ''));
 }
@@ -102,8 +98,7 @@ test('repository paths quoted in documentation exist or are generated', () => {
       const found = quoted.includes('*') ? globSync(quoted, { cwd: root }).length > 0 : existsSync(join(root, quoted));
       if (found) continue;
       try {
-        // Ignored paths, such as the Pagefind index, are build outputs. The trailing slash lets
-        // directory-only patterns match a directory that has not been built yet.
+        // The trailing slash lets directory-only patterns match a directory that has not been built yet.
         git('check-ignore', '--no-index', quoted, quoted.replace(/\/?$/, '/'));
       } catch {
         missing.push(`${path}:${lineOf(text, match.index)} ${quoted}`);
@@ -159,8 +154,6 @@ test('numbers restated in Markdown match the code that defines them', () => {
 });
 
 test('Cloudflare plans are named only in the plans file and the architecture summary', () => {
-  // Plan facts live in infra/cloudflare-plans.json. Everything else links to it, so a plan change
-  // cannot leave a stale mention behind.
   const { workers: plans } = JSON.parse(read('infra/cloudflare-plans.json'));
   const summary = Object.entries(plans.environments as Record<string, string>)
     .map(([env, plan]) => `${plans.plans[plan].name} in ${env}`)
@@ -168,7 +161,6 @@ test('Cloudflare plans are named only in the plans file and the architecture sum
   const summaryRow = `| Cloudflare Workers, D1, R2 (${summary}) |`;
   assert.ok(read('docs/architecture.md').includes(summaryRow), `docs/architecture.md must state “${summaryRow}”`);
 
-  // Workers plans, and the zone plan that the WAF rules depend on.
   const planName =
     /\bWorkers (?:Free|Paid)\b|\bfree[- ]tier\b|\bfree allowance\b|\bCloudflare Free\b|\bFree[- ]plan\b|\bFree (?:zone|rate limit)|\b(?:Pro|Business|Enterprise) plan\b/gi;
   const exempt = new Set([

@@ -257,15 +257,12 @@ export async function searchPage({ data, url, lang }: PageContext): Promise<Page
   };
 }
 
-/** Start hours offered as links: an afternoon start, the default overnight start and an early-morning start. */
 const presetStartHours = [16, overnightStartHourJst, earlyMorningStartHourJst];
 
 type TimeWindowSnowfall = Awaited<ReturnType<SnowData['snowfallTotals']>>;
 
-/** The counts, notes and table of time-window snowfall, which the rankings overview shares. */
 export function timeWindowSnowfallSection(lang: Locale, result: TimeWindowSnowfall) {
   const { t, labels, stationCell, prefectureLink, rankingCounts } = dataFormat(lang);
-  // The same bounds as the total, so the linked rows' 1-hour snowfall adds up to it.
   const period = new URLSearchParams({
     from_jst: formatJstHour(Date.parse(result.start)),
     to_jst: formatJstHour(Date.parse(result.end)),
@@ -332,7 +329,6 @@ export async function snowfallTotalsPage({ data, url, lang }: PageContext): Prom
   const area = stationIds ? undefined : resolveRegionFilter(region)!;
   const shown = limit ?? defaultResultLimit;
   const end = Date.parse(result.end);
-  // Links keep the cached parameter order and an area's slug, so they need no redirect.
   const pageHref = (from: string | null, to: string | null, count = limit) => {
     const search = new URLSearchParams();
     if (from !== null) search.set('from_jst', from);
@@ -342,7 +338,6 @@ export async function snowfallTotalsPage({ data, url, lang }: PageContext): Prom
     if (count !== undefined && count !== defaultResultLimit) search.set('limit', String(count));
     return href(snowfallTotalsPath) + (search.size ? '?' + search : '');
   };
-  // The default start keeps following the latest hour unless the page fixes an end.
   const presets = presetStartHours.map((hour) => {
     const start = latestJstHourBefore(end, hour);
     const target =

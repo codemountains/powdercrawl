@@ -22,7 +22,6 @@ function fixture(capacity: number, reading: { success: boolean; mode?: string } 
     used.set(key, count + 1);
     return { success: true };
   };
-  // The read budget is a separate binding, so `keys` lists only the request budget's checks.
   const charges: RateLimitOptions[] = [];
   const readLimit = async (options: RateLimitOptions) => {
     charges.push(options);
@@ -99,7 +98,6 @@ test('a served MCP request charges the D1 rows it read to the same read budget k
   const ip = '192.0.2.1';
   read.mock.mockImplementationOnce(async () => ({ results: [], meta: { rows_read: 95 } }));
   await successfulReply(await send(nearby(1), ip));
-  // One unit at the check, then the other nine of the ten that 95 rows cost.
   assert.deepEqual(charges, [{ key: ip }, { key: ip, delta: 9 }]);
 
   await successfulReply(await send({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, ip));

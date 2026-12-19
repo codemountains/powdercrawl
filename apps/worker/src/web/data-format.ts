@@ -111,7 +111,6 @@ export function dataLabels(lang: Locale) {
   };
 }
 
-/** The counts that every snowfall ranking reports, with its rows' ranks. */
 interface RankingCounts {
   total: number;
   eligible: number;
@@ -185,7 +184,6 @@ export function dataFormat(lang: Locale) {
       ...(s.elements.includes('wind') ? [t('風', 'Wind')] : []),
     ].join(t('、', ', '));
   const periodPrecipitation = (hours: number) => t(hours + '時間降水量', hours + '-hour precipitation');
-  /** How many stations a ranking considered, ranked and excluded, and how many past its limit tie with the last row. */
   const rankingCounts = ({ total, eligible, excluded, omittedTiedStations: omitted, rows }: RankingCounts) => {
     const counts = t(
       '対象 ' + total + '地点、採用 ' + eligible + '地点、除外 ' + excluded + '地点。',

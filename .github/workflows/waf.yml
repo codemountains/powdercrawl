@@ -4,7 +4,6 @@ on:
     paths:
       - infra/cloudflare/**
       - infra/cloudflare-plans.json
-      # The infra shell pins the Terraform version.
       - flake.nix
       - flake.lock
       - .github/workflows/waf.yml
@@ -31,7 +30,6 @@ env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "0"
 
-# Terraform comes from the flake's infra shell, with the same version as local runs.
 defaults:
   run:
     shell: nix develop .#infra --command bash --noprofile --norc -eo pipefail {0}
@@ -86,12 +84,10 @@ jobs:
           plan="$RUNNER_TEMP/waf.tfplan"
           plan_args=()
           if [[ "$WAF_OPERATION" == "prepare-host-filter" ]]; then
-            # Install the hostname guard on its own before the first live rate limit.
             plan_args+=(-target=cloudflare_ruleset.custom)
           fi
           terraform plan -no-color -lock-timeout=5m -out="$plan" "${plan_args[@]}"
           if [[ "$WAF_OPERATION" == "apply" ]]; then
-            # Before enabling the rate limit, require the planned host filter to be live.
             terraform show -json "$plan" | jq -e '
               def change($address):
                 first(.resource_changes[] | select(.address == $address) | .change) // null;

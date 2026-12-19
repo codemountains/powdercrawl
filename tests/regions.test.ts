@@ -124,7 +124,6 @@ test('the area directory lists every region and prefecture with consistent membe
     assert.equal(areaByInput(area.nameEn)?.id, area.id);
     assert.match(area.kana, /^[ァ-ヶー・]+$/);
   }
-  // list_regions returns the same objects on every call.
   assert.ok(
     areas.every((area) => Object.isFrozen(area) && (!area.prefectureIds || Object.isFrozen(area.prefectureIds))),
   );
@@ -180,8 +179,6 @@ test('rankings and searches use the combined prefectures at one reference hour',
   const db = await database(t);
   const now = Date.UTC(2026, 11, 10);
   const data = new SnowData(db, origin, 'en', now);
-  // One reading per prefecture. Niigata leads in four-prefecture Hokuriku,
-  // while Toyama and Ishikawa share first place in the three-prefecture area.
   const insert = db.prepare(`INSERT INTO observations
     SELECT id,?1,0,8,?2,8,'observed','observed','{}',?1,?1 FROM stations
     WHERE prefecture_id=?3 AND is_active=1 AND snow_id IS NOT NULL ORDER BY id LIMIT 1`);

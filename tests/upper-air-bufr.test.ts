@@ -10,7 +10,6 @@ function fixture(name = 'IUKC61') {
   return readFileSync(new URL('./fixtures/jma/upper-air/' + name + '.bufr', import.meta.url));
 }
 
-// Modify one Section 4 field of the Sapporo fixture, including unaligned fields.
 function setBits(bytes: Buffer, start: number, width: number, code: number) {
   for (let i = 0; i < width; i++) {
     const offset = 66 + Math.floor((start + i) / 8);
@@ -261,7 +260,6 @@ test('only standard levels contribute dew points and humidity, even above 100%',
 
 test('liquid-water humidity uses unrounded temperatures throughout the open range', () => {
   assert.equal(relativeHumidityPercent(27315, 27315), 100);
-  // Independent Python calculations, including a freezing-point crossing and a very cold profile.
   for (const [t, td, expected] of [
     [27316, 27314, 99.85475432393613],
     [15000, 14000, 6.01558245579461],

@@ -66,7 +66,6 @@ test('weather groups preserve a partial station, a calm wind and independent AQC
     '48142': { snow1h: [2, 0] },
     '14163': { temp: [-1, 0], humidity: [null, 6], sun1h: [0.1, 0], weather: [10, 0], visibility: [6250.0, 0] },
   };
-  // Stations omit the trailing elements they do not observe.
   assert.deepEqual(JSON.parse(weatherFromMap(map, ids)), {
     '14': { '14163': [-1, 0, null, null, null, null, null, 6, 0.1, 0, 10, 0, 6250, 0] },
     '48': { '48141': [-2, 0, 0, 0, 0, 0, 93, 0, 0, 0] },
@@ -85,7 +84,6 @@ test('the nationwide map keeps every station weather reading in order', async ()
   const fixture = await readFile(new URL('./fixtures/jma/202612060700-amedas.json', import.meta.url));
   const map = readStationMap(Uint8Array.from(fixture).buffer);
   const groups = weatherFromMap(map, Object.keys(map));
-  // A digest of the stored JSON catches a moved, dropped or added cell at any of the 1,286 stations.
   assert.equal(
     createHash('sha256').update(groups).digest('hex'),
     '9ea86e026c419670e430d99eceb331eca7edbb9b046ced55111c17844b0f9d5b',

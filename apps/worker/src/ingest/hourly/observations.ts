@@ -26,8 +26,6 @@ async function loadFile(
 ): Promise<Loaded> {
   const url = sourceUrl(kind, hour);
   const key = `raw/${hour}/${kind}.csv`;
-  // Until the initial commit, a deterministic immutable key recovers each successful
-  // download even if the Worker stopped between writing the object and publishing D1.
   async function saved(): Promise<Loaded | null> {
     const raw = await readRaw(env, key, usage);
     if (!raw) return null;
@@ -58,9 +56,6 @@ async function loadFile(
   const sha256 = await sha256Hex(bytes);
   const oldVersion = previous?.[kind];
   if (oldVersion?.sha256 === sha256) {
-    // A matching digest identifies bytes validated in the previous transaction.
-    // Decode these bytes, and read the station master, only if another product changed
-    // and the hour needs rebuilding.
     return {
       kind,
       rows: async () => parseCsv(kind, bytes, hour, await stations()),
@@ -70,7 +65,6 @@ async function loadFile(
   }
   const rows = parseCsv(kind, bytes, hour, await stations());
 
-  // Corrections get separate immutable objects. A D1 reader always sees one entire revision.
   const objectKey = previous ? `raw/${hour}/${kind}-${sha256}.csv` : key;
   const stored = await putRaw(env, objectKey, bytes, { sourceUrl: url, sha256, fetchedAt }, usage);
   if (!stored && !previous) {
@@ -118,12 +112,10 @@ const writeRows = `
             excluded.snow_depth_status, excluded.snowfall_24h_status, excluded.extras)`;
 
 export interface HourOptions {
-  /** Re-fetch an already published hour to pick up a JMA correction. */
   refresh?: boolean;
   usage?: Usage;
   /** Publish nothing if a snow CSV is missing; it may still appear at the normal publication time. */
   deferSuspension?: boolean;
-  /** Record that the hour's final correction check ran at this time. */
   finalCheckAt?: number;
 }
 
@@ -156,10 +148,8 @@ export async function ingestHour(
   const withWeather = hour >= slot.weather_start;
   const needsExtremes = withWeather && slot.manifest && slot.manifest !== slot.weather_manifest;
   if (slot.manifest && !refresh && !needsRain && !needsExtremes) return usage;
-  // Corrections and manual backfills for pre-rollout hours preserve the original snow-station coverage.
   const coverage = hour < slot.first_hour ? 'AND snow_id IS NOT NULL' : '';
   let master: Promise<{ stations: Set<string>; allStations: Set<string> }> | undefined;
-  // A correction check whose files all match the published digests never reads the station master.
   const readMaster = () =>
     (master ??= measureD1(
       usage,
@@ -174,7 +164,6 @@ export async function ingestHour(
       usage.stations = allStations.size;
       return { stations, allStations };
     }));
-  // A first publication or a restored revision always needs the master; read it before any download.
   if (!slot.manifest || needsRain || needsExtremes) await readMaster();
   if (needsRain && slot.manifest) {
     const { stations, allStations } = await readMaster();
@@ -266,8 +255,6 @@ export async function ingestHour(
   }
   if (deferSuspension && files.some((file) => file.version === null)) return usage;
   const manifest = JSON.stringify(Object.fromEntries(files.map((file) => [file.kind, file.version])));
-  // A concurrent publication can supersede these downloads. Only the matching
-  // revision qualifies, including when all eight files were unchanged.
   const finalCheck =
     finalCheckAt === undefined
       ? null

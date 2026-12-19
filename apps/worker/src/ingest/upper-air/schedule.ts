@@ -53,7 +53,6 @@ export async function enqueue(db: D1Database, items: Candidate[], now: number, u
 }
 
 async function pending(db: D1Database, now: number, usage: CronUsage) {
-  // Retain slots for both the oldest in danger of expiry and fresh arrivals.
   const { results } = await measureD1(
     usage,
     db
@@ -127,9 +126,6 @@ export async function recordFailure(db: D1Database, item: Job, error: unknown, n
 
 const filename = (url: string) => url.slice(url.lastIndexOf('/') + 1);
 
-// Include retries due before the next listing. Off-peak, object retries
-// continue every five minutes between half-hourly listings. Stop extra
-// scans after the cache's minimum 24-hour retention period.
 async function mirrorRetries(db: D1Database, now: number, active: boolean, usage: CronUsage) {
   const nextPoll = now + (active ? 5 : 30) * minute;
   const { results } = await measureD1(
@@ -147,8 +143,6 @@ async function mirrorRetries(db: D1Database, now: number, active: boolean, usage
   return new Set(results.map((row) => filename(row.source_url)));
 }
 
-// Count selected reports rather than files: IUKC and IUSC can represent
-// the same station, and the final report may still lack a standard level.
 async function measureCoverage(db: D1Database, now: number, ref: number, jobs: Job[], usage: CronUsage) {
   const references = [...new Set([ref, ...jobs.map((job) => job.referenceAt)])];
   const { results } = await measureD1(
@@ -185,8 +179,6 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
   const active = now - ref < 3 * HOUR;
   const halfHourly = new Date(now).getUTCMinutes() % 30 === 1;
   const shouldList = active || halfHourly;
-  // Between polls, pending already accounts for retry deadlines and cache cooldowns.
-  // On polling ticks, select work only after the new objects have been queued.
   const queued = shouldList ? undefined : await pending(db, now, usage);
   if (queued?.length === 0) return;
 
@@ -206,8 +198,6 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
   if (shouldList) {
     if (now % cycle === minute) await expire(db, now, usage);
     const primary = await list('jp');
-    // After two hours, check the mirror for missing final soundings. Both
-    // caches carry the same gateway filename under different prefixes.
     let objects = primary;
     const recent = primary?.filter((i) => i.referenceAt === ref && i.bulletin.startsWith('IUSC'));
     const checkCoverage =
@@ -216,8 +206,6 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
     if (!primary || retries.size || checkCoverage) {
       const secondary = await list('uk_us');
       if (secondary) {
-        // A failed GET only justifies fetching that file. A primary outage
-        // or the regular coverage check can also discover unrelated files.
         const known = new Set(primary?.map((i) => filename(i.sourceUrl)));
         const extra = secondary.filter((i) => {
           const name = filename(i.sourceUrl);
@@ -256,8 +244,6 @@ async function collect(now: number, env: IngestEnv, usage: CronUsage) {
     try {
       if (await publish(env, item, usage, retryAt === undefined)) usage.files++;
       else if (retryAt !== undefined) {
-        // The ledger key can precede the R2 PUT. Keep it for recovery, but
-        // let mirror downloads use the next slots until this cache reopens.
         await measureD1(
           usage,
           db

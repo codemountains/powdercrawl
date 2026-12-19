@@ -50,7 +50,6 @@ function englishUrl(ctx, path, query = {}) {
   return url.href;
 }
 
-/** Every time a tool returns is JST with its offset, such as 2026-12-18T21:00:00+09:00. */
 function stamp(value) {
   return (
     typeof value === 'string' &&
@@ -234,7 +233,6 @@ export async function verifyMcp(ctx) {
     'Hokuriku 24-hour snowfall ranking',
   ]);
 
-  // Pass the ID and coordinates discovered above to the remaining reads.
   const stationArgs = { station_id: station.id, lang };
   const nearbyArgs = {
     latitude: station.latitude,
@@ -436,7 +434,6 @@ export async function verifyMcp(ctx) {
     ctx,
     totals,
     '/observations/snowfall-totals',
-    // Citation URLs carry the JST hour without its offset.
     { from_jst: totals.start.slice(0, 16), to_jst: totals.end.slice(0, 16), region: 'nagano', limit: 3 },
     ['Nagano time-window snowfall ranking', '(' + totals.hours + (totals.hours === 1 ? ' reading)' : ' readings)')],
   );
@@ -452,7 +449,6 @@ function eligible(reading) {
   );
 }
 
-/** Tied stations left out past the limit are eligible, and only a ranking that fills its limit leaves any out. */
 function tiesPastLimit(result, limit) {
   const omitted = result.omittedTiedStations;
   return (
@@ -653,7 +649,6 @@ export async function verifyInvalid(ctx) {
     { to_jst: '2099-01-01T00:00', lang },
     /Hourly snowfall is published through \d{4}-\d{2}-\d{2}T\d{2}:00 JST/,
   );
-  // No catalog name, address or number can match this ASCII sentinel.
   const query = 'powdercrawl-no-such-station-00000';
   const empty = await callTool(ctx, 'search_stations', { query, lang });
   ctx.check('Valid search has zero matches', [0, []], [empty.total, empty.stations]);

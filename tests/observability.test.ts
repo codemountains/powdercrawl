@@ -19,9 +19,7 @@ function captureLogs(t: TestContext) {
       raw.push(text);
       try {
         lines.push(JSON.parse(text));
-      } catch {
-        // Only structured lines are inspected.
-      }
+      } catch {}
     });
   }
   return { lines, raw, of: (operation: string) => lines.filter((line) => line.operation === operation) };
@@ -76,7 +74,6 @@ test('error logs describe an unknown region without the region it quotes', async
   const error = await new SnowData({} as D1Database, 'https://powder.example')
     .rankings({ region: 'ZZREGION' })
     .catch((thrown: unknown) => thrown);
-  // MCP clients and Web pages still treat it as an invalid argument, and the client sees the value.
   assert.ok(error instanceof RangeError);
   assert.match(error.message, /"ZZREGION"/);
   assert.deepEqual(errorFields(error), { name: 'RangeError', message: 'Unknown region' });

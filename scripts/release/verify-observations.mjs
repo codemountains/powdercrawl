@@ -3,7 +3,6 @@ import { morningReleaseHour } from '@powdercrawl/snow-data/jma/release-slots';
 import { DAY, HOUR, JST, jstDayStart } from '@powdercrawl/snow-data/jma/source';
 import { comparisonCutoff, expectedObservationHour, jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 
-// The smallest hourly window offered in the UI also exercises the edge cache.
 const station = '48141';
 const hours = 24;
 const path = '/en/stations/' + station + '/hourly';
@@ -121,7 +120,6 @@ function checkWindow(ctx, source, rows) {
 async function webSamples(ctx, attempt) {
   const samples = [];
   const url = new URL(path + '?hours=' + hours, ctx.origin);
-  // Exercise ordinary HTML on the very same URL before and after content negotiation.
   for (const [source, format, suffix] of [
     ['HTML before', 'html', ''],
     ['Accept Markdown', 'markdown', ''],
@@ -160,7 +158,6 @@ async function webSamples(ctx, attempt) {
 
 function mismatch(samples) {
   const [first, ...rest] = samples;
-  // Each individual window is already checked for its length and consecutive hours.
   const shifted = rest.find((other) => first.rows[0].observedAt !== other.rows[0].observedAt);
   if (shifted) {
     return {
@@ -272,8 +269,6 @@ export async function verifyObservations(ctx) {
   });
 }
 
-// The daily job retries the morning release through :45. Allow that entire release
-// hour to finish. An early publication of yesterday's values is valid too.
 export function dailyWindow(now) {
   const today = jstDayStart(now);
   const day = (n) => new Date(today - n * DAY + JST).toISOString().slice(0, 10);
@@ -295,8 +290,6 @@ export async function verifyFreshness(ctx) {
   }
   const { latest, daily, statistics } = ctx.shared;
   if (!latest || !daily || !statistics) ctx.blocked('Missing latest, daily history or statistics MCP result');
-  // Shared results were collected by F3 before other cases ran. The Worker may
-  // have read on either side of a publication boundary during that request.
   const { sampledAt } = ctx.shared;
   if (
     !sampledAt ||

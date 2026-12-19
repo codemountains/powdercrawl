@@ -49,7 +49,6 @@ export function integerSpelling(max: number) {
   };
 }
 
-/** A returned time such as 2026-12-18T21:00:00+09:00 redirects to its cited spelling, 2026-12-18T21:00. */
 export function jstHourSpelling(input: string) {
   try {
     return formatJstHour(parseJstHour(input));
@@ -64,7 +63,6 @@ export function stationIdsSpelling(input: string) {
   return valid && ids.every((id) => /^\d{5}$/.test(id)) ? input : null;
 }
 
-/** Only an area slug is cached. Other spellings resolve to the same area without a cached copy. */
 export function areaSlugSpelling(input: string) {
   return areaByName(input)?.id === input ? input : null;
 }

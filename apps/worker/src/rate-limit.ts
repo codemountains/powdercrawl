@@ -1,23 +1,10 @@
-/**
- * Per-client budgets that the Worker checks before it serves a request. REQUEST_LIMIT counts
- * requests. READ_LIMIT counts the D1 rows that each request read, because rows read are the
- * scarcest plan allowance and one page can read a thousand times more than another. Both
- * bindings count per Cloudflare location and approximately, which is enough to stop abuse.
- */
-
 import type { Env } from './env';
 import type { Limit } from './observability';
 
-/** The period of both budgets in the Wrangler configuration, which Retry-After repeats. */
 export const limitPeriodSeconds = 60;
 
-/** D1 rows that one unit of the read budget stands for. */
 export const rowsPerUnit = 10;
 
-/**
- * The budget key of a client: its IPv4 address, or the /64 network of its IPv6 address. A
- * subscriber or server usually holds a whole /64, so its addresses share one budget.
- */
 export function clientKey(address: string | null): string | undefined {
   if (!address) return undefined;
   if (!address.includes(':')) return address;
@@ -35,10 +22,6 @@ export function clientKey(address: string | null): string | undefined {
   return groups.slice(0, 4).join(':') + '::/64';
 }
 
-/**
- * Spends one request and one read unit, and names the budget that the client has used up.
- * A read budget in use only logs while READ_LIMIT_MODE is not `enforce`.
- */
 export async function checkBudgets(env: Env, key: string): Promise<Limit | undefined> {
   const [requests, reads] = await Promise.all([env.REQUEST_LIMIT.limit({ key }), env.READ_LIMIT.limit({ key })]);
   if (!requests.success) return 'requests';
@@ -46,19 +29,11 @@ export async function checkBudgets(env: Env, key: string): Promise<Limit | undef
   return undefined;
 }
 
-/**
- * Charges the rest of what a served request read. The check spent one unit already, so a cached
- * page costs one unit. A request that reads past the limit is answered, and the next is refused.
- */
 export function chargeReads(env: Env, key: string, rowsRead: number) {
   const units = Math.ceil(rowsRead / rowsPerUnit) - 1;
   return units > 0 ? env.READ_LIMIT.limit({ key, delta: units }) : undefined;
 }
 
-/**
- * The answer to an MCP request over a budget: a JSON-RPC error that the client can show.
- * Website requests get the error page instead (`errorResponse` in web/respond.ts).
- */
 export function tooManyRequests() {
   const headers = new Headers({ 'Retry-After': String(limitPeriodSeconds), 'Cache-Control': 'no-store' });
   // Browser-based MCP clients on any origin may connect, so they must be able to read the refusal.

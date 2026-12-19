@@ -53,7 +53,6 @@ export async function verifyOnboarding(ctx) {
       html.includes('href="' + skillPath + '"') || html.includes('href="' + ctx.origin + skillPath + '"'),
     );
   }
-  // Read the connection example from the bytes the agent actually receives and match it to F3's SDK call.
   const example = /To check the connection, call `([^`]+)`[^\n]+\n\s*```json\s*\n([^`]+)```/.exec(instructions);
   ctx.check('A1 documented connection tool', 'search_stations', example?.[1]);
   const search = ctx.shared.onboardingSearch;

@@ -53,7 +53,6 @@ export interface Link {
   label: string;
   href: string;
   current?: boolean;
-  /** Asks crawlers not to follow a link whose target changes every hour. */
   nofollow?: true;
 }
 
@@ -145,7 +144,6 @@ export interface TimeCell {
   kind: 'time';
   iso: string;
   label: string;
-  /** Shorter HTML label for tables that state the date and time zone elsewhere. Markdown keeps `label`. */
   shortLabel?: string;
 }
 

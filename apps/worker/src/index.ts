@@ -12,7 +12,6 @@ const web = createWebApp();
 // The MCP SDK builds its zod schemas when it loads. Loading it on the first /mcp request keeps
 // that work out of the startup of isolates that serve only Web pages and Cron triggers.
 let mcp: Promise<ReturnType<typeof createMcpApp>> | undefined;
-// Requests this isolate has served, so logs can tell the first one from later ones.
 let requests = 0;
 
 export default {
@@ -36,7 +35,6 @@ export default {
       } else {
         response = await web.fetch(request, env, ctx);
       }
-      // Both apps finish their queries before they return, as the summary line below relies on.
       const charge = key && chargeReads(env, key, rowsReadBy(request));
       if (charge) ctx.waitUntil(charge.catch((error: unknown) => logError('limit', error, ctx)));
     }
@@ -48,7 +46,6 @@ export default {
     try {
       await runScheduled(cron, scheduledTime, env);
     } finally {
-      // This isolate serves what it may have just published at once; others within the reuse time.
       forgetRevision(env);
     }
   },

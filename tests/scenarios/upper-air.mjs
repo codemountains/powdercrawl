@@ -4,8 +4,6 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { localWorker } from '../support/local-worker.mjs';
 
-// Keep the real GTS header and the launch time in section 4 intact. Only the
-// local Worker's clock moves. Nothing in this test contacts a live cache.
 export async function verifyUpperAir(origin) {
   const interim = await readFile(new URL('../fixtures/jma/upper-air/IUKC61.bufr', import.meta.url));
   const completed = await readFile(new URL('../fixtures/jma/upper-air/IUSC61.bufr', import.meta.url));

@@ -288,7 +288,6 @@ export async function rankingPage(
         {
           heading: t('時間帯降雪量の上位' + limit + '地点', 'Top ' + limit + ' by time-window snowfall'),
           ...windowSection,
-          // The 24-hour table sits between this table and the period at the top of the page.
           paragraphs: [
             t(
               timeLabel(timeWindow.start) + ' から ' + timeLabel(timeWindow.end) + ' までの合計です' + readings + '。',

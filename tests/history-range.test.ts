@@ -10,13 +10,11 @@ import { cacheable } from '../apps/worker/src/web/cache';
 import { database } from './support/database.ts';
 
 const jst = (time: string) => Date.parse(time + ':00+09:00');
-/** A JST wall time as results return it. */
 const iso = (time: string) => time + ':00+09:00';
 const now = jst('2026-12-18T06:30');
 const origin = 'https://powder.example';
 const hakuba = '48141';
 
-/** Publishes Hakuba's 1-hour snowfall for every hour after from through to, as the ingest does. */
 async function publishHours(db: D1Database, from: string, to: string, value: (hour: number) => number) {
   const statements = [];
   for (let hour = jst(from) + HOUR; hour <= jst(to); hour += HOUR) {
@@ -37,7 +35,6 @@ const snowfall = (history: Awaited<ReturnType<SnowData['history']>>) =>
 
 test('a JST range returns the hours a snowfall total adds, across the JST date', async (t) => {
   const db = await database(t);
-  // The from hour carries a large value so that including it would change the sum.
   await publishHours(db, '2026-12-17T12:00', '2026-12-18T06:00', (hour) =>
     hour === jst('2026-12-17T21:00') ? 50 : (hour / HOUR) % 3,
   );
@@ -59,7 +56,6 @@ test('a JST range returns the hours a snowfall total adds, across the JST date',
     total.rows[0].snowfall.value,
   );
 
-  // Without to_jst the range ends at the latest history hour; hours count back from to_jst.
   const open = await data.history(hakuba, undefined, { from: '2026-12-18T03:00' });
   assert.equal(open?.end, iso('2026-12-18T06:00'));
   assert.equal(open?.url, origin + '/en/stations/48141/hourly?from_jst=2026-12-18T03%3A00&to_jst=2026-12-18T06%3A00');
@@ -67,7 +63,6 @@ test('a JST range returns the hours a snowfall total adds, across the JST date',
     [iso('2026-12-17T22:00'), (jst('2026-12-17T22:00') / HOUR) % 3],
     [iso('2026-12-17T23:00'), (jst('2026-12-17T23:00') / HOUR) % 3],
   ]);
-  // The default window and its URL are unchanged.
   const latest = await data.history(hakuba);
   assert.equal(latest?.hours, 72);
   assert.equal(latest?.end, iso('2026-12-18T06:00'));
@@ -95,7 +90,6 @@ test('a total returns start and end that read the same hours again after later h
     both: ['2026-12-17T21:00:00+09:00', '2026-12-18T05:00:00+09:00'],
   });
 
-  // After 06:00 publishes, omitting times would move the end; passing start and end back does not.
   await publishHours(db, '2026-12-18T05:00', '2026-12-18T06:00', () => 7);
   const after = new SnowData(db, origin, 'en', now);
   for (const [name, total] of totals) {
@@ -134,7 +128,6 @@ test('a JST range is rejected rather than shortened', async (t) => {
   // Hours counted back from to_jst must all be retained too, whether given or by default (#284).
   await rejects(24, { to: '2026-12-05T05:00' }, /within the last 336 hours/);
   await rejects(undefined, { to: '2026-12-05T05:00' }, /within the last 336 hours/);
-  // The oldest retained start still works, and its citation URL opens the same hours.
   assert.equal((await data.history(hakuba, undefined, { from: '2026-12-04T06:00' }))?.hours, 336);
   assert.equal((await data.history(hakuba, undefined, { from: '2026-12-04T07:00' }))?.hours, 335);
   const oldest = await data.history(hakuba, 24, { to: '2026-12-05T06:00' });
@@ -224,7 +217,6 @@ test('the hourly page, its Markdown and MCP serve the same range, linked from th
     Array.from(body.matchAll(/<a [^>]*aria-current="page"[^>]*>([^<]+)<\/a>/g), (m) => m[1]);
   assert.deepEqual(current(page), ['Hourly', 'Selected period'], 'the range is the selected period');
 
-  // A counted-back window reads the same way, with its preset selected.
   const counted = await (await get(origin + '/en/stations/48141/hourly?hours=24')).text();
   assert.match(
     counted.replace(/<[^>]+>/g, ''),

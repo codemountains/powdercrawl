@@ -86,7 +86,6 @@ test('manual AMeDAS backfill stores weather before scheduled collection and skip
       : new Response(null, { status: 404 }),
   );
   t.mock.method(Date, 'now', () => midnight + HOUR);
-  // The migrations start scheduled weather collection after this hour.
   const failed = await run('amedas', [midnight]);
   assert.equal(failed.results[0].status, 'failed');
   assert.match(failed.results[0].detail, /404/);
@@ -283,7 +282,6 @@ test('upper-air repair replays processed revisions after losing just the publica
   const correctedId = await sha256Hex(correction);
   assert.equal((await run('upper-air', [ref])).totals.completed, 1);
   assert.equal(await selected(), correctedId);
-  // Replaying older versions cannot copy their dew points into a correction.
   await db.batch([
     db.prepare('UPDATE upper_air_reports SET decoder_version=1 WHERE report_id<>?').bind(correctedId),
     db
@@ -318,8 +316,6 @@ test('upper-air repair replays processed revisions after losing just the publica
   assert.equal(restored.totals.completed, 1);
   assert.equal(await selected(), correctedId);
 
-  // A second repair can stop after publishing the interim report. The
-  // remaining revisions must still be eligible when the operator retries.
   await db.prepare('DELETE FROM upper_air_current').run();
   await db
     .prepare(`CREATE TRIGGER stop_finals BEFORE INSERT ON upper_air_current

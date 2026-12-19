@@ -42,7 +42,6 @@ export async function history(q: QueryContext, id: string, hours?: number, range
   const expected = expectedObservationHour(q.now);
   const cutoff = retainedAfter(q.now);
   const counted = hours ?? defaultHistoryHours;
-  // A range that fails a check below reads no rows, because it then starts after it ends.
   const earliest = Math.max(
     start === null ? (end ?? expected) - (counted - 1) * HOUR : start + HOUR,
     Math.floor(cutoff) + 1,
@@ -93,8 +92,6 @@ export async function history(q: QueryContext, id: string, hours?: number, range
     );
   }
   const rowCount = start === null ? counted : (endAt - start) / HOUR;
-  // A requested period returns every one of its hours, so its citation URL opens the same rows.
-  // Only the default window, which ends at the latest hour, skips hours already deleted.
   if ((start !== null || end !== null) && endAt - (rowCount - 1) * HOUR <= cutoff) {
     throw new RangeError(
       `Use a period within the last ${historyLimitHours} hours: from_jst ${formatJstHour(Math.floor(cutoff / HOUR) * HOUR)} JST or later.`,

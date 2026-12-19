@@ -1,7 +1,6 @@
 import type { HeartbeatResult } from '../../../../heartbeat/src/ping';
 import { errorFields } from '../../observability';
 
-/** The RPC interface of the heartbeat Worker (`apps/heartbeat`), bound as `HEARTBEAT`. */
 export interface HeartbeatService {
   ping(): Promise<HeartbeatResult>;
 }
@@ -17,7 +16,6 @@ export async function sendHeartbeat(service: HeartbeatService | undefined) {
   try {
     result = await service.ping();
   } catch (error) {
-    // The binding call failed. The monitor URL never reaches this Worker, so the message cannot contain it.
     result = { outcome: 'unavailable', error: errorFields(error) };
   }
   if (result.outcome === 'sent' || result.outcome === 'unconfigured') return;

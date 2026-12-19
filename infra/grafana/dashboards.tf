@@ -117,7 +117,6 @@ resource "grafana_dashboard" "operations" {
 }
 
 locals {
-  # Lines that the Worker writes (apps/worker/src/observability.ts and ingest/shared/usage.ts).
   # A line filter runs before the JSON parser so that invocation lines are not parsed.
   log_streams = { for name, env in local.environments : name => format("{service_name=%q}", env.worker_name) }
   log_lines = {
@@ -128,7 +127,6 @@ locals {
       problems = "${stream} |~ `\"operation\":\"(error|heartbeat)\"|\"outcome\":\"failed\"`"
     }
   }
-  # Root spans of HTTP requests carry the powdercrawl.* attributes.
   trace_roots = {
     for name, env in local.environments : name => {
       http = format("{ resource.service.name = %q && span.powdercrawl.route != \"\" }", env.worker_name)

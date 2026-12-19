@@ -24,7 +24,7 @@ export interface Candidate {
 
 const maxObject = 512 * 1024;
 const maxPage = 1024 * 1024;
-const maxPages = 12; // Across the four prefixes on one host.
+const maxPages = 12;
 
 export class CacheError extends Error {
   constructor(
@@ -92,7 +92,6 @@ export function candidate(
     /^(?:([A-Z0-9]+)\/\d{14}_\d+\/\d+\/)?A_(IU[KS]C\d\dRJTD)(\d\d)(00|12)00([A-Z]{3})?_C_RJTD_\d{14}_\d+\.bufr$/.exec(
       file,
     );
-  // Ignore special observation times, but surface changes in the object layout.
   if (!match && /RJTD\d\d(?:06|18)00/.test(file)) return;
   if (
     !match ||
@@ -169,7 +168,6 @@ export async function listCache(cache: Cache, now: number, usage: Usage) {
           );
           if (item) objects.push(item);
         } catch {
-          // An unsupported file must not discard the other stations on the same page.
           rejected++;
         }
       }

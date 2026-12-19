@@ -1,25 +1,15 @@
-// Snow falling on a mountain range of stacked contour layers, behind the home hero. The scene draws everything with
-// a few shaders of its own, so it uses WebGL 2 directly. The canvas is decoration only: without JavaScript or
-// WebGL 2 the hero keeps its sky, and with reduced motion it shows one still frame.
-
 const container = document.querySelector('.hero-scene');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-// The label and the colored words of the headline need the land behind them to stay close to the sky color.
 const lightText = ['.hero-label', '.headline-line em'].flatMap((selector) => document.querySelector(selector) ?? []);
 
-// The eye looks down on the ranges at an angle, as at a relief model on a table.
 const eye = { y: 132, z: 40 };
-const lookDown = Math.tan((13 * Math.PI) / 180); // Tangent of the angle between the view and the horizontal.
-const designTan = Math.tan((30 * Math.PI) / 360); // Tangent of half the vertical field of view on a wide screen.
+const lookDown = Math.tan((13 * Math.PI) / 180);
+const designTan = Math.tan((30 * Math.PI) / 360);
 const terrain = { near: 50, far: 980, columns: 360, rows: 260 };
-// The far plane lies beyond the far edge of the land, so the shader fades that edge out instead of the plane
-// cutting it off.
 const clip = { near: 1, far: terrain.far + eye.y };
-// The mountains are drawn as stacked contour layers, like a cut-paper relief map: above the valley floor, a layer
-// starts every 2.5 units of height.
 const contours = { base: 0.5, step: 2.5 };
 const flakes = { near: 12, far: 170, max: 900 };
-const sky = [0.925, 0.929, 0.933]; // #ecedee, the hero sky that distant ridges fade into.
+const sky = [0.925, 0.929, 0.933];
 const sun = [-0.72, 0.75, 0.42].map((value, _, all) => value / Math.hypot(...all));
 
 // GLSL needs a decimal point in every float.
@@ -27,13 +17,10 @@ const glsl = (value) => value.toFixed(6);
 const vec3 = (values) => `vec3(${values.map(glsl).join(', ')})`;
 // Every shader starts with this. GLSL ES 3.00 must be declared on the first line.
 const header = '#version 300 es\nprecision highp float;\n';
-// Moves a point of the world into the view of the eye, which is tilted down by lookDown, and from there into clip
-// space.
 const pitch = Math.atan(lookDown);
-// 1 behind the accent text on the hero, falling to 0 over soft canvas pixels around it.
 const lightTextShader = `
   uniform float night;
-  uniform vec4 copy; // Center and half size of the light text, in canvas pixels from the bottom left.
+  uniform vec4 copy;
   uniform float soft;
   float behindText() {
     vec2 outside = max(abs(gl_FragCoord.xy - copy.xy) - copy.zw, 0.0);
@@ -41,7 +28,7 @@ const lightTextShader = `
   }
 `;
 const camera = `
-  uniform vec2 view; // Half the width and height of the view, one unit in front of the eye.
+  uniform vec2 view;
   vec3 fromEye(vec3 world) {
     vec3 p = world - vec3(0.0, ${glsl(eye.y)}, ${glsl(eye.z)});
     return vec3(p.x, ${glsl(Math.cos(pitch))} * p.y - ${glsl(Math.sin(pitch))} * p.z,
@@ -69,7 +56,6 @@ function random(seed) {
   };
 }
 
-// 2D simplex noise with a fixed seed, so every visit shows the same range.
 function simplex(seed) {
   const next = random(seed);
   const source = Array.from({ length: 256 }, (_, i) => i);
@@ -108,7 +94,6 @@ function simplex(seed) {
   };
 }
 
-// Ridged noise: sharp creases like gullies, in about 0 to 1.
 function ridged(noise, x, y) {
   let sum = 0;
   let amplitude = 0.5;
@@ -122,8 +107,6 @@ function ridged(noise, x, y) {
   return sum / 0.875;
 }
 
-// Peaks in three ranges, from the far haze to the foothills. Each range is low behind the hero copy and rises
-// toward the sides of the view.
 function placePeaks(next) {
   const ranges = [
     { distance: 780, spacing: 158, height: 120, middle: 0.4 },
@@ -145,7 +128,6 @@ function placePeaks(next) {
         z: eye.z - distance,
         height,
         radius,
-        // Ridges reach up to 1.6 radii from the summit, in three to five directions.
         reach: radius * 1.6,
         arms: 3 + Math.floor(next() * 3),
         turn: next() * Math.PI * 2,
@@ -155,14 +137,11 @@ function placePeaks(next) {
   return peaks;
 }
 
-// Returns the heights along one row of the mesh. Warping moves a sample by up to 16 units, so a row needs only the
-// peaks within that margin of their reach.
 function createRowHeight(noise) {
   const peaks = placePeaks(random(5));
   return (z) => {
     const nearby = peaks.filter((peak) => Math.abs(z - peak.z) < peak.reach + 16);
     return (x) => {
-      // Warping bends the faces and ridges, so no peak is a perfect pyramid.
       const wx = x + noise(x * 0.011, z * 0.011) * 16;
       const wz = z + noise(x * 0.011 + 31, z * 0.011) * 16;
       let height = 0;
@@ -175,7 +154,6 @@ function createRowHeight(noise) {
         const t = 1 - Math.sqrt(squared) / (peak.radius * (1 + 0.6 * arm * arm * arm));
         if (t > 0) height = Math.max(height, peak.height * t ** 1.6);
       }
-      // Gullies cut the faces, more deeply higher up, and a rolling snowfield fills the valley floor.
       height += (ridged(noise, x * 0.02, z * 0.02) - 0.5) * 5 * smoothstep(6, 60, height);
       return height + (noise(x * 0.015 + 40, z * 0.015) * 0.5 + 0.5) * 7 - 4;
     };
@@ -184,8 +162,6 @@ function createRowHeight(noise) {
 
 const pause = () => new Promise((resolve) => setTimeout(resolve));
 
-// Adds a triangle's normal, scaled by its area, to each of its corners, so each corner ends up with the average of
-// the faces around it, weighted by their size.
 function addFace(positions, normals, a, b, c) {
   const from = (corner, axis) => positions[corner * 3 + axis] - positions[b * 3 + axis];
   const [ux, uy, uz] = [from(c, 0), from(c, 1), from(c, 2)];
@@ -196,8 +172,6 @@ function addFace(positions, normals, a, b, c) {
   }
 }
 
-// A height field that spreads out with distance, so its columns stay evenly spaced on screen. It is built a few
-// rows at a time, so the page stays responsive on slow phones.
 async function createTerrain() {
   const noise = simplex(11);
   const rowHeight = createRowHeight(noise);
@@ -215,7 +189,6 @@ async function createTerrain() {
       const x = ((column / columns) * 2 - 1) * (distance * 0.85 + 20);
       positions.set([x, heightAt(x), z], (row * stride + column) * 3);
     }
-    // With this row in place, the strip of triangles between it and the row in front is complete.
     for (let column = 0; row > 0 && column < columns; column++) {
       const a = (row - 1) * stride + column;
       const b = a + stride;
@@ -258,7 +231,6 @@ async function createTerrain() {
       in float vHeight;
       in float vSide;
       out vec4 fragColor;
-      // Cel shading: flat tones split by crisp, antialiased edges.
       vec3 tone(vec3 normal) {
         float light = max(dot(normal, ${vec3(sun)}), 0.0);
         float edge = fwidth(light) * 0.75 + 0.002;
@@ -269,10 +241,6 @@ async function createTerrain() {
       }
       void main() {
         vec3 normal = normalize(vNormal);
-        // The surface stays smooth, and each layer is painted on it: a flat top, then the layer's vertical edge just
-        // below the next contour. The edge takes as much of the band between two contours as a wall one layer high
-        // would cover on screen, so faces seen head-on are mostly edges and slopes seen from above mostly tops.
-        // Gentle slopes, such as the foot of a range seen edge-on near the horizon, keep their tops only.
         float spread = fwidth(vLevel);
         float layer = fract(vLevel);
         float wall = min(${glsl(contours.step)} * pixels / vDistance * spread, 0.85);
@@ -281,39 +249,26 @@ async function createTerrain() {
         float side = smoothstep(1.0 - wall - spread, 1.0 - wall, layer) * step(0.0, vLevel) * steep;
         vec3 edgeNormal = steep > 0.0 ? normalize(outward) : normal;
         vec3 color = vLevel < 0.0 ? tone(normal) : mix(tone(vec3(0.0, 1.0, 0.0)), tone(edgeNormal), side);
-        // A hairline along the top of each edge, stronger every fourth layer. Where the lines would crowd closer than
-        // a few pixels, they fade out instead of flickering.
         float offset = abs(fract(vLevel + 0.5) - 0.5);
         float contour = (1.0 - smoothstep(0.2 * spread, 0.9 * spread, offset)) * step(-0.5, vLevel)
           * (1.0 - smoothstep(0.18, 0.4, spread));
-        // Toward the bottom of the hero, the rolling valley floor would fill the space behind the description and the
-        // connect button with loops, so the lines fade there.
         contour *= 1.0 - 0.8 * (1.0 - smoothstep(0.15, 0.55, gl_FragCoord.y / canvasHeight));
         float major = step(abs(mod(vLevel + 0.5, 4.0) - 0.5), 0.5);
         vec3 line = night > 0.5 ? vec3(0.44, 0.66, 0.80) : vec3(0.42, 0.43, 0.45);
         color = mix(color, line, contour * mix(0.2, 0.38, major));
-        // Moonlight reaches the ridges. The valley floor fades toward the page background (#10171d).
         if (night > 0.5) color = mix(vec3(0.063, 0.090, 0.114), color, 0.22 + 0.78 * smoothstep(0.0, 55.0, vHeight));
-        // Mist settles in the valleys, and distance fades the ridges into the sky. The sun is on the left, so the
-        // slopes seen on the left face away from it; a light wash keeps them as pale as the sunlit right.
         float mist = (1.0 - smoothstep(0.0, 30.0, vHeight)) * 0.5 * smoothstep(410.0, 660.0, vDistance);
         float haze = smoothstep(300.0, ${glsl(terrain.far * 0.9)}, vDistance);
         float wash = smoothstep(0.05, 0.4, -vSide) * 0.4;
-        // Clear the land behind the accent text so it keeps its contrast in either sky.
         float clearing = behindText() * 0.85;
         vec3 skyColor = night > 0.5 ? vec3(0.098, 0.169, 0.227) : ${vec3(sky)};
         color = mix(color, skyColor, max(max(mist, haze), max(wash, clearing)));
-        // The far edge of the field fades out, so the hero sky shows through where the land ends.
         float edge = smoothstep(${glsl(terrain.far * 0.7)}, ${glsl(terrain.far * 0.95)}, vDistance);
         fragColor = vec4(color, 1.0 - edge);
       }`,
   };
 }
 
-// Flakes live in the eye's space: each one keeps a depth and wraps around the view, so the screen stays evenly
-// covered. Nearer flakes are larger and fall faster across the screen; the farthest fade into the haze. They are
-// drawn over the still image of the land, so a flake never hides behind a slope; those that could are too faint to
-// tell.
 function createSnowfall() {
   const next = random(29);
   const positions = new Float32Array(flakes.max * 3);
@@ -350,11 +305,9 @@ function createSnowfall() {
       out vec4 fragColor;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
-        // Near flakes are out of focus, with softer edges and darker centers.
         float disc = (1.0 - smoothstep(mix(0.45, 0.2, vNear), 1.0, r)) * vAlpha * mix(0.6, 0.35, vNear);
         disc *= (1.0 - 0.8 * behindText()) * mix(1.0, 0.5, night);
         if (disc <= 0.0) discard;
-        // Use a cool blue-grey against the pale daytime sky and silver against the night sky.
         vec3 color = night > 0.5
           ? mix(vec3(0.84, 0.85, 0.86), vec3(0.76, 0.77, 0.78), vNear)
           : mix(vec3(0.65, 0.73, 0.78), vec3(0.54, 0.64, 0.71), vNear);
@@ -363,8 +316,6 @@ function createSnowfall() {
   };
 }
 
-// A few large, out-of-focus flakes drift just in front of the lens near both sides, fading behind the lightest text,
-// and shrink on narrow screens. Positions are in clip space; each disc has a lighter rim, like anime bokeh.
 function createBokeh() {
   const next = random(41);
   const count = 9;
@@ -391,7 +342,6 @@ function createBokeh() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         float body = (1.0 - smoothstep(0.86, 1.0, r)) * (1.0 - 0.8 * behindText());
         if (body <= 0.0) discard;
-        // Keep the rim light while giving the center enough contrast against the overcast sky.
         vec3 center = night > 0.5 ? vec3(0.8, 0.81, 0.83) : vec3(0.54, 0.64, 0.71);
         vec3 color = mix(center, vec3(0.97), smoothstep(0.6, 0.92, r));
         fragColor = vec4(color, body * (night > 0.5 ? 0.04 : 0.16));
@@ -399,8 +349,6 @@ function createBokeh() {
   };
 }
 
-// Compiles a layer's shaders and uploads its data. Returns a function that makes the layer current and sets its
-// uniforms: a number becomes a float, an array a vector.
 function upload(gl, { vertex, fragment, attributes, indices }) {
   const program = gl.createProgram();
   const shaders = [
@@ -446,17 +394,15 @@ function upload(gl, { vertex, fragment, attributes, indices }) {
 async function start() {
   if (!container || matchMedia('(forced-colors: active)').matches) return;
   const canvas = document.createElement('canvas');
-  // The land is antialiased once, when it is drawn, so the canvas itself needs no antialiasing.
   const gl = canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'low-power' });
-  if (!gl) return; // No WebGL 2: the hero keeps its plain sky.
+  if (!gl) return;
   container.append(canvas);
 
-  // The GPU side: the layers, and the image of the land that every frame starts from.
   let use;
   let land;
-  let drawnFor = ''; // The size and light text the image of the land was drawn for.
+  let drawnFor = '';
   let frame = 0;
-  let pending = 0; // A redraw of the land that waits for the size to settle.
+  let pending = 0;
 
   // A lost context leaves the hero with its sky until the browser restores it. The listeners go on before the land
   // is built, as a context lost meanwhile is only restored if its loss is handled.
@@ -467,7 +413,7 @@ async function start() {
     clearTimeout(pending);
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    if (!use) return; // The first prepare(), once the land is built, uploads to the restored context.
+    if (!use) return;
     prepare();
     refresh();
     update();
@@ -477,12 +423,11 @@ async function start() {
   const theme = document.documentElement.dataset.theme;
   let night = Number(theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
 
-  // The view, set on every resize.
   let ratio = 1;
   let aspect = 1;
-  let view = [1, 1]; // Half the width and height of the view, one unit in front of the eye.
-  let pixels = 1; // Canvas pixels per unit of height, one unit in front of the eye.
-  let copy = [0, 0, 0, 0]; // Center and half size of the light text, in canvas pixels from the bottom left.
+  let view = [1, 1];
+  let pixels = 1;
+  let copy = [0, 0, 0, 0];
   let soft = 1;
   let flakeCount = 0;
 
@@ -496,8 +441,6 @@ async function start() {
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  // Draws the land with 4× multisampling, then resolves it into the image. Only changes to the layout or theme
-  // draw it again; the multisampled buffers are freed right away.
   function drawLand() {
     const { width, height } = canvas;
     const sampled = gl.createFramebuffer();
@@ -569,7 +512,6 @@ async function start() {
     // Setting the size of a canvas clears it, even to the same size.
     const size = { width: Math.floor(width * ratio), height: Math.floor(height * ratio) };
     for (const side of ['width', 'height']) if (canvas[side] !== size[side]) canvas[side] = size[side];
-    // Narrow screens widen the view so the peaks on both sides stay in frame.
     const tanY = Math.max(designTan, Math.tan((44 * Math.PI) / 360) / (width / height));
     aspect = width / height;
     view = [tanY * aspect, tanY];
@@ -579,8 +521,6 @@ async function start() {
     const key = [canvas.width, canvas.height, ...copy].join();
     clearTimeout(pending);
     if (key === drawnFor) return;
-    // The first image of the land is drawn at once. Drawing it can take a second on a slow GPU, so later ones wait
-    // until the size stops changing, as while a window is dragged; until then each frame stretches the last image.
     if (!drawnFor) {
       drawLand();
       drawnFor = key;
@@ -596,7 +536,6 @@ async function start() {
 
   const startedAt = performance.now();
   let visible = true;
-  // Each frame copies the image of the land, then draws the snow and the bokeh over it.
   function draw() {
     if (!drawnFor || gl.isContextLost()) return;
     const { width, height } = canvas;
@@ -609,7 +548,6 @@ async function start() {
     gl.blitFramebuffer(0, 0, land.width, land.height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, filter);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, width, height);
-    // A still frame shows the flakes mid-fall rather than gathered at their starting points.
     const time = reducedMotion.matches ? 40 : 40 + (performance.now() - startedAt) / 1000;
     use.snow({ view, time, pixels, copy, soft, night });
     gl.drawArrays(gl.POINTS, 0, flakeCount);
@@ -632,7 +570,6 @@ async function start() {
     draw();
   }
 
-  // Size the view before either observer can draw the first frame. Web fonts can move the light text once they load.
   prepare();
   resize();
   new ResizeObserver(refresh).observe(container);
@@ -643,7 +580,7 @@ async function start() {
   reducedMotion.addEventListener('change', update);
   window.addEventListener('themechange', ({ detail }) => {
     night = Number(detail === 'dark');
-    drawnFor = ''; // Repaint immediately, including a still frame when motion is reduced.
+    drawnFor = '';
     refresh();
   });
   document.fonts.ready.then(refresh);

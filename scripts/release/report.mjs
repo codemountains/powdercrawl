@@ -29,10 +29,8 @@ const cronOperations = new Map([
   ['7,20,27,30,40,47,50,54 * * * *', 'snowfall_or_csv_recovery'],
   ['17 18 * * *', 'expire'],
   ['1-56/5 * * * *', 'upper_air'],
-  // Historical traces from before the hourly AMeDAS map replaced the historical CSV.
   ['3 18,20 * * *', 'obsdl'],
   ['13 18,20 * * *', 'obsdl'],
-  // Historical traces from before station master updates moved to GitHub Actions.
   ['32 18 * * SUN', 'station_master'],
 ]);
 const ingestOperations = [
@@ -235,7 +233,6 @@ function measuredUsage(trace, group) {
   for (const log of logs) {
     if (log.usageComplete === false) complete = false;
     for (const key of counters) {
-      // Read-only HTTP queries log their D1 cost. Scheduled jobs report all counters.
       if (key !== 'rowsRead' && key !== 'rowsWritten' && !scheduledOperations.includes(log.operation)) continue;
       const amount = log[key];
       if (Number.isSafeInteger(amount) && amount >= 0) usage[key] += amount;
@@ -246,13 +243,10 @@ function measuredUsage(trace, group) {
   if (group.kind === 'cron') {
     complete &&= group.operation === 'daily_and_season' ? has('daily') && has('season') : has(group.operation);
   } else if (queries.includes(group.operation)) {
-    // MCP responses carry no cache header. Every tool call reads the cache generation,
-    // and an edge answer logs mcp.cache_hit in place of its query.
     const mcp = group.format === 'mcp';
     if (group.cache === 'hit' || group.cache === 'miss' || mcp) complete &&= has('web.cache_revision');
     if (group.cache !== 'hit' && !(mcp && has('mcp.cache_hit'))) complete &&= has('query.' + group.operation);
   } else {
-    // Protocol-only MCP requests perform no data queries.
     complete &&= protocols.includes(group.operation);
   }
   return { usage, complete };
@@ -335,7 +329,6 @@ function upperAirSummary(traces) {
     detectionLagMs: distribution(rows.map((row) => row.detectionLagMs).filter(nonnegative)),
     processingLagMs: distribution(rows.map((row) => row.processingLagMs).filter(nonnegative)),
   });
-  // A delayed run is still measured against the interval in which the object arrived.
   const timed = publications.filter((row) => nonnegative(row.cacheModifiedAt));
   const peak = (row) => new Date(row.cacheModifiedAt).getUTCHours() % 12 < 3;
   return {

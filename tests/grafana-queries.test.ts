@@ -36,7 +36,6 @@ test('Grafana coverage counts eligible stations and station history preserves ga
   add.run(ids[0], latest, 0, 5, 'observed', 3, 4, 'observed');
   add.run(ids[1], latest, null, 8, 'no_phenomenon', null, 0, 'not_observed');
   add.run(ids[2], latest, null, null, 'out_of_season', 0, 8, 'observed');
-  // The fourth active station has no row at the latest hour.
   const rates = coverage.get()!;
   assert.ok(Math.abs(Number(rates.depth) - 200 / 3) < 1e-8);
   assert.ok(Math.abs(Number(rates.snowfall) - 100 / 3) < 1e-8);

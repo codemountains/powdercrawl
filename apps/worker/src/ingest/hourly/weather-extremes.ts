@@ -13,7 +13,7 @@ export function weatherExtremeGroups(stations: Set<string>, snow: Set<string>, f
     if (isExtremeProduct(file.kind) && file.rows) products.set(file.kind, file.rows);
   }
   for (const id of stations) {
-    if (snow.has(id)) continue; // Snow stations already have all four CSV rows in observations.extras.
+    if (snow.has(id)) continue;
     const group = (groups[id.slice(0, 2)] ??= {});
     for (const [kind, rows] of products) {
       const cells = rows.get(id);

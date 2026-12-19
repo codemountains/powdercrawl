@@ -44,8 +44,6 @@ async function load(env: IngestEnv, item: Job, usage: Usage, allowDownload: bool
   const sha256 = await sha256Hex(bytes);
   if (item.sha256 && item.sha256 !== sha256) throw new Quarantine('object changed during recovery');
   const key = rawPrefix(item.referenceAt) + item.bulletin + '/' + sha256 + '.bufr';
-  // Persist the recovery key before the immutable write. A stopped invocation
-  // resumes with the same bytes even if both cache entries have disappeared.
   await measureD1(
     usage,
     env.DB.prepare(`UPDATE upper_air_ingests SET raw_key=?, sha256=?, fetched_at=?
@@ -203,8 +201,6 @@ export async function publish(env: IngestEnv, item: Job, usage: Usage, allowDown
       ON CONFLICT(report_id,pressure_hpa) DO NOTHING`)
       .bind(sha256, JSON.stringify(report.levels)),
   ];
-  // Compare-and-swap: if another invocation won, leave this job pending so
-  // the next attempt can compare against the actual winner.
   if (adopt)
     statements.push(
       db

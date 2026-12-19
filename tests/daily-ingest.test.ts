@@ -127,7 +127,6 @@ test('published midnight migration, daily sources, retries, corrections and rete
   await assert.rejects(scheduledDaily(scheduled, env), /503/);
   assert.equal((await rowsForDay()).results.length, 0);
   assert.equal(await revision(), startingVersion);
-  // Recreate the legacy midnight marker left by an interrupted morning check.
   const today = day + DAY;
   await db.prepare('UPDATE daily_staging SET checked_for=?').bind(today).run();
   await db
@@ -178,7 +177,7 @@ test('published midnight migration, daily sources, retries, corrections and rete
   assert.equal(await revision(), startingVersion + 1);
   const successfulFetchCount = fetches;
   await scheduledDaily(scheduled + HOUR / 2, env);
-  await scheduledDaily(scheduled + HOUR, env); // legacy 06:15 delivery shares the 05 JST check
+  await scheduledDaily(scheduled + HOUR, env);
   assert.equal(fetches, successfulFetchCount);
 
   corrected = true;
@@ -200,7 +199,6 @@ test('published midnight migration, daily sources, retries, corrections and rete
   });
   assert.equal(await revision(), startingVersion + 2);
   assert.equal((await raw.list()).objects.length, 3);
-  // A late 19 JST response must not undo the unchanged correction verified at 01 JST.
   corrected = false;
   const waiting = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
@@ -217,9 +215,9 @@ test('published midnight migration, daily sources, retries, corrections and rete
   assert.equal((await rowsForDay()).results.at(-1)?.snowfall_24h_max, 7);
   await scheduledDaily(scheduled + 20 * HOUR + HOUR / 6, env);
   assert.equal(lastUsage().fetches, 0);
-  await scheduledDaily(scheduled + DAY + 2 * HOUR, env); // 07 JST still checks two days ago after 01 JST
+  await scheduledDaily(scheduled + DAY + 2 * HOUR, env);
   assert.equal(lastUsage().fetches, 2);
-  await scheduledDaily(scheduled + 6 * DAY + 7 * HOUR, env); // seventh day's final correction check
+  await scheduledDaily(scheduled + 6 * DAY + 7 * HOUR, env);
   assert.deepEqual([lastUsage().r2Gets, lastUsage().r2Puts, lastUsage().fetches], [0, 0, 2]);
   assert.equal(await revision(), startingVersion + 2);
   assert.equal((await raw.list()).objects.length, 3);

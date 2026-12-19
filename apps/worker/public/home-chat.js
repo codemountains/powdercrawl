@@ -5,7 +5,6 @@ function initChatDemo(demo) {
   const draftText = composer.querySelector('[data-chat-draft-text]');
   const scenes = [...demo.querySelectorAll('[data-chat-scene]')].map((element) => {
     const turns = [...element.querySelectorAll('[data-chat-turn]')].map((turn) => {
-      // A scheduled turn has no question: the AI speaks first.
       const question = turn.querySelector('[data-chat-question]');
       const mention = question?.querySelector('strong')?.textContent ?? '';
       const prompt = question?.querySelector('[data-chat-prompt]').textContent ?? '';
@@ -84,7 +83,6 @@ function initChatDemo(demo) {
     const rankedAnswer = turn.answer.querySelector('.chat-ranking');
     let answerDuration = rankedAnswer ? 3500 : 1500;
     if (turnIndex === scene.turns.length - 1) answerDuration = rankedAnswer ? 5000 : 3750;
-    // Without a question to read, the query waits longer so the schedule notice can be read first.
     const durations = { typing: 150, question: 250, pending: turn.question ? 400 : 1200, answer: answerDuration };
     remaining = durations[phase];
     syncPlayback();
@@ -108,7 +106,6 @@ function initChatDemo(demo) {
     schedule();
   }
 
-  // A turn opens by typing its question, or, when the AI speaks first, by querying.
   function openingPhase() {
     return scenes[selected].turns[turnIndex].question ? 'typing' : 'pending';
   }

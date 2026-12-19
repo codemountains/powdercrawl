@@ -72,18 +72,12 @@ The official name is **Powdercrawl**.
 
 The website, MCP server, and ChatGPT plugin are free. There is no registration, login, paid plan, advertising, personalization, favorites, or notifications. The service covers all of Japan, in Japanese and English. It stores no user information beyond what the [privacy policy](https://powdercrawl.com/en/privacy) describes. Rate limits exist only to prevent abuse.
 
-The published [terms](https://powdercrawl.com/en/terms) and [privacy policy](https://powdercrawl.com/en/privacy) are defined in `apps/worker/src/web/pages/terms.ts` and `privacy.ts`.
-
 ## Data use and disclaimers
 
-- Reuse of content from the JMA website follows the [JMA website terms of use](https://www.jma.go.jp/jma/en/copyright.html). Numerical data such as observations is outside the scope of the [Public Data License v1.0](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0) and is free to use.
-- The [WMO Unified Data Policy](https://public.wmo.int/wmo-unified-data-policy) allows free use, reuse and sharing of Core data, including the JMA soundings distributed through WIS 2.0. Other data categories may have different terms.
-- Powdercrawl's derived values, such as snow depth changes and rankings, are also free to use, including commercially.
-- Credit the observing agency, identify the distribution network where applicable, and describe any processing.
+The published [terms](https://powdercrawl.com/en/terms#reuse) say how the observations and Powdercrawl's calculations may be reused and credited, and what Powdercrawl does not guarantee. Every page and tool response also follows two rules:
+
 - Distinguish observed values from Powdercrawl's calculations.
 - Never present a station or balloon reading as a summit or upper-slope reading. Balloons drift, and the height of a pressure level varies.
-
-Powdercrawl does not guarantee powder, snow quality, rideability, safety, avalanche risk, resort or lift operations, or that a station's readings match conditions on any slope.
 
 ## Out of scope
 
@@ -119,7 +113,7 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 ## Licensing
 
 - The source code, including page text and design, is licensed under the [Apache License 2.0](../LICENSE). Copyright notices are in [NOTICE](../NOTICE).
-- The Powdercrawl name and logo are not licensed, except for use in attribution. This covers `apps/worker/public/powdercrawl-icon.svg`, `apps/worker/public/powdercrawl-icon.png`, and the logos in [the plugin assets directory](../plugins/chatgpt/powdercrawl/assets/).
+- The Powdercrawl name and logo are not licensed, except for use in attribution. This covers `apps/worker/public/powdercrawl-*`, `apps/worker/public/apple-touch-icon.png`, `apps/worker/public/favicon.ico`, and the logos in [the plugin assets directory](../plugins/chatgpt/powdercrawl/assets/).
 - Bundled third-party assets keep their own licenses:
 
 | Asset | License |

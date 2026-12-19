@@ -29,4 +29,4 @@ Preconditions:
 ## Gotchas
 
 - Rankings are among the D1 reads that cost the most. Repeating them in a tight loop can get a 429 from the read budget.
-- The default period of `get_rankings` is in `apps/worker/src/mcp/tools.ts`. Check it there before you compare it with a URL.
+- The default period of `get_rankings` is `defaultSnowfallHours` in `packages/snow-data/src/query/defaults.ts`. Check it there before you compare it with a URL.

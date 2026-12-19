@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 import { revisionReuseMs } from '../apps/worker/src/web/cache';
@@ -137,18 +138,18 @@ test('upper-air pages and tools share their own revision and roll over at the ne
   const filtered = (await history({ days: 1, pressure_hpa: 850 })).structuredContent;
   assert.deepEqual(filtered.observations.at(-1).levels, [station.levels[0]]);
   assert.equal(filtered.observations.at(-1).levels[0].temperatureC, -1.6);
-  assert.equal(filtered.station.url + '#sounding-2026-12-17-00', station.url);
+  assert.equal(filtered.station.url + '#sounding-2026-12-17-09', station.url);
   const late = result.stations.find((s: { wmoStationId: string }) => s.wmoStationId === '47418');
   assert.deepEqual(
     [...station.levels, ...late.levels].map((l: { levelAt: string | null }) => l.levelAt),
-    ['2026-12-16T23:34:23.000Z', '2026-12-16T23:40:15.000Z', null, null, '2026-12-16T14:50:00.000Z', null],
+    ['2026-12-17T08:34:23+09:00', '2026-12-17T08:40:15+09:00', null, null, '2026-12-16T23:50:00+09:00', null],
   );
   for (const prefix of ['', '/en']) {
     const ja = !prefix;
     for (const suffix of ['', '.md']) {
       const html = !suffix;
       const national = await (await page(prefix + '/upper-air' + suffix)).text();
-      assert.ok(national.includes(prefix + '/upper-air/47412#sounding-2026-12-17-00'));
+      assert.ok(national.includes(prefix + '/upper-air/47412#sounding-2026-12-17-09'));
       assert.ok(national.includes(ja ? '未着' : 'Not received'));
       assert.ok(national.includes(ja ? '通過日時' : 'passed that pressure level'));
       assert.ok(!national.includes(ja ? 'Powdercrawl 公開' : 'Published by Powdercrawl'));
@@ -156,9 +157,9 @@ test('upper-air pages and tools share their own revision and roll over at the ne
       const nationalTimes = html
         ? [
             // Same-day times omit the date, but the datetime attribute keeps the full instant.
-            '<time datetime="2026-12-16T23:34:23.000Z">08:34:23</time>',
-            '<time datetime="2026-12-16T23:40:15.000Z">08:40:15</time>',
-            '<time datetime="2026-12-16T14:50:00.000Z">' + otherDay + '</time>',
+            '<time datetime="2026-12-17T08:34:23+09:00">08:34:23</time>',
+            '<time datetime="2026-12-17T08:40:15+09:00">08:40:15</time>',
+            '<time datetime="2026-12-16T23:50:00+09:00">' + otherDay + '</time>',
           ]
         : [
             ...['-1.60 °C', '-34.24 °C', '6.2 %'].map(
@@ -179,7 +180,7 @@ test('upper-air pages and tools share their own revision and roll over at the ne
           ja ? '相対湿度（算出）' : 'Relative humidity (calculated)',
         ])
           assert.ok(text.includes(value), value);
-        if (html) assert.ok(text.includes('"temporalCoverage":"2026-12-17T00:00:00.000Z"'));
+        if (html) assert.ok(text.includes('"temporalCoverage":"2026-12-17T09:00:00+09:00"'));
       }
       assert.ok(site.includes(ja ? 'Powdercrawl 公開' : 'Published by Powdercrawl'));
       const lateSite = await (await page(prefix + '/upper-air/47418' + suffix)).text();
@@ -210,7 +211,7 @@ test('upper-air pages and tools share their own revision and roll over at the ne
   assert.equal((await page('/upper-air')).headers.get('x-powdercrawl-cache'), 'miss');
   const latest = (await snapshot()).structuredContent;
   assert.equal(latest.referenceAt, result.referenceAt);
-  assert.equal(latest.latestScheduledAt, new Date(now).toISOString());
+  assert.equal(latest.latestScheduledAt, jstTimestamp(now));
   assert.equal(points.at(-1)?.blobs?.[1], 'miss');
   assert.equal((await history({ days: 8 })).isError, true);
   assert.equal((await history({ pressure_hpa: 925 })).isError, true);

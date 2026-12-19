@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { database } from './support/database.ts';
 
 test('weather history preserves separate sources, partial quality, midnight and station capabilities', async (t) => {
@@ -33,16 +34,16 @@ test('weather history preserves separate sources, partial quality, midnight and 
       .bind('48', midnight, JSON.stringify({ [id]: [0, 0, 0, 0, 0.1, 0] }), midnight, midnight),
   ]);
   const latest = (await data.latest(id))!.observation;
-  assert.equal(latest.weather?.observedAt, new Date(next).toISOString());
+  assert.equal(latest.weather?.observedAt, jstTimestamp(next));
   assert.equal(latest.weather?.temperature?.value, -1.2);
   assert.equal(latest.weather?.windSpeed?.value, 0);
   assert.equal(latest.weather?.windDirection?.value, null);
   assert.equal(latest.weather?.windDirection?.quality, 6);
   assert.equal(latest.dayExtremes?.reportingDate, '2026-12-05');
-  assert.equal(latest.dayExtremes?.asOf, new Date(midnight).toISOString());
+  assert.equal(latest.dayExtremes?.asOf, jstTimestamp(midnight));
   assert.equal(latest.dayExtremes?.temperatureMin?.value, -2);
   assert.equal(latest.dayExtremes?.windMax?.direction, 'NNE');
-  assert.equal(latest.dayExtremes?.gustMax?.occurredAt, new Date(midnight).toISOString());
+  assert.equal(latest.dayExtremes?.gustMax?.occurredAt, jstTimestamp(midnight));
   assert.equal(latest.dayExtremes?.gustMax?.value, 5.2);
   assert.equal(latest.dayExtremes?.gustMax?.direction, null);
   const history = (await data.history(id, 2))!.observations;
@@ -93,7 +94,7 @@ test('weather stations add humidity, sunshine, present weather and visibility fr
   const japanese = new SnowData(db, 'https://powder.example', 'ja', hour + 59 * 60_000);
   assert.equal((await japanese.latest(id))!.observation.weather?.presentWeather?.label, '雪');
   const [earlier] = (await english.history(id, 2))!.observations;
-  assert.equal(earlier.observedAt, new Date(previous).toISOString());
+  assert.equal(earlier.observedAt, jstTimestamp(previous));
   assert.deepEqual(earlier.weather?.relativeHumidity, { value: null, unit: '%', quality: 6, state: 'missing' });
   assert.deepEqual(earlier.weather?.sunshineDuration, { value: null, unit: 'h', quality: 5, state: 'missing' });
   // JMA labels code 30 unknown weather, so the hour reports no weather.

@@ -10,7 +10,7 @@ import {
   type SnowfallHours,
 } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
-import { formatJstHour, latestJstHourBefore } from '@powdercrawl/snow-data/query/hourly-time';
+import { formatJstHour, jstTimestamp, latestJstHourBefore } from '@powdercrawl/snow-data/query/hourly-time';
 import { coverage, dataFormat, schema } from '../data-format';
 import {
   elementControls,
@@ -385,9 +385,7 @@ export async function snowfallTotalsPage({ data, url, lang }: PageContext): Prom
           value: {
             kind: 'parts',
             parts: [
-              ...(result.hours === 1
-                ? []
-                : [timestamp(new Date(Date.parse(result.start) + HOUR).toISOString()), ' – ']),
+              ...(result.hours === 1 ? [] : [timestamp(jstTimestamp(Date.parse(result.start) + HOUR)), ' – ']),
               timestamp(result.end),
               t('（' + result.hours + '回）', ' (' + result.hours + (result.hours === 1 ? ' reading)' : ' readings)')),
             ],

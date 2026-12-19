@@ -870,12 +870,12 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'A reported snow depth of zero appears as “0 cm”. A missing reading appears as “Missing”. Measurements outside a station’s scope and seasonal suspensions each have their own label.',
               ),
               t(
-                'WebページとMarkdownでは時刻を日本標準時（JST、UTC+09:00）で表示します。観測時刻は測定の基準、取得時刻は Powdercrawl がデータを取得した時刻、公開時刻は Powdercrawl で配信可能になった時刻です。公開からWebページ、Markdown、MCPの結果に反映されるまで最大' +
+                'WebページとMarkdownでは時刻を日本標準時（JST、UTC+09:00）で表示します。MCPの結果も、2026-12-18T21:00:00+09:00 のようにオフセット付きのJSTで返します。観測時刻は測定の基準、取得時刻は Powdercrawl がデータを取得した時刻、公開時刻は Powdercrawl で配信可能になった時刻です。公開からWebページ、Markdown、MCPの結果に反映されるまで最大' +
                   revisionReuseMs / 1000 +
                   '秒かかります。毎時履歴は直近' +
                   historyLimitDays +
                   '日分を保持し、欠測した時刻も表示します。',
-                'Web and Markdown pages show times in Japan Standard Time (JST, UTC+09:00). Observation time is the time the reading refers to. Fetch time is when Powdercrawl retrieved it. Publication time is when it became available on Powdercrawl. Pages, Markdown and MCP results reflect a publication within ' +
+                'Web and Markdown pages show times in Japan Standard Time (JST, UTC+09:00). MCP results also give JST with its offset, such as 2026-12-18T21:00:00+09:00. Observation time is the time the reading refers to. Fetch time is when Powdercrawl retrieved it. Publication time is when it became available on Powdercrawl. Pages, Markdown and MCP results reflect a publication within ' +
                   revisionReuseMs / 1000 +
                   ' seconds. Hourly history covers the most recent ' +
                   historyLimitDays +

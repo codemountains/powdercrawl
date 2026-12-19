@@ -110,6 +110,25 @@ test('tools/list advertises unchanged tool schemas on every protocol, request af
   }
 });
 
+test('output schemas advertise every returned time as JST with its offset', () => {
+  const times: string[] = [];
+  const visit = (node: unknown, path: string) => {
+    if (!node || typeof node !== 'object') return;
+    const schema = node as Record<string, unknown>;
+    if (schema.format === 'date-time') {
+      times.push(path);
+      const pattern = new RegExp(String(schema.pattern));
+      assert.ok(pattern.test('2026-12-18T21:00:00+09:00') && !pattern.test('2026-12-18T12:00:00Z'), path);
+    }
+    for (const [key, value] of Object.entries(schema)) visit(value, path + '/' + key);
+  };
+  registerTools(((name, { outputSchema }) =>
+    visit(outputSchema['~standard'].jsonSchema.output({ target }), name)) as RegisterTool);
+  for (const path of ['get_snowfall_totals/properties/start', 'get_statistics/properties/start']) {
+    assert.ok(times.includes(path), path);
+  }
+});
+
 test('concurrent tool calls keep their own origin and bindings', async () => {
   const servers = [
     { host: 'a.example', ...fixture() },

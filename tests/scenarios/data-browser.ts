@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { DAY, dailySourceUrl, HOUR, JST, jstDayStart, sourceUrl } from '@powdercrawl/snow-data/jma/source';
 import { upperAirReferenceAt } from '@powdercrawl/snow-data/query';
 import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
 import { createWebApp } from '../../apps/worker/src/web';
@@ -280,7 +281,7 @@ test('upper-air tables link to the same sounding at the launch site in both lang
       }
       const row = page.locator('#soundings').getByRole('row').filter({ hasText: station });
       await row.getByRole('link', { name: station + ' (47412)' }).click();
-      const anchor = '#sounding-' + new Date(ref).toISOString().slice(0, 13).replace('T', '-');
+      const anchor = '#sounding-' + jstTimestamp(ref).slice(0, 13).replace('T', '-');
       assert.equal(page.url(), origin + prefix + '/upper-air/47412' + anchor);
       assert.ok(await page.locator(anchor + ' table').isVisible());
       await checkTable(width);
@@ -529,7 +530,7 @@ async function checkHistory(
   await detail.waitFor({ state: 'visible' });
   assert.ok(await detail.locator('a[href="' + expected.source + '"]').isVisible(), 'source for this observation');
   for (const value of expected.updated) {
-    const iso = new Date(value).toISOString();
+    const iso = jstTimestamp(value);
     assert.ok(
       await detail
         .locator('time[datetime="' + iso + '"]')
@@ -572,7 +573,7 @@ for (const { prefix, query, name, width } of [
     const facts = page.locator('.data-facts');
     assert.deepEqual(await facts.locator('.reading-value').allTextContents(), ['47 cm', '0 cm', '4.5 mm']);
     assert.match(await facts.innerText(), prefix ? /quasi-normal, caution/ : /準正常値・注意/);
-    assert.equal(await facts.locator('time').getAttribute('datetime'), new Date(hour).toISOString());
+    assert.equal(await facts.locator('time').getAttribute('datetime'), jstTimestamp(hour));
     const latest = await checkDataTable(page, '47 cm');
     const headers = prefix
       ? ['Metric', 'Snow depth', '1-hour snowfall', '24-hour snowfall']
@@ -583,7 +584,7 @@ for (const { prefix, query, name, width } of [
     const timestamps = latest
       .getByRole('row')
       .filter({ has: page.getByRole('rowheader', { name: fields[1], exact: true }) });
-    assert.equal(await timestamps.locator('time[datetime="' + new Date(hour).toISOString() + '"]').count(), 3);
+    assert.equal(await timestamps.locator('time[datetime="' + jstTimestamp(hour) + '"]').count(), 3);
     const values = latest
       .getByRole('row')
       .filter({ has: page.getByRole('rowheader', { name: fields[0], exact: true }) });
@@ -660,7 +661,7 @@ for (const { prefix, query, name, width } of [
     assert.deepEqual(detailLabels.slice(0, hourlyHeaders.length - 1), hourlyHeaders.slice(1));
     await checkHistory(page, history, {
       count: 24,
-      time: new Date(hour).toISOString(),
+      time: jstTimestamp(hour),
       values: [47, 3, 0, 0.5, 4.5, 0, 0, 93, 0.1],
       source: sourceUrl('snc', hour),
       updated: [hour + 60_000, hour + 120_000, hour + 180_000, hour + 240_000],
@@ -778,10 +779,10 @@ test('national and regional rankings show real results and retain citation detai
   await amount.press('Enter');
   assert.ok(await detail.isVisible());
   assert.match(await detail.innerText(), /5.*quasi-normal/i);
-  assert.equal(await main.locator('.data-facts time[datetime="' + new Date(hour).toISOString() + '"]').count(), 1);
+  assert.equal(await main.locator('.data-facts time[datetime="' + jstTimestamp(hour) + '"]').count(), 1);
   const csv = sourceUrl('sndall', hour);
   assert.ok(await detail.locator('a[href="' + csv + '"]').isVisible());
-  const published = new Date(hour + 120_000).toISOString();
+  const published = jstTimestamp(hour + 120_000);
   assert.ok(await detail.locator('time[datetime="' + published + '"]').isVisible());
   await page.keyboard.press('Escape');
   await detail.waitFor({ state: 'hidden' });

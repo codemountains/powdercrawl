@@ -1,7 +1,7 @@
 import { snowfallHours, snowfallOffset } from '../jma/snowfall-periods.ts';
 import { HOUR, jma as source } from '../jma/source.ts';
 import { latestSnowfallHour, type QueryContext, reference } from './context.ts';
-import { retainedAfter } from './hourly-time.ts';
+import { jstTimestamp, retainedAfter } from './hourly-time.ts';
 import { hourlyPrecipitation } from './precipitation.ts';
 import {
   hourlySnowfall,
@@ -53,7 +53,7 @@ function observedDepthSpan(rows: Joined[], startHour: number) {
   const last = rows.findLast(valid);
   if (!first || !last || first === last) return null;
   const point = (row: Joined) => ({
-    observedAt: new Date(row.observed_at!).toISOString(),
+    observedAt: jstTimestamp(row.observed_at!),
     snowDepth: observation(row, row.observed_at).snowDepth,
   });
   return { value: last.snow_depth! - first.snow_depth!, start: point(first), end: point(last) };

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { upperAirStations } from '@powdercrawl/snow-data/stations/upper-air';
 import { database } from './support/database';
 
@@ -21,7 +22,7 @@ test('upper-air rounds keep a common time, expose gaps and retain precision inde
   const empty = await query.upperAirObservations();
   assert.equal(empty.expectedStations, 16);
   assert.equal(empty.receivedStations, 0);
-  assert.equal(empty.referenceAt, new Date(ref).toISOString());
+  assert.equal(empty.referenceAt, jstTimestamp(ref));
   assert.ok(empty.stations.every((s) => s.status === 'not_received' && !s.source && !s.levels.length));
   const report =
     db.prepare(`INSERT INTO upper_air_reports(report_id,wmo_id,reference_at,launch_at,bulletin,bbb,update_sequence,cache_modified_at,source_url,fetched_at,body_digest)
@@ -35,7 +36,7 @@ test('upper-air rounds keep a common time, expose gaps and retain precision inde
     current.bind(previous, '47418', 'old', previous + 3),
   ]);
   const fallback = await query.upperAirObservations();
-  assert.equal(fallback.referenceAt, new Date(previous).toISOString());
+  assert.equal(fallback.referenceAt, jstTimestamp(previous));
   assert.equal(fallback.latestScheduledAt, empty.referenceAt);
   assert.equal((await query.upperAirObservations('2026-12-17T09:00:00+09:00')).receivedStations, 0);
   const launch = ref - 1785_000;
@@ -50,18 +51,18 @@ test('upper-air rounds keep a common time, expose gaps and retain precision inde
   assert.equal(snapshot.receivedStations, 1);
   const site = snapshot.stations.find((s) => s.wmoStationId === '47412')!;
   assert.equal(site.name, 'Sapporo');
-  assert.equal(site.url, 'https://example.org/en/upper-air/47412#sounding-2026-12-17-00');
+  assert.equal(site.url, 'https://example.org/en/upper-air/47412#sounding-2026-12-17-09');
   const past = await query.upperAirObservations('2026-12-16T21:00:00+09:00');
   assert.equal(
     past.stations.find((s) => s.wmoStationId === '47418')?.url,
-    'https://example.org/en/upper-air/47418#sounding-2026-12-16-12',
+    'https://example.org/en/upper-air/47418#sounding-2026-12-16-21',
   );
   assert.equal(site.source?.sha256, 'new');
-  assert.equal(site.launchAt, '2026-12-16T23:30:15.000Z');
+  assert.equal(site.launchAt, '2026-12-17T08:30:15+09:00');
   assert.deepEqual(site.levels[0], {
     pressureHpa: 850,
     status: 'reported',
-    levelAt: '2026-12-16T23:34:23.000Z',
+    levelAt: '2026-12-17T08:34:23+09:00',
     temperatureC: -1.6,
     dewPointC: -34.24,
     relativeHumidityPercent: 6.2,
@@ -82,7 +83,7 @@ test('upper-air rounds keep a common time, expose gaps and retain precision inde
     .bind(ref + HOUR)
     .run();
   const republished = (await query.upperAirObservations()).stations.find((s) => s.wmoStationId === '47412')!;
-  assert.equal(republished.source?.publishedAt, new Date(ref + HOUR).toISOString());
+  assert.equal(republished.source?.publishedAt, jstTimestamp(ref + HOUR));
   assert.deepEqual(republished.levels, site.levels);
   assert.equal(snapshot.stations.find((s) => s.wmoStationId === '47418')?.status, 'not_received');
   const history = await query.upperAirHistory('47412', 7, 850);

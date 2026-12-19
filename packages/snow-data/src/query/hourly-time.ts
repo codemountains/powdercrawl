@@ -12,13 +12,24 @@ export function retainedAfter(now: number) {
   return now - historyLimitHours * HOUR;
 }
 
-/** Parses a whole JST hour written as YYYY-MM-DDTHH:00. */
+/**
+ * A whole JST hour written as YYYY-MM-DDTHH:00, or as a returned time such as
+ * 2026-12-18T21:00:00+09:00, so a time from one result can be passed to the next call.
+ */
+export const jstHourInput = /^(\d{4}-\d{2}-\d{2}T\d{2}:00)(?::00\+09:00)?$/;
+
 export function parseJstHour(input: string) {
-  const time = Date.parse(input + ':00+09:00');
-  if (!Number.isFinite(time) || formatJstHour(time) !== input || time % HOUR !== 0) {
+  const hour = jstHourInput.exec(input)?.[1];
+  const time = hour === undefined ? Number.NaN : Date.parse(hour + ':00+09:00');
+  if (!Number.isFinite(time) || formatJstHour(time) !== hour) {
     throw new RangeError('Use a whole JST hour in YYYY-MM-DDTHH:00 format.');
   }
   return time;
+}
+
+/** Writes a time as every result returns it: JST with its offset, such as 2026-12-18T21:00:00+09:00. */
+export function jstTimestamp(time: number) {
+  return new Date(time + JST).toISOString().slice(0, 19) + '+09:00';
 }
 
 export function formatJstHour(time: number) {

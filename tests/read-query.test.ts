@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import { SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { masterSource } from '@powdercrawl/snow-data/stations/master';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { applyMigrations } from './support/migrations.mjs';
@@ -102,15 +103,15 @@ test('official snowfall periods and station read queries', async (t) => {
         coverage: 2 / 6,
         quasiNormalCount: 1,
       });
-      assert.equal(stats?.start, new Date(hour - 5 * HOUR).toISOString());
-      assert.equal(stats?.end, new Date(hour).toISOString());
+      assert.equal(stats?.start, jstTimestamp(hour - 5 * HOUR));
+      assert.equal(stats?.end, jstTimestamp(hour));
       assert.equal(stats?.lastValidObservedAt, stats?.end);
       assert.equal(stats?.historyUrl, (await data().history(first, 6))?.url);
       const emptyWindow = await data().statistics(empty, 1);
       assert.equal(emptyWindow?.snowDepth.mean, null);
       assert.equal(emptyWindow?.lastValidObservedAt, null);
       const older = await data().statistics(empty, 2);
-      assert.equal(older?.lastValidObservedAt, new Date(hour - HOUR).toISOString());
+      assert.equal(older?.lastValidObservedAt, jstTimestamp(hour - HOUR));
       assert.equal((await data().statistics(first))?.snowDepth.expectedCount, 168);
       assert.equal(await data().statistics('00000', 1), null);
       await assert.rejects(data().statistics(first, 337), RangeError);

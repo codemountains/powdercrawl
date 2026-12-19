@@ -21,8 +21,8 @@ function sample(source: string, observedAt: string, value: number | null) {
   };
 }
 
-const before = '2026-12-01T10:00:00.000Z';
-const after = '2026-12-01T11:00:00.000Z';
+const before = '2026-12-01T19:00:00+09:00';
+const after = '2026-12-01T20:00:00+09:00';
 
 test('refetch the comparison set after publication even if the numeric value did not change', async () => {
   const attempts: number[] = [];
@@ -84,7 +84,7 @@ test('fresh HTTP and publication times cannot stand in for a numeric observation
   await assert.rejects(run, /BLOCKED: No numeric hourly/);
   Object.assign(observation, {
     snowDepth: { state: 'observed', value: 0, unit: 'cm' },
-    observedAt: '2000-01-01T00:00:00.000Z',
+    observedAt: '2000-01-01T09:00:00+09:00',
   });
   await assert.rejects(run, /two-hour comparison window/);
 });
@@ -93,7 +93,7 @@ test('reuse the MCP sampling interval at JST publication boundaries, even when v
   const origin = 'https://staging.example';
   const station = origin + '/en/stations/48141';
   const numeric = { state: 'observed', value: 0, unit: 'cm' };
-  const observedAt = '2026-12-06T19:00:00.000Z'; // 04:00 JST on December 7.
+  const observedAt = '2026-12-07T04:00:00+09:00';
   const six = Date.parse('2026-12-07T06:00:00+09:00');
   const across = (boundary: number) => ({ start: boundary - 1000, end: boundary + 1000 });
   await verifyFreshness({
@@ -112,11 +112,11 @@ test('reuse the MCP sampling interval at JST publication boundaries, even when v
       },
       daily: {
         url: station + '/daily?days=2',
-        observations: [{ date: '2026-12-05', observedAt: '2026-12-05T15:00:00.000Z', snowDepthMax: numeric }],
+        observations: [{ date: '2026-12-05', observedAt: '2026-12-06T00:00:00+09:00', snowDepthMax: numeric }],
       },
       statistics: {
         url: station + '/statistics?hours=3',
-        start: '2026-12-06T17:00:00.000Z',
+        start: '2026-12-07T02:00:00+09:00',
         end: observedAt,
         lastValidObservedAt: observedAt,
         snowDepth: { validCount: 1, expectedCount: 3, mean: 0 },

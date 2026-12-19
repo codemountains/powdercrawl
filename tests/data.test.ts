@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { joinStationMasters } from '@powdercrawl/snow-data/stations/master';
 import { createWebApp } from '../apps/worker/src/web';
 import { cacheKey, pageCacheScope } from '../apps/worker/src/web/cache';
@@ -177,7 +178,7 @@ test('shared station search, ranking eligibility, gaps, quality, ties and retent
     const repo = data(at + age);
     const ranking = await repo.rankings({ region: 'nagano' });
     const latest = await repo.latest(naganoIds[0]);
-    assert.equal(latest.observation.observedAt, new Date(at).toISOString());
+    assert.equal(latest.observation.observedAt, jstTimestamp(at));
     assert.equal(latest.observation.snowDepth.state, 'observed');
     assert.equal(latest.observation.snowDepth.value, 0);
     const dry = (await repo.latest(naganoIds[1])).observation.snowDepth;
@@ -205,8 +206,8 @@ test('shared station search, ranking eligibility, gaps, quality, ties and retent
     recent.observations.slice(-3).map((row) => row.snowfall24h.value),
     [3, null, 7],
   );
-  assert.equal(recent.availableFrom, new Date(at - 2 * HOUR).toISOString());
-  assert.equal(recent.availableTo, new Date(at).toISOString());
+  assert.equal(recent.availableFrom, jstTimestamp(at - 2 * HOUR));
+  assert.equal(recent.availableTo, jstTimestamp(at));
   assert.equal((await repo.latest(naganoIds[5])).observation.snowfall24h.state, 'out_of_season');
   assert.equal((await repo.latest(naganoIds[6])).observation.snowfall24h.state, 'missing');
   assert.equal((await repo.history(naganoIds[6])).observations.length, 72);
@@ -228,7 +229,7 @@ test('AMeDAS snowfall keeps its own hour and never fills a missing hour with an 
   ]);
   const beforeCsv = await data.latest(station);
   assert.equal(beforeCsv.observation.observedAt, null);
-  assert.equal(beforeCsv.observation.snowfall1h.observedAt, new Date(now).toISOString());
+  assert.equal(beforeCsv.observation.snowfall1h.observedAt, jstTimestamp(now));
   assert.equal(beforeCsv.observation.snowfall1h.value, 2);
   const history = await data.history(station, 1);
   assert.equal(history.availableTo, beforeCsv.observation.snowfall1h.observedAt);
@@ -242,7 +243,7 @@ test('AMeDAS snowfall keeps its own hour and never fills a missing hour with an 
     .bind(station, next, next, next)
     .run();
   const gap = (await new SnowData(db, 'https://powder.example', 'ja', next).latest(station)).observation.snowfall1h;
-  assert.equal(gap.observedAt, new Date(next).toISOString());
+  assert.equal(gap.observedAt, jstTimestamp(next));
   assert.equal(gap.value, null);
   assert.equal(gap.sourceUrl, null);
 });
@@ -251,7 +252,7 @@ test('station depth changes compare exact endpoints in the retained national sna
   const db = await database(t);
   const station = '48141';
   const at = Date.UTC(2026, 10, 30);
-  const time = (hours: number) => new Date(at + hours * HOUR).toISOString();
+  const time = (hours: number) => jstTimestamp(at + hours * HOUR);
   const repository = (now = at) => new SnowData(db, 'https://powder.example', 'ja', now);
   const latest = (now = at) => repository(now).latest(station);
   const empty = await latest();
@@ -375,9 +376,9 @@ test('only actual missing endpoints can assume zero; partial spans use two disti
   assert.equal(change.value, null);
   assert.equal(change.zeroAssumedAt, null);
   assert.equal(change.observedSpan.value, 8);
-  assert.equal(change.observedSpan.start.observedAt, new Date(time(-70)).toISOString());
+  assert.equal(change.observedSpan.start.observedAt, jstTimestamp(time(-70)));
   assert.equal(change.observedSpan.start.snowDepth.quality, 5);
-  assert.equal(change.observedSpan.end.observedAt, new Date(time(-2)).toISOString());
+  assert.equal(change.observedSpan.end.observedAt, jstTimestamp(time(-2)));
 
   await depth(0, 0, 8, 'observed').run();
   change = await threeDays();
@@ -422,14 +423,14 @@ test('a publication between endpoint and span reads applies to the whole station
   const result = await new SnowData(publishingDb, 'https://powder.example', 'ja', now).latest(station);
   const [threeDays, sevenDays] = result.snowDepthChanges;
   assert.equal(reads, 2);
-  assert.equal(result.observation.observedAt, new Date(now).toISOString());
+  assert.equal(result.observation.observedAt, jstTimestamp(now));
   assert.equal(result.observation.snowDepth.value, 11);
   assert.deepEqual(
     [threeDays.start.snowDepth.state, threeDays.zeroAssumedAt, threeDays.value],
     ['missing', 'start', 11],
   );
   assert.equal(threeDays.observedSpan.value, 4);
-  assert.equal(threeDays.observedSpan.start.observedAt, new Date(now - 71 * HOUR).toISOString());
+  assert.equal(threeDays.observedSpan.start.observedAt, jstTimestamp(now - 71 * HOUR));
   assert.deepEqual(threeDays.observedSpan.end, threeDays.end);
   assert.deepEqual([sevenDays.value, sevenDays.zeroAssumedAt, sevenDays.observedSpan], [-9, null, null]);
 });
@@ -493,20 +494,20 @@ test('Web cache keys track ranking eligibility, retention and reporting boundari
 
   const nextPublication = observedAt + HOUR + 55 * 60_000;
   const lastHour = async (now: number) => (await dataAt(now).history(station, 1))?.observations[0].observedAt;
-  assert.equal(await lastHour(nextPublication - 1), new Date(observedAt).toISOString());
-  assert.equal(await lastHour(nextPublication), new Date(observedAt + HOUR).toISOString());
+  assert.equal(await lastHour(nextPublication - 1), jstTimestamp(observedAt));
+  assert.equal(await lastHour(nextPublication), jstTimestamp(observedAt + HOUR));
   assert.notEqual(
     await keyAt(latestPath + '/hourly', nextPublication - 1),
     await keyAt(latestPath + '/hourly', nextPublication),
   );
 
   const expires = observedAt + 14 * 24 * HOUR;
-  assert.equal((await dataAt(expires - 1).latest(station))?.observation.observedAt, new Date(observedAt).toISOString());
+  assert.equal((await dataAt(expires - 1).latest(station))?.observation.observedAt, jstTimestamp(observedAt));
   assert.equal((await dataAt(expires).latest(station))?.observation.observedAt, null);
   assert.notEqual(await keyAt(latestPath, expires - 1), await keyAt(latestPath, expires));
 
   const nextHour = observedAt + HOUR;
   const earlyPublication = nextHour + 53 * 60_000;
   await insertObservation.bind(station, nextHour, earlyPublication, earlyPublication).run();
-  assert.equal(await lastHour(earlyPublication), new Date(nextHour).toISOString());
+  assert.equal(await lastHour(earlyPublication), jstTimestamp(nextHour));
 });

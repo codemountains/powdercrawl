@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Metric, SnowData } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { createWebApp } from '../apps/worker/src/web';
 import { cacheable, cacheQuery } from '../apps/worker/src/web/cache';
 import { discovery } from '../apps/worker/src/web/discovery';
@@ -793,11 +794,11 @@ test('indexes describe collections and reproduce station search conditions in bo
   ]);
   t.mock.method(SnowData.prototype, 'snowAreas', async () => new Set(['chubu', 'nagano', 'koshin']));
   t.mock.method(SnowData.prototype, 'snowfallTotals', async () => ({
-    start: '2026-12-17T12:00:00.000Z',
-    end: '2026-12-17T13:00:00.000Z',
+    start: '2026-12-17T21:00:00+09:00',
+    end: '2026-12-17T22:00:00+09:00',
     hours: 1,
     latestPublishedAt: null,
-    unpublishedHours: ['2026-12-17T13:00:00.000Z'],
+    unpublishedHours: ['2026-12-17T22:00:00+09:00'],
     unit: 'cm' as const,
     rows: [],
     total: 1,
@@ -903,8 +904,8 @@ test('pages use the same words for periods, readings, station counts, areas and 
   t.mock.method(SnowData.prototype, 'statistics', async () => ({
     station,
     hours: 168,
-    start: '2026-12-01T00:00:00.000Z',
-    end: '2026-12-07T23:00:00.000Z',
+    start: '2026-12-01T09:00:00+09:00',
+    end: '2026-12-08T08:00:00+09:00',
     unit: 'cm',
     snowDepth: {
       min: 10,
@@ -981,7 +982,7 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
     { ...observed, state: 'missing', value: null, quality: 1 },
   ] as const;
   const observations = states.map((snowDepth, index) => {
-    const time = (minute: number) => new Date(Date.UTC(2026, 10, 30, index, minute)).toISOString();
+    const time = (minute: number) => jstTimestamp(Date.UTC(2026, 10, 30, index, minute));
     const observedAt = time(0);
     const snowfall24h = { ...observed, quality: [5, 8, 8][index] };
     return {
@@ -1096,9 +1097,9 @@ test('station history distinguishes no snow phenomenon, zero and missing in both
 
 test('station pages name the methodology page, each data source and the weather observation times', async (t) => {
   const { SnowData } = await import('@powdercrawl/snow-data/query');
-  const at = '2026-12-02T14:00:00.000Z';
+  const at = '2026-12-02T23:00:00+09:00';
   // Both sources were fetched in the same minute, a few seconds apart.
-  const after = (seconds: number) => new Date(Date.parse(at) + 5 * 60_000 + seconds * 1000).toISOString();
+  const after = (seconds: number) => jstTimestamp(Date.parse(at) + 5 * 60_000 + seconds * 1000);
   const csv = { value: 4, state: 'observed', unit: 'cm', quality: 8, sourceUrl: origin + '/csv' } as const;
   const weatherStation = { ...station, elements: ['snow_depth', 'temperature', 'wind'] };
   const observation = {
@@ -1190,7 +1191,7 @@ test('station pages name the methodology page, each data source and the weather 
 
 test('not-observed readings show their quality code without a conflicting meaning', async (t) => {
   const { SnowData } = await import('@powdercrawl/snow-data/query');
-  const at = '2026-12-02T14:00:00.000Z';
+  const at = '2026-12-02T23:00:00+09:00';
   const notObserved = {
     value: null,
     state: 'not_observed',
@@ -1264,7 +1265,7 @@ test('not-observed readings show their quality code without a conflicting meanin
 
 test('station pages show only the humidity, sunshine, weather and visibility a station reports', async (t) => {
   const { SnowData } = await import('@powdercrawl/snow-data/query');
-  const at = (hour: number) => new Date(Date.UTC(2026, 11, 7, hour)).toISOString();
+  const at = (hour: number) => jstTimestamp(Date.UTC(2026, 11, 7, hour));
   const weatherStation = { ...station, elements: ['temperature', 'wind'] };
   const observed = { state: 'observed', quality: 0 } as const;
   const weather = (hour: number, readings: object = {}) => ({
@@ -1389,9 +1390,9 @@ test('station pages show only the humidity, sunshine, weather and visibility a s
 
 test('station tables consistently date each hourly metric using its own source time', async (t) => {
   const { SnowData } = await import('@powdercrawl/snow-data/query');
-  const csvTime = '2026-12-02T14:00:00.000Z';
-  const nextHour = '2026-12-02T15:00:00.000Z';
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-02T17:00:00Z') });
+  const csvTime = '2026-12-02T23:00:00+09:00';
+  const nextHour = '2026-12-03T00:00:00+09:00';
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-03T02:00:00+09:00') });
   const reading = (present: boolean): Metric => ({
     value: present ? 4 : null,
     state: present ? 'observed' : 'missing',
@@ -1465,7 +1466,7 @@ test('station tables consistently date each hourly metric using its own source t
 
 test('midnight precipitation shows the preceding reporting date on latest and hourly pages', async (t) => {
   const { SnowData, precipitationHours } = await import('@powdercrawl/snow-data/query');
-  const observedAt = '2026-11-29T15:00:00.000Z'; // Nov 30 at 00:00 JST
+  const observedAt = '2026-11-30T00:00:00+09:00';
   const reading = {
     value: 9.5,
     unit: 'mm',
@@ -1513,7 +1514,7 @@ test('midnight precipitation shows the preceding reporting date on latest and ho
 test('station details show signed changes, exact JST comparison times, source links and endpoint quality', async (t) => {
   const { SnowData } = await import('@powdercrawl/snow-data/query');
   const endpoint = (day: number, value: number | null, quality: number, state: Metric['state'] = 'observed') => ({
-    observedAt: new Date(Date.UTC(2026, 10, day, 15)).toISOString(),
+    observedAt: jstTimestamp(Date.UTC(2026, 10, day, 15)),
     snowDepth: { value, unit: 'cm', quality, state, sourceUrl: origin + '/sources/' + day } satisfies Metric,
   });
   const end = endpoint(29, 28, 8);
@@ -1527,9 +1528,9 @@ test('station details show signed changes, exact JST comparison times, source li
         value: 4,
         quality: 1,
         qualitySystem: 'amedas_aqc',
-        observedAt: '2026-11-29T16:00:00.000Z',
-        fetchedAt: '2026-11-29T16:10:00.000Z',
-        publishedAt: '2026-11-29T16:11:00.000Z',
+        observedAt: '2026-11-30T01:00:00+09:00',
+        fetchedAt: '2026-11-30T01:10:00+09:00',
+        publishedAt: '2026-11-30T01:11:00+09:00',
         sourceUrl: origin + '/hourly-source',
       },
       snowfallPeriods: [{ hours: 3, ...end.snowDepth }],

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DAY } from '@powdercrawl/snow-data/jma/source';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { applyMigrations } from './support/migrations.mjs';
 
@@ -62,8 +63,8 @@ test('daily history uses completed JST days, retains gaps and cites the original
   assert.deepEqual([latest.date, latest.snowDepthMax.value, latest.snowDepthMax.quality], ['2026-12-31', 13, 5]);
   assert.equal(latest.snowfall24hMax.value, 0);
   assert.match(latest.snowfall24hMax.sourceUrl!, /sndall1231\.csv$/);
-  assert.equal(latest.observedAt, new Date(now).toISOString());
-  assert.equal(latest.publishedAt, new Date(now + 1).toISOString());
+  assert.equal(latest.observedAt, jstTimestamp(now));
+  assert.equal(latest.publishedAt, jstTimestamp(now + 1));
   const beforeMidnight = await data(now - 1).dailyHistory(id, 1);
   assert.equal(beforeMidnight?.observations[0].date, '2026-12-30');
 });

@@ -3,6 +3,7 @@ import { type HourlySnowfallReading, hourlySnowfallSourceUrl } from '../jma/hour
 import type { SnowfallHours } from '../jma/snowfall-periods.ts';
 import { sourceUrl } from '../jma/source.ts';
 import type { SensorSites, StationRecord } from '../stations/master.ts';
+import { jstTimestamp } from './hourly-time.ts';
 
 export const observedColumns = `o.observed_at,o.fetched_at,o.published_at,o.snow_depth,o.snow_depth_quality,
   o.snow_depth_status,o.snowfall_24h,o.snowfall_24h_quality,o.snowfall_24h_status`;
@@ -64,7 +65,7 @@ export type SnowfallRow = Omit<HourlySnowfallReading, 'state'> & {
   snowfall_fetched_at: number | null;
   snowfall_published_at: number | null;
 };
-export const stamp = (epoch: number | null | undefined) => (epoch == null ? null : new Date(epoch).toISOString());
+export const stamp = (epoch: number | null | undefined) => (epoch == null ? null : jstTimestamp(epoch));
 
 type HourlySnowfall = Metric & {
   qualitySystem: 'amedas_aqc';

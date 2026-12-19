@@ -2,7 +2,7 @@ import { hourlySnowfallSourceUrl, weatherKeys } from '../jma/hourly-snowfall.ts'
 import { HOUR } from '../jma/source.ts';
 import { noWeatherCodes, weatherLabel } from '../jma/weather-codes.ts';
 import type { QueryContext } from './context.ts';
-import { parseJstHour, retainedAfter } from './hourly-time.ts';
+import { jstTimestamp, parseJstHour, retainedAfter } from './hourly-time.ts';
 
 export function nearbyWeatherWindow(from: string | undefined, to: string | undefined, now: number) {
   if (from === undefined) {
@@ -53,7 +53,7 @@ export async function nearbyWeatherMatches(
     matches.set(row.station_id, {
       reportedHours: row.reported,
       latest: {
-        observedAt: new Date(row.last_at).toISOString(),
+        observedAt: jstTimestamp(row.last_at),
         value: row.code,
         label: weatherLabel(row.code, q.lang),
         quality: row.quality,

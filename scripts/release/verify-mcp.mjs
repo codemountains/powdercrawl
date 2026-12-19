@@ -50,12 +50,13 @@ function englishUrl(ctx, path, query = {}) {
   return url.href;
 }
 
-function jstHour(iso) {
-  return new Date(Date.parse(iso) + 9 * HOUR).toISOString().slice(0, 16);
-}
-
+/** Every time a tool returns is JST with its offset, such as 2026-12-18T21:00:00+09:00. */
 function stamp(value) {
-  return typeof value === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
+  return (
+    typeof value === 'string' &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00$/.test(value) &&
+    Number.isFinite(Date.parse(value))
+  );
 }
 
 // Pass the actual definition to the SDK so its output validator is mandatory, independent of the client's cache.
@@ -269,7 +270,7 @@ export async function verifyMcp(ctx) {
   const filtered = (ctx.shared.filtered = await callTool(ctx, 'search_observations', filterArgs));
   const totals = (ctx.shared.totals = await callTool(ctx, 'get_snowfall_totals', totalsArgs));
   const totalled = totals.rows.find((row) => row.snowfall.value !== null);
-  const period = { from_jst: jstHour(totals.start), to_jst: jstHour(totals.end) };
+  const period = { from_jst: totals.start, to_jst: totals.end };
   const behindTotal =
     totalled && (await callTool(ctx, 'get_observation_history', { station_id: totalled.station.id, ...period, lang }));
 
@@ -417,7 +418,8 @@ export async function verifyMcp(ctx) {
     ctx,
     totals,
     '/observations/snowfall-totals',
-    { from_jst: jstHour(totals.start), to_jst: jstHour(totals.end), region: 'nagano', limit: 3 },
+    // Citation URLs carry the JST hour without its offset.
+    { from_jst: totals.start.slice(0, 16), to_jst: totals.end.slice(0, 16), region: 'nagano', limit: 3 },
     ['Nagano time-window snowfall ranking', '(' + totals.hours + (totals.hours === 1 ? ' reading)' : ' readings)')],
   );
   ctx.check('SDK background protocol errors', [], [...sdkErrors]);
@@ -563,7 +565,7 @@ export function verifyQueries(ctx) {
   ]) {
     if (result.observedAt === null || !result.rows.length)
       ctx.blocked(label + ' has no comparable readings at its current reference hour');
-    ctx.check(label + ' timestamp has a time zone', true, stamp(result.observedAt));
+    ctx.check(label + ' timestamp is JST with its offset', true, stamp(result.observedAt));
   }
 }
 

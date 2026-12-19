@@ -1,5 +1,6 @@
 import type { MetricState } from '../jma/csv.ts';
 import { DAY, dailySourceUrl, JST, sourceUrl } from '../jma/source.ts';
+import { jstTimestamp } from './hourly-time.ts';
 import type { Metric } from './readings.ts';
 
 export const dailyHistoryDefaultDays = 7;
@@ -33,9 +34,9 @@ export function dailyObservation(row: DailyRow | undefined, day: number) {
   }
   return {
     date: jstDate(day),
-    observedAt: new Date(end).toISOString(),
-    fetchedAt: row ? new Date(row.fetched_at).toISOString() : null,
-    publishedAt: row ? new Date(row.published_at).toISOString() : null,
+    observedAt: jstTimestamp(end),
+    fetchedAt: row ? jstTimestamp(row.fetched_at) : null,
+    publishedAt: row ? jstTimestamp(row.published_at) : null,
     snowDepthMax: metric(
       'mxsnc',
       row?.snow_depth_max ?? null,

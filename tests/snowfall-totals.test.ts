@@ -12,7 +12,8 @@ import { applyMigrations } from './support/migrations.mjs';
 type Reading = [value: number | null, quality: number | null, state: 'observed' | 'missing' | 'not_observed'];
 
 const jst = (time: string) => Date.parse(time + ':00+09:00');
-const iso = (time: string) => new Date(jst(time)).toISOString();
+/** A JST wall time as results return it. */
+const iso = (time: string) => time + ':00+09:00';
 const now = jst('2026-12-18T06:30');
 
 /** Publishes one hour as the ingest does: its rows, then the digest whose trigger copies them. */
@@ -528,10 +529,13 @@ test('HTML, Markdown and MCP show the same totals at canonical URLs', async (t) 
     assert.ok(comparedMd.includes(expected), expected);
   }
 
-  // A raw colon or another order redirects once to the cited spelling.
+  // A raw colon, another order or a returned time redirects once to the cited spelling.
   const raw = await get(origin + path + '?region=nagano&from_jst=2026-12-17T21:00');
   assert.equal(raw.status, 308);
   assert.equal(raw.headers.get('location'), origin + path + '?from_jst=2026-12-17T21%3A00&region=nagano');
+  const returned = await get(origin + path + '?from_jst=' + encodeURIComponent(totals.start) + '&region=nagano');
+  assert.equal(returned.status, 308);
+  assert.equal(returned.headers.get('location'), raw.headers.get('location'));
   // Other spellings of an area are served without a cached copy.
   assert.equal(
     cacheable(
@@ -556,11 +560,17 @@ test('HTML, Markdown and MCP show the same totals at canonical URLs', async (t) 
     { station_ids: ['48141'], region: 'nagano' },
     { from_jst: '2026-12-17T21:30' },
     { from_jst: '2026-12-17T21:00+09:00' },
+    { from_jst: '2026-12-17T12:00:00Z' },
+    { from_jst: '2026-12-17T24:00:00+09:00' },
   ]) {
     const refused = await call(args);
     assert.equal(refused.isError, true, JSON.stringify(args));
     assert.equal(refused.structuredContent, undefined);
   }
+  // A returned start and end pass to the next call as they are.
+  assert.equal(totals.start, '2026-12-17T21:00:00+09:00');
+  const again = await call({ from_jst: totals.start, to_jst: totals.end, region: '長野県', limit: 3, lang: 'en' });
+  assert.deepEqual(again.structuredContent, totals);
 
   // The ranking pages link to the time-window snowfall for their area.
   const [national] = await formats(origin + '/en/rankings/snowfall/24h');

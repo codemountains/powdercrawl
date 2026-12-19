@@ -5,6 +5,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { weatherKeys } from '@powdercrawl/snow-data/jma/hourly-snowfall';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { localWorker } from '../support/local-worker.mjs';
 
 const directory = process.argv[2];
@@ -430,9 +431,7 @@ try {
         const [h, m, quality] = cells.slice(tIndex, tIndex + 3);
         const start = Date.parse(reportedDay + 'T00:00:00+09:00');
         const at =
-          h !== null && m !== null && [4, 5, 8].includes(quality)
-            ? new Date(start + h * hour + m * 60000).toISOString()
-            : null;
+          h !== null && m !== null && [4, 5, 8].includes(quality) ? jstTimestamp(start + h * hour + m * 60000) : null;
         assert.deepEqual([metric.occurredAt, metric.timeQuality], [at, quality]);
       }
     }

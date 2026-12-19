@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { database } from './support/database.ts';
 
 test('hourly history only reads published rows for a sparse station', async (t) => {
@@ -24,8 +25,8 @@ test('hourly history only reads published rows for a sparse station', async (t) 
   const history = await data.history(id, 336);
   assert.ok(history);
   assert.equal(history.observations.length, 336);
-  assert.equal(history.availableFrom, new Date(end - 12 * HOUR).toISOString());
-  assert.equal(history.availableTo, new Date(end).toISOString());
+  assert.equal(history.availableFrom, jstTimestamp(end - 12 * HOUR));
+  assert.equal(history.availableTo, jstTimestamp(end));
   assert.equal(history.observations.at(-2)?.snowfall1h.sourceUrl, null);
   assert.equal(history.observations.at(-1)?.snowfall1h.value, 0);
   assert.ok(data.rowsRead < 24, `sparse history scanned ${data.rowsRead} rows`);

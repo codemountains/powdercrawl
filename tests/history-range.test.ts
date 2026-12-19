@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 import { createWebApp } from '../apps/worker/src/web';
@@ -9,7 +10,8 @@ import { cacheable } from '../apps/worker/src/web/cache';
 import { database } from './support/database.ts';
 
 const jst = (time: string) => Date.parse(time + ':00+09:00');
-const iso = (time: string) => new Date(jst(time)).toISOString();
+/** A JST wall time as results return it. */
+const iso = (time: string) => time + ':00+09:00';
 const now = jst('2026-12-18T06:30');
 const origin = 'https://powder.example';
 const hakuba = '48141';
@@ -48,7 +50,7 @@ test('a JST range returns the hours a snowfall total adds, across the JST date',
   assert.equal(history.end, iso('2026-12-18T06:00'));
   assert.deepEqual(
     history.observations.map((row) => row.snowfall1h.observedAt),
-    Array.from({ length: 9 }, (_, index) => new Date(jst('2026-12-17T22:00') + index * HOUR).toISOString()),
+    Array.from({ length: 9 }, (_, index) => jstTimestamp(jst('2026-12-17T22:00') + index * HOUR)),
   );
   assert.equal(history.url, origin + '/en/stations/48141/hourly?from_jst=2026-12-17T21%3A00&to_jst=2026-12-18T06%3A00');
   const total = await data.snowfallTotals({ ...range, stationIds: [hakuba] });
@@ -70,6 +72,46 @@ test('a JST range returns the hours a snowfall total adds, across the JST date',
   assert.equal(latest?.hours, 72);
   assert.equal(latest?.end, iso('2026-12-18T06:00'));
   assert.equal(latest?.url, origin + '/en/stations/48141/hourly');
+});
+
+test('a total returns start and end that read the same hours again after later hours publish', async (t) => {
+  const db = await database(t);
+  await publishHours(db, '2026-12-17T12:00', '2026-12-18T05:00', (hour) => (hour / HOUR) % 4);
+  const before = new SnowData(db, origin, 'en', jst('2026-12-18T05:30'));
+  const requests = {
+    'both omitted': {},
+    'from only': { from: '2026-12-17T16:00' },
+    'to only': { to: '2026-12-18T03:00' },
+    both: { from: '2026-12-17T21:00', to: '2026-12-18T05:00' },
+  };
+  const totals = new Map<string, Awaited<ReturnType<SnowData['snowfallTotals']>>>();
+  for (const [name, request] of Object.entries(requests)) {
+    totals.set(name, await before.snowfallTotals({ ...request, stationIds: [hakuba] }));
+  }
+  assert.deepEqual(Object.fromEntries([...totals].map(([name, total]) => [name, [total.start, total.end]])), {
+    'both omitted': ['2026-12-17T21:00:00+09:00', '2026-12-18T05:00:00+09:00'],
+    'from only': ['2026-12-17T16:00:00+09:00', '2026-12-18T05:00:00+09:00'],
+    'to only': ['2026-12-17T21:00:00+09:00', '2026-12-18T03:00:00+09:00'],
+    both: ['2026-12-17T21:00:00+09:00', '2026-12-18T05:00:00+09:00'],
+  });
+
+  // After 06:00 publishes, omitting times would move the end; passing start and end back does not.
+  await publishHours(db, '2026-12-18T05:00', '2026-12-18T06:00', () => 7);
+  const after = new SnowData(db, origin, 'en', now);
+  for (const [name, total] of totals) {
+    const range = { from: total.start, to: total.end };
+    const again = await after.snowfallTotals({ ...range, stationIds: [hakuba] });
+    assert.deepEqual([again.start, again.end, again.url], [total.start, total.end, total.url], name);
+    assert.equal(again.rows[0].snowfall.value, total.rows[0].snowfall.value, name);
+    const history = await after.history(hakuba, undefined, range);
+    assert.deepEqual([history?.start, history?.end], [total.start, total.end], name);
+    assert.equal(
+      history?.observations.reduce((sum, row) => sum + row.snowfall1h.value!, 0),
+      total.rows[0].snowfall.value,
+      name,
+    );
+  }
+  assert.equal((await after.snowfallTotals({ stationIds: [hakuba] })).end, '2026-12-18T06:00:00+09:00');
 });
 
 test('a JST range is rejected rather than shortened', async (t) => {

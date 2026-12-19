@@ -148,7 +148,7 @@ test('Shionomisaki selects the second completed launch in all six arrival orders
   const query = new SnowData(db, 'https://example.org', 'ja', Date.parse('2026-12-16T03:00Z'));
   const snapshot = await query.upperAirObservations();
   const site = snapshot.stations.find((s) => s.wmoStationId === '47778')!;
-  assert.equal(site.launchAt, '2026-12-16T00:43:39.000Z');
+  assert.equal(site.launchAt, '2026-12-16T09:43:39+09:00');
   assert.equal(site.source?.sha256, ids[2]);
   assert.deepEqual(
     site.levels.map((l) => [l.pressureHpa, l.temperatureC, l.geopotentialHeightGpm, l.windDirectionDeg, l.windSpeedMs]),

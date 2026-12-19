@@ -2,8 +2,6 @@ name: Check
 on:
   workflow_call:
   pull_request:
-  push:
-    branches: [main]
 permissions:
   contents: read
 # Run every step in the Nix development shell, with the same tools as local development.

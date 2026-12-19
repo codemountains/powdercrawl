@@ -279,6 +279,16 @@ export async function verifyMcp(ctx) {
       elements: ['snowfall1h'],
       lang,
     }));
+  const measures = (name) => totalled?.station.elements.includes(name);
+  const readingsOnly =
+    measures('temperature') &&
+    measures('precipitation') &&
+    (await callTool(ctx, 'get_observation_history', {
+      station_id: totalled.station.id,
+      ...period,
+      elements: ['temperature', 'precipitation1h'],
+      lang,
+    }));
 
   ctx.check(
     'Station identity of latest, hourly, daily and statistics',
@@ -354,10 +364,30 @@ export async function verifyMcp(ctx) {
       'Hourly history with elements ["snowfall1h"] keeps the period and each 1-hour snowfall, cited to AMeDAS',
       [
         { ...context, source: totals.source, elements: ['snowfall1h'], unpublishedHours: totals.unpublishedHours },
-        rows.map(({ snowfall1h }) => ({ snowfall1h })),
+        rows.map(({ observedAt, snowfall1h }) => ({ observedAt, snowfall1h })),
       ],
       [snowfallContext, snowfallRows],
     );
+    if (readingsOnly) {
+      ctx.check(
+        'Hourly history with elements ["temperature","precipitation1h"] keeps those readings of each row',
+        rows.map(({ observedAt, precipitationPeriods, weather }) => ({
+          observedAt,
+          precipitation1h: precipitationPeriods.find(({ hours }) => hours === 1),
+          ...(weather && {
+            weather: {
+              observedAt: weather.observedAt,
+              fetchedAt: weather.fetchedAt,
+              publishedAt: weather.publishedAt,
+              sourceUrl: weather.sourceUrl,
+              qualitySystem: weather.qualitySystem,
+              temperature: weather.temperature,
+            },
+          }),
+        })),
+        readingsOnly.observations,
+      );
+    }
   }
   ctx.check(
     'Each daily sample ends at the close of its JST reporting date',

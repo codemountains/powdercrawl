@@ -466,7 +466,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                       dailyHistoryDefaultDays +
                       '日・最大' +
                       dailyHistoryLimitDays +
-                      '日。from_jst と to_jst で期間を指定すると、時間帯降雪量と同じく開始時刻を含まず終了時刻を含む。elements に ["snowfall1h"] を指定すると、各時刻の1時間降雪量だけを返す',
+                      '日。from_jst と to_jst で期間を指定すると、時間帯降雪量と同じく開始時刻を含まず終了時刻を含む。elements に ["snowfall1h"] を指定すると各時刻の1時間降雪量だけを、"temperature"・"wind"・"precipitation1h"・"presentWeather" を加えると同じ時刻の気温・風・1時間降水量・天気も返す',
                     'Get hourly snow, precipitation, temperature, wind and reporting-day extremes. Where a station observes them, compare snowfall with relative humidity, sunshine duration, weather and visibility for the same hour (default ' +
                       defaultHistoryHours +
                       ' hours, maximum ' +
@@ -475,7 +475,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                       dailyHistoryDefaultDays +
                       ', maximum ' +
                       dailyHistoryLimitDays +
-                      '). Set from_jst and to_jst for a fixed period, which excludes the start hour and includes the end hour like time-window snowfall. Set elements to ["snowfall1h"] to return only the 1-hour snowfall for each hour',
+                      '). Set from_jst and to_jst for a fixed period, which excludes the start hour and includes the end hour like time-window snowfall. Set elements to ["snowfall1h"] to return only the 1-hour snowfall for each hour, and add "temperature", "wind", "precipitation1h" or "presentWeather" for the temperature, wind, 1-hour precipitation or weather at the same hour',
                   ),
                 ],
                 [

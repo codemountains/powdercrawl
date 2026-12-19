@@ -29,7 +29,6 @@ import {
   dailyRain,
   depthChange,
   element,
-  hourlySnowfall,
   jstHour,
   jstTime,
   language,
@@ -39,6 +38,7 @@ import {
   precipitationObservation,
   region,
   seasonSnowfall,
+  selectedHourlyRow,
   snowfallPeriod,
   snowfallRow,
   station,
@@ -98,9 +98,60 @@ const pad = (hour: number) => String(hour).padStart(2, '0');
 const resortHint =
   'No matching station measures snow depth. For a ski resort or mountain, resolve its coordinates and call find_nearby_stations with element "snow_depth". Report each station\'s elevation and distance.';
 
-const historyElements = ['snowfall1h'] as const;
-const noHourlySnowfall =
-  'This station does not measure snow, so it reports no 1-hour snowfall. Omit elements, or find a snow station with search_stations or find_nearby_stations and element "snow_depth".';
+const historyElements = ['snowfall1h', 'precipitation1h', 'temperature', 'wind', 'presentWeather'] as const;
+type HistoryElement = (typeof historyElements)[number];
+/** The weather readings each element keeps. */
+const weatherReadings = {
+  temperature: ['temperature'],
+  wind: ['windSpeed', 'windDirection'],
+  presentWeather: ['presentWeather'],
+} as const;
+const find = (stationElement: string) =>
+  `find a station with search_stations or find_nearby_stations and element "${stationElement}"`;
+const unreported: Record<HistoryElement, [string[], string]> = {
+  snowfall1h: [
+    ['snow_depth'],
+    `This station does not measure snow, so it reports no 1-hour snowfall. Omit "snowfall1h", or ${find('snow_depth')}.`,
+  ],
+  precipitation1h: [
+    ['precipitation'],
+    `This station does not measure precipitation. Omit "precipitation1h", or ${find('precipitation')}.`,
+  ],
+  temperature: [
+    ['temperature'],
+    `This station does not measure temperature. Omit "temperature", or ${find('temperature')}.`,
+  ],
+  wind: [['wind'], `This station does not measure wind. Omit "wind", or ${find('wind')}.`],
+  presentWeather: [
+    ['temperature', 'wind'],
+    'This station reports no weather codes. Omit "presentWeather". For nearby weather use find_nearby_stations with weather_from_jst.',
+  ],
+};
+
+type HistoryRow = NonNullable<Awaited<ReturnType<SnowData['history']>>>['observations'][number];
+
+/** Keeps only the requested elements of an hourly history row, as they appear in the full row. */
+function selectElements(row: HistoryRow, elements: HistoryElement[]) {
+  const readings = elements.flatMap((name) =>
+    name in weatherReadings ? weatherReadings[name as keyof typeof weatherReadings] : [],
+  );
+  const weather = row.weather && {
+    observedAt: row.weather.observedAt,
+    fetchedAt: row.weather.fetchedAt,
+    publishedAt: row.weather.publishedAt,
+    sourceUrl: row.weather.sourceUrl,
+    qualitySystem: row.weather.qualitySystem,
+    ...Object.fromEntries(readings.flatMap((name) => (row.weather?.[name] ? [[name, row.weather[name]]] : []))),
+  };
+  return {
+    observedAt: row.observedAt,
+    ...(elements.includes('snowfall1h') && { snowfall1h: row.snowfall1h }),
+    ...(elements.includes('precipitation1h') && {
+      precipitation1h: row.precipitationPeriods.find(({ hours }) => hours === 1),
+    }),
+    ...(readings.length > 0 && weather && { weather }),
+  };
+}
 
 export function registerTools(registerTool: RegisterTool) {
   registerTool(
@@ -282,7 +333,7 @@ export function registerTools(registerTool: RegisterTool) {
       description: [
         `Read hourly station history between whole JST hours. For a fixed period set from_jst and to_jst: rows exclude from_jst and include to_jst, so 21:00 to 06:00 returns 22:00 through 06:00, the hours get_snowfall_totals adds. Otherwise hours counts back from to_jst or the latest row. With from_jst or to_jst, every hour must be within the past ${historyLimitHours} hours.`,
         'For a snowfall total between chosen hours, such as overnight, use get_snowfall_totals instead of adding snowfall1h. To show when the snow fell or which hour is missing, set "elements":["snowfall1h"] for rows of snowfall1h alone. snowfall1h.quality is the AMeDAS flag: 0 normal, 1 quasi-normal (flag when citing).',
-        'For rain after snowfall, humidity or sunshine, omit elements and compare weather with snowfall1h on the same row. Only JMA weather stations report weather codes; elsewhere rain is unknown, and precipitation or temperature alone does not show it. weather holds readings at the hour, not the day highs, lows and gusts in dayExtremes. For nearby weather use find_nearby_stations with weather_from_jst and optionally weather_to_jst, and name the reporting station.',
+        'For temperature, wind, precipitation or rain during and after snowfall, set elements to what you need, such as ["snowfall1h","temperature","wind","precipitation1h","presentWeather"], and compare them on the same row. Omit elements for snow depth, humidity, sunshine, visibility or dayExtremes. Only JMA weather stations report weather codes; elsewhere rain is unknown, and precipitation or temperature alone does not show it. weather holds readings at the hour, not the day highs, lows and gusts in dayExtremes. For nearby weather use find_nearby_stations with weather_from_jst and optionally weather_to_jst, and name the reporting station.',
         'For completed days use interval="daily" and days. Read precipitationTotal and snowDepthMax. Each snowfall24hMax is a peak rolling total and adjacent days can overlap. Use hourly rows for temperature and wind.',
       ].join(' '),
       inputSchema: z
@@ -311,7 +362,7 @@ export function registerTools(registerTool: RegisterTool) {
             .refine((list) => new Set(list).size === list.length, 'List each element once.')
             .optional()
             .describe(
-              'Keep only these elements in each hourly row. ["snowfall1h"] keeps 1-hour snowfall with its time, quality, state, publication and source, and lists unpublishedHours: report those hours as not yet published, not as missing. Omit for every element. Snow stations only.',
+              "Keep only these elements in each hourly row, with the row's observedAt. snowfall1h keeps 1-hour snowfall with its time, quality, state, publication and source, and adds unpublishedHours: report those hours as not yet published, not as missing. precipitation1h keeps 1-hour precipitation (mm). temperature, wind (10-minute mean speed and direction) and presentWeather keep those readings in weather, with its time, publication and source. A row without weather.presentWeather has no weather code for that hour. Each element needs a station that measures it. Omit for every element.",
             ),
           days: z
             .int()
@@ -346,7 +397,7 @@ export function registerTools(registerTool: RegisterTool) {
             dailyObservation,
             dailyRain,
             weatherObservation,
-            z.object({ snowfall1h: hourlySnowfall }).describe('Hourly row with elements ["snowfall1h"].'),
+            selectedHourlyRow,
           ]),
         ),
         availableFrom: availableBound.describe('First hour or date with data from any source for this station.'),
@@ -356,7 +407,7 @@ export function registerTools(registerTool: RegisterTool) {
           .array(jstTime)
           .optional()
           .describe(
-            'With elements: hours whose 1-hour snowfall is not published yet. Their rows read missing until it is.',
+            'With "snowfall1h" in elements: hours whose 1-hour snowfall is not published yet. Their rows read missing until it is.',
           ),
         interval: z.literal('daily').optional(),
         hours: z.int().optional(),
@@ -388,17 +439,22 @@ export function registerTools(registerTool: RegisterTool) {
       if (!result) return result;
       const snow = result.station.elements.includes('snow_depth');
       if (elements) {
-        if (!snow) throw new RangeError(noHourlySnowfall);
+        for (const name of elements) {
+          const [needs, message] = unreported[name];
+          if (!needs.some((need) => result.station.elements.includes(need))) throw new RangeError(message);
+        }
         const { observations, ...period } = result;
-        const rows = observations.map(({ snowfall1h }) => ({ snowfall1h }));
         return {
           ...period,
-          source: amedas,
+          // Precipitation comes from the JMA CSV pages. Every other element comes from the AMeDAS map.
+          source: elements.includes('precipitation1h') ? result.source : amedas,
           elements,
-          unpublishedHours: rows.flatMap(({ snowfall1h }) =>
-            snowfall1h.publishedAt === null && snowfall1h.observedAt !== null ? [snowfall1h.observedAt] : [],
-          ),
-          observations: rows,
+          ...(elements.includes('snowfall1h') && {
+            unpublishedHours: observations.flatMap(({ snowfall1h }) =>
+              snowfall1h.publishedAt === null && snowfall1h.observedAt !== null ? [snowfall1h.observedAt] : [],
+            ),
+          }),
+          observations: observations.map((row) => selectElements(row, elements)),
         };
       }
       if (snow) return result;

@@ -100,7 +100,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Compare upper-air temperature and wind across Japan at 850, 700 and 500 hPa for the same observation time. Explore up to seven days of twice-daily balloon observations at each station, including the height of each pressure level. The data come from the Japan Meteorological Agency via WIS 2.0 Core. Add up hourly snowfall between hours you choose, such as overnight, and rank stations across Japan or a region. Read a station's hourly readings between the same hours to see when the snow fell. When stations beyond the number shown tie with the last one, rankings say how many more stations share that rank. Read only a station's hourly snowfall, without its other readings, when that is all a question needs.",
+        "release_notes": "Compare upper-air temperature and wind across Japan at 850, 700 and 500 hPa for the same observation time. Explore up to seven days of twice-daily balloon observations at each station, including the height of each pressure level. The data come from the Japan Meteorological Agency via WIS 2.0 Core. Add up hourly snowfall between hours you choose, such as overnight, and rank stations across Japan or a region. Read a station's hourly readings between the same hours to see when the snow fell. When stations beyond the number shown tie with the last one, rankings say how many more stations share that rank. Read only a station's hourly snowfall, without its other readings, when that is all a question needs. Add the hourly temperature, wind, precipitation and weather alongside it to see the conditions during and after the snow.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",

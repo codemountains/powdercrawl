@@ -268,9 +268,9 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Get station observation history',
       description: [
-        'Read hourly station history between any whole hours in JST. Count hours back from the latest row. At 15:00, use hours=18 for yesterday 21:00 to today 06:00.',
+        `Read hourly station history between whole JST hours. For a fixed period set from_jst and to_jst: rows exclude from_jst and include to_jst, so 21:00 to 06:00 returns 22:00 through 06:00, the hours get_snowfall_totals adds. Otherwise hours counts back from to_jst or the latest row. With from_jst or to_jst, every hour must be within the past ${historyLimitHours} hours.`,
         'For a snowfall total between chosen hours, such as overnight, use get_snowfall_totals instead of adding snowfall1h. Use these rows to show when the snow fell or which hour is missing. snowfall1h.quality is the AMeDAS flag: 0 normal, 1 quasi-normal (flag when citing).',
-        'For rain after snowfall, humidity or sunshine, compare weather with snowfall1h on the same row. Only JMA weather stations report weather codes. For nearby weather use find_nearby_stations with weather_from_jst and optionally weather_to_jst, and name the reporting station.',
+        'For rain after snowfall, humidity or sunshine, compare weather with snowfall1h on the same row. Only JMA weather stations report weather codes; elsewhere rain is unknown, and precipitation or temperature alone does not show it. weather holds readings at the hour, not the day highs, lows and gusts in dayExtremes. For nearby weather use find_nearby_stations with weather_from_jst and optionally weather_to_jst, and name the reporting station.',
         'For completed days use interval="daily" and days. Read precipitationTotal and snowDepthMax. Each snowfall24hMax is a peak rolling total and adjacent days can overlap. Use hourly rows for temperature and wind.',
       ].join(' '),
       inputSchema: z
@@ -283,8 +283,14 @@ export function registerTools(registerTool: RegisterTool) {
             .max(historyLimitHours)
             .optional()
             .describe(
-              `Hourly rows back from the latest history hour. Defaults to ${defaultHistoryHours}. Include the hours since a past interval ended.`,
+              `Hourly rows back from to_jst or the latest history hour. Defaults to ${defaultHistoryHours}. Do not combine with from_jst.`,
             ),
+          from_jst: jstHour
+            .optional()
+            .describe('Start hour in JST (YYYY-MM-DDTHH:00), excluded from the rows. Hourly only.'),
+          to_jst: jstHour
+            .optional()
+            .describe('End hour in JST, included. Defaults to the latest history hour. A later hour is rejected.'),
           days: z
             .int()
             .min(1)
@@ -296,8 +302,15 @@ export function registerTools(registerTool: RegisterTool) {
           lang: language,
         })
         .refine(
-          (input) => (input.interval === 'daily' ? input.hours === undefined : input.days === undefined),
-          'Use days with daily history and hours with hourly history.',
+          (input) =>
+            input.interval === 'daily'
+              ? input.hours === undefined && input.from_jst === undefined && input.to_jst === undefined
+              : input.days === undefined,
+          'Use days with daily history, and hours, from_jst or to_jst with hourly history.',
+        )
+        .refine(
+          (input) => input.from_jst === undefined || input.hours === undefined,
+          'Use from_jst or hours, not both.',
         ),
       outputSchema: z.object({
         station,
@@ -314,11 +327,16 @@ export function registerTools(registerTool: RegisterTool) {
         availableTo: z.string().nullable().describe('Last hour or date with data from any source for this station.'),
         interval: z.literal('daily').optional(),
         hours: z.int().optional(),
+        start: z.iso
+          .datetime()
+          .optional()
+          .describe('Hourly: start of the period. The hour ending here is not included.'),
+        end: z.iso.datetime().optional().describe('Hourly: last hour included.'),
         days: z.int().optional(),
         ...citation,
       }),
     },
-    async (data, { station_id, interval, hours, days }) => {
+    async (data, { station_id, interval, hours, days, from_jst, to_jst }) => {
       if (interval === 'daily') {
         const result = await data.dailyHistory(station_id, days);
         if (!result || result.station.elements.includes('snow_depth')) return result;
@@ -336,7 +354,7 @@ export function registerTools(registerTool: RegisterTool) {
           })),
         };
       }
-      const result = await data.history(station_id, hours);
+      const result = await data.history(station_id, hours, { from: from_jst, to: to_jst });
       if (!result || result.station.elements.includes('snow_depth')) return result;
       return {
         ...result,
@@ -383,7 +401,7 @@ export function registerTools(registerTool: RegisterTool) {
         'The total excludes from_jst and includes to_jst: 21:00 to 06:00 adds the 9 readings for 22:00 through 06:00. It is snowfall, not a change in snow depth.',
         `For “overnight” or “last night” without times, omit from_jst to start at the latest ${overnightStartHourJst}:00 JST before the end. For “early morning” or “dawn”, set from_jst to the latest ${String(earlyMorningStartHourJst).padStart(2, '0')}:00 JST before the end. Omit to_jst to end at latestPublishedAt, the latest hour published for every station, and state that time. A period lasts 1–${maxSnowfallTotalHours} hours within the past ${historyLimitHours} hours.`,
         'A station has a total only when every hour has a numeric reading with AMeDAS quality 0 or 1. Other stations are excluded from a ranking and have a null rank and value when compared. Never report them as zero. unpublishedHours lists hours not yet published for any station.',
-        'Cite start and end in JST, each value with validCount/expectedCount, eligible and excluded, and url. Keep tied ranks. Flag quasiNormalCount when positive. Use get_observation_history for the hours behind one total.',
+        'Cite start and end in JST, each value with validCount/expectedCount, eligible and excluded, and url. Keep tied ranks. Flag quasiNormalCount when positive. For the hours behind one total, call get_observation_history with the same from_jst and to_jst.',
       ].join(' '),
       inputSchema: z
         .object({

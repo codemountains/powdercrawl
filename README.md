@@ -55,7 +55,7 @@ All tools are read-only.
 | `list_regions` | Regions, prefectures, and multi-prefecture areas accepted by the `region` argument, with their slugs, names, readings, and membership |
 | `find_nearby_stations` | Stations within a radius of a coordinate, sorted by distance, optionally filtered by observed element or by weather reported during given hours |
 | `get_latest_observations` | Snow depth, snowfall, precipitation, hourly temperature, wind, relative humidity, sunshine, weather, and visibility, the reporting day’s temperature and wind extremes, 3- and 7-day snow depth changes, and the season snowfall total, where observed |
-| `get_observation_history` | Hourly (up to 14 days) or daily (up to 30 days) history for one station |
+| `get_observation_history` | Hourly (up to 14 days, counted back or between JST hours) or daily (up to 30 days) history for one station |
 | `get_upper_air_observations` | Temperature, geopotential height and wind at 850, 700 and 500 hPa across Japan for one sounding time |
 | `get_upper_air_history` | Up to seven days of twice-daily radiosonde reports for one WMO station |
 | `get_statistics` | Minimum, maximum, and mean hourly snow depth with data coverage |

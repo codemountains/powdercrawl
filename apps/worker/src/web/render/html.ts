@@ -7,9 +7,16 @@ export function escapeHtml(text: string) {
   );
 }
 
-export function anchor({ label, href, current }: Link) {
+export function anchor({ label, href, current, nofollow }: Link) {
   return (
-    '<a href="' + escapeHtml(href) + '"' + (current ? ' aria-current="page"' : '') + '>' + escapeHtml(label) + '</a>'
+    '<a href="' +
+    escapeHtml(href) +
+    '"' +
+    (current ? ' aria-current="page"' : '') +
+    (nofollow ? ' rel="nofollow"' : '') +
+    '>' +
+    escapeHtml(label) +
+    '</a>'
   );
 }
 

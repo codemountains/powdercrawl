@@ -52,7 +52,11 @@ function htmlHistory(ctx, body, url) {
       .filter(({ name }) => Object.hasOwn(metrics, name))
       .map(({ name, unitText }) => [name, unitText]),
   );
-  ctx.check('HTML requested window', true, body.includes('<dt>Requested window</dt><dd>24 hours</dd>'));
+  ctx.check(
+    'HTML requested window',
+    true,
+    /<dt>Requested window<\/dt><dd><time [^>]+>[^<]+<\/time> – <time [^>]+>[^<]+<\/time> \(24 hours\)<\/dd>/.test(body),
+  );
   const table = body.match(/<table class="history-readings">([\s\S]*?)<\/table>/)?.[1] ?? '';
   const headings = Array.from(table.matchAll(/<th scope="col">([^<]+)<\/th>/g), (m) => m[1]);
   const rows = [];
@@ -82,7 +86,7 @@ function markdownHistory(ctx, body, url) {
     true,
     body.startsWith('# Hakuba, Nagano – hourly observations\n') &&
       body.includes('- Station number: ' + station + '\n') &&
-      body.includes('- Requested window: 24 hours\n') &&
+      /\n- Requested window: [^\n]+ – [^\n]+ \(24 hours\)\n/.test(body) &&
       body.includes('Page URL: [Hakuba, Nagano – hourly observations](' + url.href + ')'),
   );
   const table = body.match(/^\| Observed \|[^\n]*\n\| --- \|[^\n]*\n((?:\|[^\n]+\n)+)/m);

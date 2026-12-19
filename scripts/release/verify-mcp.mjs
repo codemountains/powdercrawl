@@ -24,7 +24,7 @@ const inputs = {
   search_stations: Object.keys(searchArgs),
   list_regions: ['lang'],
   get_latest_observations: ['station_id', 'lang'],
-  get_observation_history: ['station_id', 'hours', 'days', 'interval', 'lang'],
+  get_observation_history: ['station_id', 'hours', 'from_jst', 'to_jst', 'days', 'interval', 'lang'],
   find_nearby_stations: [
     'latitude',
     'longitude',
@@ -268,6 +268,10 @@ export async function verifyMcp(ctx) {
   }));
   const filtered = (ctx.shared.filtered = await callTool(ctx, 'search_observations', filterArgs));
   const totals = (ctx.shared.totals = await callTool(ctx, 'get_snowfall_totals', totalsArgs));
+  const totalled = totals.rows.find((row) => row.snowfall.value !== null);
+  const period = { from_jst: jstHour(totals.start), to_jst: jstHour(totals.end) };
+  const behindTotal =
+    totalled && (await callTool(ctx, 'get_observation_history', { station_id: totalled.station.id, ...period, lang }));
 
   ctx.check(
     'Station identity of latest, hourly, daily and statistics',
@@ -326,6 +330,18 @@ export async function verifyMcp(ctx) {
         (i === 0 || Date.parse(row.observedAt) - Date.parse(rows[i - 1].observedAt) === HOUR),
     ),
   );
+  if (behindTotal) {
+    ctx.check(
+      'Hourly history between the same JST hours adds up to the time-window total',
+      [totals.start, totals.end, totals.hours, totalled.snowfall.value],
+      [
+        behindTotal.start,
+        behindTotal.end,
+        behindTotal.observations.length,
+        behindTotal.observations.reduce((sum, row) => sum + row.snowfall1h.value, 0),
+      ],
+    );
+  }
   ctx.check(
     'Each daily sample ends at the close of its JST reporting date',
     true,
@@ -589,6 +605,12 @@ export async function verifyInvalid(ctx) {
     'get_rankings',
     { region: 'unknown', lang },
     /Unknown region "unknown"[\s\S]*list_regions/,
+  );
+  await expectToolError(
+    ctx,
+    'get_observation_history',
+    { station_id: '48141', to_jst: '2099-01-01T00:00', lang },
+    /Hourly history runs through \d{4}-\d{2}-\d{2}T\d{2}:00 JST/,
   );
   await expectToolError(
     ctx,

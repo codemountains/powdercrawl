@@ -88,7 +88,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '',
       '- [Stations](' +
         origin +
-        '/en/stations.md) — find a station by number, name or region. Station pages show observations for the instruments at each site, including hourly air temperature, wind speed and direction, relative humidity, sunshine duration, weather and visibility where observed, reporting-day temperature and wind extremes, rolling precipitation in mm and snowfall in cm.',
+        '/en/stations.md) — find a station by number, name or region. Station pages show observations for the instruments at each site, including hourly air temperature, wind speed and direction, relative humidity, sunshine duration, weather and visibility where observed, reporting-day temperature and wind extremes, rolling precipitation in mm and snowfall in cm. Add from_jst and to_jst (YYYY-MM-DDTHH:00 JST) to an hourly page for a fixed period that excludes the start hour and includes the end hour.',
       '- [Regions](' +
         origin +
         '/en/regions.md) — browse local observations and follow the link to the regional ranking.',

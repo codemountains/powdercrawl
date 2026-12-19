@@ -4,7 +4,13 @@ import { historySpan, integer, type QueryContext } from './context.ts';
 import { type DailyRow, dailyHistoryDefaultDays, dailyHistoryLimitDays, dailyObservation, jstDate } from './daily.ts';
 import { defaultHistoryHours, defaultStatisticsHours } from './defaults.ts';
 import { citationUrl } from './discovery.ts';
-import { expectedObservationHour, historyLimitHours, retainedAfter } from './hourly-time.ts';
+import {
+  expectedObservationHour,
+  formatJstHour,
+  historyLimitHours,
+  parseJstHour,
+  retainedAfter,
+} from './hourly-time.ts';
 import { dailyPrecipitation, hourlyPrecipitation, type PrecipitationRow } from './precipitation.ts';
 import {
   hourlySnowfall,
@@ -17,12 +23,30 @@ import {
 } from './readings.ts';
 import { dayExtremes, hourlyWeather, latestWeatherHour, snowExtremeCells, type WeatherRow } from './weather.ts';
 
-export async function history(q: QueryContext, id: string, hours = defaultHistoryHours) {
-  integer(hours, 1, historyLimitHours, 'hours');
+export interface HistoryRange {
+  /** Whole JST hours (YYYY-MM-DDTHH:00). Rows exclude the from hour and include the to hour. */
+  from?: string;
+  to?: string;
+}
+
+/**
+ * Hourly rows for one station. Without from, the rows count hours back from to, or from the latest
+ * history hour. The bounds match get_snowfall_totals, so the rows' snowfall1h add up to its total.
+ */
+export async function history(q: QueryContext, id: string, hours?: number, range: HistoryRange = {}) {
+  if (range.from !== undefined && hours !== undefined) throw new RangeError('Use from_jst or hours, not both.');
+  if (hours !== undefined) integer(hours, 1, historyLimitHours, 'hours');
+  const start = range.from === undefined ? null : parseJstHour(range.from);
+  const end = range.to === undefined ? null : parseJstHour(range.to);
   const expected = expectedObservationHour(q.now);
   const cutoff = retainedAfter(q.now);
-  const spanMs = (hours - 1) * HOUR;
-  const earliest = Math.max(expected - spanMs, Math.floor(cutoff) + 1);
+  const counted = hours ?? defaultHistoryHours;
+  // A range that fails a check below reads no rows, because it then starts after it ends.
+  const earliest = Math.max(
+    start === null ? (end ?? expected) - (counted - 1) * HOUR : start + HOUR,
+    Math.floor(cutoff) + 1,
+  );
+  const latest = end ?? q.now;
   const observesWeather = `(instr(elements,'"temperature"')>0 OR instr(elements,'"wind"')>0)`;
   const group = (condition: string) => `(SELECT substr(id,1,2) FROM stations WHERE id=?1 AND ${condition})`;
   const stationCells = `json_extract(readings,'$."' || ?1 || '"')`;
@@ -30,7 +54,7 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
     q.db
       .prepare(`SELECT observed_at,${stationCells} AS cells,fetched_at,published_at
     FROM ${table} WHERE station_group=${group(condition)} AND observed_at BETWEEN ?2 AND ?3 AND cells IS NOT NULL`)
-      .bind(id, earliest, q.now);
+      .bind(id, earliest, latest);
   const result = await q.db.batch([
     q.db
       .prepare(`WITH ${historySpan} SELECT s.*, (SELECT first_hour FROM weather_start WHERE id=1) AS weather_start_hour,
@@ -42,11 +66,11 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
       .prepare(`SELECT ${observedColumns},json_extract(o.extras,'$.preall') AS cells,
       ${snowExtremeCells} AS extrema FROM observations o
       WHERE o.station_id=? AND o.observed_at BETWEEN ? AND ?`)
-      .bind(id, earliest, q.now),
+      .bind(id, earliest, latest),
     q.db
       .prepare(`SELECT f.observed_at, ${snowfallColumns} FROM hourly_snowfall f
       WHERE f.station_id=? AND f.observed_at BETWEEN ? AND ?`)
-      .bind(id, earliest, q.now),
+      .bind(id, earliest, latest),
     groupedRows('hourly_precipitation', `snow_id IS NULL AND instr(elements,'"precipitation"')>0`),
     groupedRows('hourly_weather', observesWeather),
     groupedRows('hourly_weather_extremes', 'snow_id IS NULL AND ' + observesWeather),
@@ -54,6 +78,28 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
   q.record('history', result);
   const [header] = result[0].results as (StationRecord & { end_hour: number; weather_start_hour: number })[];
   if (!header) return null;
+  const endAt = end ?? header.end_hour;
+  if (end !== null && end > header.end_hour) {
+    throw new RangeError(
+      `Hourly history runs through ${formatJstHour(header.end_hour)} JST. Use that hour or earlier for to_jst, or omit to_jst.`,
+    );
+  }
+  if (start !== null && start >= endAt) {
+    throw new RangeError(
+      end === null
+        ? `Use a from_jst before the latest history hour, ${formatJstHour(endAt)} JST.`
+        : 'Use a from_jst before to_jst.',
+    );
+  }
+  const rowCount = start === null ? counted : (endAt - start) / HOUR;
+  // A requested period returns every one of its hours, so its citation URL opens the same rows.
+  // Only the default window, which ends at the latest hour, skips hours already deleted.
+  if ((start !== null || end !== null) && endAt - (rowCount - 1) * HOUR <= cutoff) {
+    throw new RangeError(
+      `Use a period within the last ${historyLimitHours} hours: from_jst ${formatJstHour(Math.floor(cutoff / HOUR) * HOUR)} JST or later.`,
+    );
+  }
+  const spanMs = (rowCount - 1) * HOUR;
   const station = q.station(header);
   const onlyWeather = !station.elements.includes('snow_depth') && !station.elements.includes('precipitation');
   const csvRows = result[1].results as (ObservedRow & PrecipitationRow & { extrema: string | null })[];
@@ -67,7 +113,7 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
   const observations = [];
   let firstAvailable: number | undefined;
   let lastAvailable: number | undefined;
-  for (let hour = header.end_hour - spanMs; hour <= header.end_hour; hour += HOUR) {
+  for (let hour = endAt - spanMs; hour <= endAt; hour += HOUR) {
     if (hour <= cutoff) continue;
     const csv = csvByHour.get(hour);
     const snowfall = snowfallByHour.get(hour);
@@ -97,14 +143,22 @@ export async function history(q: QueryContext, id: string, hours = defaultHistor
       lastAvailable = hour;
     }
   }
+  const ranged = start !== null || end !== null;
   return {
     station,
-    hours,
+    hours: rowCount,
+    start: new Date(endAt - rowCount * HOUR).toISOString(),
+    end: new Date(endAt).toISOString(),
     observations,
     availableFrom: stamp(firstAvailable),
     availableTo: stamp(lastAvailable),
     source,
-    url: station.url + '/hourly' + (hours === defaultHistoryHours ? '' : '?hours=' + hours),
+    url: ranged
+      ? citationUrl(station.url + '/hourly', {
+          from_jst: formatJstHour(endAt - rowCount * HOUR),
+          to_jst: formatJstHour(endAt),
+        })
+      : station.url + '/hourly' + (rowCount === defaultHistoryHours ? '' : '?hours=' + rowCount),
   };
 }
 

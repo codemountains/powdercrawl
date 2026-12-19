@@ -32,7 +32,7 @@
   display: grid;
 }
 [data-chat-enhanced] .chat-window {
-  padding: 14px 0 72px;
+  padding: 0 0 72px;
 }
 .chat-composer {
   position: absolute;
@@ -203,7 +203,7 @@
    If it never loads, the static scenes can still be scrolled horizontally. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   [data-chat-demo]:not([data-chat-enhanced]) .chat-window {
-    padding: 14px 0 72px;
+    padding: 0 0 72px;
   }
   [data-chat-demo]:not([data-chat-enhanced]) .chat-scenes {
     grid-auto-flow: column;
@@ -227,9 +227,6 @@
 [data-chat-enhanced] [data-chat-scene],
 [data-chat-enhanced] .chat-reply > * {
   grid-area: 1 / 1;
-}
-[data-chat-enhanced] [data-chat-scene] {
-  align-content: center;
 }
 /* Keep the complete transcripts in reading order throughout playback. */
 [data-chat-concealed] {

@@ -27,10 +27,10 @@ Use one or more `--clip FILE START END` arguments in playback order. Replace the
 python3 "$SKILL/scripts/render.py" --clip "$VIDEO_A" 1.2 3.9 --clip "$VIDEO_B" 3.2 6.6
 ```
 
-- Keep the two opening phrases over the footage. **Find your next** uses Geist 500 in `#0b3a4a`. **powder day.** uses Geist 600 with an animated gradient from `#076f97` to `#0b8a8f`. The artwork is bundled. Keep the copy minimal.
+- Keep the two bundled opening phrases, **Find your next** and **powder day.**, over the footage. Keep the copy minimal.
 - Default to portrait 9:16 and landscape 16:9. If the user requests particular ratios, render only those with one `--ratio 4:5` argument per ratio. Preserve the original 104-frame snowflake, Powdercrawl wordmark and powdercrawl.com animation at 30 fps. The renderer centers that footage for custom ratios.
 - Keep the rider in frame with e.g. `--focus 2 0.50,0.42 0.50,0.65`. The clip number starts at 1. Coordinates are fractions from the top left. Multiple points interpolate at equal intervals. Adjust the vertical positions of the two phrases with `--title-y 0.28 0.35`. Run ratios separately when framing needs differ.
-- Keep the ski sounds quiet with subdued wind and no music. Avoid speech and music when choosing cuts. Use `--silence 2` to mute clip 2 or `--mute` for silence throughout. Filters alone cannot remove voices. Keep silent inputs silent. The mix targets about −33 LUFS with peaks below approximately −17 dBTP and fades out before the logo.
+- Keep the ski sounds quiet with subdued wind and no music. Avoid speech and music when choosing cuts. Use `--silence 2` to mute clip 2 or `--mute` for silence throughout. Filters alone cannot remove voices. Keep silent inputs silent. [The sound script](scripts/sound.py) sets the loudness target and the peak limit, and the mix fades out before the logo.
 - Outputs go to a timestamped directory under `dist/promo/`. Use `--out "$OUTPUT_DIR"` for another destination. Choose a fresh folder if files already exist.
 
 ## Review and deliver

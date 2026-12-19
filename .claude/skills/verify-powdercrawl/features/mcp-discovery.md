@@ -28,5 +28,5 @@ Preconditions:
 
 ## Gotchas
 
-- Connect with `localhost`. A Host header that is not on the allow list in `apps/worker/src/mcp/index.ts` is rejected.
+- Connect with `localhost`, `127.0.0.1`, or `[::1]`. `apps/worker/src/mcp/index.ts` rejects other Host headers on local runs.
 - URLs in tool results use the request origin, so locally they point to `http://localhost:<port>`.

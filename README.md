@@ -56,7 +56,7 @@ All tools are read-only.
 | `find_nearby_stations` | Stations within a radius of a coordinate, sorted by distance, optionally filtered by observed element or by weather reported during given hours |
 | `get_latest_observations` | Snow depth, snowfall, precipitation, hourly temperature, wind, relative humidity, sunshine, weather, and visibility, the reporting day’s temperature and wind extremes, 3- and 7-day snow depth changes, and the season snowfall total, where observed |
 | `get_observation_history` | Hourly (up to 14 days, counted back or between JST hours, optionally 1-hour snowfall only) or daily (up to 30 days) history for one station |
-| `get_upper_air_observations` | Temperature, geopotential height and wind at 850, 700 and 500 hPa across Japan for one sounding time |
+| `get_upper_air_observations` | Temperature, dew point, relative humidity, geopotential height and wind at 850, 700 and 500 hPa across Japan for one sounding time |
 | `get_upper_air_history` | Up to seven days of twice-daily radiosonde reports for one WMO station |
 | `get_statistics` | Minimum, maximum, and mean hourly snow depth with data coverage |
 | `search_observations` | Stations filtered by region, elevation, snow depth, and snowfall |
@@ -88,7 +88,7 @@ Omit `/en` for Japanese. An overview for AI crawlers is at [`/llms.txt`](https:/
 
 ## Data and limitations
 
-- **Sources.** The [Japan Meteorological Agency](https://www.jma.go.jp/) (JMA) supplies surface data through nationwide CSV files and AMeDAS, and radiosonde observations through [WIS 2.0](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/wmo-information-system-wis/wis2-overview) Core data. You can reuse the observations and Powdercrawl's calculations freely. Please credit JMA, mention the distribution network when applicable, and describe any processing.
+- **Sources.** The [Japan Meteorological Agency](https://www.jma.go.jp/) (JMA) supplies surface data through nationwide CSV files and AMeDAS, and radiosonde observations through [WIS 2.0](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/wmo-information-system-wis/wis2-overview) Core data. You can reuse the observations and Powdercrawl's calculations freely. The [terms](https://powdercrawl.com/en/terms#reuse) say how to credit them.
 - **Collection and retention.** Hourly data is collected every hour, and missed hours are backfilled automatically. Hourly values are kept for 14 days and daily values for 30 days. Powdercrawl focuses on recent conditions and does not keep a long-term archive.
 - **Scope.** Powdercrawl does not forecast weather, score powder, or rate snow quality. It leaves interpretation to the AI client and the final decision to you.
 
@@ -104,6 +104,7 @@ Powdercrawl runs on Cloudflare Workers with D1 and R2. The repository is an npm 
 | Path | Contents |
 | --- | --- |
 | [`apps/worker`](apps/worker) | Worker: scheduled ingestion, web pages, and the MCP server |
+| [`apps/heartbeat`](apps/heartbeat) | Worker that reports successful hourly ingestion to the external monitor |
 | [`packages/snow-data`](packages/snow-data) | Surface data parsers, BUFR decoder, station directories, and query logic |
 | [`migrations`](migrations) | D1 schema and the station master seed |
 | [`plugins/chatgpt/powdercrawl`](plugins/chatgpt/powdercrawl) | ChatGPT plugin manifest and the agent skill |
@@ -126,16 +127,7 @@ Open `http://localhost:8787` for Japanese, `/en` for English, and connect an MCP
 
 ### Test
 
-```sh
-npm run check         # type check
-npm run lint          # format and lint check (npm run format to fix)
-npm test              # unit and integration tests
-npm run build         # Wrangler dry run (required before test:e2e)
-npm run test:e2e      # end-to-end: cron, D1, R2, web, and MCP on a local Worker
-npm run test:browser  # browser tests (requires Google Chrome)
-```
-
-CI runs all of these on every pull request.
+[Operations](docs/operations.md#tests) lists every check. The [Check workflow](.github/workflows/check.yml) defines the ones that run on every pull request.
 
 ### Documentation
 

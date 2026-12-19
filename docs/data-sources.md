@@ -16,7 +16,7 @@ JMA publishes surface observations on its website and distributes reports from b
 | Season total CSV (`smsnd_smMMDD.csv`) | Season snowfall total and its accumulation period | [Column definitions](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_smsnd.html) |
 | AMeDAS map JSON (`/bosai/amedas/data/map/YYYYMMDDHH0000.json`) | Hourly temperature, wind direction and speed, relative humidity, sunshine duration in the preceding hour, weather, visibility, and 1-hour snowfall, each with its AQC flag | [AMeDAS](https://www.jma.go.jp/bosai/amedas/) |
 | Station lists (regional stations and snow stations) | Station master: names, readings, location, coordinates, elevation | [AMeDAS station lists](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) |
-| High-resolution land radiosonde bulletins in BUFR, distributed as WIS 2.0 Core data | Temperature, geopotential height and wind at standard pressure levels | [JMA radiosondes](https://www.jma.go.jp/jma/kishou/know/upper/kaisetsu.html), [bulletin specification](https://www.data.jma.go.jp/suishin/catalogue/format/FcdIctJikkyo102_format.pdf) |
+| High-resolution land radiosonde bulletins in BUFR, distributed as WIS 2.0 Core data | Temperature, dew point, geopotential height and wind at standard pressure levels | [JMA radiosondes](https://www.jma.go.jp/jma/kishou/know/upper/kaisetsu.html), [bulletin specification](https://www.data.jma.go.jp/suishin/catalogue/format/FcdIctJikkyo102_format.pdf) |
 
 AMeDAS reports wind direction and speed as averages over the ten minutes ending at the observation time. The temperature and wind extrema in JMA's hourly CSVs cover the JST reporting day through the file’s reference time. The value, occurrence time and wind direction have independent quality flags. See [AMeDAS observations](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html) and [JMA’s wind CSV specification](https://www.data.jma.go.jp/stats/data/mdrr/docs/csv_dl_format_mxwsp.html).
 
@@ -24,7 +24,7 @@ JMA uses sunshine recorders at meteorological observatories and special automate
 
 Only weather stations, such as meteorological observatories, report weather and horizontal visibility in the map. The weather is from automatic observation and arrives as a numeric code. The map has no code table, so the [labels](../packages/snow-data/src/jma/weather-codes.ts) follow the inline table on the [AMeDAS page](https://www.jma.go.jp/bosai/amedas/), which also names code 30 unknown weather and code 31 missing.
 
-Powdercrawl omits climatological normals, ratios to normal, all-time records, past seasons, forecasts, analyzed snow depth or snowfall, and surface pressure.
+Beyond its [non-goals](product.md#out-of-scope), Powdercrawl omits JMA's climatological normals, ratios to normal, all-time records, analyzed snow depth or snowfall, and surface pressure.
 
 ## Upstream behavior
 
@@ -56,14 +56,14 @@ Fixtures in `tests/fixtures` reproduce these cases from real files. Their README
 
 ## Why the data rules look the way they do
 
-- **Use JMA's own aggregates.** Rolling 3–72-hour snowfall comes from JMA's `sndall` values rather than sums of hourly values. JMA quality-controls snowfall using temperature and humidity, and its aggregates carry their own quality codes. JMA publishes no total for chosen hours, so [time-window snowfall](../packages/snow-data/src/query/snowfall-totals.ts) adds hourly AMeDAS values and exists only when every hour has a usable reading.
+- **Use JMA's own aggregates.** Rolling 3–72-hour snowfall comes from JMA's `sndall` values rather than sums of hourly values. JMA quality-controls snowfall using temperature and humidity, and its aggregates carry their own quality codes. JMA publishes no total for chosen hours, so [time-window snowfall](../packages/snow-data/src/query/snowfall-totals.ts) adds hourly AMeDAS values instead.
 - **Snowfall is not snow depth gain.** An increase in snow depth and JMA's snowfall are separate metrics, and a decrease in snow depth is not melt or settling. Powdercrawl never converts one into the other.
 - **Daily maxima cannot be summed.** A day's maximum 24-hour snowfall can cover part of the previous day, so adding daily values does not give a multi-day total.
-- **Missing is not zero.** Missing, no phenomenon, out of season, and not observed each keep their own state. A displayed 0 cm is always a reported zero. Any assumption, such as a missing endpoint in a snow depth change, is labeled as an estimate.
+- **Missing is not zero.** Missing, no phenomenon, out of season, and not observed each keep their own state.
 - **No mixed times.** Values from different observation times are never treated as simultaneous, and an incomplete total is never shown as complete.
 - **No estimation of observations.** Retries and backfill only fetch data again. Values that never existed upstream stay missing.
 - **The CSV files and AMeDAS JSON are independent.** They are fetched and published separately, so a delay in one does not hold back the other.
-- **Recent data only.** Retention limits follow from the upstream publication window, the Cloudflare [plan allowances](../infra/cloudflare-plans.json), and the *recent data only* principle. The limits are constants in the query code that ingestion and the backfill share.
+- **Recent data only.** Retention limits follow from the upstream publication window, the Cloudflare [plan allowances](../infra/cloudflare-plans.json), and the *recent data only* principle. Ingestion deletes expired rows ([surface](../apps/worker/src/ingest/hourly/schedule.ts), [upper air](../apps/worker/src/ingest/upper-air/schedule.ts)), and the [backfill window](../scripts/backfill/range.ts) stays within them.
 - **Limit upstream traffic.** Collect on a schedule so page views and tool calls never trigger downloads from observing agencies or distribution networks.
 
 ## Terms of use

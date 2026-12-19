@@ -4,15 +4,7 @@ Procedures that people carry out: local development, recovery, deployment, ChatG
 
 ## Local development
 
-Requires Node.js 24 or later. The [Nix development shell](#nix-development-shell) provides it.
-
-```sh
-npm ci
-npm run db:local   # apply D1 migrations, including the station master
-npm run dev        # http://localhost:8787
-```
-
-`db:local` and `dev` use the staging configuration with local D1 and R2. `dev` also runs the heartbeat Worker that the main Worker calls. Open `/` for Japanese, `/en` for English, and connect an MCP client to `/mcp`.
+Install, migrate, and start the Worker as in [Run locally](../README.md#run-locally). `db:local` and `dev` use the staging configuration with local D1 and R2, and `dev` also runs the heartbeat Worker that the main Worker calls.
 
 Before starting, `dev` runs `npm run types`, which regenerates `worker-configuration.d.ts` from both Wrangler configurations, so the heartbeat binding gets the heartbeat Worker's RPC types. Commit the regenerated file with the change that caused it.
 
@@ -59,7 +51,7 @@ Normal collection, retries, and gap filling are automatic. Step in only in these
 - **Gaps older than the automatic window.** Use the [manual backfill](#backfill-from-github-actions).
 - **Missing sounding.** Check the [collector](../apps/worker/src/ingest/upper-air/schedule.ts) logs for the reference time. Compare `upper_air.list` and `upper_air.coverage` with `upper_air.cache`, `upper_air.object` and `upper_air.list_rejected`. Investigate `upper_air.no_reports` and every unsupported format. If both listings failed, check connectivity and the [Core prefixes](../apps/worker/src/ingest/upper-air/cache.ts). If a listing succeeded, check individual download and decode errors before attributing a gap to the provider. The hourly ingestion heartbeat only monitors surface data.
 - **Quarantined sounding.** Look up the object ID in `upper_air_ingests` and inspect its failure reason, key and SHA-256. Compare the heading, update number and selected levels with a trusted decoder. Keep the last validated report in service while investigating a conflict. Test new formats against the raw bytes before retrying.
-- **R2 budget.** When monthly R2 usage approaches the budget, stop any replay testing first. If normal collection alone would exceed it, set `RAW_WRITES_ENABLED` to the string `false`. R2 reads and writes stop and the affected hours are recorded as failures in D1. After re-enabling, check automatic gap filling for hourly observations. For soundings, check both caches before the [retention window](data-sources.md#radiosondes) closes and use R2 for files already stored.
+- **R2 budget.** When monthly R2 usage approaches the budget, stop any replay testing first. If normal collection alone would exceed it, set `RAW_WRITES_ENABLED` to the string `false` for that environment in the [Wrangler configuration](../wrangler.jsonc) and deploy. R2 reads and writes stop and the affected hours are recorded as failures in D1. After re-enabling, check automatic gap filling for hourly observations. For soundings, check both caches before the [retention window](data-sources.md#radiosondes) closes and use R2 for files already stored.
 
 When citing observations, include the target date and the Powdercrawl station page URL, because JMA only keeps its files for a limited time.
 
@@ -73,15 +65,13 @@ To run a check on demand, open the workflow in **Actions** and select **Run work
 
 ## Backfill from GitHub Actions
 
-Run **Actions → Backfill JMA data → Run workflow** on `main`. Choose `environment` (`staging` by default, or `production`) and `dataset` (`hourly`, `daily`, `season`, `amedas`, `upper-air`, or `upper-air-wis2`). The runner connects to that environment's D1 and R2 through remote bindings, using the environment's Cloudflare secrets.
+Run **Actions → Backfill JMA data → Run workflow** on `main`. Choose the `environment` and the `dataset` from the options in [the workflow](../.github/workflows/backfill.yml). The runner connects to that environment's D1 and R2 through remote bindings, using the environment's Cloudflare secrets.
 
 The daily backfill recovers snow maxima. Scheduled precipitation jobs collect daily totals and check corrections independently. The hourly backfill repairs precipitation and weather extremes from the published raw CSVs and fetches missing AMeDAS weather maps for hours after the corresponding series began. If JMA has already removed the map, the run reports the failed hour. The `amedas` backfill fetches only the AMeDAS map for each hour that lacks its 1-hour snowfall or weather, including hours before scheduled weather collection began. Its window is shorter because of the [map retention](data-sources.md#upstream-behavior).
 
 Use `upper-air-wis2` to fetch missing upper-air bulletins from the WIS 2.0 Global Caches, including files waiting for the scheduled collector. Select only the rounds you need. Check the published station count in the run summary. A successful run can still have missing stations or pressure levels. If a round has no matching files, check the observation time and cache availability. Rerun after new arrivals or a temporary failure. Files that have left both caches can only be recovered if already saved in R2.
 
 Use `upper-air` to recover lost ledger entries or to retry quarantined files after a decoder fix. The [restore job](../apps/worker/src/ingest/upper-air/restore.ts) reads only the selected R2 prefixes. It checks stored SHA-256 digests and uses the same revision rules as the scheduled job. An empty prefix or an unreadable object fails the round. Check the station count and pressure levels afterward. The job cannot replace a file that never reached R2.
-
-After applying the [dew point migration](../migrations/0022_upper_air_dew_point.sql) and deploying the updated Worker, run `upper-air` for the public history window. Select the latest 09:00 or 21:00 JST round and the preceding 13 rounds. Review the v2 upgrade, missing original and failure counts for each round. Missing originals leave the report at v1 with no dew point. Check R2 availability and retry affected rounds. Repeating the upgrade skips v2 reports, including reports with missing dew points. Compare the same report digest and pressure level in the BUFR file, web pages and both MCP tools. Check that the selected report and publication time did not change during the upgrade.
 
 Give both `start` and `end` in JST, inclusive. Use `YYYY-MM-DDTHH:00` for `hourly`, `amedas`, `upper-air` and `upper-air-wis2` (09:00 or 21:00 JST for soundings), and `YYYY-MM-DD` for the other datasets. For a single point, use the same value for both. A range outside the [backfill window](../scripts/backfill/range.ts) fails and reports the supported range. A season backfill replaces a stored total only with a newer accumulation end date.
 
@@ -100,7 +90,7 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 
 ### First-time setup
 
-1. In the target Cloudflare account (`powdercrawl-dev` for staging), register a `workers.dev` subdomain. Create the D1 database and a private R2 Standard bucket named in [the Wrangler configuration](../wrangler.jsonc) for that environment. Staging can start with an empty database and bucket.
+1. In the target Cloudflare account (`powdercrawl-dev` for staging), register a `workers.dev` subdomain. Create the D1 database and a private R2 Standard bucket named in [the Wrangler configuration](../wrangler.jsonc) for that environment. Staging can start with an empty database and bucket. Create the log and trace destinations that the configuration names, as in [Log and trace export](#log-and-trace-export).
 2. Expire raw files after 14 days (staging shown; use `powdercrawl-production-raw` for production):
 
    ```sh
@@ -117,13 +107,13 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 | `CLOUDFLARE_API_TOKEN` | Token for that account that can deploy Workers, edit D1, and read R2 buckets. The first deploy also needs permission to create Workers. See [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/). |
 | `CLOUDFLARE_CUSTOM_DOMAIN` (production only, optional) | Hostname only, with no scheme, path, or wildcard |
 | `STAGING_HOSTNAME` (staging only) | Full `powdercrawl-staging.<registered-subdomain>.workers.dev` hostname from **Workers & Pages → Settings → Domains & Routes** |
-| `STAGING_ACCESS_CLIENT_ID`, `STAGING_ACCESS_CLIENT_SECRET` (staging only) | Access service token for release verification on the staging Worker |
+| `STAGING_ACCESS_CLIENT_ID`, `STAGING_ACCESS_CLIENT_SECRET` (staging only) | Access service token for release verification and backfills on the staging Worker |
 | `OPENAI_APPS_CHALLENGE` (optional) | ChatGPT domain verification token ([steps](#chatgpt-domain-verification)) |
 | `INGEST_HEARTBEAT_URL` (optional) | Secret URL of the environment's hourly Worker ingestion monitor, uploaded only to the heartbeat Worker ([steps](#ingestion-heartbeat)) |
 
 Protect the staging hostname with Cloudflare Access in `powdercrawl-dev` and add a **Service Auth** policy for the staging token before the first deploy. For a public ChatGPT connection, configure an exact public path exception for `/mcp`. On the staging application, leave **401 Response for Service Auth policies** off and check that anonymous HTML requests to the homepage and release marker redirect to the Access login page. [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#protect-a-specific-hostname-custom-domain-or-path) · [Access application settings](https://developers.cloudflare.com/learning-paths/clientless-access/access-application/create-access-app/)
 
-If the staging environment still has a `STAGING_HOSTNAME` variable, copy its current value to the environment secret of the same name. Once the workflows on `main` use the secret, remove the variable. When rotating the account's `workers.dev` subdomain, update the Access policy and this secret before running a staging deploy or backfill, then update the staging clients with the new URL.
+When rotating the account's `workers.dev` subdomain, update the Access policy and the `STAGING_HOSTNAME` secret before running a staging deploy or backfill, then update the staging clients with the new URL.
 
 To publish an agent link, open **Settings → Environments** in GitHub, select `staging` or `production`, and add its HTTPS URL under **Environment variables**.
 
@@ -134,7 +124,7 @@ Run the release workflow to apply changes. To remove a link, delete its variable
 
 ### Cron trigger limit
 
-When running staging and production in one account, count the [configured triggers](../wrangler.jsonc) for both environments against the [Cloudflare account limit](https://developers.cloudflare.com/workers/platform/limits/#account-plan-limits).
+The number of Cron Triggers per Cloudflare account depends on the account's [plan](../infra/cloudflare-plans.json). Before adding a trigger to the [Wrangler configuration](../wrangler.jsonc), count the triggers of every environment in that account against the [account limit](https://developers.cloudflare.com/workers/platform/limits/#account-plan-limits).
 
 ### Deploying
 
@@ -168,21 +158,19 @@ export EXPECTED_WORKER_VERSION='<deployed Worker version ID>'
 npm run verify:release
 ```
 
-Open the printed `summary.md` in `.tmp/release-verification/` and the adjacent `report.json`. A PASS requires Access login redirects on the anonymous homepage and release marker requests, matching Worker versions before and after verification, and all [required cases](../scripts/release/verify-release.mjs). For FAIL, inspect the run error or the case's expected and actual values. For BLOCKED, check the reported reason and the case's `executed` flag, then resolve the missing prerequisite or wait for recovery before rerunning the command. A newer deployment needs its own checkout and expected version. To resume promotion, repeat the failed verification job in Actions.
+Open the printed `summary.md` in `.tmp/release-verification/` and the adjacent `report.json`. [`verification.mjs`](../scripts/release/verification.mjs) decides PASS, FAIL, and BLOCKED from the [required cases](../scripts/release/verify-release.mjs). For FAIL, inspect the run error or the case's expected and actual values. For BLOCKED, check the reported reason and the case's `executed` flag, then resolve the missing prerequisite or wait for recovery before rerunning the command. A newer deployment needs its own checkout and expected version. To resume promotion, repeat the failed verification job in Actions.
 
 After the first deploy to an empty D1 database, observation checks may fail until the scheduled jobs collect hourly and daily data. Wait for collection or use the [staging backfill](#backfill-from-github-actions), then repeat the check against the same version.
 
-After the release check passes in `powdercrawl-dev`, confirm a scheduled collection has published fresh observations and point staging clients at the new host. In the old account, detach the WAF verification Custom Domain from the old staging Worker, disable its `workers.dev` route and Cron triggers, and retire that Worker. Follow the [Grafana setup](#grafana-monitoring) to point staging monitoring at the new account.
-
 ### Worker budgets
 
-[`rate-limit.ts`](../apps/worker/src/rate-limit.ts) gives each client a request budget (`REQUEST_LIMIT`) and a D1 read budget (`READ_LIMIT`). The `ratelimits` in the [Wrangler configuration](../wrangler.jsonc) set their sizes. The counts are approximate and per Cloudflare location. A request over the request budget gets HTTP 429 with `Retry-After`, and MCP clients get a JSON-RPC error in the body. `READ_LIMIT_MODE` decides what happens when the read budget runs out: `shadow` serves the request and only logs it, and `enforce` answers HTTP 429 like the request budget.
+[`rate-limit.ts`](../apps/worker/src/rate-limit.ts) gives each client a request budget (`REQUEST_LIMIT`) and a D1 read budget (`READ_LIMIT`). In the [Wrangler configuration](../wrangler.jsonc), `ratelimits` sets their sizes, and `READ_LIMIT_MODE` decides what happens when the read budget runs out. `shadow` serves the request and only logs it. `enforce` refuses it like the request budget.
 
 Start a new or smaller read budget in `shadow`:
 
 1. Deploy, and [apply the Grafana configuration](#grafana-monitoring) if the dashboards changed. Wait at least a week, so the logs cover a weekend.
 2. In the environment's [traffic dashboard](../infra/grafana/dashboards/traffic.json.tftpl), open **Requests over a budget by client**. Bars labeled `reads-shadow` are requests that `enforce` would refuse. Compare them with each client family's requests and D1 reads. If browsers, search engines or AI clients would be refused, raise the read budget and wait another week.
-3. The [end-to-end test](../tests/scenarios/e2e.mjs) and the [release probe](../scripts/release/probe.mjs) read many times one client's read budget from a single address, so `enforce` would refuse them. Make them fit the budget before enforcing it.
+3. The [end-to-end test](../tests/scenarios/e2e.mjs) and the [release probe](../scripts/release/probe.mjs) each read from a single address. Before enforcing, make them fit one client's read budget.
 4. When only abusive traffic would be refused, set `READ_LIMIT_MODE` to `enforce` for that environment in a pull request and deploy. Watch the panel, D1 rows read and MCP success for a day.
 
 To stop refusing, set `READ_LIMIT_MODE` back to `shadow` and deploy.
@@ -202,7 +190,7 @@ Edit the [WAF rules](../infra/cloudflare/waf.tf) in a pull request. The [WAF wor
 2. In the GitHub `production` environment, set variables `WAF_STATE_BUCKET` and `CLOUDFLARE_ZONE_ID`. Set secrets `R2_STATE_ACCESS_KEY_ID`, `R2_STATE_SECRET_ACCESS_KEY`, and `CLOUDFLARE_WAF_API_TOKEN`. The workflow also uses the existing `CLOUDFLARE_ACCOUNT_ID` secret.
 3. Inspect the two zone [phase entry points](https://developers.cloudflare.com/ruleset-engine/basic-operations/view-rulesets/). Include any existing rules in the corresponding Terraform resource and import each existing entry point before the first apply. An empty entry point may exist even if the dashboard shows zero rules. The hostname filter skips the entire rate limiting phase on matching paths. If another rule already limits those paths on production, resolve that overlap before installing the filter.
 
-For local planning or import, work in `infra/cloudflare`. Set `TF_VAR_cloudflare_zone_id` to the zone ID, `TF_VAR_waf_verify_hostname` to the verification host, `CLOUDFLARE_API_TOKEN` to the WAF token, and `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` to the bucket credentials. The commands below also use the account ID and state bucket name.
+For local planning or import, work in `infra/cloudflare`. Set `TF_VAR_cloudflare_zone_id` to the zone ID, `TF_VAR_waf_verify_hostname` to the verification host, `CLOUDFLARE_API_TOKEN` to the WAF token, and `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` to the bucket credentials. The commands below also use `CLOUDFLARE_ACCOUNT_ID`, `WAF_STATE_BUCKET`, and the entry point IDs from step 3 as `RATE_LIMIT_RULESET_ID` (`http_ratelimit` phase) and `CUSTOM_RULESET_ID` (`http_request_firewall_custom` phase).
 
 ```sh
 export AWS_ENDPOINT_URL_S3="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
@@ -220,7 +208,7 @@ Before the zone rate limit is first enabled, run `plan` and confirm the intended
 #### Verify a WAF change
 
 1. Create a temporary Worker in the account that owns the `powdercrawl.com` zone. Serve a homepage with `X-Robots-Tag: noindex`, a successful MCP ping, and HTTP 406 for the unsupported search format used by the [verification probes](../scripts/release/verify-waf.mjs). Leave D1, R2 and Cron unconfigured and disable the Worker's `workers.dev` route and preview URLs.
-2. Under **Settings → Domains & Routes**, attach the hostname in `WAF_VERIFY_HOSTNAME` as a Custom Domain. Once the domain is active and the WAF change has been applied, run **Actions → WAF → Run workflow → verify-zone** on `main`. The probe checks anonymous Access denial, authenticated responses, the challenge for an unverified bot on a data page, and rate limiting and recovery at the zone edge.
+2. Under **Settings → Domains & Routes**, attach the hostname in `WAF_VERIFY_HOSTNAME` as a Custom Domain. Once the domain is active and the WAF change has been applied, run **Actions → WAF → Run workflow → verify-zone** on `main`.
 3. At the end of the check, including a failed or cancelled run, detach the Custom Domain and delete the temporary Worker. Keep the [verification access settings](#waf-verification-access) and zone rules for the next change.
 
 #### Production rollout and recovery
@@ -263,9 +251,9 @@ Use a private Grafana Cloud stack for the operator. The [Grafana workflow](../.g
    - Set `GRAFANA_URL` and `GRAFANA_STATE_BUCKET`, and the secrets `GRAFANA_SERVICE_ACCOUNT_TOKEN` and `GRAFANA_ALERT_EMAIL`. The R2 backend uses the production account ID and bucket credentials from [WAF state and credentials](#waf-state-and-credentials).
    - Keep the production account ID in `CLOUDFLARE_ACCOUNT_ID` and its Grafana token in `GRAFANA_CLOUDFLARE_READ_TOKEN`. Add the `powdercrawl-dev` account ID and its Grafana token as secrets `GRAFANA_STAGING_CLOUDFLARE_ACCOUNT_ID` and `GRAFANA_STAGING_CLOUDFLARE_READ_TOKEN`.
    - To also send alerts to Slack, create a Slack app with an [incoming webhook](https://api.slack.com/messaging/webhooks) for the alert channel and store its URL as the secret `GRAFANA_SLACK_WEBHOOK_URL`, then apply. To stop, delete the secret and apply. The [contact point](../infra/grafana/alerts.tf) defines when the Slack integration exists.
-   - Set the variable `GRAFANA_D1_DATABASE_IDS` to a JSON object mapping `production` and `staging` to their D1 UUIDs. For the migration, update only the `staging` entry using the D1 dashboard in `powdercrawl-dev`.
-4. A normal release applies Grafana changes after the production checks. For standalone maintenance, run **Actions → Grafana → Run workflow** on `main` with `plan`. For the staging migration, verify that Terraform moves the existing data source to the production resource address and adds a staging data source. Check that each account has its own D1 quota rule and the existing production rule keeps its UID. Then run `apply`. For existing resources outside Terraform state, import them before applying. Rotate API tokens by replacing the GitHub secret, applying, verifying a query, and revoking the old token.
-5. Open each dashboard and compare the Worker and D1 panels with the corresponding Cloudflare account over the same period. Confirm the account quota panel and alert evaluation show that account's usage for the same UTC day. Compare the latest observation hour and one station's history with its Powdercrawl page. After the Worker is deployed in that environment, call an MCP tool and check its row in Grafana. Analytics Engine creates the dataset on its first write. Initialization, tool listing and requests rejected before a tool handler runs are excluded from tool usage.
+   - Set the variable `GRAFANA_D1_DATABASE_IDS` to a JSON object mapping `production` and `staging` to their D1 UUIDs.
+4. A normal release applies Grafana changes after the production checks. For standalone maintenance, run **Actions → Grafana → Run workflow** on `main` with `plan`, review the plan, then run `apply`. For existing resources outside Terraform state, import them before applying. Rotate API tokens by replacing the GitHub secret, applying, verifying a query, and revoking the old token.
+5. Open each dashboard and compare the Worker and D1 panels with the corresponding Cloudflare account over the same period. Confirm the account quota panel and alert evaluation show that account's usage for the same UTC day. Compare the latest observation hour and one station's history with its Powdercrawl page. After the Worker is deployed in that environment, call an MCP tool and check its row in Grafana. Analytics Engine creates the dataset on its first write. Only tool handlers write tool usage ([`server.ts`](../apps/worker/src/mcp/server.ts)).
 6. Send a test message from the Grafana contact point and confirm receipt by email and, when configured, in Slack. On staging, compare the alert evaluation with the displayed observation age and check that fresh data clears a stale alert. During the first 72 hours, check D1 reads on the normal collection and recovery paths against the [release budget](#release-measurements). Use the Cloudflare dashboard or D1 query metadata to measure monitoring overhead before increasing refresh frequency.
 
 When upgrading the Grafana provider, run `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64` in `infra/grafana` and commit the lock file so both local development and CI verify the installed package.
@@ -282,15 +270,11 @@ Create the destinations in each Cloudflare account (`powdercrawl-dev` for stagin
 
 To rotate the token, create a new one, replace the header in all four destinations, confirm that new data arrives, and delete the old token. During the first 72 hours after enabling the export, compare usage in Cloudflare **Billable Usage** and the Grafana Cloud usage dashboard with their allowances. If either grows toward its limit, lower `traces.head_sampling_rate` first.
 
-Each environment's [traffic dashboard](../infra/grafana/dashboards/traffic.json.tftpl) reads these copies. It shows requests by surface, status, client and route, requests over a [Worker budget](#worker-budgets), Cron runs and D1 reads from the log lines. Its CPU link opens the [CPU dashboard](../infra/grafana/dashboards/cpu.json.tftpl), which shows CPU time from the root spans. Tempo answers trace metrics for at most 25 hours, and panel time overrides do not apply to absolute ranges. So the CPU dashboard has a fixed 24-hour range and no time picker. Three [alerts](../infra/grafana/alerts.tf) watch the copies:
-
-- **Worker errors** fires when the Worker logs a handled error. Open the error panel of the traffic dashboard, then search Tempo for the line's `trace_id`.
-- **Log export stopped** fires when no Cron summary line reaches Loki for 30 minutes. Check that the Cron triggers ran in Cloudflare, that the `powdercrawl-grafana-logs` destination shows recent exports, and that its token is valid.
-- **AI clients over a budget** fires when an MCP request, or a ChatGPT or Claude fetch for a user, finds a [Worker budget](#worker-budgets) used up, even in `shadow` mode. These clients send many users' requests from shared addresses. Compare the budget panel with their usage, and raise the budget if the traffic is legitimate. The [release verification](#verify-a-staging-release) and the [release probe](../scripts/release/probe.mjs) are logged as the `release-check` client and do not fire it.
+Each environment's [traffic dashboard](../infra/grafana/dashboards/traffic.json.tftpl) and [CPU dashboard](../infra/grafana/dashboards/cpu.json.tftpl) read these copies. [`alerts.tf`](../infra/grafana/alerts.tf) defines the alerts on them, and each alert's summary says what to check first. The [release verification](#verify-a-staging-release) and the [release probe](../scripts/release/probe.mjs) are logged as the `release-check` client and do not fire **AI clients over a budget**.
 
 ### Ingestion heartbeat
 
-An external heartbeat monitor confirms that hourly ingestion keeps succeeding. Only after fetched JMA files pass parsing and their rows are committed to D1, the main Worker asks the heartbeat Worker to ping it ([`heartbeat.ts`](../apps/worker/src/ingest/shared/heartbeat.ts)). The monitor URL is a credential, and Workers Traces record the full URL of every outbound fetch. So only the heartbeat Worker ([`apps/heartbeat`](../apps/heartbeat/src/index.ts)) holds the URL, with tracing and logs off, and the main Worker calls it through a service binding. This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
+An external heartbeat monitor confirms that hourly ingestion keeps succeeding. Only after fetched JMA files pass parsing and their rows are committed to D1, the main Worker asks the [heartbeat Worker](../apps/heartbeat/src/index.ts) to ping it ([`heartbeat.ts`](../apps/worker/src/ingest/shared/heartbeat.ts)). [Architecture](architecture.md#technology-choices) explains why a separate Worker holds the monitor URL. This is separate from data freshness, which the Grafana stale-observation alert checks against D1. Failures send no ping, because retries within the hour are normal. A missing ping raises the incident.
 
 The heartbeat is optional and set per environment. Without the secret, the Worker sends nothing.
 
@@ -321,7 +305,7 @@ npm run package:chatgpt
 unzip -Z1 plugins/dist/chatgpt/powdercrawl.zip
 ```
 
-The ZIP contains `plugin.json` (listing and review test cases), `mcp.json` (pointing to `https://powdercrawl.com/mcp`), the icons, and the agent skill. Submission progress is tracked in [#11](https://github.com/codemountains/powdercrawl/issues/11).
+The [plugin README](../plugins/chatgpt/powdercrawl/README.md) describes the files in the ZIP.
 
 To test the production package format against staging, run `npm run package:chatgpt -- --staging` with `POWDERCRAWL_URL` set. This writes `plugins/dist/chatgpt/powdercrawl-staging.zip`.
 
@@ -339,7 +323,7 @@ Use **Powdercrawl (Staging)** to try the staging tools in ChatGPT.
    unzip -Z1 plugins/dist/chatgpt/powdercrawl-staging-personal.zip
    ```
 
-4. In Plugin Creator, upload it as the personal plugin **Powdercrawl (Staging)**, or update the existing release. When updating from an older ZIP that contained the URL, remove the leftover `mcp.json` and `.mcp.json` so that only one server remains.
+4. In Plugin Creator, upload it as the personal plugin **Powdercrawl (Staging)**, or update the existing release.
 5. Reload the plugin list, start a new chat, and select **Powdercrawl (Staging)** with `@`.
 
 ### Manual check
@@ -375,11 +359,11 @@ node scripts/release/traces.mjs "$POWDERCRAWL_WORKER" "$FROM" "$TO" > .tmp/relea
 node scripts/release/report.mjs .tmp/release/traces.jsonl .tmp/release/probes.jsonl > .tmp/release/report.json
 ```
 
-- The probe covers station search, latest observations, 336-hour hourly and 30-day daily history, 100-row national rankings, national time-window snowfall, nearby search, comparison, statistics, observation search, national soundings and upper-air history. It fetches each web URL twice in both languages as HTML and Markdown. It lists the MCP tools and calls each tool that reads station or observation data, which excludes `list_regions` and its fixed list of areas. It writes one line per HTTP request and exits with 1 on any failure.
+- The [probe](../scripts/release/probe.mjs) fetches each web URL twice in both languages as HTML and Markdown. It lists the MCP tools and calls each tool that reads station or observation data, which excludes `list_regions` and its fixed list of areas. It writes one line per HTTP request and exits with 1 on any failure.
 - The report matches probes to traces by Ray ID. In `groups`, `cpuMs` and `wallMs` are Worker time and `probeElapsedMs` is time to response headers. If a `miss` sample is missing, measure again after the next publication.
 - For soundings, review `upperAir.cycles`, backlog and failures. Check `cacheLagMs` p95 from the selected cache's LastModified to publication against the initial targets of 10 minutes during peak collection and 35 minutes outside it. Use `detectionLagMs` and `processingLagMs` to locate delays. Review recovery separately. Record upstream delay from the reference time to LastModified separately from Powdercrawl latency.
 - Check `coverage` for failures, unmatched probes, and missing CPU data. A group whose `usageSamples` is lower than `samples` is partial.
-- For a 15-day run, export logs daily within the retention period and name the files by UTC date. Logs in that environment's account are limited to 0.5 GB/day and kept for 7 days. Use full UTC days for normal and recovery days, and compare `cronDays` with the dashboard.
+- For a 15-day run, export logs daily within the retention period and name the files by UTC date. Check the [Workers Logs limits](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#limits) for that environment's plan. Use full UTC days for normal and recovery days, and compare `cronDays` with the dashboard.
 
 ### Project the release budget
 

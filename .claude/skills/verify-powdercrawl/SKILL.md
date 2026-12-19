@@ -21,11 +21,11 @@ node $S launch    # migrations into an empty state dir, then wrangler dev on a f
 node $S ingest    # real JMA hourly CSVs and AMeDAS snowfall for the previous full hour
 ```
 
-- `launch` applies all `migrations/` (they include the station master) to `.tmp/verify-runs/$PC_RUN/state`, starts `wrangler dev` with the main and heartbeat configs, `--local --test-scheduled`, its own port and inspector port, and that state dir. The Wrangler build step runs `npm run build:assets`, which also builds the Pagefind search index. Launch prints `READY http://localhost:<port>` only when `/en/stations/48141` serves Hakuba's page. That needs at most about a minute.
+- `launch` applies all `migrations/` (they include the station master) to `.tmp/verify-runs/$PC_RUN/state`, starts `wrangler dev` with the main and heartbeat configs, `--local --test-scheduled`, its own port and inspector port, and that state dir. The Wrangler build step runs `npm run build:assets`, which also builds the Pagefind search index. Launch prints `READY http://localhost:<port>` only when `/en/stations/48141` serves Hakuba's page, and gives up after 120 seconds.
 - `launch` refuses to start a second instance for the same `PC_RUN`. Set `PC_PORT` to choose the port.
 - An instance that has just launched has stations but no observations. `ingest` triggers the two hourly crons through `/cdn-cgi/local/scheduled`, the same path `docs/operations.md` gives for local development. This fetches public JMA files over the network. It ends by printing the number of observation rows and fails when D1 has none.
 - The instance never touches `.wrangler/state` (the user's `npm run dev` database) or any deployed environment. `wrangler dev --local` uses local D1, R2, rate limits, and the heartbeat Worker.
-- Use `localhost` in URLs, not `127.0.0.1`. The MCP Host check allows the `localhost` names.
+- Use the `localhost` URL that `launch` prints. The MCP Host check in `apps/worker/src/mcp/index.ts` also accepts `127.0.0.1` and `[::1]`, and rejects other hosts on local runs.
 
 ## Doctor
 
@@ -42,7 +42,7 @@ This command only reads. It checks that the wrangler process is alive, that the 
 | Page or Markdown | `node $S fetch /en/stations/48141.md` | Saves the status, headers, and body. Add headers as `'Accept: text/markdown'`. Redirects are not followed, so a redirect (308) is visible. |
 | MCP | `node $S mcp` lists tools; `node $S mcp get_latest_observations '{"station_id":"48141"}'` | A real MCP client (`@modelcontextprotocol/client`) over Streamable HTTP. The exit code is 1 when the tool result has `isError`. |
 | Browser | `node $S browser / --fill '#station-query=白馬' --wait '#station-suggestions [role=option]' --press ArrowDown --press Enter --as search-hakuba` | Installed Google Chrome through `playwright-core`. Steps run in order: `--fill sel=text`, `--click sel`, `--press key`, `--wait sel`, plus `--width px` and `--as name` for the evidence file name. It saves an ARIA snapshot, a full-page screenshot, and any page or console errors. |
-| D1 | `node $S sql "SELECT count(*) FROM observations"` | Reads only. Use it to check side effects of ingest. |
+| D1 | `node $S sql "SELECT count(*) FROM observations"` | Runs any statement on this run's local D1. Use `SELECT` only, to check side effects of ingest. |
 | Cron | `curl "http://localhost:<port>/cdn-cgi/local/scheduled?cron=<cron>&time=<ms>"` | Cron strings come from `triggers.crons` in `wrangler.jsonc`. `ingest` covers the hourly ones. |
 
 Use stable handles: element ids such as `#station-query` and `#station-suggestions`, ARIA names, route paths from `apps/worker/src/web/routes.ts`, and MCP tool names from `apps/worker/src/mcp/tools.ts`. Read the feature recipes in [features/README.md](features/README.md).

@@ -1,6 +1,6 @@
 # Architecture
 
-Powdercrawl is a single Cloudflare Worker that collects observations on a schedule and serves them as HTML, Markdown, and MCP. This document explains how the pieces fit and why they were chosen. For details, read the code that each section points to.
+Powdercrawl is one Cloudflare Worker that collects observations on a schedule and serves them as HTML, Markdown, and MCP, plus a small heartbeat Worker. This document explains how the pieces fit and why they were chosen. For details, read the code that each section points to.
 
 ## Data flow
 
@@ -8,15 +8,15 @@ Powdercrawl is a single Cloudflare Worker that collects observations on a schedu
 flowchart LR
   JMA[JMA CSV files and AMeDAS JSON] -->|Cron| Ingest[apps/worker/src/ingest]
   WIS[WIS 2.0 Global Cache, JMA radiosonde BUFR] -->|Cron| Ingest
-  Ingest -->|original files| R2[(R2: raw, 14-day lifecycle)]
+  Ingest -->|original CSV and BUFR files| R2[(R2: raw files)]
   Ingest -->|normalized rows| D1[(D1)]
   D1 --> Query[packages/snow-data/src/query]
   Query --> Web[Web: HTML and Markdown]
   Query --> MCP["MCP: /mcp"]
 ```
 
-1. **Collect.** Cron triggers in `wrangler.jsonc` call `scheduled()` in `apps/worker/src/index.ts`, which hands them to `apps/worker/src/ingest/index.ts` to dispatch to the jobs. Each job stores the original file in R2, validates it, and publishes the normalized rows to D1 in one batch.
-2. **Recover.** Surface jobs retry missing hours or days within the upstream publication window. Upper-air jobs track individual bulletins because each station can report at a different time and issue corrections. Both reuse raw files already in R2.
+1. **Collect.** Cron triggers in `wrangler.jsonc` call `scheduled()` in `apps/worker/src/index.ts`, which hands them to `apps/worker/src/ingest/index.ts` to dispatch to the jobs. Each CSV and BUFR job stores the original file in R2, validates it, and publishes the normalized rows to D1 in one batch. The AMeDAS map job keeps no copy and compares each map's digest with the stored one before writing.
+2. **Recover.** Surface jobs retry missing hours or days within the upstream publication window. Upper-air jobs track individual bulletins because each station can report at a different time and issue corrections. CSV and upper-air recovery reuse raw files already in R2. AMeDAS recovery fetches the map again, so its window follows the [map retention](data-sources.md#upstream-behavior).
 3. **Serve.** `fetch()` checks the client's request and D1 read budgets, then routes `/mcp` to the Hono MCP app and everything else to the Hono web app. Both call the same query functions, so every format returns the same numbers.
 
 ## Technology choices
@@ -31,6 +31,7 @@ flowchart LR
 | Stateless Streamable HTTP MCP (`createMcpHandler` from the MCP TypeScript SDK) | No session state to store, so any client can connect without authentication. |
 | No browser `Origin` check on `/mcp` | The data is public and read-only, with no cookies or credentials, so browser-based clients on any origin may connect. The per-client budgets still apply. |
 | Per-client budgets for requests and D1 rows read, in the Worker | D1 rows read are the scarcest plan allowance, and one uncached ranking page reads more rows than a thousand cached pages. A request count alone cannot protect them, so each served request also pays for the rows it read. The site has no accounts, so a client is its IP address, or its /64 network for IPv6, where one subscriber or server usually holds the whole network. Workers Rate Limiting needs no storage and counts per Cloudflare location. The Zone WAF still limits a few expensive paths before the Worker runs. It also challenges self-declared bots that Cloudflare has not verified, and browser-like clients from hosting networks, on data pages: these crawled from many IPs, each below any rate limit. Verified crawlers pass, so AI crawlers stay allowed. |
+| A separate heartbeat Worker | The monitor URL is a credential, and Workers Traces record the full URL of every outbound fetch. Only the heartbeat Worker holds the URL, with tracing and logs off, and the main Worker calls it through a service binding. |
 | Hono for HTML, Markdown, and `/mcp` | Lightweight routing with content negotiation. MCP is a separate Hono app so that web-only middleware stays off it. CORS and the DNS rebinding Host check are Hono middleware (`hono/cors`, `@modelcontextprotocol/hono`) in front of the SDK handler, so MCP needs no Workers-specific wrapper. |
 | Pagefind for station suggestions | The index is built at deploy time from the station master in the migrations and served as static assets. Search needs no D1 reads. |
 | WebGL 2 without a library for the home hero scene | The scene draws everything with its own few shaders, so a 3D library would add over 100 KB of compressed script and gain nothing. Like the other browser scripts, it needs no build step. |
@@ -44,21 +45,26 @@ The code is the source of truth. Look here, not in prose:
 | Worker Cron schedules, bindings, environments | [Wrangler configuration](../wrangler.jsonc) |
 | Execution log lines, trace attributes, and their export to Grafana Cloud | `apps/worker/src/observability.ts`, `observability` in the [Wrangler configuration](../wrangler.jsonc) |
 | Public traffic limits before the Worker | [Zone WAF rules](../infra/cloudflare/waf.tf) |
-| Per-client request and D1 read budgets in the Worker, and the 429 responses | `apps/worker/src/rate-limit.ts`, with the budget sizes and `READ_LIMIT_MODE` in the [Wrangler configuration](../wrangler.jsonc) |
-| Collection, retries, backfill, retention | `apps/worker/src/ingest/` (`index.ts`, `hourly/`, `daily.ts`, `season.ts`) |
+| Per-client request and D1 read budgets in the Worker | `apps/worker/src/rate-limit.ts`, with the budget sizes and `READ_LIMIT_MODE` in the [Wrangler configuration](../wrangler.jsonc) |
+| Collection, retries, automatic backfill, retention | `apps/worker/src/ingest/` (`index.ts`, `hourly/`, `daily.ts`, `season.ts`, `shared/`) |
+| Manual backfill and its windows | `scripts/backfill/` |
 | WIS 2.0 discovery, recovery and report selection | [Upper-air ingestion](../apps/worker/src/ingest/upper-air/) |
 | Radiosonde identifiers, BUFR decoding and upper-air observations | [Launch sites](../packages/snow-data/src/stations/upper-air.ts), [decoder](../packages/snow-data/src/jma/upper-air.ts), [queries](../packages/snow-data/src/query/upper-air.ts) |
-| Ingestion heartbeat to the external monitor | `apps/heartbeat/` (a separate Worker with tracing off, because it holds the monitor URL), called from `apps/worker/src/ingest/shared/heartbeat.ts` |
+| Ingestion heartbeat to the external monitor | `apps/heartbeat/`, called from `apps/worker/src/ingest/shared/heartbeat.ts` |
 | JMA file URLs and parsers | `packages/snow-data/src/jma/` |
 | JMA daily and season release times | `packages/snow-data/src/jma/release-slots.ts` |
 | Station master, regions, romanization | `packages/snow-data/src/stations/`, `migrations/`, [station master update workflow](../.github/workflows/propose-station-master-update.yml) |
 | Quality, observation times, rankings, search, statistics | `packages/snow-data/src/query/` |
 | D1 schema | `migrations/` |
 | MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/tools.ts`, `schemas.ts` |
+| MCP transport, CORS, and the Host check | `apps/worker/src/mcp/index.ts` |
 | Web URLs, HTML, Markdown, JSON-LD, caching | `apps/worker/src/web/` |
 | Home hero scene (snow falling on mountains) | `apps/worker/public/home-scene.js` |
-| `llms.txt`, `robots.txt`, `sitemap.xml` and the per-type sitemaps it lists, the RFC 9727 API catalog (`/.well-known/api-catalog`), the MCP Server Card (`/mcp/server-card`, `/.well-known/mcp/server-card.json`) and the ARD manifest that lists it (`/.well-known/ard.json`, `/.well-known/ai-catalog.json`) | `apps/worker/src/web/discovery.ts`, with the server name, version, capabilities and protocol versions in `apps/worker/src/mcp/info.ts` |
+| Station suggestion index (Pagefind) | `scripts/build-station-search.mjs` |
+| Discovery documents: `llms.txt`, `robots.txt`, sitemaps, the API catalog, the MCP Server Card, and the ARD manifest | `apps/worker/src/web/discovery.ts`, with the server name, version, capabilities and protocol versions in `apps/worker/src/mcp/info.ts` |
 | Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/pages/` (`guide.ts`, `terms.ts`, `privacy.ts`) |
 | Agent onboarding skill (`/agent-onboarding/SKILL.md`) and the Agent Skills discovery index that lists it (`/.well-known/agent-skills/index.json`) | `plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md` (copied at build time), with the index written by `scripts/agent-skills-index.mjs` |
 | ChatGPT plugin listing and review test cases | `plugins/chatgpt/powdercrawl/plugin.json` |
+| Grafana data sources, dashboards, and alerts | `infra/grafana/` |
+| Release verification, probes, and budget projection | `scripts/release/` |
 | Expected behavior | `tests/` (unit tests, `tests/scenarios/` for end-to-end and browser tests) |

@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { clientFamily } from '../apps/worker/src/observability.ts';
+import { runReleaseProbe } from '../scripts/release/probe.mjs';
+import { runVerification } from '../scripts/release/verification.mjs';
+import { verifyProduction } from '../scripts/release/verify-production.mjs';
 import { database } from './support/database.ts';
 
 test('Grafana coverage counts eligible stations and station history preserves gaps', (t) => {
@@ -90,4 +97,46 @@ test('the AMeDAS weather alert measures the newest stored hour and ignores futur
   await store(latest - hour);
   const current = Number(await age());
   assert.ok(current > 1 && current < 2, String(current));
+});
+
+test('the AI budget alert watches client families the Worker assigns and leaves out every release check', async (t) => {
+  const alerts = readFileSync(new URL('../infra/grafana/alerts.tf', import.meta.url), 'utf8');
+  const expr = /ai_limit_log_targets = \{[\s\S]*?expr = "(.*)"/.exec(alerts)![1].replaceAll('\\"', '"');
+  const included = /client=~"([^"]*)"/.exec(expr)![1].split('|');
+  const excluded = /client!="([^"]*)"/.exec(expr)![1];
+
+  const aiAgents = [
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0',
+    'openai-mcp/1.0.0',
+    'Claude-User (claude-code/2.0; +https://support.anthropic.com/)',
+  ];
+  assert.deepEqual(new Set(aiAgents.map(clientFamily)), new Set(included));
+
+  const sentFamilies = async (run: (fetch: typeof globalThis.fetch) => Promise<unknown>) => {
+    const families = new Set<string>();
+    await run(async (_url, init) => {
+      families.add(clientFamily(new Headers(init?.headers).get('user-agent')));
+      throw new Error('offline');
+    }).catch(() => {});
+    return [...families];
+  };
+  const outputDir = await mkdtemp(join(tmpdir(), 'release-agents-'));
+  t.after(() => rm(outputDir, { recursive: true, force: true }));
+  const sha = 'a'.repeat(40);
+  const env = {
+    STAGING_HOSTNAME: 'powdercrawl-staging.test-account.workers.dev',
+    POWDERCRAWL_URL: 'https://powdercrawl-staging.test-account.workers.dev',
+    CF_ACCESS_CLIENT_ID: 'test-client',
+    CF_ACCESS_CLIENT_SECRET: 'test-secret',
+    EXPECTED_RELEASE_SHA: sha,
+    EXPECTED_WORKER_VERSION: '12345678-1234-4000-8000-123456789abc',
+  };
+  const releaseChecks: Record<string, (fetch: typeof globalThis.fetch) => Promise<unknown>> = {
+    'probe.mjs': (fetch) => runReleaseProbe('https://powder.example/', fetch),
+    'verification.mjs': (fetchImpl) => runVerification({ env, outputDir, gitSha: () => sha, checks: {}, fetchImpl }),
+    'verify-production.mjs': (fetch) => verifyProduction(fetch),
+  };
+  for (const [script, run] of Object.entries(releaseChecks)) {
+    assert.deepEqual(await sentFamilies(run), [excluded], script);
+  }
 });

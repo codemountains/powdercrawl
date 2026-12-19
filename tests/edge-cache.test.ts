@@ -5,6 +5,7 @@ import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 import { revisionReuseMs } from '../apps/worker/src/web/cache';
+import { releaseReport } from '../scripts/release/report.mjs';
 import { database } from './support/database';
 
 const origin = 'https://powder.example';
@@ -254,6 +255,27 @@ test('MCP tool results are served from the edge cache until the next publication
     assert.match(new URL(url).searchParams.get('__pc_input') ?? '', /^[0-9a-f]{64}$/);
     assert.doesNotMatch(decodeURIComponent(url), /36\.7|137\.85|latitude/);
   }
+});
+
+test('the release report counts the logs of an MCP edge cache hit as complete usage', async (t) => {
+  const { fetch, points } = fixture(t);
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-08T12:30:00+09:00'));
+  const logs: { message: unknown[] }[] = [];
+  for (const level of ['debug', 'error', 'info', 'log', 'warn'] as const) {
+    t.mock.method(console, level, (...message: unknown[]) => logs.push({ message }));
+  }
+  const args = { latitude: 36.7, longitude: 137.85 };
+  await structured(await fetch(callTool(1, args)));
+  const before = logs.length;
+  await structured(await fetch(callTool(2, args)));
+  assert.equal(points.at(-1)?.blobs?.[1], 'hit');
+
+  const trace = { event: { request: { headers: { 'cf-ray': 'aa' } } }, outcome: 'ok', logs: logs.slice(before) };
+  const probe = { surface: 'mcp', operation: 'nearby', lang: 'ja', format: 'mcp', cache: null, rayId: 'aa', ok: true };
+  const report = await releaseReport([trace], [probe]);
+  assert.equal(report.coverage.matchedProbes, 1);
+  assert.equal(report.coverage.incompleteUsage, 0);
+  assert.equal(report.groups[0].usageSamples, 1);
 });
 
 test('the sitemap index reads no D1, and child sitemaps are cached at the edge without reading D1 on a hit', async (t) => {

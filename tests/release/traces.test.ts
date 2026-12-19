@@ -61,11 +61,11 @@ test('preserves cron schedule, failure and unavailable CPU time', () => {
       $workers: {
         eventType: 'scheduled',
         outcome: 'exceededCpu',
-        event: { cron: '55 * * * *', scheduledTime: 1 },
+        event: { cron: '0,5,10,53,55 * * * *', scheduledTime: 1 },
       },
     },
   ]);
-  assert.equal(cron.event.cron, '55 * * * *');
+  assert.equal(cron.event.cron, '0,5,10,53,55 * * * *');
   assert.equal(cron.outcome, 'exceededCpu');
   assert.equal(cron.cpuTime, undefined);
 });

@@ -300,9 +300,13 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
     withReportingDate,
     fetched,
   } = stationKit(ctx, id);
-  const hours = integerParam(ctx.url.searchParams, 'hours', defaultHistoryHours, historyLimitHours);
-  const result = await ctx.data.history(id, hours);
+  const q = ctx.url.searchParams;
+  const range = { from: q.get('from_jst') ?? undefined, to: q.get('to_jst') ?? undefined };
+  const ranged = range.from !== undefined || range.to !== undefined;
+  const requested = q.has('hours') ? integerParam(q, 'hours', defaultHistoryHours, historyLimitHours) : undefined;
+  const result = await ctx.data.history(id, requested, range);
   if (!result) return null;
+  const { hours } = result;
   const s = result.station;
   const snow = s.elements.includes('snow_depth');
   const rain = s.elements.includes('precipitation');
@@ -342,7 +346,18 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
       navigation: navigation(s),
       facts: [
         ...stationFacts(s),
-        { label: t('表示期間', 'Requested window'), value: hours + t('時間', hours === 1 ? ' hour' : ' hours') },
+        {
+          label: t('表示期間', 'Requested window'),
+          value: {
+            kind: 'parts',
+            parts: [
+              timestamp(result.start),
+              ' – ',
+              timestamp(result.end),
+              t('（' + hours + '時間）', ' (' + hours + (hours === 1 ? ' hour)' : ' hours)')),
+            ],
+          },
+        },
         {
           label: t('取得済みの期間', 'Available observations'),
           value: availablePeriod(result.availableFrom, result.availableTo),
@@ -352,10 +367,16 @@ export async function stationHourlyPage(ctx: PageContext, id: string): Promise<P
     sections: [
       {
         heading: t('時間ごとの観測値', 'Hourly observations'),
-        controls: historyHourChoices.map((h) => ({
-          ...link(historyPeriodLabel(h, ctx.lang), href(ctx.path) + '?hours=' + h),
-          current: h === hours,
-        })),
+        // A from_jst/to_jst page is its own choice; the presets always count back from the latest hour.
+        controls: [
+          ...(ranged
+            ? [{ ...link(t('指定期間', 'Selected period'), href(ctx.path) + ctx.url.search), current: true }]
+            : []),
+          ...historyHourChoices.map((h) => ({
+            ...link(historyPeriodLabel(h, ctx.lang), href(ctx.path) + '?hours=' + h),
+            current: !ranged && h === hours,
+          })),
+        ],
         table: {
           presentation: 'hourly',
           visibleColumns: mainColumns.length,

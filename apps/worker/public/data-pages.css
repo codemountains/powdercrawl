@@ -412,8 +412,7 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
-.guide-page,
-.data-page:has(.ranking-readings) {
+.guide-page {
   max-width: 48rem;
 }
 .data-page:has(.ranking-readings) .data-facts:has(+ .data-views li:only-child) {

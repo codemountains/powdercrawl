@@ -265,6 +265,11 @@ type TimeWindowSnowfall = Awaited<ReturnType<SnowData['snowfallTotals']>>;
 /** The counts, notes and table of time-window snowfall, which the rankings overview shares. */
 export function timeWindowSnowfallSection(lang: Locale, result: TimeWindowSnowfall) {
   const { t, labels, stationCell, prefectureLink } = dataFormat(lang);
+  // The same bounds as the total, so the linked rows' 1-hour snowfall adds up to it.
+  const period = new URLSearchParams({
+    from_jst: formatJstHour(Date.parse(result.start)),
+    to_jst: formatJstHour(Date.parse(result.end)),
+  });
   return {
     paragraphs: [
       t(
@@ -297,6 +302,7 @@ export function timeWindowSnowfallSection(lang: Locale, result: TimeWindowSnowfa
         t('有効観測数 / 期待観測数', 'Valid / expected readings'),
         t('準正常値（AQC 1）の観測数', 'Quasi-normal readings (AQC 1)'),
         labels.prefecture,
+        t('内訳', 'Breakdown'),
       ],
       rows: result.rows.map(({ rank, station, snowfall }) => [
         rank === null ? '—' : String(rank),
@@ -307,6 +313,7 @@ export function timeWindowSnowfallSection(lang: Locale, result: TimeWindowSnowfa
         snowfall.validCount + ' / ' + snowfall.expectedCount,
         String(snowfall.quasiNormalCount),
         prefectureLink(station),
+        { ...link(t('毎時', 'Hourly'), station.url + '/hourly?' + period), nofollow: true as const },
       ]),
     },
   } satisfies Section;

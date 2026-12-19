@@ -65,7 +65,8 @@ const routes: Route[] = [
     name: '/stations/:id/hourly',
     pattern: new RegExp('^' + station + '\\/hourly$'),
     page: (c, [, id]) => stationHourlyPage(c, id),
-    cache: { hours: integerSpelling(historyLimitHours) },
+    // The citation URL of a fixed period has from_jst and to_jst in this order.
+    cache: { hours: integerSpelling(historyLimitHours), from_jst: jstHourSpelling, to_jst: jstHourSpelling },
   },
   {
     name: '/stations/:id/daily',

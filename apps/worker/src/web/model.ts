@@ -53,6 +53,8 @@ export interface Link {
   label: string;
   href: string;
   current?: boolean;
+  /** Asks crawlers not to follow a link whose target changes every hour. */
+  nofollow?: true;
 }
 
 export function link(label: string, href: string): Link {

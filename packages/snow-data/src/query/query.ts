@@ -3,7 +3,7 @@ import type { StationRecord } from '../stations/master.ts';
 import { areaByName, areaDirectory, type Language } from '../stations/regions.ts';
 import type { QueryContext } from './context.ts';
 import type { ObservationFilters } from './discovery.ts';
-import { dailyHistory, history, statistics } from './history.ts';
+import { dailyHistory, type HistoryRange, history, statistics } from './history.ts';
 import { latest } from './latest.ts';
 import type { Station } from './readings.ts';
 import { compare, rankings, regionObservations, searchObservations } from './snapshots.ts';
@@ -24,6 +24,7 @@ export { type SnowfallHours, snowfallHours } from '../jma/snowfall-periods.ts';
 export { dailyHistoryDefaultDays, dailyHistoryLimitDays } from './daily.ts';
 export * from './defaults.ts';
 export type { ObservationFilters } from './discovery.ts';
+export type { HistoryRange } from './history.ts';
 export { snowDepthChangeHours } from './latest.ts';
 export { type PrecipitationMetric, precipitationHours } from './precipitation.ts';
 export { hasReading, type Metric, type Observation, type Station } from './readings.ts';
@@ -126,8 +127,8 @@ export class SnowData implements QueryContext {
   region(id: string) {
     return regionObservations(this, id);
   }
-  history(id: string, hours?: number) {
-    return history(this, id, hours);
+  history(id: string, hours?: number, range?: HistoryRange) {
+    return history(this, id, hours, range);
   }
   dailyHistory(id: string, days?: number) {
     return dailyHistory(this, id, days);

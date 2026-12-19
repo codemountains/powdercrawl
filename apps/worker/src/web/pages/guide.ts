@@ -466,7 +466,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                       dailyHistoryDefaultDays +
                       '日・最大' +
                       dailyHistoryLimitDays +
-                      '日',
+                      '日。from_jst と to_jst で期間を指定すると、時間帯降雪量と同じく開始時刻を含まず終了時刻を含む',
                     'Get hourly snow, precipitation, temperature, wind and reporting-day extremes. Where a station observes them, compare snowfall with relative humidity, sunshine duration, weather and visibility for the same hour (default ' +
                       defaultHistoryHours +
                       ' hours, maximum ' +
@@ -475,7 +475,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                       dailyHistoryDefaultDays +
                       ', maximum ' +
                       dailyHistoryLimitDays +
-                      ')',
+                      '). Set from_jst and to_jst for a fixed period, which excludes the start hour and includes the end hour like time-window snowfall',
                   ),
                 ],
                 [
@@ -851,12 +851,12 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                   overnightStartHourJst +
                   '時から、終了時刻を省くと全観測所に共通する最新の公開時刻までを合計します。期間は1〜' +
                   maxSnowfallTotalHours +
-                  '時間で、保持期間内に限ります。合計は降雪量であり、積雪深の増減ではありません。合計がない観測所は順位から除き、その数を示します。',
+                  '時間で、保持期間内に限ります。合計は降雪量であり、積雪深の増減ではありません。合計がない観測所は順位から除き、その数を示します。「内訳」列の「毎時」から、その観測所の同じ期間の毎時観測値を確認できます。',
                 'Time-window snowfall is each station’s total by this rule. A period excludes its start hour and includes its end hour, so 21:00 to 06:00 adds the 9 readings for 22:00 through 06:00. Without a start, the period begins at the latest ' +
                   overnightStartHourJst +
                   ':00 JST before its end. Without an end, it ends at the latest hour published for every station. Periods last 1–' +
                   maxSnowfallTotalHours +
-                  ' hours within the retention window. The total is snowfall, not the change in snow depth. Rankings leave out stations without a total and report how many.',
+                  ' hours within the retention window. The total is snowfall, not the change in snow depth. Rankings leave out stations without a total and report how many. The “Hourly” link in the Breakdown column shows that station’s hourly readings for the same period.',
               ),
             ],
             links: [l('全国の時間帯降雪量ランキング', 'Time-window snowfall ranking for Japan', snowfallTotalsPath)],

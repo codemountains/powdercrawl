@@ -293,7 +293,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Once connected to an AI agent, ask in your own words. Name a place and a period for a more specific answer.',
               ),
             ],
-            questions: [
+            bullets: [
               t('過去24時間で新雪が多かったのはどこ？', 'Where has the most fresh snow fallen in the past 24 hours?'),
               t(
                 '北海道で過去72時間の降雪量が多い観測所を3つ教えて',
@@ -316,7 +316,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Which stations in Nagano Prefecture at or above 1,000 m had at least 5 cm of snowfall in the past 24 hours?',
               ),
             ],
-            afterQuestions: [
+            afterBullets: [
               t(
                 'Powdercrawl が返すのは、観測値とそこから計算した値です。予報や行き先のおすすめが欲しいときは、天気予報と合わせて考えるよう AI に頼んでください。',
                 'Powdercrawl returns observations and values calculated from them. For a forecast or a suggestion of where to go, ask your AI to weigh them against a weather forecast.',

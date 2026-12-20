@@ -181,8 +181,8 @@ export interface Section {
   heading?: string;
   headingLevel?: 2 | 3 | 4;
   paragraphs?: string[];
-  questions?: string[];
-  afterQuestions?: string[];
+  bullets?: string[];
+  afterBullets?: string[];
   prompt?: string;
   clients?: ClientCard[];
   links?: Link[];

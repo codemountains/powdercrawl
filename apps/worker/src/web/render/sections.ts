@@ -1,5 +1,5 @@
 import { type Link, type Locale, type Section, type Table, translator } from '../model';
-import { renderClientCard, renderPromptSnippet, renderQuestions } from './connect';
+import { renderClientCard, renderPromptSnippet } from './connect';
 import { renderHistoryTable } from './history-table';
 import { anchor, escapeHtml, renderCell } from './html';
 import { renderRankingTable } from './ranking-table';
@@ -27,7 +27,13 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
     : '';
   const toParagraphs = (texts: string[] = []) => texts.map((p) => '<p>' + escapeHtml(p) + '</p>').join('');
   const paragraphs =
-    toParagraphs(section.paragraphs) + renderQuestions(section.questions, lang) + toParagraphs(section.afterQuestions);
+    toParagraphs(section.paragraphs) +
+    (section.bullets?.length
+      ? '<ul class="questions" role="list">' +
+        section.bullets.map((item) => '<li>' + escapeHtml(item) + '</li>').join('') +
+        '</ul>'
+      : '') +
+    toParagraphs(section.afterBullets);
   const prompt = section.prompt ? renderPromptSnippet(section.prompt, lang) : '';
   const clients = section.clients?.length
     ? '<ul class="client-cards">' +

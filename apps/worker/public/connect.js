@@ -41,9 +41,9 @@ for (const button of document.querySelectorAll('#connect-options button[popovert
   });
 }
 
-for (const card of document.querySelectorAll('.prompt-snippet, .question-row')) {
+for (const card of document.querySelectorAll('.prompt-snippet')) {
   const copyButton = card.querySelector('.prompt-copy');
-  const snippet = card.querySelector('code, p');
+  const snippet = card.querySelector('code');
   const help = card.nextElementSibling;
   enablePromptCopy(copyButton, snippet, () => {
     window.getSelection().selectAllChildren(snippet);

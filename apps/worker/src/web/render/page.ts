@@ -109,9 +109,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
       : {}),
   };
   const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
-  const connect =
-    page.home ||
-    page.sections.some((section) => section.prompt || section.questions?.length || section.clients?.length);
+  const connect = page.home || page.sections.some((section) => section.prompt || section.clients?.length);
   const title = escapeHtml(
     page.home ? 'Powdercrawl | ' + page.title.replace(/\.$/, '') : page.title + ' | Powdercrawl',
   );

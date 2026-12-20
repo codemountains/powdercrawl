@@ -188,42 +188,6 @@ test('the usage guide copies the home page prompts and opens each AI client from
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scroll');
 });
 
-for (const lang of ['ja', 'en']) {
-  test(`usage guide questions copy only the displayed text (${lang})`, async (t) => {
-    const page = await browser.newPage({
-      viewport: { width: lang === 'ja' ? 390 : 320, height: 844 },
-      colorScheme: lang === 'ja' ? 'dark' : 'light',
-      permissions: ['clipboard-read', 'clipboard-write'],
-    });
-    t.after(() => page.close());
-    await serveHome(page);
-    await page.goto(origin + (lang === 'ja' ? '/docs' : '/en/docs'));
-    const rows = page.locator('.question-row');
-    assert.equal(await rows.count(), 6);
-    for (const [index, row] of (await rows.all()).entries()) {
-      const question = await row.locator('p').innerText();
-      assert.doesNotMatch(question, /[「」“”]/);
-      const name = lang === 'ja' ? `質問${index + 1}をコピー` : `Copy question ${index + 1}`;
-      const button = row.getByRole('button', { name, exact: true });
-      await button.click();
-      await row.locator('[data-copy-done]').waitFor();
-      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), question);
-    }
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-    await page.evaluate(() => {
-      navigator.clipboard.writeText = async () => {
-        throw new Error('Denied');
-      };
-    });
-    await rows.first().getByRole('button').click();
-    await page.locator('.questions .copy-help').first().waitFor();
-    assert.equal(
-      await page.evaluate(() => window.getSelection()?.toString()),
-      await rows.first().locator('p').innerText(),
-    );
-  });
-}
-
 test('the usage guide prompt cards span their column with the same copy button as GETTING STARTED', async (t) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   t.after(() => page.close());

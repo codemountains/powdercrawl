@@ -549,12 +549,15 @@ test('the usage guide shows the home page prompts as copyable cards in HTML and 
     assert.deepEqual(cards, prompts.map(escapeHtml));
     const home = await (await get(prefix || '/')).text();
     for (const prompt of prompts) assert.ok(home.includes(escapeHtml(prompt)));
-    assert.equal(docs.match(/<button class="prompt-copy" type="button"[^>]*hidden>/g)?.length, prompts.length + 6);
+    assert.equal(docs.match(/<button class="prompt-copy" type="button"[^>]*hidden>/g)?.length, prompts.length);
     for (const asset of ['<link rel="stylesheet" href="/connect.css">', '<script defer src="/connect.js"></script>']) {
       assert.ok(docs.includes(asset), asset);
     }
     const markdown = await (await get(prefix + '/docs.md')).text();
-    const questions = [...docs.matchAll(/<div class="question-row">\s*<p>(.*?)<\/p>/g)].map((match) => match[1]);
+    const list = docs.match(/<ul class="questions"[^>]*>(.*?)<\/ul>/)?.[1];
+    assert.ok(list);
+    assert.doesNotMatch(list, /<button|[「」“”]/);
+    const questions = [...list.matchAll(/<li>(.*?)<\/li>/g)].map((match) => match[1]);
     assert.equal(questions.length, 6);
     assert.ok(markdown.includes(questions.map((question) => '- ' + question).join('\n')));
     for (const prompt of prompts) assert.ok(markdown.includes('\n```text\n' + prompt + '\n```\n'));

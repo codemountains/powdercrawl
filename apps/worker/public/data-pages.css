@@ -179,6 +179,9 @@ html {
 .data-sections p {
   margin: 0.35rem 0;
   color: var(--muted);
+}
+.data-sections p,
+.questions li {
   font-size: 0.875rem;
 }
 .data-sections .pills {

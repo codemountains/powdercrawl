@@ -159,7 +159,6 @@ html {
   list-style: none;
 }
 .questions li {
-  font-size: 0.9375rem;
   display: flex;
   gap: 0.625rem;
   word-break: auto-phrase;
@@ -180,6 +179,9 @@ html {
 .data-sections p {
   margin: 0.35rem 0;
   color: var(--muted);
+}
+.data-sections p,
+.questions li {
   font-size: 0.875rem;
 }
 .data-sections .pills {

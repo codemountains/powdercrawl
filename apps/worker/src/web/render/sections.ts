@@ -25,7 +25,13 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
   const heading = section.heading
     ? '<h' + level + (hideHeading ? ' class="visually-hidden"' : '') + '>' + title + '</h' + level + '>'
     : '';
-  const paragraphs = (section.paragraphs ?? []).map((p) => '<p>' + escapeHtml(p) + '</p>').join('');
+  const toParagraphs = (texts: string[] = []) => texts.map((p) => '<p>' + escapeHtml(p) + '</p>').join('');
+  const paragraphs =
+    toParagraphs(section.paragraphs) +
+    (section.bullets?.length
+      ? '<ul>' + section.bullets.map((item) => '<li>' + escapeHtml(item) + '</li>').join('') + '</ul>'
+      : '') +
+    toParagraphs(section.afterBullets);
   const prompt = section.prompt ? renderPromptSnippet(section.prompt, lang) : '';
   const clients = section.clients?.length
     ? '<ul class="client-cards">' +

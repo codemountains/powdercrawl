@@ -26,7 +26,7 @@ export function renderPromptSnippet(
 ) {
   return `<div class="prompt-snippet">
         <pre><code${id(ids.prompt)}>${escapeHtml(prompt)}</code></pre>
-        ${copyButton(lang, '', ids.button)}
+        ${copyButton(lang, { buttonId: ids.button })}
       </div>
       ${copyHelp(lang, ids.help)}`;
 }
@@ -37,11 +37,11 @@ export function renderQuestions(questions: Section['questions'], lang: Locale) {
     '<ul class="questions" role="list">' +
     questions
       .map(
-        ({ heading, text }) =>
+        (text, index) =>
           `<li>
       <div class="question-row">
-        <div><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p></div>
-        ${copyButton(lang, heading)}
+        <p>${escapeHtml(text)}</p>
+        ${copyButton(lang, { question: index + 1 })}
       </div>
       ${copyHelp(lang)}
     </li>`,
@@ -55,12 +55,15 @@ function id(value?: string) {
   return value ? ` id="${value}"` : '';
 }
 
-function copyButton(lang: Locale, heading: string, buttonId?: string) {
+function copyButton(lang: Locale, { buttonId, question }: { buttonId?: string; question?: number }) {
   const t = translator(lang);
-  const subject = heading ? escapeHtml(heading) + ' — ' : '';
+  const ready = question ? t(`質問${question}をコピー`, `Copy question ${question}`) : t('コピー', 'Copy');
+  const done = question
+    ? t(`質問${question}をコピーしました`, `Copied question ${question}`)
+    : t('コピー済み', 'Copied');
   return `<button${id(buttonId)} class="prompt-copy" type="button" aria-live="polite" aria-atomic="true" hidden>
-          <span data-copy-ready>${icon('copy')}<span class="visually-hidden">${subject}${t('コピー', 'Copy')}</span></span>
-          <span data-copy-done hidden>${icon('check')}<span class="visually-hidden">${subject}${t('コピー済み', 'Copied')}</span></span>
+          <span data-copy-ready>${icon('copy')}<span class="visually-hidden">${ready}</span></span>
+          <span data-copy-done hidden>${icon('check')}<span class="visually-hidden">${done}</span></span>
         </button>`;
 }
 

@@ -200,13 +200,13 @@ for (const lang of ['ja', 'en']) {
     await page.goto(origin + (lang === 'ja' ? '/docs' : '/en/docs'));
     const rows = page.locator('.question-row');
     assert.equal(await rows.count(), 6);
-    for (const row of await rows.all()) {
+    for (const [index, row] of (await rows.all()).entries()) {
       const question = await row.locator('p').innerText();
       assert.doesNotMatch(question, /[「」“”]/);
-      const button = row.getByRole('button');
-      assert.ok((await button.innerText()).includes(await row.locator('h3').innerText()));
+      const name = lang === 'ja' ? `質問${index + 1}をコピー` : `Copy question ${index + 1}`;
+      const button = row.getByRole('button', { name, exact: true });
       await button.click();
-      await button.locator('[data-copy-done]').waitFor();
+      await row.locator('[data-copy-done]').waitFor();
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), question);
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

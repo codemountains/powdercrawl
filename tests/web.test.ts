@@ -554,6 +554,9 @@ test('the usage guide shows the home page prompts as copyable cards in HTML and 
       assert.ok(docs.includes(asset), asset);
     }
     const markdown = await (await get(prefix + '/docs.md')).text();
+    const questions = [...docs.matchAll(/<div class="question-row">\s*<p>(.*?)<\/p>/g)].map((match) => match[1]);
+    assert.equal(questions.length, 6);
+    assert.ok(markdown.includes(questions.map((question) => '- ' + question).join('\n')));
     for (const prompt of prompts) assert.ok(markdown.includes('\n```text\n' + prompt + '\n```\n'));
   }
   // Data pages have nothing to copy, so they skip the shared assets.

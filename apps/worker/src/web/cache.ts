@@ -62,6 +62,8 @@ interface HeldRevision {
   revision: Revision;
 }
 
+type Defer = Pick<ExecutionContext, 'waitUntil'>;
+
 // Only settled values are kept: a pending read belongs to the request that started it.
 const revisions = new WeakMap<D1Database, HeldRevision>();
 // Bindings whose next read must come from D1, after this isolate ran a Cron trigger that may have published.
@@ -93,6 +95,7 @@ async function readRevision(
   key: Request,
   now: number,
   reader?: { rowsRead: number },
+  ctx?: Defer,
 ) {
   const { results, meta } = await env.DB.prepare(
     'SELECT version, upper_air_version, cache_secret FROM web_revision WHERE id=1',
@@ -104,8 +107,10 @@ async function readRevision(
   republished.delete(env.DB);
   if (edge) {
     const headers = { 'Cache-Control': 'public, max-age=' + Math.ceil(revisionReuseMs / 1000) };
-    // Another isolate can read D1 itself, so this request does not wait for the write.
-    edge.put(key, Response.json(entry, { headers })).catch(() => {});
+    const write = edge.put(key, Response.json(entry, { headers })).catch(() => {});
+    // The response need not wait for the write, but Workers cancels it unless the request holds it.
+    if (ctx) ctx.waitUntil(write);
+    else await write;
   }
   return entry.revision;
 }
@@ -114,7 +119,14 @@ async function readRevision(
  * With eager, the D1 read starts alongside the Cache API lookup instead of after a miss, for a
  * request whose CPU work would otherwise hold back the D1 read until it finishes.
  */
-async function publishedRevision(env: Env, origin: string, now: number, reader?: { rowsRead: number }, eager = false) {
+async function publishedRevision(
+  env: Env,
+  origin: string,
+  now: number,
+  reader?: { rowsRead: number },
+  ctx?: Defer,
+  eager = false,
+) {
   const held = revisions.get(env.DB);
   if (fresh(held, now)) {
     logRevision(0, 'isolate');
@@ -123,7 +135,7 @@ async function publishedRevision(env: Env, origin: string, now: number, reader?:
   const edge = typeof caches !== 'undefined' ? caches.default : undefined;
   const key = sharedKey(origin, env);
   const shared = edge && !republished.has(env.DB);
-  const fromD1 = eager || !shared ? readRevision(env, edge, key, now, reader) : undefined;
+  const fromD1 = eager || !shared ? readRevision(env, edge, key, now, reader, ctx) : undefined;
   // An eager read can fail while the lookup is pending. The caller still receives that rejection.
   fromD1?.catch(() => {});
   if (shared) {
@@ -135,12 +147,12 @@ async function publishedRevision(env: Env, origin: string, now: number, reader?:
       return entry.revision;
     }
   }
-  return fromD1 ?? readRevision(env, edge, key, now, reader);
+  return fromD1 ?? readRevision(env, edge, key, now, reader, ctx);
 }
 
 /** Starts the revision read for a request that will build a cache key, so it overlaps work done before that. */
-export function prefetchRevision(env: Env, request: Request, now: number, reader: { rowsRead: number }) {
-  const read = publishedRevision(env, new URL(request.url).origin, now, reader, true);
+export function prefetchRevision(env: Env, request: Request, now: number, reader: { rowsRead: number }, ctx: Defer) {
+  const read = publishedRevision(env, new URL(request.url).origin, now, reader, ctx, true);
   read.catch(() => {});
   prefetched.set(request, read);
 }
@@ -156,7 +168,7 @@ export async function cacheKey(
   now: number,
   { format, catalogOnly, season, upperAir, privateInput }: CacheScope,
   reader?: { rowsRead: number },
-  request?: Request,
+  { request, ctx }: { request?: Request; ctx?: Defer } = {},
 ) {
   const key = new URL(url);
   key.searchParams.set('__pc_format', format);
@@ -168,7 +180,7 @@ export async function cacheKey(
 
   const early = request && prefetched.get(request);
   if (request) prefetched.delete(request);
-  const revision = await (early ?? publishedRevision(env, url.origin, now, reader));
+  const revision = await (early ?? publishedRevision(env, url.origin, now, reader, ctx));
   key.searchParams.set('__pc_revision', String(upperAir ? revision.upper_air_version : revision.version));
   key.searchParams.set('__pc_window', upperAir ? String(upperAirReferenceAt(now)) : hourlyWindowKey(now));
   if (season) key.searchParams.set('__pc_season', expectedSeasonDate(now));

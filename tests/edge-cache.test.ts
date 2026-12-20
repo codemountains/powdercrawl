@@ -16,7 +16,10 @@ function edgeCache(t: test.TestContext) {
     async match(request: Request) {
       return store.get(request.url)?.clone();
     },
+    // A write completes later, as in Workers, so only one the request holds with waitUntil is
+    // sure to land before the next request.
     async put(request: Request, response: Response) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
       store.set(request.url, response);
     },
   };
@@ -304,6 +307,22 @@ test('isolates in one location share the revision they read until the reuse time
   await structured(await second.fetch(callTool(3, args)));
   assert.equal(second.revisionReads.mock.callCount(), 1, 'a shared revision expires with the read it came from');
   assert.equal(second.points.at(-1)?.blobs?.[1], 'miss');
+});
+
+test('a revision read for a cached result still reaches the other isolates in the location', async (t) => {
+  edgeCache(t);
+  const [first, second, third] = [isolate(() => 1), isolate(() => 1), isolate(() => 1)];
+  const start = Date.parse('2026-12-08T12:30:00+09:00');
+  let now = start;
+  t.mock.method(Date, 'now', () => now);
+  const args = { latitude: 36.7, longitude: 137.85 };
+  await structured(await first.fetch(callTool(1, args)));
+  now = start + revisionReuseMs;
+  await structured(await second.fetch(callTool(2, args)));
+  assert.equal(second.revisionReads.mock.callCount(), 1);
+  assert.equal(second.points.at(-1)?.blobs?.[1], 'hit', 'the result itself was cached');
+  await structured(await third.fetch(callTool(3, args)));
+  assert.equal(third.revisionReads.mock.callCount(), 0);
 });
 
 test('the isolate that ran a Cron trigger reads the revision from D1 and passes it on', async (t) => {

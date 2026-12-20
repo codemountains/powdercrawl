@@ -35,7 +35,7 @@ export default {
         if (!mcp && request.method === 'POST' && typeof caches !== 'undefined') {
           const reader = { rowsRead: 0 };
           requestRecord(request).readers.push(reader);
-          prefetchRevision(env, request, Date.now(), reader);
+          prefetchRevision(env, request, Date.now(), reader, ctx);
         }
         mcp ??= import('./mcp').then((module) => module.createMcpApp());
         response = await (await mcp).fetch(request, env, ctx);

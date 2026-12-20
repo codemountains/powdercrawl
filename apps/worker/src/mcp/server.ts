@@ -103,7 +103,7 @@ export function serverFor(
         record?.readers.push(generation);
         const upperAir = name.startsWith('get_upper_air_');
         const scope = { format: 'mcp', season: !upperAir, upperAir, privateInput: JSON.stringify(args) };
-        const key = edge ? await cacheKey(env, keyUrl, now, scope, generation, request) : null;
+        const key = edge ? await cacheKey(env, keyUrl, now, scope, generation, { request, ctx }) : null;
         const cached = edge && key ? await edge.match(key) : undefined;
         if (cached) {
           console.log(JSON.stringify({ operation: 'mcp.cache_hit', rowsRead: 0, rowsWritten: 0 }));

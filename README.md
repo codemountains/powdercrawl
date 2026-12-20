@@ -161,9 +161,7 @@ The public [Metrics and quality](https://powdercrawl.com/en/methodology) page ex
 
 ## Contributing
 
-Bug reports, data accuracy reports, and pull requests are welcome. Please [open an issue](https://github.com/codemountains/powdercrawl/issues) first for larger changes. Powdercrawl intentionally stays small, so check the [out-of-scope list](docs/product.md#out-of-scope) before proposing a new feature.
-
-When a change affects a goal, an upstream fact, or a manual procedure, update the matching document in `docs/` in the same pull request, and make sure `npm run lint`, `npm run check`, and `npm test` pass. Fill in the [pull request template](.github/pull_request_template.md) when you open the pull request.
+Bug reports, data accuracy reports, and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to report a problem, propose a change, and open a pull request.
 
 ## Security
 

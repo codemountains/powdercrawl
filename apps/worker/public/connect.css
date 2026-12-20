@@ -56,9 +56,6 @@
   padding: 0;
   list-style: none;
 }
-.questions li + li {
-  border-top: 1px solid var(--line);
-}
 .question-row {
   display: flex;
   justify-content: space-between;

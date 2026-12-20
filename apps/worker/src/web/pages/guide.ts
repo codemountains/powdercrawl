@@ -293,33 +293,51 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Once connected to an AI agent, ask in your own words. Name a place and a period for a more specific answer.',
               ),
             ],
-            bullets: [
-              t(
-                '「過去24時間で新雪が多かったのはどこ？」',
-                '“Where has the most fresh snow fallen in the past 24 hours?”',
-              ),
-              t(
-                '「北海道で過去72時間の降雪量が多い観測所を3つ教えて」',
-                '“Which three stations in Hokkaido had the most snowfall in the past 72 hours?”',
-              ),
-              t(
-                '「倶知安の直近3時間の降雪量を1時間ごとに教えて」',
-                '“How much snow fell in each of the last three hours at Kutchan?”',
-              ),
-              t(
-                '「肘折と只見の過去24時間の降雪量を比べて」',
-                '“Compare snowfall over the past 24 hours at Hijiori and Tadami.”',
-              ),
-              t(
-                '「白馬の積雪深は3日前からどれだけ変わった？」',
-                '“How much has the snow depth at Hakuba changed over three days?”',
-              ),
-              t(
-                '「長野県の標高1,000 m以上で、過去24時間に5 cm以上降った観測所は？」',
-                '“Which stations in Nagano Prefecture at or above 1,000 m had at least 5 cm of snowfall in the past 24 hours?”',
-              ),
+            questions: [
+              {
+                heading: t('新雪を探す', 'Find fresh snow'),
+                text: t(
+                  '過去24時間で新雪が多かったのはどこ？',
+                  'Where has the most fresh snow fallen in the past 24 hours?',
+                ),
+              },
+              {
+                heading: t('降雪量ランキングを見る', 'Rank stations by snowfall'),
+                text: t(
+                  '北海道で過去72時間の降雪量が多い観測所を3つ教えて',
+                  'Which three stations in Hokkaido had the most snowfall in the past 72 hours?',
+                ),
+              },
+              {
+                heading: t('1時間ごとの降雪量を見る', 'Check hourly snowfall'),
+                text: t(
+                  '倶知安の直近3時間の降雪量を1時間ごとに教えて',
+                  'How much snow fell in each of the last three hours at Kutchan?',
+                ),
+              },
+              {
+                heading: t('地点を比較する', 'Compare stations'),
+                text: t(
+                  '肘折と只見の過去24時間の降雪量を比べて',
+                  'Compare snowfall over the past 24 hours at Hijiori and Tadami.',
+                ),
+              },
+              {
+                heading: t('積雪深の変化を見る', 'Track snow depth'),
+                text: t(
+                  '白馬の積雪深は3日前からどれだけ変わった？',
+                  'How much has the snow depth at Hakuba changed over three days?',
+                ),
+              },
+              {
+                heading: t('条件を指定して探す', 'Filter by elevation and snowfall'),
+                text: t(
+                  '長野県の標高1,000 m以上で、過去24時間に5 cm以上降った観測所は？',
+                  'Which stations in Nagano Prefecture at or above 1,000 m had at least 5 cm of snowfall in the past 24 hours?',
+                ),
+              },
             ],
-            afterBullets: [
+            afterQuestions: [
               t(
                 'Powdercrawl が返すのは、観測値とそこから計算した値です。予報や行き先のおすすめが欲しいときは、天気予報と合わせて考えるよう AI に頼んでください。',
                 'Powdercrawl returns observations and values calculated from them. For a forecast or a suggestion of where to go, ask your AI to weigh them against a weather forecast.',

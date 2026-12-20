@@ -44,8 +44,10 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
   for (const section of page.sections) {
     if (section.heading) lines.push('#'.repeat(section.headingLevel ?? 2) + ' ' + mdText(section.heading), '');
     for (const p of section.paragraphs ?? []) lines.push(mdText(p), '');
-    if (section.bullets?.length) lines.push(...section.bullets.map((item) => '- ' + mdText(item)), '');
-    for (const p of section.afterBullets ?? []) lines.push(mdText(p), '');
+    for (const question of section.questions ?? []) {
+      lines.push('### ' + mdText(question.heading), '', mdText(question.text), '');
+    }
+    for (const p of section.afterQuestions ?? []) lines.push(mdText(p), '');
     if (section.prompt) lines.push('```text', section.prompt, '```', '');
     if (section.clients?.length)
       lines.push(

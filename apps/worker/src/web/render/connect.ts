@@ -1,4 +1,4 @@
-import { type AgentClient, type ClientCard, type Locale, translator } from '../model';
+import { type AgentClient, type ClientCard, type Locale, type Section, translator } from '../model';
 import { escapeHtml } from './html';
 import { icon } from './icons';
 
@@ -24,14 +24,47 @@ export function renderPromptSnippet(
   lang: Locale,
   ids: { prompt?: string; button?: string; help?: string } = {},
 ) {
-  const t = translator(lang);
-  const id = (value?: string) => (value ? ` id="${value}"` : '');
   return `<div class="prompt-snippet">
         <pre><code${id(ids.prompt)}>${escapeHtml(prompt)}</code></pre>
-        <button${id(ids.button)} class="prompt-copy" type="button" aria-live="polite" aria-atomic="true" hidden>
-          <span data-copy-ready>${icon('copy')}<span class="visually-hidden">${t('コピー', 'Copy')}</span></span>
-          <span data-copy-done hidden>${icon('check')}<span class="visually-hidden">${t('コピー済み', 'Copied')}</span></span>
-        </button>
+        ${copyButton(lang, '', ids.button)}
       </div>
-      <p${id(ids.help)} class="copy-help" role="status" hidden>${t('プロンプトを選択しました。手動でコピーしてください。', 'The text is selected. Copy it manually.')}</p>`;
+      ${copyHelp(lang, ids.help)}`;
+}
+
+export function renderQuestions(questions: Section['questions'], lang: Locale) {
+  if (!questions?.length) return '';
+  return (
+    '<ul class="questions" role="list">' +
+    questions
+      .map(
+        ({ heading, text }) =>
+          `<li>
+      <div class="question-row">
+        <div><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p></div>
+        ${copyButton(lang, heading)}
+      </div>
+      ${copyHelp(lang)}
+    </li>`,
+      )
+      .join('') +
+    '</ul>'
+  );
+}
+
+function id(value?: string) {
+  return value ? ` id="${value}"` : '';
+}
+
+function copyButton(lang: Locale, heading: string, buttonId?: string) {
+  const t = translator(lang);
+  const subject = heading ? escapeHtml(heading) + ' — ' : '';
+  return `<button${id(buttonId)} class="prompt-copy" type="button" aria-live="polite" aria-atomic="true" hidden>
+          <span data-copy-ready>${icon('copy')}<span class="visually-hidden">${subject}${t('コピー', 'Copy')}</span></span>
+          <span data-copy-done hidden>${icon('check')}<span class="visually-hidden">${subject}${t('コピー済み', 'Copied')}</span></span>
+        </button>`;
+}
+
+function copyHelp(lang: Locale, helpId?: string) {
+  const t = translator(lang);
+  return `<p${id(helpId)} class="copy-help" role="status" hidden>${t('テキストを選択しました。手動でコピーしてください。', 'The text is selected. Copy it manually.')}</p>`;
 }

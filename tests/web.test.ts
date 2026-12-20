@@ -549,7 +549,7 @@ test('the usage guide shows the home page prompts as copyable cards in HTML and 
     assert.deepEqual(cards, prompts.map(escapeHtml));
     const home = await (await get(prefix || '/')).text();
     for (const prompt of prompts) assert.ok(home.includes(escapeHtml(prompt)));
-    assert.equal(docs.match(/<button class="prompt-copy" type="button"[^>]*hidden>/g)?.length, 2);
+    assert.equal(docs.match(/<button class="prompt-copy" type="button"[^>]*hidden>/g)?.length, prompts.length + 6);
     for (const asset of ['<link rel="stylesheet" href="/connect.css">', '<script defer src="/connect.js"></script>']) {
       assert.ok(docs.includes(asset), asset);
     }

@@ -7,7 +7,7 @@ import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { joinStationMasters } from '@powdercrawl/snow-data/stations/master';
 import { createWebApp } from '../apps/worker/src/web';
 import { cacheKey, pageCacheScope } from '../apps/worker/src/web/cache';
-import { database } from './support/database';
+import { database, fakeD1 } from './support/database';
 
 test('official master joins snow station IDs and combines elements across sites', async () => {
   const archives = await Promise.all(
@@ -475,7 +475,7 @@ test('a publication between endpoint and span reads applies to the whole station
     insert.bind(station, now + hours * HOUR, cm, quality, state, now, now);
   await db.batch([depth(-72, 99, 8), depth(-1, 3, 8)]);
   let reads = 0;
-  const publishingDb = {
+  const publishingDb = fakeD1({
     prepare: (sql: string) => db.prepare(sql),
     batch: async (statements: D1PreparedStatement[]) => {
       const results = await db.batch(statements);
@@ -484,7 +484,7 @@ test('a publication between endpoint and span reads applies to the whole station
       }
       return results;
     },
-  } as unknown as D1Database;
+  }) as unknown as D1Database;
   const result = await new SnowData(publishingDb, 'https://powder.example', 'ja', now).latest(station);
   const [threeDays, sevenDays] = result.snowDepthChanges;
   assert.equal(reads, 2);
@@ -509,13 +509,13 @@ test('latest station observations take one D1 round trip', async (t) => {
     VALUES(?,?,30,8,'observed','missing','{}',?,?)`);
   await db.batch([-168, -72, 0].map((hours) => insert.bind(station, now + hours * HOUR, now, now)));
   let batches = 0;
-  const batchOnly = {
+  const batchOnly = fakeD1({
     prepare: (sql: string) => ({ bind: (...values: unknown[]) => ({ bound: db.prepare(sql).bind(...values) }) }),
     batch: (statements: { bound: D1PreparedStatement }[]) => {
       batches++;
       return db.batch(statements.map((statement) => statement.bound));
     },
-  } as unknown as D1Database;
+  }) as unknown as D1Database;
   const result = await new SnowData(batchOnly, 'https://powder.example', 'ja', now).latest(station);
   assert.equal(batches, 1);
   assert.equal(result?.observation.snowDepth.value, 30);
@@ -534,7 +534,7 @@ test('Web cache keys track ranking eligibility, retention and reporting boundari
   const dataAt = (now: number) => new SnowData(db, origin, 'ja', now);
   const keyAt = async (path: string, now: number, requestPath = path) => {
     const url = new URL(requestPath, origin);
-    return (await cacheKey({ DB: db } as Env, url, now, pageCacheScope(path, 'html'))).url;
+    return (await cacheKey({ DB: db } as Env, url, now, pageCacheScope(path, 'html'))).request.url;
   };
 
   const latestPath = '/stations/' + station;

@@ -90,7 +90,7 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 
 ### First-time setup
 
-1. In the target Cloudflare account (`powdercrawl-dev` for staging), register a `workers.dev` subdomain. Create the D1 database and a private R2 Standard bucket named in [the Wrangler configuration](../wrangler.jsonc) for that environment. Staging can start with an empty database and bucket. Create the log and trace destinations that the configuration names, as in [Log and trace export](#log-and-trace-export).
+1. In the target Cloudflare account (`powdercrawl-dev` for staging), register a `workers.dev` subdomain. Create the D1 database and a private R2 Standard bucket named in [the Wrangler configuration](../wrangler.jsonc) for that environment. Turn on read replication for the database with `cf d1 edit <DATABASE_ID> --read-replication-mode auto`. The Worker reads through D1 sessions, so it also runs while replication is off. Staging can start with an empty database and bucket. Create the log and trace destinations that the configuration names, as in [Log and trace export](#log-and-trace-export).
 2. Expire raw files after 14 days (staging shown; use `powdercrawl-production-raw` for production):
 
    ```sh

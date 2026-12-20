@@ -6,7 +6,7 @@ import worker from '../apps/worker/src/index';
 import { measureCron } from '../apps/worker/src/ingest/shared/usage';
 import { clientFamily, describeRpc, errorFields } from '../apps/worker/src/observability';
 import { routeName } from '../apps/worker/src/web/route-name';
-import { database } from './support/database';
+import { database, fakeD1 } from './support/database';
 
 type Line = Record<string, unknown>;
 
@@ -191,11 +191,11 @@ test('requests over a budget are summarized with the budget they used up', async
 
 test('server errors are logged with the failed request', async (t) => {
   const logs = captureLogs(t);
-  const failing = {
+  const failing = fakeD1({
     prepare() {
       throw new Error('D1_ERROR: database unavailable');
     },
-  };
+  });
   const env = { DB: failing, REQUEST_LIMIT: allow, READ_LIMIT: allow } as unknown as Env;
   const { ctx, exceptions } = tracedContext();
   const response = await worker.fetch(new Request('https://powder.example/stations'), env, ctx);
@@ -210,11 +210,11 @@ test('server errors are logged with the failed request', async (t) => {
 
 test('a transient D1 failure is logged and answered with 503 and Retry-After', async (t) => {
   const logs = captureLogs(t);
-  const failing = {
+  const failing = fakeD1({
     prepare() {
       throw new Error('D1_ERROR: Network connection lost.');
     },
-  };
+  });
   const env = { DB: failing, REQUEST_LIMIT: allow, READ_LIMIT: allow } as unknown as Env;
   const { ctx } = tracedContext();
   const response = await worker.fetch(new Request('https://powder.example/en/stations.md'), env, ctx);

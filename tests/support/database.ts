@@ -15,3 +15,16 @@ export async function database(t: TestContext, select?: (file: string) => boolea
   await applyMigrations(db, select);
   return db;
 }
+
+/**
+ * A D1 binding whose statements a test fakes. Each session runs the same statements, and
+ * `sessions` records what each one started from.
+ */
+export function fakeD1<Statements extends object>(statements: Statements, bookmark: string | null = null) {
+  const sessions: string[] = [];
+  const withSession = (start = 'first-unconstrained') => {
+    sessions.push(start);
+    return { ...statements, getBookmark: () => bookmark };
+  };
+  return { ...statements, sessions, withSession };
+}

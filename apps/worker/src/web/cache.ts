@@ -104,7 +104,8 @@ async function readRevision(
   republished.delete(env.DB);
   if (edge) {
     const headers = { 'Cache-Control': 'public, max-age=' + Math.ceil(revisionReuseMs / 1000) };
-    await edge.put(key, Response.json(entry, { headers })).catch(() => {});
+    // Another isolate can read D1 itself, so this request does not wait for the write.
+    edge.put(key, Response.json(entry, { headers })).catch(() => {});
   }
   return entry.revision;
 }
@@ -123,11 +124,12 @@ async function publishedRevision(env: Env, origin: string, now: number, reader?:
   const key = sharedKey(origin, env);
   const shared = edge && !republished.has(env.DB);
   const fromD1 = eager || !shared ? readRevision(env, edge, key, now, reader) : undefined;
+  // An eager read can fail while the lookup is pending. The caller still receives that rejection.
+  fromD1?.catch(() => {});
   if (shared) {
     const response = await edge.match(key).catch(() => undefined);
     const entry = (await response?.json().catch(() => undefined)) as HeldRevision | undefined;
     if (fresh(entry, now)) {
-      fromD1?.catch(() => {});
       logRevision(0, 'location');
       revisions.set(env.DB, entry);
       return entry.revision;

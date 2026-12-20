@@ -151,6 +151,27 @@ html {
 #roles tbody th {
   overflow-wrap: break-word;
 }
+.guide-page .questions {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+.questions li {
+  display: flex;
+  gap: 0.625rem;
+  word-break: auto-phrase;
+}
+.questions li::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: calc(0.5lh - 2.5px);
+  border-radius: 50%;
+  background: var(--accent);
+}
 .guide-page .prompt-snippet {
   max-width: none;
   margin-top: 0.75rem;

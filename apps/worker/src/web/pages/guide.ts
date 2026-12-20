@@ -294,29 +294,26 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               ),
             ],
             bullets: [
+              t('過去24時間で新雪が多かったのはどこ？', 'Where has the most fresh snow fallen in the past 24 hours?'),
               t(
-                '「過去24時間で新雪が多かったのはどこ？」',
-                '“Where has the most fresh snow fallen in the past 24 hours?”',
+                '北海道で過去72時間の降雪量が多い観測所を3つ教えて',
+                'Which three stations in Hokkaido had the most snowfall in the past 72 hours?',
               ),
               t(
-                '「北海道で過去72時間の降雪量が多い観測所を3つ教えて」',
-                '“Which three stations in Hokkaido had the most snowfall in the past 72 hours?”',
+                '倶知安の直近3時間の降雪量を1時間ごとに教えて',
+                'How much snow fell in each of the last three hours at Kutchan?',
               ),
               t(
-                '「倶知安の直近3時間の降雪量を1時間ごとに教えて」',
-                '“How much snow fell in each of the last three hours at Kutchan?”',
+                '肘折と只見の過去24時間の降雪量を比べて',
+                'Compare snowfall over the past 24 hours at Hijiori and Tadami.',
               ),
               t(
-                '「肘折と只見の過去24時間の降雪量を比べて」',
-                '“Compare snowfall over the past 24 hours at Hijiori and Tadami.”',
+                '白馬の積雪深は3日前からどれだけ変わった？',
+                'How much has the snow depth at Hakuba changed over three days?',
               ),
               t(
-                '「白馬の積雪深は3日前からどれだけ変わった？」',
-                '“How much has the snow depth at Hakuba changed over three days?”',
-              ),
-              t(
-                '「長野県の標高1,000 m以上で、過去24時間に5 cm以上降った観測所は？」',
-                '“Which stations in Nagano Prefecture at or above 1,000 m had at least 5 cm of snowfall in the past 24 hours?”',
+                '長野県の標高1,000 m以上で、過去24時間に5 cm以上降った観測所は？',
+                'Which stations in Nagano Prefecture at or above 1,000 m had at least 5 cm of snowfall in the past 24 hours?',
               ),
             ],
             afterBullets: [

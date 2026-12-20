@@ -29,7 +29,9 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
   const paragraphs =
     toParagraphs(section.paragraphs) +
     (section.bullets?.length
-      ? '<ul>' + section.bullets.map((item) => '<li>' + escapeHtml(item) + '</li>').join('') + '</ul>'
+      ? '<ul class="questions" role="list">' +
+        section.bullets.map((item) => '<li>' + escapeHtml(item) + '</li>').join('') +
+        '</ul>'
       : '') +
     toParagraphs(section.afterBullets);
   const prompt = section.prompt ? renderPromptSnippet(section.prompt, lang) : '';

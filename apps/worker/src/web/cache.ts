@@ -153,7 +153,8 @@ async function publishedRevision(
 /** Starts the revision read for a request that will build a cache key, so it overlaps work done before that. */
 export function prefetchRevision(env: Env, request: Request, now: number, reader: { rowsRead: number }, ctx: Defer) {
   const read = publishedRevision(env, new URL(request.url).origin, now, reader, ctx, true);
-  read.catch(() => {});
+  // A request that is not a tool call never awaits the read, which still warms the revision for the next one.
+  ctx.waitUntil(read.catch(() => {}));
   prefetched.set(request, read);
 }
 

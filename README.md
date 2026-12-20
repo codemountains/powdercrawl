@@ -10,7 +10,8 @@
   <a href="https://powdercrawl.com/en">Website</a> ·
   <a href="https://powdercrawl.com/en/docs/mcp">MCP guide</a> ·
   <a href="https://powdercrawl.com/en/methodology">Metrics and quality</a> ·
-  <a href="docs/product.md">Docs</a>
+  <a href="docs/product.md">Docs</a> ·
+  <a href="#contributing">Contributing</a>
 </p>
 
 <p align="center">
@@ -36,7 +37,23 @@ Ask your AI assistant where the fresh snow is. Powdercrawl gives it numbers it c
 | Transport | Streamable HTTP |
 | Authentication | None |
 
-Add the endpoint as a custom MCP server in any client that supports remote MCP servers, such as ChatGPT, Claude, or Cursor. See the [connection guide](https://powdercrawl.com/en/docs/mcp) for client-specific steps.
+Add the endpoint as a custom MCP server in any client that supports remote MCP servers, such as ChatGPT, Claude, or Cursor. See the [connection guide](https://powdercrawl.com/en/docs/mcp) for details.
+
+In Claude Code:
+
+```sh
+claude mcp add --transport http powdercrawl https://powdercrawl.com/mcp
+```
+
+In clients configured with an `mcpServers` JSON file, such as Cursor:
+
+```json
+{
+  "mcpServers": {
+    "powdercrawl": { "url": "https://powdercrawl.com/mcp" }
+  }
+}
+```
 
 If your agent can read URLs, you can also tell it:
 
@@ -47,22 +64,22 @@ https://powdercrawl.com/agent-onboarding/SKILL.md
 
 ### Tools
 
-All tools are read-only.
+All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/mcp) lists their arguments and limits.
 
 | Tool | What it returns |
 | --- | --- |
-| `search_stations` | Stations that match a place name, reading, romanized name, address, or station number, optionally filtered by observed element |
-| `list_regions` | Regions, prefectures, and multi-prefecture areas accepted by the `region` argument, with their slugs, names, readings, and membership |
-| `find_nearby_stations` | Stations within a radius of a coordinate, sorted by distance, optionally filtered by observed element or by weather reported during given hours |
-| `get_latest_observations` | Snow depth, snowfall, precipitation, hourly temperature, wind, relative humidity, sunshine, weather, and visibility, the reporting day’s temperature and wind extremes, 3- and 7-day snow depth changes, and the season snowfall total, where observed |
-| `get_observation_history` | Hourly (up to 14 days, counted back or between JST hours, optionally only the elements a question needs, such as 1-hour snowfall, temperature, wind, precipitation and weather) or daily (up to 30 days) history for one station |
-| `get_upper_air_observations` | Temperature, dew point, relative humidity, geopotential height and wind at 850, 700 and 500 hPa across Japan for one sounding time |
-| `get_upper_air_history` | Up to seven days of twice-daily radiosonde reports for one WMO station |
-| `get_statistics` | Minimum, maximum, and mean hourly snow depth with data coverage |
+| `search_stations` | Stations matching a name, reading, address, or station number |
+| `list_regions` | Regions, prefectures, and areas accepted by the `region` argument |
+| `find_nearby_stations` | Stations near a coordinate, sorted by distance |
+| `get_latest_observations` | The latest snow, precipitation, temperature, wind, and weather at a station |
+| `get_observation_history` | Hourly or daily history for one station |
+| `get_upper_air_observations` | Temperature, humidity, and wind at 850, 700, and 500 hPa across Japan |
+| `get_upper_air_history` | Up to seven days of radiosonde reports for one station |
+| `get_statistics` | Minimum, maximum, and mean snow depth with data coverage |
 | `search_observations` | Stations filtered by region, elevation, snow depth, and snowfall |
 | `get_rankings` | Snowfall rankings over 3, 6, 12, 24, 48, or 72 hours, nationwide or by region |
-| `get_snowfall_totals` | Time-window snowfall: 1-hour snowfall added up between chosen JST hours, such as overnight, ranked nationwide or by region, or compared for up to 10 stations |
-| `compare_stations` | Snow depth and snowfall for 2–10 stations at the same observation time |
+| `get_snowfall_totals` | Snowfall added up between chosen JST hours, ranked or compared |
+| `compare_stations` | Snow depth and snowfall for 2–10 stations at the same time |
 
 ### Example questions
 
@@ -146,7 +163,11 @@ The public [Metrics and quality](https://powdercrawl.com/en/methodology) page ex
 
 Bug reports, data accuracy reports, and pull requests are welcome. Please [open an issue](https://github.com/codemountains/powdercrawl/issues) first for larger changes. Powdercrawl intentionally stays small, so check the [out-of-scope list](docs/product.md#out-of-scope) before proposing a new feature.
 
-When a change affects a goal, an upstream fact, or a manual procedure, update the matching document in `docs/` in the same pull request, and make sure `npm run lint`, `npm run check`, and `npm test` pass.
+When a change affects a goal, an upstream fact, or a manual procedure, update the matching document in `docs/` in the same pull request, and make sure `npm run lint`, `npm run check`, and `npm test` pass. Fill in the [pull request template](.github/pull_request_template.md) when you open the pull request.
+
+## Security
+
+Report vulnerabilities privately, not in public issues. See the [security policy](SECURITY.md).
 
 ## License
 

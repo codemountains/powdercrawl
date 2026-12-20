@@ -159,6 +159,7 @@ html {
   list-style: none;
 }
 .questions li {
+  font-size: 0.9375rem;
   display: flex;
   gap: 0.625rem;
   word-break: auto-phrase;

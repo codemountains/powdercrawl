@@ -4,7 +4,7 @@ import { RequestInputError, resolveRegionFilter, unknownRegionMessage } from './
 import type { Station } from './readings.ts';
 
 export interface QueryContext {
-  readonly db: D1Database;
+  readonly db: Pick<D1DatabaseSession, 'prepare' | 'batch'>;
   readonly base: string;
   readonly lang: Language;
   readonly now: number;

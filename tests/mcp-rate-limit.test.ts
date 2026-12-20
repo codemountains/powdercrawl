@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
+import { fakeD1 } from './support/database';
 
 function nearby(id: number) {
   return {
@@ -28,7 +29,7 @@ function fixture(capacity: number, reading: { success: boolean; mode?: string } 
     return { success: reading.success };
   };
   const read = mock.fn(async () => ({ results: [], meta: { rows_read: 0 } }));
-  const db = { prepare: () => ({ bind: () => ({ all: read }) }) };
+  const db = fakeD1({ prepare: () => ({ bind: () => ({ all: read }) }) });
   const writeDataPoint = mock.fn((_point: AnalyticsEngineDataPoint) => {});
   const env = {
     DB: db,

@@ -6,7 +6,7 @@ import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 import { forgetRevision, revisionReuseMs } from '../apps/worker/src/web/cache';
 import { releaseReport } from '../scripts/release/report.mjs';
-import { database } from './support/database';
+import { database, fakeD1 } from './support/database';
 
 const origin = 'https://powder.example';
 
@@ -61,17 +61,20 @@ function serve(db: unknown) {
   return { fetch, points, version, env };
 }
 
-function isolate(revision: () => number) {
+function isolate(revision: () => number, bookmark: string | null = null) {
   const revisionReads = mock.fn(async () => ({
     results: [{ version: revision(), cache_secret: 'test-secret' }],
     meta: { rows_read: 1 },
   }));
   const queries = mock.fn(async () => ({ results: [], meta: { rows_read: 0 } }));
-  const db = {
-    prepare: (sql: string) =>
-      sql.includes('web_revision') ? { all: revisionReads } : { all: queries, bind: () => ({ all: queries }) },
-  };
-  return { revisionReads, ...serve(db) };
+  const db = fakeD1(
+    {
+      prepare: (sql: string) =>
+        sql.includes('web_revision') ? { all: revisionReads } : { all: queries, bind: () => ({ all: queries }) },
+    },
+    bookmark,
+  );
+  return { revisionReads, sessions: db.sessions, ...serve(db) };
 }
 
 function fixture(t: test.TestContext) {
@@ -82,10 +85,10 @@ function fixture(t: test.TestContext) {
     meta: { rows_read: 1 },
   }));
   const queries = mock.fn(async () => ({ results: [], meta: { rows_read: 0 } }));
-  const db = {
+  const db = fakeD1({
     prepare: (sql: string) =>
       sql.includes('web_revision') ? { all: revisionReads } : { all: queries, bind: () => ({ all: queries }) },
-  };
+  });
   return { store, queries, revisionReads, publish: () => revision++, ...serve(db) };
 }
 
@@ -323,6 +326,21 @@ test('a revision read for a cached result still reaches the other isolates in th
   assert.equal(second.points.at(-1)?.blobs?.[1], 'hit', 'the result itself was cached');
   await structured(await third.fetch(callTool(3, args)));
   assert.equal(third.revisionReads.mock.callCount(), 0);
+});
+
+test('data cached under a revision is read from D1 at the position of that revision or later', async (t) => {
+  edgeCache(t);
+  const first = isolate(() => 1, 'at-revision-1');
+  const second = isolate(() => 1, 'elsewhere');
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-08T12:30:00+09:00'));
+  await structured(await first.fetch(callTool(1, { latitude: 36.7, longitude: 137.85 })));
+  assert.deepEqual(first.sessions, ['first-primary', 'at-revision-1']);
+  await structured(await second.fetch(callTool(2, { latitude: 43, longitude: 141 })));
+  assert.deepEqual(second.sessions, ['at-revision-1'], 'a revision shared in the location brings its position');
+  await second.fetch(new Request(origin + '/upper-air'));
+  assert.equal(second.sessions.at(-1), 'at-revision-1');
+  await second.fetch(new Request(origin + '/stations'));
+  assert.equal(second.sessions.at(-1), 'first-unconstrained', 'the station directory depends on no revision');
 });
 
 test('the isolate that ran a Cron trigger reads the revision from D1 and passes it on', async (t) => {

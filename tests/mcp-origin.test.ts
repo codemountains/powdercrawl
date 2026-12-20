@@ -3,9 +3,10 @@ import test from 'node:test';
 import { SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/server';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
+import { fakeD1 } from './support/database';
 
 const env = {
-  DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [], meta: { rows_read: 0 } }) }) }) },
+  DB: fakeD1({ prepare: () => ({ bind: () => ({ all: async () => ({ results: [], meta: { rows_read: 0 } }) }) }) }),
   REQUEST_LIMIT: { limit: async () => ({ success: true }) },
   READ_LIMIT: { limit: async () => ({ success: true }) },
 } as unknown as Env;

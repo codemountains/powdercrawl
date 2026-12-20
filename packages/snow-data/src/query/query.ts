@@ -44,19 +44,36 @@ export type { DayExtremes, ExtremeReading, PresentWeatherReading, WeatherBlock, 
 /**
  * Read-only queries for one request: each method's SQL lives in the module it delegates to.
  * rowsRead totals the D1 rows read by every query this instance ran.
+ *
+ * The queries share one D1 session, which may read from a replica. A bookmark starts it at that
+ * position or later; without one, any replica will do.
  */
 export class SnowData implements QueryContext {
-  readonly db: D1Database;
+  readonly #database: D1Database;
+  readonly #bookmark: D1SessionBookmark | null | undefined;
+  #session: D1DatabaseSession | undefined;
   readonly base: string;
   readonly lang: Language;
   readonly now: number;
   rowsRead = 0;
 
-  constructor(db: D1Database, origin: string, lang: Language = 'ja', now: number = Date.now()) {
-    this.db = db;
+  constructor(
+    db: D1Database,
+    origin: string,
+    lang: Language = 'ja',
+    now: number = Date.now(),
+    bookmark?: D1SessionBookmark | null,
+  ) {
+    this.#database = db;
+    this.#bookmark = bookmark;
     this.base = new URL(origin).origin + (lang === 'en' ? '/en' : '');
     this.lang = lang;
     this.now = now;
+  }
+
+  get db() {
+    this.#session ??= this.#database.withSession(this.#bookmark ?? 'first-unconstrained');
+    return this.#session;
   }
 
   record(operation: string, results: D1Result<unknown>[]) {

@@ -6,6 +6,7 @@ import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 import { cacheJsonSchema } from '../apps/worker/src/mcp/server';
 import { type RegisterTool, registerTools } from '../apps/worker/src/mcp/tools';
+import { fakeD1 } from './support/database';
 
 const target = 'draft-2020-12';
 const modernVersion = '2026-07-28';
@@ -14,7 +15,7 @@ const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknow
 function fixture() {
   const points: AnalyticsEngineDataPoint[] = [];
   const env = {
-    DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [], meta: { rows_read: 0 } }) }) }) },
+    DB: fakeD1({ prepare: () => ({ bind: () => ({ all: async () => ({ results: [], meta: { rows_read: 0 } }) }) }) }),
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
     READ_LIMIT: { limit: async () => ({ success: true }) },
     MCP_USAGE: { writeDataPoint: (point: AnalyticsEngineDataPoint) => points.push(point) },

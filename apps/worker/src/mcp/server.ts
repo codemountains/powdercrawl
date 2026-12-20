@@ -104,21 +104,23 @@ export function serverFor(
         const upperAir = name.startsWith('get_upper_air_');
         const scope = { format: 'mcp', season: !upperAir, upperAir, privateInput: JSON.stringify(args) };
         const key = edge ? await cacheKey(env, keyUrl, now, scope, generation, { request, ctx }) : null;
-        const cached = edge && key ? await edge.match(key) : undefined;
+        const cached = edge && key ? await edge.match(key.request) : undefined;
         if (cached) {
           console.log(JSON.stringify({ operation: 'mcp.cache_hit', rowsRead: 0, rowsWritten: 0 }));
           cacheStatus = 'hit';
           outcome = 'ok';
           return (await cached.json()) as ReturnType<typeof result>;
         }
-        const data = new SnowData(env.DB, origin, args.lang, now);
+        const data = new SnowData(env.DB, origin, args.lang, now, key?.bookmark);
         record?.readers.push(data);
         const response = result(await read(data, args), upperAir);
         if (!response.isError) {
           outcome = 'ok';
           if (edge && key) {
             cacheStatus = 'miss';
-            ctx.waitUntil(edge.put(key, Response.json(response, { headers: { 'Cache-Control': edgeCacheControl } })));
+            ctx.waitUntil(
+              edge.put(key.request, Response.json(response, { headers: { 'Cache-Control': edgeCacheControl } })),
+            );
           }
         }
         return response;

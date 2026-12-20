@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
+import { fakeD1 } from './support/database';
 
 // The MCP app loads on the first /mcp request of the process, which is the tools/list request here.
 test('a request that loads the MCP app without calling a tool warms the revision for the next tool call', async (t) => {
@@ -21,10 +22,10 @@ test('a request that loads the MCP app without calling a tool warms the revision
   });
   const queries = mock.fn(async () => ({ results: [], meta: { rows_read: 0 } }));
   const env = {
-    DB: {
+    DB: fakeD1({
       prepare: (sql: string) =>
         sql.includes('web_revision') ? { all: revisionReads } : { all: queries, bind: () => ({ all: queries }) },
-    },
+    }),
     WORKER_VERSION: { id: 'build' },
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
     READ_LIMIT: { limit: async () => ({ success: true }) },

@@ -50,15 +50,21 @@ export function createWebApp() {
     const url = new URL(c.req.url);
     const { lang, path, explicitMd, format } = requestView(url, c.req.header('Accept') ?? null);
     const now = Date.now();
-    const data = new SnowData(c.env.DB, url.origin, lang, now);
     const record = requestRecord(c.req.raw);
     const generation = { rowsRead: 0 };
     record.lang = lang;
-    record.readers.push(data, generation);
+    record.readers.push(generation);
+    const snowData = (bookmark?: D1SessionBookmark | null) => {
+      const data = new SnowData(c.env.DB, url.origin, lang, now, bookmark);
+      record.readers.push(data);
+      return data;
+    };
     if (isSitemap(url.pathname) && typeof caches !== 'undefined') {
       const key = new Request(url.origin + url.pathname + '?__pc_build=' + (c.env.WORKER_VERSION?.id ?? 'local'));
       const cached = await caches.default.match(key);
-      const response = cached ? new Response(cached.body, cached) : (await discovery(url.pathname, url.origin, data))!;
+      const response = cached
+        ? new Response(cached.body, cached)
+        : (await discovery(url.pathname, url.origin, snowData()))!;
       if (!cached) {
         const stored = response.clone();
         stored.headers.set('Cache-Control', 'public, max-age=86400');
@@ -70,7 +76,7 @@ export function createWebApp() {
       return response;
     }
     if (['/llms.txt', '/robots.txt', apiCatalogPath].includes(url.pathname) || isSitemap(url.pathname)) {
-      return (await discovery(url.pathname, url.origin, data))!;
+      return (await discovery(url.pathname, url.origin, snowData()))!;
     }
     if (format) record.format = format;
     if (!format) return errorResponse(c.req.raw, 406);
@@ -96,7 +102,7 @@ export function createWebApp() {
       : null;
     record.cache = edge && key ? 'miss' : 'bypass';
     if (edge && key) {
-      const cached = await edge.match(key);
+      const cached = await edge.match(key.request);
       if (cached) {
         record.cache = 'hit';
         const response = new Response(cached.body, cached);
@@ -109,7 +115,7 @@ export function createWebApp() {
     let page = guide(path, lang, url.origin, c.env);
     if (!page) {
       try {
-        page = await dataPage(data, path, url, lang);
+        page = await dataPage(snowData(key?.bookmark), path, url, lang);
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
         return errorResponse(c.req.raw, 400, { detail: error.message });
@@ -120,7 +126,7 @@ export function createWebApp() {
     if (edge && key && response.status === 200) {
       const stored = response.clone();
       stored.headers.set('Cache-Control', edgeCacheControl);
-      c.executionCtx.waitUntil(edge.put(key, stored));
+      c.executionCtx.waitUntil(edge.put(key.request, stored));
       response.headers.set('X-Powdercrawl-Cache', 'miss');
     }
     return response;

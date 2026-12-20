@@ -91,7 +91,9 @@ export function createWebApp() {
       return c.redirect(url.href, 308);
     }
     const edge = typeof caches !== 'undefined' && query !== null ? caches.default : undefined;
-    const key = edge ? await cacheKey(c.env, url, now, pageCacheScope(path, format), generation) : null;
+    const key = edge
+      ? await cacheKey(c.env, url, now, pageCacheScope(path, format), generation, { ctx: c.executionCtx })
+      : null;
     record.cache = edge && key ? 'miss' : 'bypass';
     if (edge && key) {
       const cached = await edge.match(key);

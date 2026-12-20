@@ -78,7 +78,7 @@ type McpContext = Pick<ExecutionContext, 'waitUntil'> & TracingContext;
 async function serveMcp(request: Request, env: Env, ctx: McpContext) {
   const origin = new URL(request.url).origin;
   const record = requestRecord(request);
-  const createServer = () => serverFor(env, ctx, origin, record);
+  const createServer = () => serverFor(env, ctx, origin, record, request);
   const post = request.method === 'POST' ? await readPost(request) : undefined;
   // The request summary names the method and a registered tool, never arguments or client metadata.
   if (post) Object.assign(record, describeRpc(post.message, toolNames()));

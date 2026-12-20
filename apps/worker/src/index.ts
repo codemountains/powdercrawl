@@ -1,10 +1,10 @@
 import type { Env } from './env';
 import { runScheduled } from './ingest';
 import type { createMcpApp } from './mcp';
-import { logError, logRequest, rowsReadBy, type Surface } from './observability';
+import { logError, logRequest, requestRecord, rowsReadBy, type Surface } from './observability';
 import { chargeReads, checkBudgets, clientKey, tooManyRequests } from './rate-limit';
 import { createWebApp } from './web';
-import { forgetRevision } from './web/cache';
+import { forgetRevision, prefetchRevision } from './web/cache';
 import { errorResponse } from './web/respond';
 import { routeName } from './web/route-name';
 
@@ -30,6 +30,13 @@ export default {
       response = isMcp ? tooManyRequests() : await errorResponse(request, 429);
     } else {
       if (isMcp) {
+        // Loading the MCP app takes tens of milliseconds of CPU. A tool call then reads the
+        // publication revision for its cache key, so start that read first and let the two overlap.
+        if (!mcp && request.method === 'POST' && typeof caches !== 'undefined') {
+          const reader = { rowsRead: 0 };
+          requestRecord(request).readers.push(reader);
+          prefetchRevision(env, request, Date.now(), reader, ctx);
+        }
         mcp ??= import('./mcp').then((module) => module.createMcpApp());
         response = await (await mcp).fetch(request, env, ctx);
       } else {

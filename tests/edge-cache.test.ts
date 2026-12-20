@@ -4,7 +4,7 @@ import { SnowData } from '@powdercrawl/snow-data/query';
 import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
-import { revisionReuseMs } from '../apps/worker/src/web/cache';
+import { forgetRevision, revisionReuseMs } from '../apps/worker/src/web/cache';
 import { releaseReport } from '../scripts/release/report.mjs';
 import { database } from './support/database';
 
@@ -16,7 +16,10 @@ function edgeCache(t: test.TestContext) {
     async match(request: Request) {
       return store.get(request.url)?.clone();
     },
+    // A write completes later, as in Workers, so only one the request holds with waitUntil is
+    // sure to land before the next request.
     async put(request: Request, response: Response) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
       store.set(request.url, response);
     },
   };
@@ -25,6 +28,13 @@ function edgeCache(t: test.TestContext) {
     delete (globalThis as { caches?: unknown }).caches;
   });
   return store;
+}
+
+const revisionKey = origin + '/__powdercrawl/web-revision';
+
+/** The stored pages and tool results, without the revision that isolates share. */
+function results(store: Map<string, Response>) {
+  return [...store.keys()].filter((url) => !url.startsWith(revisionKey));
 }
 
 function serve(db: unknown) {
@@ -48,7 +58,20 @@ function serve(db: unknown) {
     await Promise.all(pending);
     return response;
   };
-  return { fetch, points, version };
+  return { fetch, points, version, env };
+}
+
+function isolate(revision: () => number) {
+  const revisionReads = mock.fn(async () => ({
+    results: [{ version: revision(), cache_secret: 'test-secret' }],
+    meta: { rows_read: 1 },
+  }));
+  const queries = mock.fn(async () => ({ results: [], meta: { rows_read: 0 } }));
+  const db = {
+    prepare: (sql: string) =>
+      sql.includes('web_revision') ? { all: revisionReads } : { all: queries, bind: () => ({ all: queries }) },
+  };
+  return { revisionReads, ...serve(db) };
 }
 
 function fixture(t: test.TestContext) {
@@ -250,8 +273,8 @@ test('MCP tool results are served from the edge cache until the next publication
       ['ok', 'miss'],
     ],
   );
-  assert.equal(store.size, 3);
-  for (const url of store.keys()) {
+  assert.equal(results(store).length, 3);
+  for (const url of results(store)) {
     assert.match(url, /^https:\/\/powder\.example\/mcp\/tools\/find_nearby_stations\?/);
     assert.match(new URL(url).searchParams.get('__pc_input') ?? '', /^[0-9a-f]{64}$/);
     assert.doesNotMatch(decodeURIComponent(url), /36\.7|137\.85|latitude/);
@@ -260,6 +283,68 @@ test('MCP tool results are served from the edge cache until the next publication
   const rebuilt = await structured(await fetch(callTool(6, args)));
   assert.equal(points.at(-1)?.blobs?.[1], 'miss', 'a deployment cannot reuse the previous tool update');
   assert.deepEqual(rebuilt.content[1], first.content[1]);
+});
+
+test('isolates in one location share the revision they read until the reuse time from that read', async (t) => {
+  edgeCache(t);
+  let published = 1;
+  const first = isolate(() => published);
+  const second = isolate(() => published);
+  const start = Date.parse('2026-12-08T12:30:00+09:00');
+  let now = start;
+  t.mock.method(Date, 'now', () => now);
+  const args = { latitude: 36.7, longitude: 137.85 };
+  await structured(await first.fetch(callTool(1, args)));
+  assert.equal(first.revisionReads.mock.callCount(), 1);
+
+  now = start + revisionReuseMs - 1;
+  await structured(await second.fetch(callTool(2, args)));
+  assert.equal(second.revisionReads.mock.callCount(), 0, 'another isolate reuses the revision of this location');
+  assert.equal(second.points.at(-1)?.blobs?.[1], 'hit');
+
+  published++;
+  now = start + revisionReuseMs;
+  await structured(await second.fetch(callTool(3, args)));
+  assert.equal(second.revisionReads.mock.callCount(), 1, 'a shared revision expires with the read it came from');
+  assert.equal(second.points.at(-1)?.blobs?.[1], 'miss');
+});
+
+test('a revision read for a cached result still reaches the other isolates in the location', async (t) => {
+  edgeCache(t);
+  const [first, second, third] = [isolate(() => 1), isolate(() => 1), isolate(() => 1)];
+  const start = Date.parse('2026-12-08T12:30:00+09:00');
+  let now = start;
+  t.mock.method(Date, 'now', () => now);
+  const args = { latitude: 36.7, longitude: 137.85 };
+  await structured(await first.fetch(callTool(1, args)));
+  now = start + revisionReuseMs;
+  await structured(await second.fetch(callTool(2, args)));
+  assert.equal(second.revisionReads.mock.callCount(), 1);
+  assert.equal(second.points.at(-1)?.blobs?.[1], 'hit', 'the result itself was cached');
+  await structured(await third.fetch(callTool(3, args)));
+  assert.equal(third.revisionReads.mock.callCount(), 0);
+});
+
+test('the isolate that ran a Cron trigger reads the revision from D1 and passes it on', async (t) => {
+  edgeCache(t);
+  let published = 1;
+  const cron = isolate(() => published);
+  const other = isolate(() => published);
+  const now = Date.parse('2026-12-08T12:30:00+09:00');
+  t.mock.method(Date, 'now', () => now);
+  const args = { latitude: 36.7, longitude: 137.85 };
+  const nearby = { ...args, limit: 5 };
+  await structured(await cron.fetch(callTool(1, args)));
+  await structured(await cron.fetch(callTool(2, nearby)));
+  published++;
+  forgetRevision({ DB: cron.env.DB } as Env);
+  await structured(await cron.fetch(callTool(3, args)));
+  assert.equal(cron.revisionReads.mock.callCount(), 2);
+  assert.equal(cron.points.at(-1)?.blobs?.[1], 'miss', 'the publishing isolate serves the new generation at once');
+
+  await structured(await other.fetch(callTool(4, nearby)));
+  assert.equal(other.revisionReads.mock.callCount(), 0);
+  assert.equal(other.points.at(-1)?.blobs?.[1], 'miss', 'other isolates here receive the new generation too');
 });
 
 test('the release report counts the logs of an MCP edge cache hit as complete usage', async (t) => {
@@ -356,7 +441,7 @@ test('station directory searches bypass the edge cache, with or without other pa
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('x-powdercrawl-cache'), null);
   }
-  assert.equal(store.size, 0);
+  assert.equal(results(store).length, 0);
   assert.equal(queries.mock.callCount(), 2);
   assert.equal(revisionReads.mock.callCount(), 0);
 });
@@ -384,7 +469,7 @@ test('a cached page redirects a query it does not read, repeats and other spelli
   }
   assert.equal(queries.mock.callCount(), 0);
   assert.equal(revisionReads.mock.callCount(), 0);
-  assert.equal(store.size, 0);
+  assert.equal(results(store).length, 0);
   for (const [path, status] of [
     ['/stations/48141/hourly?hours=337&x=1', 400],
     ['/rankings/snowfall/24h?region=atlantis&x=1', 404],
@@ -393,7 +478,7 @@ test('a cached page redirects a query it does not read, repeats and other spelli
   ] as const) {
     assert.equal((await get(path)).status, status, path);
   }
-  assert.equal(store.size, 0);
+  assert.equal(results(store).length, 0);
 });
 
 test('a page query outside the linked choices is cached under its one URL with the same headers', async (t) => {
@@ -422,7 +507,7 @@ test('a page query outside the linked choices is cached under its one URL with t
   assert.equal(spelled.headers.get('location'), url);
   assert.equal(queries.mock.callCount(), reads);
   assert.deepEqual(
-    [...store.keys()].map((key) => new URL(key).searchParams.get('limit')),
+    results(store).map((key) => new URL(key).searchParams.get('limit')),
     ['37'],
   );
 });
@@ -461,5 +546,5 @@ test('MCP citation URLs with any window or limit are served as they are and cach
     const hit = await fetch(new Request(url));
     assert.equal(hit.headers.get('x-powdercrawl-cache'), 'hit', url);
   }
-  assert.equal(store.size, citations.length);
+  assert.equal(results(store).length, citations.length);
 });

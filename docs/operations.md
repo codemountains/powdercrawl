@@ -57,7 +57,13 @@ Cite the Powdercrawl station page and the observation time or reporting date. Fo
 
 ### Station master updates
 
-Review the migration proposed by the [station master workflow](../.github/workflows/propose-station-master-update.yml), especially newly active or retired stations. If GitHub prompts for approval to run CI on the automated PR, select **Approve workflows to run**. After merging, use the [normal deployment procedure](#deploying) to apply the migration to D1 and publish the search index built from the same station data.
+The workflow opens its pull request with a GitHub App token, because GitHub does not run CI without approval on pull requests opened with `GITHUB_TOKEN`. To set up the app once:
+
+1. Create a GitHub App owned by the repository owner, with webhooks turned off and the repository permissions **Contents: Read and write** and **Pull requests: Read and write**.
+2. Install it on this repository only.
+3. Save its client ID as the Actions variable `STATION_MASTER_APP_CLIENT_ID` and a generated private key as the Actions secret `STATION_MASTER_APP_PRIVATE_KEY`.
+
+Review the migration proposed by the [station master workflow](../.github/workflows/propose-station-master-update.yml), especially newly active or retired stations. After merging, use the [normal deployment procedure](#deploying) to apply the migration to D1 and publish the search index built from the same station data.
 
 If the migration succeeds but the Worker deployment fails, the previous Worker can still serve cached copies of the unfiltered `/stations` and `/regions` directories for the rest of their 30-minute lifetime. Re-run the failed deployment job. The new Worker uses its build ID in the [cache key](../apps/worker/src/web/cache.ts), so the first request for each directory representation rebuilds it from the updated master.
 

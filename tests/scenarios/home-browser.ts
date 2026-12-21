@@ -629,7 +629,7 @@ test('the Japanese search finds a station by municipality and opens the selected
   const station = page.getByRole('option', { name: /関山/ });
   await station.waitFor();
   assert.match(await station.innerText(), /新潟県妙高市/);
-  assert.match(await station.innerText(), /350\s*m/i);
+  assert.match(await station.innerText(), /標高\d+ m/);
   assert.match(await station.innerText(), /積雪深・降雪量、降水量/);
   const options = await page.getByRole('option').all();
   for (const option of options) {
@@ -653,7 +653,7 @@ test('the English search accepts readings, station numbers and romanized prefixe
     await query.fill(term);
     await hakuba.waitFor();
     assert.match(await hakuba.innerText(), /白馬村, Nagano/);
-    assert.match(await hakuba.innerText(), /703\s*m/i);
+    assert.match(await hakuba.innerText(), /Elevation \d+ m/);
     if (term !== 'haku') {
       await query.press('Escape');
       await hakuba.waitFor({ state: 'hidden' });

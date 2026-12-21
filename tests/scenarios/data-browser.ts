@@ -18,6 +18,8 @@ const hour = Math.floor(Date.now() / HOUR) * HOUR;
 const day = jstDayStart(hour) - DAY;
 let runtime: Miniflare;
 let db: D1Database;
+let hakubaElevation: number | null;
+let soyamisakiElevation: number | null;
 let browser: Browser;
 
 before(async () => {
@@ -31,6 +33,11 @@ before(async () => {
   );
   db = await runtime.getD1Database('DB');
   await applyMigrations(db);
+  [hakubaElevation, soyamisakiElevation] = await Promise.all(
+    ['48141', '11001'].map((id) =>
+      db.prepare('SELECT elevation FROM stations WHERE id = ?').bind(id).first<number>('elevation'),
+    ),
+  );
   await db
     .prepare(`WITH sample (id, snowfall, quality) AS (VALUES
       ('48141', 0, 5), ('48031', 0, 8), ('11016', 12, 8),
@@ -560,8 +567,8 @@ for (const { prefix, query, name, width } of [
     assert.equal(
       description,
       prefix
-        ? 'Latest observations (snow depth, snowfall over the past 24 hours, precipitation, temperature, and wind) and reporting-day aggregates at the Hakuba station (Nagano, elevation 703 m).'
-        : '白馬の観測所（長野県、標高703 m）で記録した最新の観測値（積雪深、過去24時間の降雪量、降水量、気温、風）と対象日の集計値です。',
+        ? `Latest observations (snow depth, snowfall over the past 24 hours, precipitation, temperature, and wind) and reporting-day aggregates at the Hakuba station (Nagano, elevation ${hakubaElevation} m).`
+        : `白馬の観測所（長野県、標高${hakubaElevation} m）で記録した最新の観測値（積雪深、過去24時間の降雪量、降水量、気温、風）と対象日の集計値です。`,
     );
     assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), description);
     const facts = page.locator('.data-facts');
@@ -801,29 +808,29 @@ test('station history titles and descriptions identify the site, measured elemen
       '/11001/hourly',
       '宗谷岬（北海道）の毎時観測値',
       'Soyamisaki, Hokkaido – hourly observations',
-      '宗谷岬の観測所（北海道、標高26 m）で記録した毎時の降水量、気温、風です。',
-      'Hourly observations at the Soyamisaki station (Hokkaido, elevation 26 m) include precipitation, temperature, and wind.',
+      `宗谷岬の観測所（北海道、標高${soyamisakiElevation} m）で記録した毎時の降水量、気温、風です。`,
+      `Hourly observations at the Soyamisaki station (Hokkaido, elevation ${soyamisakiElevation} m) include precipitation, temperature, and wind.`,
     ],
     [
       '/11001/daily',
       '宗谷岬（北海道）の日別観測値',
       'Soyamisaki, Hokkaido – daily observations',
-      '宗谷岬の観測所（北海道、標高26 m）で記録した前日までの日降水量です。',
-      'Daily observations through yesterday at the Soyamisaki station (Hokkaido, elevation 26 m) include daily precipitation.',
+      `宗谷岬の観測所（北海道、標高${soyamisakiElevation} m）で記録した前日までの日降水量です。`,
+      `Daily observations through yesterday at the Soyamisaki station (Hokkaido, elevation ${soyamisakiElevation} m) include daily precipitation.`,
     ],
     [
       '/48141/daily',
       '白馬（長野県）の日別観測値',
       'Hakuba, Nagano – daily observations',
-      '白馬の観測所（長野県、標高703 m）で記録した前日までの日最深積雪、24時間降雪量の日最大値、日降水量です。',
-      'Daily observations through yesterday at the Hakuba station (Nagano, elevation 703 m) include daily maximum snow depth, peak 24-hour snowfall, and daily precipitation.',
+      `白馬の観測所（長野県、標高${hakubaElevation} m）で記録した前日までの日最深積雪、24時間降雪量の日最大値、日降水量です。`,
+      `Daily observations through yesterday at the Hakuba station (Nagano, elevation ${hakubaElevation} m) include daily maximum snow depth, peak 24-hour snowfall, and daily precipitation.`,
     ],
     [
       '/48141/statistics',
       '白馬（長野県）の積雪深の期間統計',
       'Hakuba, Nagano – snow depth statistics',
-      '白馬の観測所（長野県、標高703 m）における指定期間の積雪深の最小値・最大値・平均値です。気象庁の品質コードが8または5の毎時観測値から算出しています。',
-      'Minimum, maximum, and mean snow depth at the Hakuba station (Nagano, elevation 703 m) during the requested period, calculated from hourly readings with JMA quality code 8 or 5.',
+      `白馬の観測所（長野県、標高${hakubaElevation} m）における指定期間の積雪深の最小値・最大値・平均値です。気象庁の品質コードが8または5の毎時観測値から算出しています。`,
+      `Minimum, maximum, and mean snow depth at the Hakuba station (Nagano, elevation ${hakubaElevation} m) during the requested period, calculated from hourly readings with JMA quality code 8 or 5.`,
     ],
   ]) {
     for (const [prefix, title, description] of [
@@ -852,8 +859,8 @@ test('precipitation stations show their own readings and applicable history tabs
     assert.equal(
       description,
       prefix
-        ? 'Latest observations (precipitation, temperature, and wind) and reporting-day aggregates at the Soyamisaki station (Hokkaido, elevation 26 m).'
-        : '宗谷岬の観測所（北海道、標高26 m）で記録した最新の観測値（降水量、気温、風）と対象日の集計値です。',
+        ? `Latest observations (precipitation, temperature, and wind) and reporting-day aggregates at the Soyamisaki station (Hokkaido, elevation ${soyamisakiElevation} m).`
+        : `宗谷岬の観測所（北海道、標高${soyamisakiElevation} m）で記録した最新の観測値（降水量、気温、風）と対象日の集計値です。`,
     );
     const path = prefix + '/stations/12066';
     for (const [view, expected] of [

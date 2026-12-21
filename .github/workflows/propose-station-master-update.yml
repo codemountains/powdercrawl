@@ -40,7 +40,7 @@ jobs:
           body="$RUNNER_TEMP/station-master-pr.md"
           node --import tsx scripts/update-station-master.ts | tee "$body"
           echo >> "$body"
-          echo '[気象庁の地域気象観測所一覧](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html)' >> "$body"
+          echo '[JMA list of regional weather stations](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html)' >> "$body"
       - name: Preserve manual commits on the update branch
         run: |
           hooks="$RUNNER_TEMP/station-master-hooks"
@@ -66,6 +66,6 @@ jobs:
           base: main
           delete-branch: true
           add-paths: "migrations/*_station_master.sql"
-          commit-message: 気象庁の観測所マスターを更新
-          title: 気象庁の観測所マスターを更新
+          commit-message: Update the JMA station master
+          title: Update the JMA station master
           body-path: ${{ runner.temp }}/station-master-pr.md

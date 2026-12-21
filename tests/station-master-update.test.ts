@@ -10,6 +10,7 @@ import { updateStationMaster } from '../scripts/update-station-master.ts';
 const migrations = new URL('../migrations/', import.meta.url);
 const ame = readFileSync(new URL('./fixtures/master/ame_master.zip', import.meta.url));
 const snow = readFileSync(new URL('./fixtures/master/snow_master.zip', import.meta.url));
+const migratedNewerThanFixtures = (name: string) => name.endsWith('_station_master.sql');
 
 // Preserve the Shift_JIS bytes while changing row order or an ASCII field in a JMA fixture.
 function revise(archive: Buffer, date: string, edit: (rows: string[]) => string[]) {
@@ -24,9 +25,8 @@ function fixtureMigrations(t: TestContext, setup: string) {
   mkdirSync(tmp, { recursive: true });
   const dir = mkdtempSync(join(tmp, 'station-master-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  // The fixtures hold the 20260324 JMA master, so newer masters that the update workflow migrated would reject them as older.
   const names = readdirSync(migrations)
-    .filter((name) => name.endsWith('.sql') && !name.endsWith('_station_master.sql'))
+    .filter((name) => name.endsWith('.sql') && !migratedNewerThanFixtures(name))
     .sort();
   for (const name of names) {
     copyFileSync(new URL(name, migrations), join(dir, name));

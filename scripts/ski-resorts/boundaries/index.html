@@ -52,7 +52,7 @@
         <a id="aerial" href="https://maps.gsi.go.jp/" target="_blank" rel="noopener noreferrer">航空写真 ↗</a>
       </div>
       <div class="row" id="tools">
-        <div class="row" id="picks">地点</div>
+        <div class="row" id="picks">指定先</div>
         <label><input id="snap" type="checkbox" checked> 近くの索道末端に合わせる</label>
         <label><input id="photo" type="checkbox"> 航空写真を重ねる（通信あり）</label>
       </div>
@@ -68,13 +68,16 @@
       </div>
       <div id="marks" class="row" hidden></div>
       <p id="guide"></p>
-      <p>施設資料でリフトの所属を確認し、他施設や移動専用の区間は除きます。運行状況は判定しません。索道末端を目安に、滑走エリア内から1〜4点を選んでください。</p>
+      <p>索道末端を目安に、滑走エリア内の上部と山麓を1点ずつ選んでください。施設資料でリフトの所属を確認し、他施設や移動専用の区間は除きます。運行状況は判定しません。</p>
     </section>
     <section id="form">
-      <h2>場内の代表地点（1〜4点）</h2>
+      <div class="row">
+        <h2>場内の代表地点</h2>
+        <button type="button" id="swap">上部と山麓を入れ替え</button>
+      </div>
       <div id="points">
         <div class="coords">
-          <span>番号</span><span>経度</span><span>緯度</span><span>標高 ↗</span><span>削除</span>
+          <span>地点</span><span>経度</span><span>緯度</span><span>標高 ↗</span><span>削除</span>
         </div>
       </div>
       <template id="pointRow">
@@ -86,7 +89,8 @@
           <button type="button">×</button>
         </div>
       </template>
-      <p id="note">標高を押すと地理院地図が開きます。「約」は概算で、CSV取り込み時に再計算します。</p>
+      <p id="heightNotice" role="status"></p>
+      <p id="note">標高を押すと地理院地図が開きます。「約」は概算です。CSV取り込み時に標高を再計算し、上部が山麓より高いことを確認します。</p>
       <label>判定
         <select id="verdict">
           <option value="">未変更</option>

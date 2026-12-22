@@ -42,12 +42,14 @@
 }
 #picks button,
 .coords strong {
-  width: 28px;
   line-height: 26px;
   text-align: center;
   padding: 0;
   color: var(--pin);
   font-weight: 700;
+}
+#picks button {
+  padding: 1px 12px;
 }
 #picks [aria-pressed="true"],
 .coords strong {
@@ -83,17 +85,23 @@
   font-weight: 600;
 }
 #feedback,
+#heightNotice,
 #photoStatus {
   color: #9d3b00;
   font-weight: 600;
   margin: 10px 0;
+}
+#swap {
+  padding: 5px 9px;
+  font-size: 12px;
+  margin-left: auto;
 }
 #points {
   margin-top: 10px;
 }
 .coords {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1.08fr) minmax(0, 1fr) 60px 28px;
+  grid-template-columns: 36px minmax(0, 1.08fr) minmax(0, 1fr) 60px 28px;
   align-items: center;
   text-align: center;
   gap: 4px;
@@ -102,7 +110,7 @@
   font-variant-numeric: tabular-nums;
 }
 .coords strong {
-  border-radius: 50%;
+  border-radius: 5px;
   line-height: 28px;
 }
 .coords button {

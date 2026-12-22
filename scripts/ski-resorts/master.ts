@@ -1,7 +1,7 @@
 import { URL } from 'node:url';
 import { parse } from 'csv-parse/sync';
 import { bounds, type Catalog, csv, type Resort } from './catalog.ts';
-import { type Endpoint, selectEndpoints } from './endpoints.ts';
+import { type Endpoint, type Pair, selectEndpoints } from './endpoints.ts';
 import { type Bounds, checksum } from './gsi.ts';
 import { distance, type Position } from './match.ts';
 import { resortDetails } from './review.ts';
@@ -11,22 +11,13 @@ import type { TerrainMap } from './terrain-map.ts';
 type Sample = (p: Position) => number | null;
 type Decision = {
   status: 'verified' | 'estimated' | 'needs_review' | 'excluded';
-  method: 'published' | 'registered' | 'terminals' | 'boundary' | 'pending' | 'inactive';
-  points: Endpoint[];
+  method: 'published' | 'terminals' | 'boundary' | 'pending' | 'inactive';
+  points: Pair;
   reason?: string;
   evidence?: string;
 };
 
-const slots = [1, 2, 3, 4];
-const columns = [
-  '版',
-  '施設ID',
-  '施設名',
-  '判定',
-  ...slots.flatMap((i) => ['地点' + i + '経度', '地点' + i + '緯度']),
-  '根拠URL',
-  'メモ',
-];
+const columns = ['版', '施設ID', '施設名', '判定', '上部経度', '上部緯度', '山麓経度', '山麓緯度', '根拠URL', 'メモ'];
 const fields = [
   'resort_id',
   'name_ja',
@@ -35,25 +26,26 @@ const fields = [
   'status',
   'method',
   'point_count',
-  ...slots.flatMap((i) => ['longitude', 'latitude', 'elevation_m'].map((k) => 'point_' + i + '_' + k)),
+  'upper_longitude',
+  'upper_latitude',
+  'upper_elevation_m',
+  'base_longitude',
+  'base_latitude',
+  'base_elevation_m',
   'source_id',
   'evidence_url',
   'reason',
 ];
 
-function published(data: Catalog, id: string): Endpoint[] {
-  const fixed: Endpoint[] = data.published
-    .filter((p) => p.resort_id === id && !p.area_id)
-    .map((p) => [p.longitude, p.latitude, p.elevation_m]);
-  if (!fixed.length) return [];
-  const skiing = new Set(data.links.filter((l) => l.resort_id === id && l.role === 'ski').map((l) => l.lift_id));
-  const candidates: Endpoint[] = [];
-  for (const lift of data.lifts) {
-    if (!skiing.has(lift.id) || lift.properties.status !== 'active') continue;
-    const path = lift.geometry.coordinates;
-    candidates.push([...path[0], lift.properties.start_m], [...path.at(-1)!, lift.properties.end_m]);
+function published(data: Catalog, id: string): Pair {
+  const points = data.published.filter((p) => p.resort_id === id && !p.area_id);
+  if (!points.length) return [];
+  function end(side: 'upper' | 'base'): Endpoint {
+    const p = points.find((p) => p.end === side);
+    if (!p) throw Error('Incomplete published pair: ' + id);
+    return [p.longitude, p.latitude, p.elevation_m];
   }
-  return selectEndpoints(candidates, fixed);
+  return [end('upper'), end('base')];
 }
 
 // Use only complete routes contained by a single search window. A line
@@ -85,8 +77,8 @@ function terminals(r: Resort, routes: Observation[], neighbors: Resort[], map: T
   let reason = '';
   if (!routes.length) reason = '地図に索道がありません。公式図や航空写真で滑走エリアを特定してください。';
   else if (!points.length)
-    reason = 'この施設だけに属する索道末端を特定できません。滑走エリア内の地点を指定してください。';
-  else if (r.upper_m !== null && r.base_m !== null && points[0][2] - points.at(-1)![2] < (r.upper_m - r.base_m) / 2)
+    reason = 'この施設の上部・山麓を両方とも特定できません。滑走エリア内の高い地点と低い地点を指定してください。';
+  else if (r.upper_m !== null && r.base_m !== null && points[0][2] - points[1][2] < (r.upper_m - r.base_m) / 2)
     reason = '近隣と重なる地点などを外すと、登録標高差の半分に届きません。対象となる索道の範囲を確認してください。';
   else if (!oneNetwork(eligible.map((o) => o.coordinates)))
     reason = '離れた索道群があります。同じ施設の滑走エリアか確認してください。';
@@ -127,13 +119,14 @@ export function extractMaster(
       (!saved.length && special ? '移動用の設備や手動補正があります。滑走エリアの範囲を確認してください。' : '');
     const reason = caution || result.reason;
     if (reason) decisions.set(id, { status: 'needs_review', method: 'pending', points: [], reason });
-    else if (saved.length > 2) decisions.set(id, { status: 'estimated', method: 'registered', points: saved });
     else if (saved.length) decisions.set(id, { status: 'verified', method: 'published', points: saved });
     else decisions.set(id, { status: 'estimated', method: 'terminals', points: result.points });
     resorts.push({
       ...describe(r),
       bounds: box,
-      reason: reason || (saved.length ? '登録済みの索道と確認済みの地点です。' : '索道末端から自動選定した候補です。'),
+      reason:
+        reason ||
+        (saved.length ? '確認済みの上部・山麓です。' : '索道末端から標高の最も高い地点と低い地点を選んでいます。'),
       lines: routes.map((o) => o.coordinates),
       points: caution ? [] : result.points,
       marks: context.marks?.(box) ?? [],
@@ -141,7 +134,7 @@ export function extractMaster(
   }
   // Both initial filters open the same data. Only a change to that data
   // should invalidate an outstanding review.
-  const version = 'boundary-v3-' + checksum(JSON.stringify([snapshot, resorts])).slice(0, 16);
+  const version = 'boundary-v4-' + checksum(JSON.stringify([snapshot, resorts])).slice(0, 16);
   return { decisions, review: { version, columns, resorts, all } };
 }
 type Extraction = ReturnType<typeof extractMaster>;
@@ -203,16 +196,18 @@ function checkEvidence(evidence: string, id: string) {
     throw Error('Expected a public source URL: ' + id);
 }
 
-function coordinates(values: string[], r: Resort) {
-  const points: Position[] = [];
-  for (let i = 0; i < values.length; i += 2) {
-    if (!values[i] && !values[i + 1]) continue;
-    const p = coordinate(values[i], values[i + 1], r);
-    if (points.length !== i / 2 || points.some(([x, y]) => x === p[0] && y === p[1]))
-      throw Error('Duplicate or skipped point: ' + r.resort_id);
-    points.push(p);
-  }
-  return points;
+function coordinates(values: string[], r: Resort): [] | [Position, Position] {
+  if (!values.some(Boolean)) return [];
+  if (values.length !== 4 || !values.every(Boolean)) throw Error('Upper and base coordinates required: ' + r.resort_id);
+  const upper = coordinate(values[0], values[1], r);
+  const base = coordinate(values[2], values[3], r);
+  if (upper[0] === base[0] && upper[1] === base[1]) throw Error('Duplicate point: ' + r.resort_id);
+  return [upper, base];
+}
+
+function checkedPair(upper: Endpoint, base: Endpoint, id: string): [Endpoint, Endpoint] {
+  if (upper[2] <= base[2]) throw Error('Upper elevation must exceed base elevation: ' + id);
+  return [upper, base];
 }
 
 function manual(
@@ -230,15 +225,16 @@ function manual(
     if (positions.length) throw Error('Excluded area has coordinates: ' + id);
     return { method: 'boundary', status: 'excluded', evidence, points: [] };
   }
-  if (!positions.length) throw Error('No confirmed location: ' + id);
-  const points = positions.map((p): Endpoint => {
+  if (!positions.length) throw Error('Upper and base coordinates required: ' + id);
+  function at(p: Position): Endpoint {
     const height = sample(p);
     if (height === null) throw Error('Missing terrain elevation: ' + id);
     if (context.obstruction(p) === 'water') throw Error('Point in water: ' + id);
     return [...p, height];
-  });
-  // Preserve even closely spaced points that the reviewer explicitly chose.
-  return { method: 'boundary', status: 'verified', points: selectEndpoints([], points), evidence };
+  }
+  // The reviewer chooses the roles. Never silently swap a reversed pair.
+  const points = checkedPair(at(positions[0]), at(positions[1]), id);
+  return { method: 'boundary', status: 'verified', points, evidence };
 }
 
 function readMaster(input: string) {
@@ -252,7 +248,6 @@ function readMaster(input: string) {
       ![
         'verified/published',
         'estimated/terminals',
-        'estimated/registered',
         'verified/boundary',
         'excluded/boundary',
         'needs_review/pending',
@@ -262,7 +257,7 @@ function readMaster(input: string) {
       throw Error('Invalid saved decision: ' + id);
     if (method === 'boundary') checkEvidence(url, id);
     else if (url) throw Error('Unexpected boundary source: ' + id);
-    const coords = slots.flatMap((i) => [row['point_' + i + '_longitude'], row['point_' + i + '_latitude']]);
+    const coords = [row.upper_longitude, row.upper_latitude, row.base_longitude, row.base_latitude];
     return { row, coords };
   });
 }
@@ -290,21 +285,22 @@ export function validateMaster(data: Catalog, input: string) {
       Boolean(positions.length) !== ['estimated', 'verified'].includes(status)
     )
       throw Error('Invalid point count: ' + id);
-    const points: Endpoint[] = [];
-    for (const i of slots) {
-      const z = row['point_' + i + '_elevation_m'];
-      const p = positions[i - 1];
-      if (!p && !z) continue;
-      if (!p || !/^-?\d+$/.test(z) || +z < -100 || +z > 4000 || (i > 1 && +z > points[i - 2][2]))
-        throw Error('Invalid elevation: ' + id);
-      points.push([...p, +z]);
-    }
+    const meters = (value: string) => {
+      if (!/^-?\d+$/.test(value) || +value < -100 || +value > 4000) throw Error('Invalid elevation: ' + id);
+      return +value;
+    };
+    if (!positions.length && (row.upper_elevation_m || row.base_elevation_m))
+      throw Error('Unexpected elevation: ' + id);
+    const points: Pair = positions.length
+      ? checkedPair(
+          [...positions[0], meters(row.upper_elevation_m)],
+          [...positions[1], meters(row.base_elevation_m)],
+          id,
+        )
+      : [];
     const saved = published(data, id);
     if (
-      ((method === 'published' || method === 'registered') &&
-        (!saved.length ||
-          (method === 'registered') !== saved.length > 2 ||
-          JSON.stringify(points) !== JSON.stringify(saved))) ||
+      (method === 'published' && (!saved.length || JSON.stringify(points) !== JSON.stringify(saved))) ||
       (saved.length && method === 'terminals')
     )
       throw Error('Published point mismatch: ' + id);
@@ -361,13 +357,7 @@ export function masterFiles(
   const records = data.resorts.map((r) => {
     const d = decisions.get(r.resort_id)!;
     const { resort_id, name_ja, prefecture_code, municipality_code, source_id } = r;
-    const points: Record<string, number> = {};
-    d.points.forEach(([x, y, z], j) => {
-      const prefix = 'point_' + (j + 1) + '_';
-      points[prefix + 'longitude'] = x;
-      points[prefix + 'latitude'] = y;
-      points[prefix + 'elevation_m'] = z;
-    });
+    const [upper, base] = d.points;
     return {
       resort_id,
       name_ja,
@@ -376,7 +366,12 @@ export function masterFiles(
       status: d.status,
       method: d.method,
       point_count: d.points.length,
-      ...points,
+      upper_longitude: upper?.[0],
+      upper_latitude: upper?.[1],
+      upper_elevation_m: upper?.[2],
+      base_longitude: base?.[0],
+      base_latitude: base?.[1],
+      base_elevation_m: base?.[2],
       source_id,
       evidence_url: d.evidence,
       reason: d.reason,

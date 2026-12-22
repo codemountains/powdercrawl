@@ -1,8 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const { version, columns, resorts, all } = JSON.parse($('payload').textContent);
 const storageKey = (r) => 'pc-boundary-edits-' + location.pathname + '-' + (r.version ?? version) + '-' + r.id;
-const slots = [1, 2, 3, 4];
-const colors = ['#17549d', '#ab4206', '#007256', '#753582'];
+const slots = [1, 2];
+const roles = {
+  1: { label: '上部', pin: '上', color: '#17549d' },
+  2: { label: '山麓', pin: '麓', color: '#ab4206' },
+};
 const fields = [...slots.flatMap((i) => ['lon' + i, 'lat' + i]), 'verdict', 'url', 'memo'];
 const changes = new Map();
 let cached = true;
@@ -31,6 +34,7 @@ for (const r of resorts) {
     const a = JSON.parse(localStorage.getItem(storageKey(r)));
     if (
       a &&
+      Object.keys(a).length === fields.length &&
       fields.every((f) => typeof a[f] === 'string') &&
       Array.from($('verdict').options).some((o) => o.value === a.verdict)
     )
@@ -53,6 +57,10 @@ function point(r, a, i) {
   return inside(r.bounds, p) ? p : null;
 }
 
+function knownHeight(r, pos) {
+  return r.points.find(([x, y]) => pos[0] === x && pos[1] === y)?.[2];
+}
+
 function validUrl(value) {
   if (!/^https?:\/\/\S+$/i.test(value) || !URL.canParse(value)) return false;
   const url = new URL(value);
@@ -63,15 +71,14 @@ function problem(r, a) {
   if (!a) return '';
   if (!a.verdict) return '変更があります。判定を選ぶか、この施設の変更を取り消してください。';
   if (a.verdict === '確定') {
-    const seen = new Set();
-    for (const i of slots) {
-      if (blank(a, i)) continue;
-      const p = point(r, a, i);
-      if (!p) return '地点' + i + 'の経度・緯度を探索範囲内で指定してください。';
-      if (seen.has(p.join())) return '地点' + i + 'が重複しています。位置を変更するか削除してください。';
-      seen.add(p.join());
-    }
-    if (!seen.size) return '滑走エリア内の地点を1〜4点指定してください。';
+    const upper = point(r, a, 1);
+    const base = point(r, a, 2);
+    if (!upper || !base) return '探索範囲内で上部と山麓の両方を指定してください。';
+    if (upper[0] === base[0] && upper[1] === base[1]) return '上部と山麓には別の地点を指定してください。';
+    const top = knownHeight(r, upper);
+    const bottom = knownHeight(r, base);
+    if (Number.isFinite(top) && Number.isFinite(bottom) && top <= bottom)
+      return '上部には山麓より標高の高い地点を指定してください。';
   }
   if (a.verdict === '対象外' && r.status !== 'excluded' && !a.memo) return '対象外の理由をメモに記入してください。';
   if ((a.url || a.verdict !== '保留') && !validUrl(a.url))
@@ -271,13 +278,13 @@ function draw() {
     $('remove' + i).disabled = blank(a, i);
     if (!pos) continue;
     link.href = mapLink(pos);
-    const original = current.points.find(([x, y]) => pos[0] === x && pos[1] === y);
-    const z = original?.[2] ?? relief?.nearest(pos);
-    link.textContent = Number.isFinite(z) ? (original ? '' : '約') + z + ' m' : '地図 ↗';
+    const exact = knownHeight(current, pos);
+    const z = exact ?? relief?.nearest(pos);
+    link.textContent = Number.isFinite(z) ? (Number.isFinite(exact) ? '' : '約') + z + ' m' : '地図 ↗';
     const [u, v] = view.position(pos);
     ctx.beginPath();
     ctx.arc(u, v, 14, 0, 2 * Math.PI);
-    ctx.fillStyle = colors[i - 1];
+    ctx.fillStyle = roles[i].color;
     ctx.fill();
     ctx.strokeStyle = 'white';
     ctx.stroke();
@@ -285,7 +292,7 @@ function draw() {
     ctx.font = 'bold 17px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(i), u, v);
+    ctx.fillText(roles[i].pin, u, v);
   }
 }
 
@@ -295,21 +302,21 @@ function pick(index) {
     $('pick' + i).setAttribute('aria-pressed', i === index);
     $('row' + i).classList.toggle('selected', i === index);
   }
-  $('guide').textContent = '図をクリックして地点' + index + 'を指定するか、座標を直接入力してください。';
+  $('guide').textContent = '図をクリックして' + roles[index].label + 'を指定するか、座標を直接入力してください。';
 }
 for (const i of slots) {
-  const label = '地点' + i;
+  const { label, color } = roles[i];
   const button = document.createElement('button');
   button.type = 'button';
   button.id = 'pick' + i;
-  button.textContent = i;
+  button.textContent = label;
   button.setAttribute('aria-label', label + 'を指定');
   button.onclick = () => pick(i);
   $('picks').append(button);
   const row = $('pointRow').content.firstElementChild.cloneNode(true);
   row.id = 'row' + i;
-  for (const el of [row, button]) el.style.setProperty('--pin', colors[i - 1]);
-  row.querySelector('strong').textContent = i;
+  for (const el of [row, button]) el.style.setProperty('--pin', color);
+  row.querySelector('strong').textContent = label;
   const [lon, lat] = row.querySelectorAll('input');
   lon.id = 'lon' + i;
   lat.id = 'lat' + i;
@@ -329,6 +336,14 @@ for (const i of slots) {
   };
   $('points').append(row);
 }
+$('swap').onclick = () => {
+  for (const axis of ['lon', 'lat']) {
+    const upper = $(axis + '1');
+    const base = $(axis + '2');
+    [upper.value, base.value] = [base.value, upper.value];
+  }
+  edit();
+};
 $('photo').onchange = () => {
   background();
   draw();
@@ -391,6 +406,16 @@ function feedback() {
   $('reset').disabled = !a;
   $('editStatus').hidden = !a;
   $('editStatus').textContent = draftLabel(current);
+  const values = a ?? initial(current);
+  const [upper, base] = slots.map((i) => point(current, values, i));
+  $('swap').disabled = !upper || !base || (upper[0] === base[0] && upper[1] === base[1]);
+  $('heightNotice').textContent = '';
+  if ($('swap').disabled || a?.verdict === '対象外' || a?.verdict === '保留') return;
+  const top = knownHeight(current, upper);
+  const bottom = knownHeight(current, base);
+  if (Number.isFinite(top) && Number.isFinite(bottom)) return;
+  if ((top ?? relief?.nearest(upper)) <= (bottom ?? relief?.nearest(base)))
+    $('heightNotice').textContent = '概算では上部が山麓より高くありません。位置を確認してください。';
 }
 
 function matches(r, f) {
@@ -542,8 +567,7 @@ $('export').onclick = () => {
       $('message').textContent = r.name + '　' + error;
       return;
     }
-    const coordinates = a.verdict === '確定' ? slots.flatMap((i) => point(r, a, i) ?? []) : [];
-    while (coordinates.length < slots.length * 2) coordinates.push('');
+    const coordinates = a.verdict === '確定' ? [a.lon1, a.lat1, a.lon2, a.lat2] : ['', '', '', ''];
     rows.push([r.version ?? version, r.id, r.name, a.verdict, ...coordinates, a.url, a.memo]);
   }
   if (rows.length === 1) {

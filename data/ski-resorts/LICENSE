@@ -19,6 +19,9 @@ ground elevations at their endpoints.
 GSI Optimized Vector Tiles (PMTiles)
 https://github.com/gsi-cyberjapan/optimal_bvmap
 
+GSI Tiles, seamless aerial photographs (全国最新写真)
+https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto
+
 GSI Tiles, elevation tiles (DEM10B)
 https://maps.gsi.go.jp/development/ichiran.html
 https://maps.gsi.go.jp/development/hyokochi.html

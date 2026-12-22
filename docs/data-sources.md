@@ -32,7 +32,7 @@ The [facility and lift sources](../data/ski-resorts/sources.csv) include operato
 
 Powdercrawl processes GSI's experimental [Optimized Vector Tiles](https://github.com/gsi-cyberjapan/optimal_bvmap) (PMTiles) to find candidate ropeways nationwide at zoom 13 and [trace their routes and endpoints](../scripts/ski-resorts/extract.ts) around each resort at zoom 16. A mapped endpoint only approximates a lift station. GSI warns that the map can lag behind changes on the ground.
 
-GSI derives its [DEM10B elevation tiles](https://maps.gsi.go.jp/development/hyokochi.html) from a terrain model with roughly 10 m grid spacing. Powdercrawl samples the tiles to estimate ground elevation at each endpoint. Elevations published by resort operators may refer to different locations or structures.
+When the vector map omits a lift, Powdercrawl compares the operator's trail map with [GSI aerial photographs](https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto) to locate the terminal. GSI derives its [DEM10B elevation tiles](https://maps.gsi.go.jp/development/hyokochi.html) from a terrain model with roughly 10 m grid spacing. Powdercrawl samples the tiles to estimate ground elevation at each endpoint. Elevations published by resort operators may refer to different locations or structures.
 
 The [GSI terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) require source credit and disclosure of edits. Japan's [Public Data License 1.0](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0) allows reuse under CC BY 4.0. See the [ski resort data license and credits](../data/ski-resorts/LICENSE).
 

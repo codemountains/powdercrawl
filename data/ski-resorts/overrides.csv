@@ -1,1 +1,2 @@
 resort_id,area_id,end,mode,lift_id,longitude,latitude,elevation_m,reason,source_id
+ski-000348,,upper,fixed,,138.313812,35.923292,,第3ペアリフトの降り場を公式ゲレンデ図と地理院の全国最新写真で特定。地図の上部索道は展望用の第1リフトに対応するため除外。,source-000339

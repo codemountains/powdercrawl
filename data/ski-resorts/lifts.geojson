@@ -1781,6 +1781,565 @@
         "status": "active",
         "successors": []
       }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000050",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            137.671154,
+            35.354919
+          ],
+          [
+            137.674003,
+            35.353216
+          ],
+          [
+            137.674999,
+            35.352622
+          ],
+          [
+            137.675171,
+            35.35252
+          ],
+          [
+            137.676692,
+            35.351613
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1160,
+        "end_m": 1253,
+        "name_ja": "",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000051",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            137.677213,
+            35.351534
+          ],
+          [
+            137.678227,
+            35.35
+          ],
+          [
+            137.679064,
+            35.348736
+          ],
+          [
+            137.679247,
+            35.348461
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1256,
+        "end_m": 1337,
+        "name_ja": "第2ペアリフト",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000052",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            137.671216,
+            35.354991
+          ],
+          [
+            137.674189,
+            35.353216
+          ],
+          [
+            137.674999,
+            35.352734
+          ],
+          [
+            137.675171,
+            35.352632
+          ],
+          [
+            137.676755,
+            35.351686
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1159,
+        "end_m": 1254,
+        "name_ja": "",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000053",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            137.676253,
+            35.351107
+          ],
+          [
+            137.67682,
+            35.35
+          ],
+          [
+            137.677467,
+            35.348736
+          ],
+          [
+            137.677706,
+            35.348271
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1259,
+        "end_m": 1328,
+        "name_ja": "",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000054",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            139.108761,
+            36.76999
+          ],
+          [
+            139.108887,
+            36.770039
+          ],
+          [
+            139.11438,
+            36.772146
+          ],
+          [
+            139.116666,
+            36.773023
+          ],
+          [
+            139.119455,
+            36.774092
+          ],
+          [
+            139.119873,
+            36.774254
+          ],
+          [
+            139.121824,
+            36.775
+          ],
+          [
+            139.123169,
+            36.775516
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1292,
+        "end_m": 1616,
+        "name_ja": "白鳥エクスプレス",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000055",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            139.118439,
+            36.775938
+          ],
+          [
+            139.118654,
+            36.778492
+          ],
+          [
+            139.119023,
+            36.782892
+          ],
+          [
+            139.119062,
+            36.783334
+          ],
+          [
+            139.119393,
+            36.787291
+          ],
+          [
+            139.119578,
+            36.78948
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1488,
+        "end_m": 1842,
+        "name_ja": "クリスタルエクスプレス",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000056",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            139.108669,
+            36.770138
+          ],
+          [
+            139.108887,
+            36.770235
+          ],
+          [
+            139.11438,
+            36.772649
+          ],
+          [
+            139.116666,
+            36.773652
+          ],
+          [
+            139.117666,
+            36.774092
+          ],
+          [
+            139.118489,
+            36.774453
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1295,
+        "end_m": 1493,
+        "name_ja": "桜川エクスプレス",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000057",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            139.114274,
+            36.774149
+          ],
+          [
+            139.11438,
+            36.774371
+          ],
+          [
+            139.114682,
+            36.775
+          ],
+          [
+            139.116358,
+            36.778492
+          ],
+          [
+            139.116666,
+            36.779132
+          ],
+          [
+            139.118472,
+            36.782892
+          ],
+          [
+            139.118604,
+            36.783167
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1408,
+        "end_m": 1801,
+        "name_ja": "高手ペア",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000058",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            139.118582,
+            36.775644
+          ],
+          [
+            139.119873,
+            36.776603
+          ],
+          [
+            139.122424,
+            36.778492
+          ],
+          [
+            139.123753,
+            36.779476
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1488,
+        "end_m": 1724,
+        "name_ja": "無名峰トリプル",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000059",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            137.44187,
+            36.574469
+          ],
+          [
+            137.444458,
+            36.573357
+          ],
+          [
+            137.447761,
+            36.571937
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 622,
+        "end_m": 833,
+        "name_ja": "第1リフト",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000060",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            137.440061,
+            36.57605
+          ],
+          [
+            137.440137,
+            36.575835
+          ],
+          [
+            137.44044,
+            36.575001
+          ],
+          [
+            137.440963,
+            36.573559
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 604,
+        "end_m": 640,
+        "name_ja": "第2リフト",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000061",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            138.308601,
+            35.921767
+          ],
+          [
+            138.309807,
+            35.921894
+          ],
+          [
+            138.310126,
+            35.921918
+          ],
+          [
+            138.312092,
+            35.922128
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1320,
+        "end_m": 1426,
+        "name_ja": "第1シングルリフト",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000062",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            138.308113,
+            35.91874
+          ],
+          [
+            138.308253,
+            35.919669
+          ],
+          [
+            138.308317,
+            35.920196
+          ],
+          [
+            138.308333,
+            35.920323
+          ],
+          [
+            138.308487,
+            35.921557
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1276,
+        "end_m": 1319,
+        "name_ja": "",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000063",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            137.82691,
+            36.116632
+          ],
+          [
+            137.826953,
+            36.116667
+          ],
+          [
+            137.827468,
+            36.117092
+          ],
+          [
+            137.828979,
+            36.118309
+          ],
+          [
+            137.829776,
+            36.118939
+          ],
+          [
+            137.829871,
+            36.119018
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1110,
+        "end_m": 974,
+        "name_ja": "第2リフト",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000064",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            137.830291,
+            36.118711
+          ],
+          [
+            137.830817,
+            36.118353
+          ],
+          [
+            137.833322,
+            36.116667
+          ],
+          [
+            137.833333,
+            36.11666
+          ],
+          [
+            137.834219,
+            36.116062
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 970,
+        "end_m": 920,
+        "name_ja": "第1リフト",
+        "status": "active",
+        "successors": []
+      }
     }
   ]
 }

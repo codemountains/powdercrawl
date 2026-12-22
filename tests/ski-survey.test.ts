@@ -94,6 +94,61 @@ test('a nearby change or a competing lift triggers review without allocating rep
   assert.deepEqual(pair.lifts, nearby.lifts);
 });
 
+function parallelLifts() {
+  const observations = [observation(), observation('obs-b', 20), observation('obs-c', 40)];
+  const lifts = observations.map((o, i) => {
+    const record = lift('lift-00000' + (i + 1));
+    record.geometry.coordinates = structuredClone(o.coordinates);
+    return record;
+  });
+  return { data: catalog(...lifts), observations };
+}
+
+test('replaying the reviewed map preserves each parallel lift by exact geometry, regardless of input order', () => {
+  const { data, observations } = parallelLifts();
+  const { lifts, changes } = reconcile(data, observations.reverse(), 'v1');
+  assert.deepEqual(lifts, data.lifts);
+  assert.deepEqual(
+    changes.map((r) => [r.lift_id, r.observation_id, r.action, r.candidates]),
+    [
+      ['lift-000001', 'obs-a', 'matched', ''],
+      ['lift-000002', 'obs-b', 'matched', ''],
+      ['lift-000003', 'obs-c', 'matched', ''],
+    ],
+  );
+});
+
+test('a single difference blocks replay for the entire chain of competing routes', () => {
+  const check = (data: Catalog, observations: Observation[], version = 'v1') => {
+    const { changes, lifts } = reconcile(data, observations, version);
+    assert.equal(changes.length, 3);
+    assert.ok(changes.every((r) => r.action === 'ambiguous' && !r.observation_id && r.candidates));
+    assert.ok(lifts.every((l) => l.properties.status === 'review_required'));
+  };
+  const { data, observations } = parallelLifts();
+  check(data, observations, 'v2');
+  const [a, b, c] = observations;
+  check(data, [a, b]);
+  check(data, [a, b, c, observation('obs-d', 60)]);
+  for (const edit of [
+    { incomplete: true },
+    { suspended: true },
+    { end_m: null },
+    { start_m: 101 },
+    { coordinates: b.coordinates },
+    { coordinates: [...c.coordinates].reverse() },
+    { coordinates: [c.coordinates[0], c.coordinates[0], c.coordinates[1]] },
+  ]) {
+    check(data, [a, b, { ...c, ...edit }]);
+  }
+  const last = data.lifts[2];
+  last.properties.status = 'review_required';
+  check(data, observations);
+  last.properties.status = 'active';
+  last.geometry.coordinates = b.coordinates;
+  check(data, observations);
+});
+
 test('a relocation beyond 30 m leaves the old ID missing and creates a separate unreviewed record', () => {
   const moved = observation('obs-far', 30.1);
   const { lifts, changes } = reconcile(catalog(lift()), [moved], 'v2');

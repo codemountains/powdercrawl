@@ -41,8 +41,9 @@ export async function getForecast(
           throw new ForecastError(429);
         }
         stage = 'budget';
-        // One point, at most ten variables and seven days. Reserve a full call per model even for subsets.
-        const reservation = await reserveForecast(env.DB, Date.now(), count, env.FORECAST_BUDGET === 'production');
+        // Open-Meteo counts tenths above ten variables per model. Include the daily snowfall series.
+        const cost = (count * Math.max(10, input.hourly.length + 1)) / 10;
+        const reservation = await reserveForecast(env.DB, Date.now(), cost, env.FORECAST_BUDGET === 'production');
         rowsRead = reservation.rowsRead;
         rowsWritten = reservation.rowsWritten;
         record.readers.push({ rowsRead });
@@ -50,7 +51,7 @@ export async function getForecast(
           outcome = 'budget_limit';
           throw new ForecastError(429);
         }
-        calls = count;
+        calls = cost;
         stage = 'upstream';
       },
       async (single) => {

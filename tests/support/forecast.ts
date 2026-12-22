@@ -20,7 +20,14 @@ export function forecastFixture(input: ForecastInput, now: number): Omit<Forecas
   );
   const hourly = { time } as ForecastData['hourly'];
   const hourly_units: Record<string, string> = { time: 'iso8601' };
+  const dates = time.filter((_, i) => i % 24 === 0).map((hour) => hour.slice(0, 10));
+  const daily = { time: dates } as ForecastData['daily'];
+  const daily_units: Record<string, string> = { time: 'iso8601' };
+  const firstDay = { jma_seamless: -0.02, ecmwf_ifs: 0, gfs_seamless: null, icon_seamless: 3.89 };
   for (const model of input.models) {
+    const dailyKey = input.models.length === 1 ? 'snowfall_sum' : (`snowfall_sum_${model}` as const);
+    daily_units[dailyKey] = 'cm';
+    daily[dailyKey] = dates.map((_, i) => (i === 0 ? firstDay[model] : i + 0.23));
     for (const variable of input.hourly) {
       const key = input.models.length === 1 ? variable : (`${variable}_${model}` as const);
       const missing =
@@ -36,6 +43,8 @@ export function forecastFixture(input: ForecastInput, now: number): Omit<Forecas
     elevation: input.elevation ?? 728,
     utc_offset_seconds: 32400,
     timezone: 'Asia/Tokyo',
+    daily_units,
+    daily,
     hourly_units,
     hourly,
   };

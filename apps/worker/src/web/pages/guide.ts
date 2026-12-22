@@ -568,8 +568,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 [
                   'get_weather_forecast',
                   t(
-                    '緯度・経度と任意の標高（m）を指定して、Open-Meteo の毎時予報を取得する。forecast_days は日本時間の今日から1〜7日間（既定3日）。models でモデル、hourly で項目を選ぶ',
-                    'Get hourly Open-Meteo forecasts for a latitude, longitude and optional elevation in metres. Set forecast_days to 1–7 days starting today in JST (default 3). Use models to pick forecast models and hourly to select weather variables.',
+                    '緯度・経度と任意の標高（m）を指定して、Open-Meteo の毎時予報と日別降雪量を取得する。forecast_days は日本時間の今日から1〜7日間（既定3日）。models でモデル、hourly で毎時の項目を選ぶ',
+                    'Get hourly forecasts and daily snowfall totals from Open-Meteo for a latitude, longitude and optional elevation in metres. Set forecast_days to 1–7 days starting today in JST (default 3). Use models to pick forecast models and hourly to select hourly variables.',
                   ),
                 ],
               ],
@@ -907,6 +907,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               t(
                 '予報は Open-Meteo から取得したモデル別の値です。Powdercrawl は予報値の補正、合算、モデル間の平均を行いません。モデルや項目によっては値がありません。欠けた値はゼロと区別します。',
                 'Powdercrawl shows the individual model forecasts from Open-Meteo without adjusting, adding up or averaging the values. A model may lack a value for an hour or variable. A missing value is unknown.',
+              ),
+              t(
+                '日別降雪量（cm）は、Open-Meteo が日本時間の暦日ごとに提供する合計値です。負の値もそのまま示します。MCP では data.daily.time の各日付に対応する snowfall_sum を参照してください。',
+                'Daily snowfall (cm) is the total Open-Meteo supplies for each calendar day in JST. Negative values are preserved. In MCP, match snowfall_sum to the dates in data.daily.time.',
               ),
               t(
                 '予報の対象時刻は日本時間です。たとえば9時の降雪量（cm）と降水量（mm）は直前の1時間分、積雪深（m）は9時時点の予報です。観測所の積雪深は cm で示します。',

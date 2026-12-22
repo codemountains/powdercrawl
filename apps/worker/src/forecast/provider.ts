@@ -1,4 +1,4 @@
-import { HOUR, jstDayStart } from '@powdercrawl/snow-data/jma/source';
+import { DAY, HOUR, jstDayStart } from '@powdercrawl/snow-data/jma/source';
 import { formatJstHour, jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { readBounded } from '../ingest/shared/fetch.ts';
 
@@ -17,7 +17,9 @@ export const hourly = [
 ] as const;
 export type Model = (typeof models)[number];
 export type Variable = (typeof hourly)[number];
-export type SeriesKey = Variable | `${Variable}_${Model}`;
+export const dailyVariable = 'snowfall_sum';
+type SeriesKey<T extends string> = T | `${T}_${Model}`;
+type Series<T extends string> = { time: string[] } & Record<T, (number | null)[]>;
 
 // A bounding box around Japan, including the outlying islands.
 export const limits = {
@@ -54,10 +56,14 @@ type Grid = {
   utc_offset_seconds: number;
   timezone_abbreviation?: string;
   hourly_units: Record<string, string>;
+  daily_units: Record<string, string>;
 };
 
 /** One model's response from Open-Meteo. */
-export type ModelData = Grid & { hourly: { time: string[] } & Record<Variable, (number | null)[]> };
+export type ModelData = Grid & {
+  hourly: Series<Variable>;
+  daily: Series<typeof dailyVariable>;
+};
 
 export type ModelForecast = {
   fetchedAt: string;
@@ -67,7 +73,8 @@ export type ModelForecast = {
 
 export type ForecastData = Grid & {
   modelMetadata: Partial<Record<Model, ModelMetadata>>;
-  hourly: { time: string[] } & Record<SeriesKey, (number | null)[]>;
+  hourly: Series<SeriesKey<Variable>>;
+  daily: Series<SeriesKey<typeof dailyVariable>>;
 };
 
 export type Forecast = {
@@ -119,7 +126,11 @@ export function parseInput(input: unknown): ForecastInput {
 }
 
 /** Follow Open-Meteo's naming, which omits model suffixes when a request specifies just one model. */
-export function seriesKey(input: ForecastInput, model: Model, variable: Variable): SeriesKey {
+export function seriesKey<T extends Variable | typeof dailyVariable>(
+  input: ForecastInput,
+  model: Model,
+  variable: T,
+): SeriesKey<T> {
   return input.models.length === 1 ? variable : `${variable}_${model}`;
 }
 
@@ -135,6 +146,10 @@ const units: Record<Variable, string> = {
   wind_gusts_10m: 'm/s',
   freezing_level_height: 'm',
 };
+
+function validValues(values: unknown, length: number): values is (number | null)[] {
+  return Array.isArray(values) && values.length === length && values.every((v) => v === null || Number.isFinite(v));
+}
 
 export function validData(data: unknown, input: ModelInput, now: number): data is ModelData {
   if (
@@ -169,11 +184,24 @@ export function validData(data: unknown, input: ModelInput, now: number): data i
   ) {
     return false;
   }
+  const { daily, daily_units } = data;
+  if (
+    !record(daily) ||
+    !record(daily_units) ||
+    Object.keys(daily).length !== 2 ||
+    Object.keys(daily_units).length !== 2 ||
+    daily_units.time !== 'iso8601' ||
+    daily_units[dailyVariable] !== 'cm' ||
+    !Array.isArray(daily.time) ||
+    daily.time.length !== input.forecast_days ||
+    !daily.time.every((date, i) => date === formatJstHour(start + i * DAY).slice(0, 10)) ||
+    !validValues(daily[dailyVariable], input.forecast_days)
+  ) {
+    return false;
+  }
   for (const variable of input.hourly) {
     const values = rows[variable];
-    if (!Array.isArray(values) || values.length !== hours || !values.every((v) => v === null || Number.isFinite(v))) {
-      return false;
-    }
+    if (!validValues(values, hours)) return false;
     // Unsupported fields can have the literal unit "undefined" and a complete series of nulls.
     const unit = labels[variable];
     if (unit !== units[variable] && !(unit === 'undefined' && values.every((v) => v === null))) return false;
@@ -192,6 +220,7 @@ export async function fetchForecast(input: ModelInput, fetcher: typeof fetch, no
   for (const [name, value] of Object.entries(input)) {
     url.searchParams.set(name, String(value));
   }
+  url.searchParams.set('daily', dailyVariable);
   url.searchParams.set('timezone', 'Asia/Tokyo');
   url.searchParams.set('wind_speed_unit', 'ms');
 

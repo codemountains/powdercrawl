@@ -1,6 +1,6 @@
 ---
 name: powdercrawl
-description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Compare regional snowfall and check upper-air temperature, height and wind from radiosondes. Compare hourly Open-Meteo forecasts for locations in Japan.
+description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Compare regional snowfall and check upper-air temperature, height and wind from radiosondes. Compare hourly forecasts and daily snowfall totals from Open-Meteo for locations in Japan.
 ---
 
 # Powdercrawl
@@ -65,7 +65,8 @@ Use `search_observations` to filter by criteria such as elevation and snow depth
 
 - Resolve the destination to coordinates. Use the requested elevation in metres when provided. Forecast queries send the coordinates and optional elevation to Open-Meteo. The citation URL includes these inputs. Use the destination the user asks about and avoid unrelated personal coordinates.
 - `forecast_days` counts calendar days starting today in JST. Choose 1–7 days (default 3). Select the requested `hourly` variables and `models` to keep the response short. Use the same hours for comparisons.
-- Match each value to `data.hourly.time` in JST and its `data.hourly_units` entry. One model uses bare names such as `snowfall`. Multiple models use suffixed names such as `snowfall_ecmwf_ifs`. Snowfall covers the hour ending at the timestamp. Snow depth uses metres, while station snow depth uses centimetres. A null marks an unavailable value.
+- For a daily snowfall forecast, use the totals supplied by Open-Meteo in `data.daily`. Match `snowfall_sum` for one model or `snowfall_sum_<model>` for multiple models to the JST dates in `data.daily.time` and units in `data.daily_units`. Preserve negative values, zero and missing values separately. Never calculate the total from the hourly series.
+- Match each hourly value to `data.hourly.time` in JST and its `data.hourly_units` entry. One model uses bare names such as `snowfall`. Multiple models use suffixed names such as `snowfall_ecmwf_ifs`. Snowfall covers the hour ending at the timestamp. Snow depth uses metres, while station snow depth uses centimetres. A null marks an unavailable value.
 - Label forecasts separately from observations. Give each model, target time, unit and requested location. Use `data.modelMetadata[model]` for each model’s `fetchedAt` in JST, grid coordinates and elevation. The models can differ. The top-level `fetchedAt` is the oldest retrieval and the grid in `data` belongs to `request.models[0]`. For an older server with no model metadata, cite the shared time and grid as returned. A model can miss local conditions on a summit or slope. Keep the values separate and unchanged. Link to `url`, credit [Open-Meteo](https://open-meteo.com/) and link to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) alongside the forecast.
 
 ## Report readings and cite sources

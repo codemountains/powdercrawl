@@ -61,8 +61,8 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
           {
             question: t('降雪予報や天気予報はありますか？', 'Does Powdercrawl offer snow or weather forecasts?'),
             answer: t(
-              'はい。緯度・経度と、必要に応じて標高を指定すると、Open-Meteo の毎時予報をモデル別に確認できます。Powdercrawl は各モデルの値をそのまま示します。山頂や斜面の実際の状況とは大きく異なる場合があります。',
-              'Yes. You can compare hourly forecasts from Open-Meteo by latitude, longitude and optional elevation. Powdercrawl shows each model’s values unchanged. Forecasts may differ substantially from conditions on a summit or slope.',
+              'はい。緯度・経度と、必要に応じて標高を指定すると、Open-Meteo の毎時予報と日別降雪量をモデル別に確認できます。Powdercrawl は各モデルの値をそのまま示します。山頂や斜面の実際の状況とは大きく異なる場合があります。',
+              'Yes. You can compare hourly forecasts and daily snowfall totals from Open-Meteo by latitude, longitude and optional elevation. Powdercrawl shows each model’s values unchanged. Forecasts may differ substantially from conditions on a summit or slope.',
             ),
             link: localLink('予報の見方', 'Reading forecasts', '/methodology#forecast'),
           },

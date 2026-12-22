@@ -64,6 +64,12 @@ test('each model shares one cache entry across selections without leaking the re
   const first = await run(now);
   assert.equal(first.status, 'miss');
   assert.deepEqual(first.loads, models);
+  assert.deepEqual(first.forecast.data.daily.time, ['2026-12-22', '2026-12-23', '2026-12-24']);
+  for (const [i, model] of models.entries()) {
+    const key = `snowfall_sum_${model}` as const;
+    assert.equal(first.forecast.data.daily_units[key], 'cm');
+    assert.deepEqual(first.forecast.data.daily[key], [[-0.02, 0, null, 3.89][i], 1.23, 2.23]);
+  }
   assert.deepEqual(writes, [
     ['jma_seamless', 10800],
     ['ecmwf_ifs', 21600],
@@ -77,6 +83,8 @@ test('each model shares one cache entry across selections without leaking the re
   assert.equal(solo.status, 'hit');
   assert.deepEqual(solo.forecast.data.hourly.snowfall, first.forecast.data.hourly.snowfall_gfs_seamless);
   assert.equal(solo.forecast.data.hourly.snowfall_gfs_seamless, undefined);
+  assert.deepEqual(solo.forecast.data.daily.snowfall_sum, first.forecast.data.daily.snowfall_sum_gfs_seamless);
+  assert.equal(solo.forecast.data.daily.snowfall_sum_gfs_seamless, undefined);
   assert.deepEqual(reservations, [4]);
   assert.equal(rows.size, 4);
   assert.doesNotMatch(JSON.stringify([...rows]), /36\.70003|137\.83/);
@@ -103,6 +111,7 @@ test('JMA expires after three hours, the others after six, and every model expir
   const midnight = await run(now + 14 * hour);
   assert.deepEqual(midnight.loads, models);
   assert.equal(midnight.forecast.data.hourly.time[0], '2026-12-23T00:00');
+  assert.equal(midnight.forecast.data.daily.time[0], '2026-12-23');
   assert.deepEqual(reservations, [4, 1, 4, 4, 4]);
 });
 
@@ -139,6 +148,7 @@ test('malformed, future or mismatched cache entries are fetched again', async ()
     { ...entry, fetchedAt: 'invalid' },
     { ...entry, fetchedAt: '2026-12-22T10:00:02+09:00' },
     { ...entry, data: null },
+    { ...entry, data: { ...entry.data, daily: undefined, daily_units: undefined } },
     { ...entry, data: { ...entry.data, hourly: { time: entry.data.hourly.time } } },
   ]) {
     rows.set(key, JSON.stringify(bad));

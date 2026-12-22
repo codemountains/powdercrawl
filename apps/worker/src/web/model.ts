@@ -1,4 +1,5 @@
 import { type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
+import type { ForecastInput } from '../forecast/provider';
 
 export type Locale = 'ja' | 'en';
 
@@ -28,6 +29,19 @@ export const statusPageUrl = 'https://status.powdercrawl.com/';
 
 export function localPath(path: string, lang: Locale) {
   return lang === 'ja' ? path : path === '/' ? '/en' : '/en' + path;
+}
+
+export const forecastPath = '/forecast';
+
+export function forecastUrl(origin: string, lang: Locale, input: ForecastInput) {
+  const url = new URL(localPath(forecastPath, lang), origin);
+  url.searchParams.set('latitude', String(input.latitude));
+  url.searchParams.set('longitude', String(input.longitude));
+  if (input.elevation !== undefined) url.searchParams.set('elevation', String(input.elevation));
+  url.searchParams.set('forecast_days', String(input.forecast_days));
+  url.searchParams.set('models', input.models.join(','));
+  url.searchParams.set('hourly', input.hourly.join(','));
+  return url.href;
 }
 
 export const stationViews = ['', '/hourly', '/daily', '/statistics'] as const;

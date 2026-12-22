@@ -11,8 +11,13 @@ export async function verifyUpperAir(origin) {
   const cron = '1-56/5 * * * *';
   let final = false;
   let downloads = 0;
+  const metadata = [];
   async function cache(request) {
     const url = new URL(request.url);
+    if (url.hostname === 'api.open-meteo.com') {
+      metadata.push(url.pathname + url.search);
+      return Response.json({ last_run_availability_time: reference / 1000 });
+    }
     assert.equal(url.hostname, 'global-cache-of-japan.s3.ap-northeast-1.amazonaws.com');
     const prefix = url.searchParams.get('prefix');
     if (!prefix) {
@@ -32,7 +37,11 @@ export async function verifyUpperAir(origin) {
     );
   }
   const at = (minute) => reference + minute * 60_000;
-  const { runtime, scheduled, db } = await localWorker(cache, undefined, { now: at(46), upstream: origin });
+  const { runtime, scheduled, db } = await localWorker(cache, undefined, {
+    now: at(46),
+    upstream: origin,
+    forecastEnabled: true,
+  });
   const client = new Client({ name: 'powdercrawl-upper-air', version: '1.0' });
   try {
     await client.connect(
@@ -117,6 +126,11 @@ export async function verifyUpperAir(origin) {
       }
     }
     await scheduled(cron, at(51));
+    // Only the :46 tick polls for new forecast runs. Scheduled requests never include a location.
+    assert.equal(metadata.length, 6);
+    for (const path of metadata) assert.match(path, /^\/data\/\w+\/static\/meta\.json$/);
+    const kv = await runtime.getKVNamespace('FORECAST_CACHE');
+    assert.equal((await kv.list()).keys.length, 1);
     assert.equal(downloads, 2);
     assert.equal(await db.prepare('SELECT count(*) n FROM upper_air_current').first('n'), 1);
     const bucket = await runtime.getR2Bucket('RAW');

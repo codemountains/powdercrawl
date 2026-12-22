@@ -81,7 +81,7 @@ async function serveMcp(request: Request, env: Env, ctx: McpContext) {
   const createServer = () => serverFor(env, ctx, origin, record, request);
   const post = request.method === 'POST' ? await readPost(request) : undefined;
   // The request summary names the method and a registered tool, never arguments or client metadata.
-  if (post) Object.assign(record, describeRpc(post.message, toolNames()));
+  if (post) Object.assign(record, describeRpc(post.message, toolNames(env.FORECAST_ENABLED === 'true')));
   // The SDK handler's responseMode only applies to modern requests.
   if (post?.legacy) return legacyJsonResponse(request, createServer(), post.legacy, ctx);
   // Only POSTs have already been classified. Let the SDK answer legacy GET and DELETE.

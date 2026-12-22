@@ -8,7 +8,7 @@ import { executionContextOf, logError, requestRecord } from '../observability';
 import { cacheKey, cacheQuery, edgeCacheControl, pageCacheScope } from './cache';
 import { apiCatalogPath, ardManifest, ardPaths, discovery, isSitemap, serverCard, serverCardPaths } from './discovery';
 import { conditional } from './http';
-import { localPath, matchSnowfallRanking, snowfallRankingPath } from './model';
+import { forecastPath, localPath, matchSnowfallRanking, snowfallRankingPath } from './model';
 import { guide } from './pages/guide';
 import { errorResponse, pageResponse, requestView } from './respond';
 import { dataPage } from './routes';
@@ -80,6 +80,21 @@ export function createWebApp() {
     }
     if (format) record.format = format;
     if (!format) return errorResponse(c.req.raw, 406);
+
+    if (path === forecastPath || path === '/ja' + forecastPath) {
+      if (c.env.FORECAST_ENABLED !== 'true') return errorResponse(c.req.raw, 404);
+      if (path !== forecastPath) {
+        url.pathname = forecastPath + (explicitMd ? '.md' : '');
+        return c.redirect(url.href, 308);
+      }
+      // Forecasts have their own expiry, independent of observation revisions.
+      const { forecastPage } = await import('./pages/forecast');
+      const page = await forecastPage(c.env, c.req.raw, url, lang);
+      const response = await pageResponse(page, { path, url, lang, format, request: c.req.raw, status: page.status });
+      response.headers.set('Cache-Control', 'no-store');
+      response.headers.set('Referrer-Policy', 'no-referrer');
+      return response;
+    }
 
     const region = url.searchParams.get('region');
     const ranking = matchSnowfallRanking(path);

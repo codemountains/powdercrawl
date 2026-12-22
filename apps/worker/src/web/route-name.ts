@@ -1,9 +1,11 @@
 import { apiCatalogPath, ardPaths, isSitemap, serverCardPaths } from './discovery';
+import { forecastPath } from './model';
 import { guidePaths } from './pages/guide';
 import { dataRouteName } from './routes';
 
 const namedPaths = new Set([
   ...guidePaths,
+  forecastPath,
   '/llms.txt',
   '/robots.txt',
   apiCatalogPath,

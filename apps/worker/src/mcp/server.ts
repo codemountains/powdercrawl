@@ -1,9 +1,11 @@
-import { McpServer, type StandardSchemaWithJSON } from '@modelcontextprotocol/server';
+import { McpServer } from '@modelcontextprotocol/server';
 import { SnowData } from '@powdercrawl/snow-data/query';
 import type { Env } from '../env';
 import { type CacheStatus, logError, type RequestRecord, type TracingContext } from '../observability';
 import { cacheKey, edgeCacheControl } from '../web/cache';
+import { forecastTool, registerForecast } from './forecast';
 import { serverInfo } from './info';
+import { cacheJsonSchema } from './schema-cache';
 import { type RegisterTool, registerTools, type ToolConfig, toolUpdate } from './tools';
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -29,33 +31,6 @@ function result<T extends object>(data: T | null, upperAir: boolean) {
   };
 }
 
-type JsonSchemaOptions = Parameters<StandardSchemaWithJSON['~standard']['jsonSchema']['input']>[0];
-
-// The SDK converts tool schemas to JSON Schema on each server for tools/list and tools/call, and every
-// request has its own server. Keep each conversion for the isolate. Validation stays with the schema.
-export function cacheJsonSchema<Input, Output>(
-  schema: StandardSchemaWithJSON<Input, Output>,
-): StandardSchemaWithJSON<Input, Output> {
-  const standard = schema['~standard'];
-  const cached = (io: 'input' | 'output') => {
-    const byTarget = new Map<string, Record<string, unknown>>();
-    return (options: JsonSchemaOptions) => {
-      if (Object.keys(options).some((key) => key !== 'target')) return standard.jsonSchema[io](options);
-      let json = byTarget.get(options.target);
-      if (!json) byTarget.set(options.target, (json = standard.jsonSchema[io](options)));
-      return json;
-    };
-  };
-  return {
-    '~standard': {
-      version: standard.version,
-      vendor: standard.vendor,
-      validate: standard.validate,
-      jsonSchema: { input: cached('input'), output: cached('output') },
-    },
-  };
-}
-
 let tools: Parameters<RegisterTool>[] | undefined;
 function definedTools() {
   if (!tools) {
@@ -70,8 +45,10 @@ function definedTools() {
 }
 
 let names: ReadonlySet<string> | undefined;
-export function toolNames() {
+let namesWithForecast: ReadonlySet<string> | undefined;
+export function toolNames(forecastEnabled = false) {
   names ??= new Set(definedTools().map(([name]) => name));
+  if (forecastEnabled) return (namesWithForecast ??= new Set([...names, forecastTool]));
   return names;
 }
 
@@ -143,5 +120,8 @@ export function serverFor(
   }
 
   for (const tool of definedTools()) registerTool(...tool);
+  if (env.FORECAST_ENABLED === 'true') {
+    registerForecast(server, env, origin, request ?? new Request(new URL('/mcp', origin)), updateBlock);
+  }
   return server;
 }

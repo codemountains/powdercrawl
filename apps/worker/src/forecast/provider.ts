@@ -1,0 +1,193 @@
+import { HOUR, jstDayStart } from '@powdercrawl/snow-data/jma/source';
+import { formatJstHour, jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
+import { readBounded } from '../ingest/shared/fetch.ts';
+
+export const models = ['jma_seamless', 'ecmwf_ifs', 'gfs_seamless', 'icon_seamless'] as const;
+export const hourly = [
+  'snowfall',
+  'snow_depth',
+  'precipitation',
+  'rain',
+  'temperature_2m',
+  'wet_bulb_temperature_2m',
+  'wind_speed_10m',
+  'wind_direction_10m',
+  'wind_gusts_10m',
+  'freezing_level_height',
+] as const;
+export type Model = (typeof models)[number];
+export type Variable = (typeof hourly)[number];
+export type SeriesKey = Variable | `${Variable}_${Model}`;
+
+// A bounding box around Japan, including the outlying islands.
+export const limits = {
+  latitude: [20, 46],
+  longitude: [122, 154],
+  elevation: [-100, 4000],
+  forecast_days: [1, 7],
+} as const;
+
+export type ForecastInput = {
+  latitude: number;
+  longitude: number;
+  elevation?: number;
+  forecast_days: number;
+  models: Model[];
+  hourly: Variable[];
+};
+
+export type ForecastData = {
+  latitude: number;
+  longitude: number;
+  elevation: number;
+  timezone: string;
+  utc_offset_seconds: number;
+  hourly_units: Record<string, string>;
+  hourly: { time: string[] } & Record<SeriesKey, (number | null)[]>;
+};
+
+export type Forecast = {
+  request: ForecastInput;
+  fetchedAt: string;
+  source: string;
+  data: ForecastData;
+};
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function within(field: keyof typeof limits, value: unknown): number {
+  const [min, max] = limits[field];
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    throw new RangeError(`Use a number between ${min} and ${max} for ${field}.`);
+  }
+  return value;
+}
+
+function selection<T extends string>(field: string, value: unknown, allowed: readonly T[]): T[] {
+  if (value === undefined) return [...allowed];
+  if (Array.isArray(value) && value.length > 0 && value.length <= allowed.length) {
+    const selected = allowed.filter((key) => value.includes(key));
+    if (selected.length === value.length) return selected;
+  }
+  throw new RangeError(`Choose distinct supported values for ${field}.`);
+}
+
+/** Keep a stable parameter order for requests and cache keys. Preserve the exact coordinates. */
+export function parseInput(input: unknown): ForecastInput {
+  if (
+    !record(input) ||
+    Object.keys(input).some((key) => !Object.hasOwn(limits, key) && key !== 'hourly' && key !== 'models')
+  ) {
+    throw new RangeError('Invalid forecast parameters.');
+  }
+  const days = within('forecast_days', input.forecast_days === undefined ? 3 : input.forecast_days);
+  if (!Number.isInteger(days)) throw new RangeError('Use whole days for forecast_days.');
+  return {
+    latitude: within('latitude', input.latitude),
+    longitude: within('longitude', input.longitude),
+    ...(input.elevation === undefined ? {} : { elevation: within('elevation', input.elevation) }),
+    forecast_days: days,
+    models: selection('models', input.models, models),
+    hourly: selection('hourly', input.hourly, hourly),
+  };
+}
+
+/** Open-Meteo omits model suffixes when a request specifies just one model. */
+export function seriesKey(input: ForecastInput, model: Model, variable: Variable): SeriesKey {
+  return input.models.length === 1 ? variable : `${variable}_${model}`;
+}
+
+const units: Record<Variable, string> = {
+  snowfall: 'cm',
+  snow_depth: 'm',
+  precipitation: 'mm',
+  rain: 'mm',
+  temperature_2m: '°C',
+  wet_bulb_temperature_2m: '°C',
+  wind_speed_10m: 'm/s',
+  wind_direction_10m: '°',
+  wind_gusts_10m: 'm/s',
+  freezing_level_height: 'm',
+};
+
+function validData(data: unknown, input: ForecastInput, now: number): data is ForecastData {
+  if (
+    !record(data) ||
+    typeof data.latitude !== 'number' ||
+    Math.abs(data.latitude) > 90 ||
+    typeof data.longitude !== 'number' ||
+    Math.abs(data.longitude) > 180 ||
+    !Number.isFinite(data.elevation) ||
+    data.timezone !== 'Asia/Tokyo' ||
+    data.utc_offset_seconds !== 32400
+  ) {
+    return false;
+  }
+  const { hourly: rows, hourly_units: labels } = data;
+  const keys = 1 + input.models.length * input.hourly.length;
+  if (
+    !record(rows) ||
+    !record(labels) ||
+    labels.time !== 'iso8601' ||
+    Object.keys(rows).length !== keys ||
+    Object.keys(labels).length !== keys
+  ) {
+    return false;
+  }
+  const start = jstDayStart(now);
+  const hours = input.forecast_days * 24;
+  if (
+    !Array.isArray(rows.time) ||
+    rows.time.length !== hours ||
+    !rows.time.every((time, i) => time === formatJstHour(start + i * HOUR))
+  ) {
+    return false;
+  }
+  for (const model of input.models) {
+    for (const variable of input.hourly) {
+      const key = seriesKey(input, model, variable);
+      const values = rows[key];
+      if (!Array.isArray(values) || values.length !== hours || !values.every((v) => v === null || Number.isFinite(v))) {
+        return false;
+      }
+      // Unsupported fields can have the literal unit "undefined" and a complete series of nulls.
+      if (labels[key] !== units[variable] && !(labels[key] === 'undefined' && values.every((v) => v === null))) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+export class ForecastError extends Error {
+  constructor(readonly status?: number) {
+    super('Open-Meteo forecast unavailable.');
+  }
+}
+
+export async function fetchForecast(request: ForecastInput, fetcher: typeof fetch, now: number): Promise<Forecast> {
+  const input = parseInput(request);
+  const url = new URL('https://api.open-meteo.com/v1/forecast');
+  for (const [name, value] of Object.entries(input)) {
+    url.searchParams.set(name, String(value));
+  }
+  url.searchParams.set('timezone', 'Asia/Tokyo');
+  url.searchParams.set('wind_speed_unit', 'ms');
+
+  try {
+    const response = await fetcher(url, { redirect: 'error' });
+    if (!response.ok || !response.body) {
+      await response.body?.cancel();
+      throw new ForecastError(response.status);
+    }
+    const bytes = await readBounded(response.body, 512 * 1024, 'Oversized forecast.');
+    const data: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (!validData(data, input, now)) throw new ForecastError();
+    return { request: input, fetchedAt: jstTimestamp(now), source: 'https://open-meteo.com/', data };
+  } catch (error) {
+    // Transport and parsing errors can contain request coordinates or upstream payloads.
+    throw error instanceof ForecastError ? error : new ForecastError();
+  }
+}

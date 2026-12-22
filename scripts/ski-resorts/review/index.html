@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Powdercrawl | スキー場の地点確認</title>
+  <style>/*__CSS__*/</style>
+</head>
+<body>
+  <header class="row">
+    <strong>Powdercrawl</strong>
+    <span>スキー場の地点確認</span>
+    <span id="count" aria-live="polite"></span>
+    <button type="button" id="export">回答CSVを保存</button>
+  </header>
+  <div id="result" hidden>
+    <p role="status" id="message"></p>
+    <details id="fallback">
+      <summary>ダウンロードできない場合はCSVをコピー</summary>
+      <textarea id="csv" aria-label="回答CSV" rows="4" readonly></textarea>
+      <button type="button" id="copy">CSVをコピー</button>
+      <span id="copyStatus" role="status"></span>
+    </details>
+  </div>
+  <noscript>この確認画面はJavaScriptが有効なブラウザで開いてください。</noscript>
+  <main>
+    <aside>
+      <input id="query" placeholder="施設名・市町村・IDを検索" aria-label="施設を検索">
+      <select id="region" aria-label="都道府県"><option value="">全国</option></select>
+      <select id="filter" aria-label="確認対象">
+        <option value="start">最初の5施設</option>
+        <option value="">全件</option>
+        <option value="open">未回答</option>
+        <option value="saved">回答済み</option>
+      </select>
+      <div id="hint"></div>
+      <div id="list"></div>
+    </aside>
+    <section id="view">
+      <div id="head"></div>
+      <h1 id="name">スキー場</h1>
+      <div id="resources" class="row"></div>
+      <div id="diagram">
+        <svg role="img" aria-label="索道の配置" viewBox="0 0 500 300"></svg>
+        <p>探索範囲内に索道の端点がありません。<br>公式資料で滑走エリアを確認してください。</p>
+      </div>
+      <div id="legend" class="row"><span>● 高い端　○ 低い端</span><span>北が上 ・ 索道の配置略図</span></div>
+      <div id="routes"></div>
+      <div id="pinlinks" class="row"></div>
+    </section>
+    <section id="form">
+      <h2>確認内容</h2>
+      <p id="reason"></p>
+      <p id="summary"></p>
+      <label>判定
+        <select id="verdict">
+          <option value="">未回答</option>
+        </select>
+      </label>
+      <div class="row">
+        <label>上部の線番号<select id="upper"></select></label>
+        <label>山麓の線番号<select id="base"></select></label>
+      </div>
+      <label>根拠URL<input id="url" placeholder="追加で確認した公式ページ"></label>
+      <label>メモ<textarea id="memo" rows="3" placeholder="例　3番は移動専用。山麓は2番の乗り場。"></textarea></label>
+      <p id="status"></p>
+      <div class="row"><button type="button" id="back">前へ</button><button type="button" id="next">次の施設へ</button></div>
+      <p role="status" id="done"></p>
+      <details>
+        <summary>確認・保存の手順</summary>
+        <p>公式コース図や今季の営業案内で、一般滑走に使うリフトの範囲を確認します。観光や移動だけの設備は除きます。略図の番号を選ぶと、両端を地理院地図で開けます。</p>
+        <p>最も高い降り場を上部、最も低い乗り場を山麓に選びます。異なる索道を選んでも構いません。標高は地表の推定値です。公式標高と数mの差があっても、同じ場所かを優先してください。</p>
+        <p>線番号は施設内の仮番号です。番号にない設備やリフトがない施設では、メモに地点の説明や根拠を記入してください。判断できない場合は「保留」を選べます。</p>
+        <p>絞り込みにかかわらず、判定を選んだ施設だけを「回答CSVを保存」で書き出します。回答は自動送信されません。</p>
+        <button type="button" id="reset">この施設の回答を消す</button>
+      </details>
+    </section>
+    <section id="empty" hidden>条件に一致する施設がありません。検索や絞り込みを変更してください。</section>
+  </main>
+  <footer>
+    確認用の仮候補です。滑走コースや現在の運行状況は表示していません。<br>
+    出典　<a href="https://github.com/gsi-cyberjapan/optimal_bvmap">国土地理院の最適化ベクトルタイル</a>・<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院標高タイル</a>・<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html">国土交通省の国土数値情報（行政区域 2024）</a>
+    を加工して Powdercrawl が作成。<a href="https://github.com/codemountains/powdercrawl/blob/main/data/ski-resorts/LICENSE">CC BY 4.0・出典詳細</a>
+  </footer>
+  <script type="application/json" id="payload">"__PAYLOAD__"</script>
+  <script>__CLIENT__</script>
+</body>
+</html>

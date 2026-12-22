@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Powdercrawl | 滑走エリアの確認</title>
+  <style>/*__CSS__*/</style>
+</head>
+<body>
+  <header class="row">
+    <strong>Powdercrawl</strong>
+    <span>滑走エリアの確認</span>
+    <span id="count" aria-live="polite"></span>
+    <button type="button" id="export">回答CSVを保存</button>
+  </header>
+  <div id="result" hidden>
+    <p role="status" id="message"></p>
+    <details id="fallback">
+      <summary>ダウンロードできない場合はCSVをコピー</summary>
+      <textarea id="csv" aria-label="回答CSV" readonly rows="4"></textarea>
+      <button id="copy" type="button">CSVをコピー</button>
+      <span id="copied" role="status"></span>
+    </details>
+  </div>
+  <noscript>JavaScriptが有効なブラウザで開いてください。</noscript>
+  <main>
+    <aside>
+      <input id="query" type="search" placeholder="施設名・市町村・IDを検索" aria-label="施設を検索">
+      <select id="region" aria-label="都道府県"><option value="">全国</option></select>
+      <select id="filter" aria-label="確認対象">
+        <option value="needs_review">要確認</option>
+        <option value="estimated">自動推定</option>
+        <option value="verified">確定済み</option>
+        <option value="">全件</option>
+        <option value="uncommitted">未コミット</option>
+        <option value="excluded">対象外</option>
+        <option value="dirty">未反映の変更</option>
+        <option value="保留">保留</option>
+      </select>
+      <p id="filterHelp">「確定済み」は画面生成時に、地点のある施設の行が Git の最新コミットのマスターCSVと一致したことを表します。</p>
+      <div id="hint"></div>
+      <div id="list"></div>
+    </aside>
+    <section id="view">
+      <div class="row"><strong id="currentStatus"></strong><strong id="editStatus" hidden></strong><span id="head"></span></div>
+      <h1 id="name">スキー場</h1>
+      <p id="reason"></p>
+      <div class="row" id="resources">
+        <a id="source" href="https://github.com/codemountains/powdercrawl/blob/main/data/ski-resorts/sources.csv" target="_blank" rel="noopener noreferrer">施設資料 ↗</a>
+        <a id="terrain" href="https://maps.gsi.go.jp/" target="_blank" rel="noopener noreferrer">地理院地図 ↗</a>
+        <a id="aerial" href="https://maps.gsi.go.jp/" target="_blank" rel="noopener noreferrer">航空写真 ↗</a>
+      </div>
+      <div class="row" id="tools">
+        <div class="row" id="picks">指定先</div>
+        <label><input id="snap" type="checkbox" checked> 近くの索道末端に合わせる</label>
+        <label><input id="photo" type="checkbox"> 航空写真を重ねる（通信あり）</label>
+      </div>
+      <div id="diagram">
+        <canvas id="map" width="1280" height="840" role="img" aria-label="地形、索道の配置と選択地点。座標欄でも指定できます。"></canvas>
+      </div>
+      <p id="photoStatus" role="status"></p>
+      <div id="legend" class="row">
+        <span id="routesCount"></span><span>破線は探索範囲　↑ 北</span>
+      </div>
+      <div id="reliefKey" class="row" hidden>
+        <span id="low"></span><span id="ramp"></span><span id="high"></span><span id="spacing"></span>
+      </div>
+      <div id="marks" class="row" hidden></div>
+      <p id="guide"></p>
+      <p>索道末端を目安に、滑走エリア内の上部と山麓を1点ずつ選んでください。施設資料でリフトの所属を確認し、他施設や移動専用の区間は除きます。運行状況は判定しません。</p>
+    </section>
+    <section id="form">
+      <div class="row">
+        <h2>場内の代表地点</h2>
+        <button type="button" id="swap">上部と山麓を入れ替え</button>
+      </div>
+      <div id="points">
+        <div class="coords">
+          <span>地点</span><span>経度</span><span>緯度</span><span>標高 ↗</span><span>削除</span>
+        </div>
+      </div>
+      <template id="pointRow">
+        <div class="coords">
+          <strong></strong>
+          <input inputmode="decimal" placeholder="東経">
+          <input inputmode="decimal" placeholder="北緯">
+          <a href="https://maps.gsi.go.jp/" target="_blank" rel="noopener noreferrer">地図 ↗</a>
+          <button type="button">×</button>
+        </div>
+      </template>
+      <p id="heightNotice" role="status"></p>
+      <p id="note">標高を押すと地理院地図が開きます。「約」は概算です。CSV取り込み時に標高を再計算し、上部が山麓より高いことを確認します。</p>
+      <label>判定
+        <select id="verdict">
+          <option value="">未変更</option>
+          <option value="確定">採用</option>
+          <option>保留</option>
+          <option>対象外</option>
+        </select>
+      </label>
+      <label>根拠URL<input type="url" id="url" placeholder="公式サイト・コース図など"></label>
+      <label>メモ<textarea id="memo" rows="2" placeholder="対象外に変更する場合は理由を記入"></textarea></label>
+      <p role="status" id="feedback"></p>
+      <div class="row">
+        <button type="button" id="back">前へ</button>
+        <button type="button" id="next">次の施設へ</button>
+      </div>
+      <p id="status"></p>
+      <button type="button" id="reset">この施設の変更を取り消す</button>
+    </section>
+    <section id="empty" hidden>条件に一致する施設がありません。検索や絞り込みを変更してください。</section>
+  </main>
+  <footer>
+    破線は滑走エリアの境界を示すものではありません。航空写真を表示すると国土地理院から画像を取得します。回答は自動送信されません。<br>
+    出典　<a href="https://github.com/gsi-cyberjapan/optimal_bvmap">国土地理院の最適化ベクトルタイル</a>・<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院標高タイル・全国最新写真（シームレス）</a>・<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html">国土交通省の国土数値情報（行政区域 2024）</a> を加工して Powdercrawl が作成。<a href="https://github.com/codemountains/powdercrawl/blob/main/data/ski-resorts/LICENSE">CC BY 4.0・出典詳細</a>
+  </footer>
+  <script type="application/json" id="payload">"__PAYLOAD__"</script>
+  <script>__CLIENT__</script>
+</body>
+</html>

@@ -57,6 +57,9 @@ export function generate(data: Catalog, raw: Observation[] = [], sample: (p: Pos
     const points: Point[] = [];
     const nearby = raw.filter((o) => o.resorts.includes(id));
     const assigned = data.links.filter((l) => l.resort_id === id);
+    // Unmapped survey windows need no lift review. Retain diagnostics for
+    // registered equipment and previously published points that disappeared.
+    if (!nearby.length && !old.length && !assigned.length && r.selection === 'pending') continue;
     let hold = false;
     const report = (severity: Diagnostic['severity'], reason: string, area_id = '') => {
       diagnostics.push({ resort_id: id, area_id, severity, reason });

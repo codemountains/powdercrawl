@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { Catalog, Lift, Resort } from './catalog.ts';
 import { extractLines, type Position } from './extract.ts';
 import { checksum, elevation, type loadSnapshot } from './gsi.ts';
@@ -5,13 +6,28 @@ import { distance, matchRoutes, type Route } from './match.ts';
 
 export type Observation = Route & { start_m: number | null; end_m: number | null; resorts: string[] };
 
+export function hasTerrainProfile(o: Observation): o is Observation & { start_m: number; end_m: number } {
+  return !o.incomplete && o.start_m !== null && o.end_m !== null && o.start_m !== o.end_m;
+}
+
 export function canRegisterLift(o: Observation): o is Observation & { start_m: number; end_m: number } {
-  return !o.incomplete && !o.suspended && o.start_m !== null && o.end_m !== null && o.start_m !== o.end_m;
+  return !o.suspended && hasTerrainProfile(o);
 }
 
 export function inside([x, y]: Position, r: Resort) {
   return r.west <= x && x <= r.east && r.south <= y && y <= r.north;
 }
+
+// Presence on the detailed map is independent of service, elevation and
+// ownership. Shared or incomplete lines still warrant a boundary check.
+export function unmappedResorts(resorts: Resort[], observations: Observation[]) {
+  const unmapped = new Set(resorts.map((r) => r.resort_id));
+  for (const line of observations) {
+    for (const id of line.resorts) unmapped.delete(id);
+  }
+  return unmapped;
+}
+
 export function survey(tiles: Awaited<ReturnType<typeof loadSnapshot>>, resorts: Resort[]) {
   const { overview, detail, images } = tiles;
   const discovery = extractLines(overview);
@@ -52,16 +68,63 @@ function shifted(old: Lift, now: Observation) {
 }
 
 export function oneGroup(lifts: Lift[]) {
-  const todo = new Set(lifts);
-  const connected = new Set(lifts.slice(0, 1));
+  return oneNetwork(lifts.map((l) => l.geometry.coordinates));
+}
+
+export function oneNetwork(lines: Position[][]) {
+  const todo = new Set(lines);
+  const connected = new Set(lines.slice(0, 1));
   for (const line of connected) {
     todo.delete(line);
     for (const other of todo) {
-      if (line.geometry.coordinates.some((a) => other.geometry.coordinates.some((b) => distance(a, b) <= 500)))
-        connected.add(other);
+      if (line.some((a) => other.some((b) => distance(a, b) <= 500))) connected.add(other);
     }
   }
   return !todo.size;
+}
+
+// Nearby parallel lifts still compete on a replay of the map that was reviewed.
+// Reuse IDs only if the entire connected group is an exact one-to-one copy.
+function replayReviewedGroups(
+  matches: ReturnType<typeof matchRoutes>,
+  records: Map<string, Lift>,
+  current: Map<string, Observation>,
+  version: string,
+) {
+  const pending = new Set(matches.filter((row) => row.status === 'ambiguous'));
+  for (const first of pending) {
+    const ids = new Set(first.candidates);
+    const group = [];
+    // Iteration also visits candidates added via another competing lift.
+    for (const id of ids) {
+      for (const row of pending) {
+        if (!row.candidates.includes(id)) continue;
+        pending.delete(row);
+        group.push(row);
+        for (const candidate of row.candidates) ids.add(candidate);
+      }
+    }
+    if (group.length !== ids.size) continue;
+    const pairs = new Map<string, typeof first>();
+    for (const row of group) {
+      const lift = records.get(row.previousId!)!;
+      const props = lift.properties;
+      if (props.status !== 'active' || props.version !== version) break;
+      const exact = row.candidates
+        .map((id) => current.get(id)!)
+        .filter((o) => isDeepStrictEqual(o.coordinates, lift.geometry.coordinates));
+      if (exact.length !== 1) break;
+      const [o] = exact;
+      if (!canRegisterLift(o) || o.start_m !== props.start_m || o.end_m !== props.end_m) break;
+      pairs.set(o.id, row);
+    }
+    if (pairs.size !== group.length) continue;
+    for (const [id, row] of pairs) {
+      row.status = 'matched';
+      row.currentId = id;
+      row.candidates = [];
+    }
+  }
 }
 
 export function reconcile(catalog: Catalog, observations: Observation[], version: string) {
@@ -69,6 +132,7 @@ export function reconcile(catalog: Catalog, observations: Observation[], version
   const records = new Map(lifts.map((l) => [l.id, l]));
   const current = new Map(observations.map((o) => [o.id, o]));
   const matches = matchRoutes(lifts.filter((l) => l.properties.status !== 'retired').map(route), observations);
+  replayReviewedGroups(matches, records, current, version);
   let next = Math.max(0, ...lifts.map((l) => Number(l.id.slice(5))));
   const changes = matches.map(({ previousId, currentId, status, candidates }) => {
     const before = previousId ? records.get(previousId) : undefined;

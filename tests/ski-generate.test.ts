@@ -61,6 +61,26 @@ test('the reviewed catalogue is valid without network access', () => {
   );
 });
 
+test('unmapped survey windows stay out of lift review until a route appears', () => {
+  const data = fixture();
+  data.resorts[0].selection = 'pending';
+  data.links = [];
+  data.lifts = [];
+  assert.deepEqual(generate(data).diagnostics, []);
+  const route: Observation = {
+    id: 'obs-a',
+    coordinates: [
+      [138, 36],
+      [138, 36.01],
+    ],
+    start_m: null,
+    end_m: null,
+    incomplete: true,
+    resorts: [resort_id],
+  };
+  assert.ok(generate(data, [route]).diagnostics.some((d) => d.severity === 'REVIEW'));
+});
+
 test('resort extrema span different areas and exclude the lower access station', () => {
   const data = fixture();
   data.areas = ['area-000001', 'area-000002'].map((area_id, i) => ({

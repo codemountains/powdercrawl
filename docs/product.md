@@ -40,7 +40,7 @@ Typical questions:
 - **AI as the interface.** Interpretation, analysis, and visualization belong to the AI client.
 - **Minimal UI.** Pages for people are text and tables, with no charts or dashboards.
 - **Open access.** No sign-up or login.
-- **Recent data only.** Keep a rolling window, not an archive.
+- **Recent data only.** Keep weather observations in a rolling window.
 - **Single source of truth.** HTML, Markdown, and MCP share one query layer and return the same numbers.
 - **KISS and YAGNI.** Build only what is needed now. No abstractions for hypothetical data sources or features.
 
@@ -65,8 +65,8 @@ The official name is **Powdercrawl**.
 
 | Party | Responsible for |
 | --- | --- |
-| Powdercrawl | Collect, validate, search and aggregate observations. Retrieve and cite external forecasts on demand |
-| AI client | Interpret, analyze, visualize, and recommend, compare observations with forecasts, and resolve mountain or resort names to coordinates |
+| Powdercrawl | Maintain ski resort and mountain master data so names refer to consistent locations. Collect, validate, search and aggregate observations. Retrieve and cite external forecasts on demand |
+| AI client | Identify the rider's intended destination, compare observations with forecasts, interpret and visualize the data, and recommend where to ride |
 | User | Choose where to ride, check local conditions, and judge safety |
 
 ## Service terms
@@ -89,7 +89,6 @@ The following are deliberate non-goals:
 - Long-term archives, past-season data, and year-over-year comparisons
 - Creating, adjusting or blending forecasts, including calculating new snowfall totals from forecast values
 - Powder scores, snow quality ratings, rideability ratings, and custom anomaly detection
-- Mountain or ski resort master data
 - Interactive maps, charts, and dashboards
 - Powdercrawl's own LLM or chat
 - A public REST API for developers, SDKs, or a CLI
@@ -116,6 +115,7 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 ## Licensing
 
 - The source code, including page text and design, is licensed under the [Apache License 2.0](../LICENSE). Copyright notices are in [NOTICE](../NOTICE).
+- Powdercrawl licenses its [ski resort data](../data/ski-resorts/LICENSE) under CC BY 4.0. Third-party sources retain their own terms.
 - The Powdercrawl name and logo are not licensed, except for use in attribution. This covers `apps/worker/public/powdercrawl-*`, `apps/worker/public/apple-touch-icon.png`, `apps/worker/public/favicon.ico`, and the logos in [the plugin assets directory](../plugins/chatgpt/powdercrawl/assets/).
 - Bundled third-party assets keep their own licenses:
 

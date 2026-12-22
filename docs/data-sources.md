@@ -1,6 +1,6 @@
 # Data sources
 
-This document describes observations from the Japan Meteorological Agency (JMA) and forecasts from Open-Meteo, how they reach Powdercrawl, and the reasons behind the data rules.
+This document describes observations from the Japan Meteorological Agency (JMA), geographic data from the Geospatial Information Authority of Japan (GSI), forecasts from Open-Meteo, and the reasons behind the data rules.
 
 The rules themselves are defined in code and published on the [Metrics and quality](https://powdercrawl.com/en/methodology) page (`apps/worker/src/web/pages/guide.ts`). That page covers metric definitions, quality codes, observation times, ranking eligibility, snow depth changes, and hourly totals. Do not restate them here.
 
@@ -25,6 +25,14 @@ JMA uses sunshine recorders at meteorological observatories and special automate
 Only weather stations, such as meteorological observatories, report weather and horizontal visibility in the map. The weather is from automatic observation and arrives as a numeric code. The map has no code table, so the [labels](../packages/snow-data/src/jma/weather-codes.ts) follow the inline table on the [AMeDAS page](https://www.jma.go.jp/bosai/amedas/), which also names code 30 unknown weather and code 31 missing.
 
 Beyond its [non-goals](product.md#out-of-scope), Powdercrawl omits JMA's climatological normals, ratios to normal, all-time records, analyzed snow depth or snowfall, and surface pressure.
+
+## Ski resort locations
+
+Powdercrawl processes GSI's experimental [Optimized Vector Tiles](https://github.com/gsi-cyberjapan/optimal_bvmap) (PMTiles) to find candidate ropeways nationwide at zoom 13 and [trace their routes and endpoints](../scripts/ski-resorts/extract.ts) around each resort at zoom 16. A mapped endpoint only approximates a lift station. GSI warns that the map can lag behind changes on the ground.
+
+GSI derives its [DEM10B elevation tiles](https://maps.gsi.go.jp/development/hyokochi.html) from a terrain model with roughly 10 m grid spacing. Powdercrawl samples the tiles to estimate ground elevation at each endpoint. Elevations published by resort operators may refer to different locations or structures.
+
+The [GSI terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) require source credit and disclosure of edits. Japan's [Public Data License 1.0](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0) allows reuse under CC BY 4.0. See the [ski resort data license and credits](../data/ski-resorts/LICENSE).
 
 ## External forecasts
 

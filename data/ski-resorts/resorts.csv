@@ -1,0 +1,11 @@
+resort_id,name_ja,name_en,prefecture_code,municipality_code,source_id,status,west,south,east,north,upper_m,base_m,selection
+ski-000001,軽井沢プリンスホテルスキー場,,20,20321,karuizawa,unverified,138.63,36.328,138.658,36.346,1155,940,pending
+ski-000002,ニセコ東急 グラン・ヒラフ,,01,01400,hirafu,unverified,140.657,42.853,140.708,42.877,1200,260,pending
+ski-000003,ニセコビレッジスキーリゾート,,01,01395,village,unverified,140.655,42.841,140.69,42.873,1170,280,pending
+ski-000004,ニセコアンヌプリ国際スキー場,,01,01395,annupuri,unverified,140.639,42.844,140.669,42.875,,,pending
+ski-000005,ニセコHANAZONOリゾート,,01,01400,hanazono,unverified,140.656,42.867,140.706,42.897,,,pending
+ski-000006,ルスツリゾート,,01,01397,rusutsu,unverified,140.88,42.701,140.95,42.762,,,pending
+ski-000007,びわ湖バレイ,,25,25201,biwako,unverified,135.88,35.198,135.913,35.222,,,pending
+ski-000008,かぐらスキー場,,15,15461,kagura,unverified,138.70,36.823,138.785,36.90,1845,620,pending
+ski-000009,森町民スキー場,,01,01345,mori,unverified,140.548,42.064,140.601,42.11,,,pending
+ski-000010,治部坂高原スキー場,,20,20407,jibuzaka,unverified,137.664,35.343,137.686,35.36,,,pending

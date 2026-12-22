@@ -111,7 +111,7 @@ locals {
 
   ai_limit_log_targets = {
     for env, stream in local.log_streams : env => merge(local.log_target, {
-      expr = "sum(count_over_time(${stream} |= `\"operation\":\"request\"` |= `\"limit\":` | json | __error__=\"\" | route=\"/mcp\" or client=~\"chatgpt-user|openai-mcp|claude-user\" | client!=\"release-check\" [1h])) or vector(0)"
+      expr = "sum(count_over_time(${stream} |= `\"operation\":\"request\"` |= `\"limit\":` | json | __error__=\"\" | limit=\"requests\" or limit=\"reads\" | route=\"/mcp\" or client=~\"chatgpt-user|openai-mcp|claude-user\" | client!=\"release-check\" [1h])) or vector(0)"
     })
   }
 }
@@ -186,7 +186,7 @@ resource "grafana_rule_group" "operations" {
       } },
       { for env, target in local.ai_limit_log_targets : "ai-rate-limit-${env}" => {
         title      = "AI clients over a budget (${env})"
-        summary    = "MCP requests or ChatGPT and Claude fetches found a ${env} Worker budget used up in the last hour, refused or in shadow mode. Compare the budget panel of the traffic dashboard with their usage, and raise that budget if the traffic is legitimate."
+        summary    = "MCP requests or ChatGPT and Claude fetches were refused by a ${env} Worker budget in the last hour. Compare the budget panel of the traffic dashboard with their usage, and raise that budget if the traffic is legitimate."
         labels     = { environment = env }
         target     = target
         expression = "$A > 0"

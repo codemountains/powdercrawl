@@ -5,16 +5,16 @@ export function privacyPage(lang: Locale): Page {
   return {
     title: t('プライバシーポリシー', 'Privacy Policy'),
     description: t(
-      'Powdercrawl のWebサイトとMCPツールが扱う情報と、その利用目的です。2026年12月1日制定、2026年12月11日改定。',
-      'What information the Powdercrawl website and MCP tools handle, and why. Adopted December 1, 2026, and revised December 11, 2026.',
+      'Powdercrawl のWebサイトとMCPツールが扱う情報と、その利用目的です。2026年12月1日制定、2026年12月11日改定。予報の照会に関する項目は予報の提供開始日から適用します。',
+      'What information the Powdercrawl website and MCP tools handle, and why. Adopted December 1, 2026, and revised December 11, 2026. The provisions on forecast queries apply from the launch of forecasts.',
     ),
     sections: [
       {
         heading: t('この方針について', 'About this policy'),
         paragraphs: [
           t(
-            'codemountains は、Powdercrawl のWebサイトとMCPツールを運営しています。どちらも登録不要で、氏名やメールアドレスを入力せずに観測データを調べられます。',
-            'codemountains operates the Powdercrawl website and MCP tools. You can use both to look up observations without creating an account or providing your name or email address.',
+            'codemountains は、Powdercrawl のWebサイトとMCPツールを運営しています。どちらも登録不要で、氏名やメールアドレスを入力せずに観測値や予報を調べられます。',
+            'codemountains operates the Powdercrawl website and MCP tools. You can use both to look up observations and forecasts without creating an account or providing your name or email address.',
           ),
           t(
             'この方針は日本語版を正本とし、英語版は参考訳です。内容に相違がある場合は日本語版が優先します。',
@@ -36,11 +36,31 @@ export function privacyPage(lang: Locale): Page {
         ],
       },
       {
+        id: 'forecast',
+        heading: t('予報の照会と位置情報', 'Forecast queries and location'),
+        paragraphs: [
+          t(
+            '予報の取得時に、Powdercrawl は指定された緯度・経度、標高（指定時）、予報日数、モデル、気象項目をスイスの OpenMeteo GmbH が運営する Open-Meteo に送ります。同じ条件の照会に応じるため、Open-Meteo が返した格子座標と標高を含む予報データを一時的に保存します。この標高は利用者が指定した値の場合があります。',
+            'To fetch a forecast, Powdercrawl sends the coordinates, optional elevation, forecast period, models and weather variables to Open-Meteo, operated by OpenMeteo GmbH in Switzerland. For repeat queries, Powdercrawl temporarily stores the forecast, including the grid coordinates and elevation returned by Open-Meteo. This elevation may be the value you supplied.',
+          ),
+          t(
+            '予報ページのURLやMCPの引用リンクには指定した座標と標高が含まれ、共有した相手にも伝わります。自宅などの個人的な位置情報は避け、目的地の座標を使ってください。',
+            'Forecast page URLs and MCP citation links include the coordinates and any elevation you provide. Anyone you share a link with can see these details. Use destination coordinates and avoid private locations such as your home.',
+          ),
+        ],
+        links: [
+          link(
+            t('Open-Meteo のプライバシーポリシー（英語）', 'Open-Meteo privacy policy'),
+            'https://open-meteo.com/en/terms',
+          ),
+        ],
+      },
+      {
         heading: t('ChatGPTなどのAIクライアントを使うとき', 'Using ChatGPT or another AI client'),
         paragraphs: [
           t(
-            'MCPで照会すると、利用者が選んだAIクライアントから、観測所名や番号、地域、期間、座標などのツール入力が Powdercrawl に届きます。Powdercrawl は公開観測データを検索し、結果と参照先をそのクライアントに返します。',
-            'When you use an MCP tool, your chosen AI client sends Powdercrawl the tool inputs, such as a station name or number, region, period or coordinates. Powdercrawl uses them to look up public observations and returns the results and source links to that client.',
+            'MCPで照会すると、利用者が選んだAIクライアントから、観測所名や番号、地域、期間、座標などのツール入力が Powdercrawl に届きます。Powdercrawl は観測値や予報を照会し、結果と参照先をそのクライアントに返します。',
+            'When you use an MCP tool, your chosen AI client sends Powdercrawl the tool inputs, such as a station name or number, region, period or coordinates. Powdercrawl uses them to look up observations or forecasts and returns the results and source links to that client.',
           ),
           t(
             'Powdercrawl のツールは会話履歴を要求しません。ツール入力に含まれた内容は Powdercrawl に届くため、検索語には氏名や連絡先を含めないでください。クライアント側での会話履歴や検索結果の保存・利用には、提供元のプライバシーポリシーと利用者の設定が適用されます。',
@@ -99,8 +119,8 @@ export function privacyPage(lang: Locale): Page {
             'Powdercrawl does not serve ads, use cookies for advertising or behavioural analytics, or sell user information.',
           ),
           t(
-            'サービスの配信と監視、問い合わせメールの受信には、外部の事業者のサービスを利用しています。個人情報保護法その他の法令で認められる場合を除き、運営者が本人の同意なく個人情報を第三者に提供することはありません。',
-            'The operator uses external providers to host and monitor the service and to receive enquiry emails. The operator does not provide personal information to third parties without your consent, except as permitted by the Act on the Protection of Personal Information or other laws.',
+            'サービスの配信と監視、予報の取得、問い合わせメールの受信には、外部の事業者のサービスを利用しています。個人情報保護法その他の法令で認められる場合を除き、運営者が本人の同意なく個人情報を第三者に提供することはありません。',
+            'The operator uses external providers to host and monitor the service, fetch forecasts and receive enquiry emails. The operator does not provide personal information to third parties without your consent, except as permitted by the Act on the Protection of Personal Information or other laws.',
           ),
         ],
       },
@@ -136,8 +156,8 @@ export function privacyPage(lang: Locale): Page {
         heading: t('お問い合わせとご本人からの請求', 'Contact and privacy requests'),
         paragraphs: [
           t(
-            'Powdercrawl の使い方やChatGPTからの接続についてのご質問、観測データの誤りのご連絡は、下記のメールアドレスで受け付けています。',
-            'Email us at the address below for help using Powdercrawl or connecting it to ChatGPT, or to report an error in the observation data.',
+            'Powdercrawl の使い方やChatGPTからの接続についてのご質問、データの誤りのご連絡は、下記のメールアドレスで受け付けています。',
+            'Email us at the address below for help using Powdercrawl or connecting it to ChatGPT, or to report an error in the data.',
           ),
           t(
             '情報の取り扱いに関するご質問や苦情、ご自身の個人情報についての開示、訂正、削除、利用停止などのご請求は、運営者 codemountains の窓口へメールでお送りください。対象の情報とご希望の対応をお知らせください。運営者は、送信元メールアドレスとメールの内容を、返信とご依頼への対応に使用します。',
@@ -156,6 +176,10 @@ export function privacyPage(lang: Locale): Page {
           t(
             'この方針を改定する際は、このページに変更内容と適用日を掲載します。',
             'When this policy changes, Powdercrawl will publish the changes and their effective date on this page.',
+          ),
+          t(
+            '予報の提供開始日から、Open-Meteo への座標・標高などの送信、一時保存、引用リンクへの位置情報の記載について追加します。',
+            'From the launch of forecasts, this policy covers the location details sent to Open-Meteo, temporary forecast storage and the location shown in citation links.',
           ),
           t(
             '2026年12月11日改定: 実行ログのリクエストURLからクエリ文字列を除くこと、MCPのメソッド名とツール名を記録すること、実行ログとトレースの写しをGrafana Cloudに14日間保存することを追記しました。',

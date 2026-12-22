@@ -215,6 +215,7 @@ test('Cron expressions quoted in Markdown are configured triggers', () => {
 test('the README lists exactly the MCP tools the server registers', async () => {
   const env = {
     DB: {},
+    FORECAST_ENABLED: 'true',
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
     READ_LIMIT: { limit: async () => ({ success: true }) },
     MCP_USAGE: { writeDataPoint() {} },

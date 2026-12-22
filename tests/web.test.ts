@@ -236,7 +236,11 @@ test('the footer opens the policies and contact section in both languages and fo
           urls.some((host) => host === source || host.endsWith('.' + source)),
           href + extension,
         );
+        assert.ok(urls.includes('open-meteo.com'), href + extension);
+        if (path === '/terms') assert.ok(urls.includes('creativecommons.org'), href + extension);
         if (path === '/privacy') {
+          assert.match(body, prefix ? /sends the coordinates, optional elevation/ : /緯度・経度、標高（指定時）/);
+          assert.match(body, prefix ? /grid coordinates and elevation returned by Open-Meteo/ : /返した格子座標と標高/);
           const address = 'contact@powdercrawl.com';
           if (extension) {
             assert.ok(body.includes(`[${address}](mailto:${address})`));
@@ -263,12 +267,16 @@ test('both usage guides link to the WebMCP instructions in HTML and Markdown', a
 test('llms.txt and both MCP guides link to the same agent skill', async () => {
   const path = '/agent-onboarding/SKILL.md';
   const markdownTarget = '](' + origin + path + ')';
-  assert.ok((await (await get('/llms.txt')).text()).includes(markdownTarget));
+  const llms = await (await get('/llms.txt')).text();
+  assert.ok(llms.includes(markdownTarget));
+  assert.match(llms, /get_weather_forecast/);
   for (const guide of ['/docs/mcp', '/en/docs/mcp']) {
     const html = await (await get(guide)).text();
     assert.ok(html.includes('href="' + path + '"'));
     const markdown = await (await get(guide + '.md')).text();
     assert.ok(markdown.includes(markdownTarget));
+    assert.match(html, /get_weather_forecast/);
+    assert.ok(markdown.includes('get\\_weather\\_forecast'));
   }
 });
 
@@ -379,20 +387,23 @@ test('the ARD manifest lists the MCP Server Card at a URL that serves the declar
   }
 });
 
-test('methodology attributes official data and service rules to their respective chapters in both formats', async () => {
+test('methodology separates observations, calculations and forecasts in both formats', async () => {
   for (const prefix of ['', '/en']) {
     for (const extension of ['', '.md']) {
       const response = await get(prefix + '/methodology' + extension);
       assert.equal(response.status, 200);
       const body = await response.text();
       const chapters = body.split(extension ? /^## .+$/m : /<h2>[^<]+<\/h2>/);
-      assert.equal(chapters.length, 3, prefix + '/methodology' + extension);
-      const [, official, service] = chapters;
+      assert.equal(chapters.length, 4, prefix + '/methodology' + extension);
+      const [, official, service, forecasts] = chapters;
       const subheading = extension ? /^### /m : /<h3>/;
       assert.match(official, subheading);
       assert.match(service, subheading);
       assert.match(official, /csv_dl_readme\.html/);
       assert.doesNotMatch(service, /csv_dl_readme\.html/);
+      assert.match(forecasts, /Open-Meteo/);
+      assert.match(forecasts, prefix ? /grid location/ : /格子座標/);
+      assert.ok(forecasts.includes('https://creativecommons.org/licenses/by/4.0/'));
     }
   }
 });
@@ -558,7 +569,8 @@ test('the usage guide shows the home page prompts as copyable cards in HTML and 
     assert.ok(list);
     assert.doesNotMatch(list, /<button|[「」“”]/);
     const questions = [...list.matchAll(/<li>(.*?)<\/li>/g)].map((match) => match[1]);
-    assert.equal(questions.length, 6);
+    assert.equal(questions.length, 7);
+    assert.ok(questions.some((question) => question.includes(prefix ? 'forecast' : '予報')));
     assert.ok(markdown.includes(questions.map((question) => '- ' + question).join('\n')));
     for (const prompt of prompts) assert.ok(markdown.includes('\n```text\n' + prompt + '\n```\n'));
   }
@@ -598,6 +610,8 @@ test('both landing pages publish the same FAQ questions and answers in HTML and 
     const markdownText = escapeHtml(await response.text());
     const faq = html.match(/<section\b[^>]*class="home-faq"[^>]*>([\s\S]*?)<\/section>/)?.[1];
     assert.ok(faq);
+    assert.match(faq, /Open-Meteo/);
+    assert.ok(faq.includes(prefix + '/methodology#forecast'));
     const disclosures = faq.match(/<details\b[^>]*>[\s\S]*?<\/details>/g) ?? [];
     assert.ok(disclosures.length > 0);
     const titles = [];

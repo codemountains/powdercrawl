@@ -19,12 +19,12 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
 </p>
 
-Powdercrawl is an AI-native snow data service for Japan. Compare fresh snowfall, check station weather and follow the temperature and wind aloft from balloon observations. The same data is available as HTML, Markdown, and through a read-only [MCP](https://modelcontextprotocol.io/) server.
+Powdercrawl is an AI-native snow data service for Japan. Compare fresh snowfall, check station weather and follow the temperature and wind aloft from balloon observations. Look ahead with hourly forecasts from [Open-Meteo](https://open-meteo.com/). The same data is available as HTML, Markdown, and through a read-only [MCP](https://modelcontextprotocol.io/) server.
 
 Ask your AI assistant where the fresh snow is. Powdercrawl gives it numbers it can check and cite.
 
 - **Traceable observations.** Readings come with sources and times. Powdercrawl distinguishes measurements, agency aggregates and its own calculations. Use the observation time for hourly readings, reporting dates for daily and seasonal values, and the sounding time and pressure level for upper-air comparisons.
-- **One dataset, three formats.** HTML pages, Markdown pages, and MCP tools return the same definitions and the same numbers.
+- **One query, three formats.** HTML pages, Markdown pages, and MCP tools return the same definitions and the same numbers.
 - **Free and open.** No sign-up, no API key, no ads. Japanese and English.
 
 ## Use it
@@ -80,6 +80,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `get_rankings` | Snowfall rankings over 3, 6, 12, 24, 48, or 72 hours, nationwide or by region |
 | `get_snowfall_totals` | Snowfall added up between chosen JST hours, ranked or compared |
 | `compare_stations` | Snow depth and snowfall for 2–10 stations at the same time |
+| `get_weather_forecast` | Hourly Open-Meteo forecasts by model for one latitude, longitude and optional elevation |
 
 ### Example questions
 
@@ -88,6 +89,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 - How much snow fell each hour at Hakuba over the last three hours?
 - Compare snowfall at Hakuba and Myoko over the past 12 hours.
 - How did the 850 hPa temperature change over Sapporo in the last three days?
+- How much snow do JMA and ECMWF forecast for each hour tomorrow morning near 36.7° N, 137.83° E at 1,800 m?
 
 ### Read the data without MCP
 
@@ -99,6 +101,7 @@ curl "https://powdercrawl.com/en/stations/48141/hourly.md?hours=3"    # Hakuba, 
 curl "https://powdercrawl.com/en/regions/nagano/rankings/snowfall/24h.md?limit=3"
 curl https://powdercrawl.com/en/upper-air.md                           # Latest soundings
 curl https://powdercrawl.com/en/upper-air/47412.md                     # Sapporo soundings
+curl "https://powdercrawl.com/en/forecast.md?latitude=36.7&longitude=137.83&elevation=1800&hourly=snowfall"
 ```
 
 Omit `/en` for Japanese. An overview for AI crawlers is at [`/llms.txt`](https://powdercrawl.com/llms.txt).
@@ -106,8 +109,9 @@ Omit `/en` for Japanese. An overview for AI crawlers is at [`/llms.txt`](https:/
 ## Data and limitations
 
 - **Sources.** The [Japan Meteorological Agency](https://www.jma.go.jp/) (JMA) supplies surface data through nationwide CSV files and AMeDAS, and radiosonde observations through [WIS 2.0](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/wmo-information-system-wis/wis2-overview) Core data. You can reuse the observations and Powdercrawl's calculations freely. The [terms](https://powdercrawl.com/en/terms#reuse) say how to credit them.
-- **Collection and retention.** Hourly data is collected every hour, and missed hours are backfilled automatically. Hourly values are kept for 14 days and daily values for 30 days. Powdercrawl focuses on recent conditions and does not keep a long-term archive.
-- **Scope.** Powdercrawl does not forecast weather, score powder, or rate snow quality. It leaves interpretation to the AI client and the final decision to you.
+- **Forecasts.** Powdercrawl sends the requested coordinates and optional elevation to [Open-Meteo](https://open-meteo.com/) and relays each model’s values unchanged. Forecasts can differ from conditions on a slope. For reuse, credit Open-Meteo, link to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and disclose any changes.
+- **Collection and retention.** Hourly observation data is collected every hour, and missed hours are backfilled automatically. Hourly values are kept for 14 days and daily values for 30 days. Powdercrawl focuses on recent conditions and does not keep a long-term archive.
+- **Scope.** Powdercrawl does not produce its own forecasts, score powder, or rate snow quality. It leaves interpretation to the AI client and the final decision to you.
 
 > [!WARNING]
 > Stations are often far below the summit or the upper slopes. Balloons drift, and pressure levels vary in height. Neither reading describes conditions on a specific slope. Powdercrawl says nothing about avalanche risk, snow quality, lift operations, or whether a slope is safe to ride. Always check local conditions and avalanche forecasts before heading out.
@@ -154,7 +158,7 @@ The code is the source of truth. The documents cover only what the code cannot e
 | --- | --- |
 | [product.md](docs/product.md) | Goals, principles, non-goals, disclaimers, licensing |
 | [architecture.md](docs/architecture.md) | Data flow, technology choices, where each behavior is defined in code |
-| [data-sources.md](docs/data-sources.md) | Observation sources, distribution, upstream behavior and reasons behind the data rules |
+| [data-sources.md](docs/data-sources.md) | Observation and forecast sources, distribution, upstream behavior and reasons behind the data rules |
 | [operations.md](docs/operations.md) | Local development, recovery, backfill, deployment, WAF, monitoring, ChatGPT plugin, release measurements |
 
 The public [Metrics and quality](https://powdercrawl.com/en/methodology) page explains metrics, quality codes, and reporting periods.

@@ -1,6 +1,6 @@
 ---
 name: powdercrawl
-description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Compare regional snowfall and check upper-air temperature, height and wind from radiosondes.
+description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Compare regional snowfall and check upper-air temperature, height and wind from radiosondes. Compare hourly Open-Meteo forecasts for locations in Japan.
 ---
 
 # Powdercrawl
@@ -27,9 +27,9 @@ To set up a new remote MCP connection, follow these steps.
 
 ## Choose a tool
 
-Use Powdercrawl only for observations. If a request is entirely outside its scope, leave its tools unused.
+Use Powdercrawl for observations and Open-Meteo forecasts in Japan. If a request is entirely outside its scope, leave its tools unused.
 
-- For forecasts, explain that Powdercrawl reports observations. Do not extrapolate future snowfall.
+- For forecasts, use `get_weather_forecast`. Never extrapolate observations or fill gaps in forecasts.
 - For lift operations, direct the user to the resort's current operating information.
 - For dates outside the available history, explain the limits: 14 days for hourly surface observations, 30 days for daily surface observations and 7 days for upper-air observations. Do not substitute another date or estimate missing values.
 
@@ -37,6 +37,7 @@ Use only tools and arguments your connection exposes, even when following the ex
 
 | What the user wants to know | How to look it up |
 | --- | --- |
+| What do the models forecast for tomorrow morning? | Call `get_weather_forecast` for one location, e.g. `{"latitude":36.7,"longitude":137.83,"elevation":1800,"forecast_days":2,"models":["jma_seamless","ecmwf_ifs"],"hourly":["snowfall","temperature_2m"],"lang":"en"}`. Use the instructions below to read and cite each model. |
 | Which station serves this area? | Call `search_stations` with a place name or station number. Use `region` to narrow the search. Check the station name and prefecture, then pass its `id` to the next tool. |
 | How much snow is there at a ski resort or mountain? | Resolve the resort's or mountain's coordinates, then call `find_nearby_stations` with `{"latitude":…,"longitude":…,"element":"snow_depth"}`. Give each station's `elevation` and `distanceKm`. Never present a station reading as a summit or slope reading. When `search_stations` returns a `hint`, follow it. |
 | How much precipitation fell? | Use `get_latest_observations` or `get_observation_history`. Choose a rolling period from `precipitationPeriods`, the total for `precipitationDate` from `precipitationToday`, or the completed daily total from `precipitationTotal`. Report precipitation in mm. For sites with both measurements, give snowfall in cm first. |
@@ -60,9 +61,16 @@ For `region` in `search_stations`, `search_observations`, `get_rankings` and `ge
 
 Use `search_observations` to filter by criteria such as elevation and snow depth. Use `compare_stations` to compare several stations at the same observation time. For the minimum, maximum, and mean snow depth and the number of valid observations at one station, use `get_statistics`.
 
+## Read and cite forecasts
+
+- Resolve the destination to coordinates. Use the requested elevation in metres when provided. Forecast queries send the coordinates and optional elevation to Open-Meteo. The citation URL includes these inputs. Use the destination the user asks about and avoid unrelated personal coordinates.
+- `forecast_days` counts calendar days starting today in JST. Choose 1–7 days (default 3). Select the requested `hourly` variables and `models` to keep the response short. Use the same hours for comparisons.
+- Match each value to `data.hourly.time` in JST and its `data.hourly_units` entry. One model uses bare names such as `snowfall`. Multiple models use suffixed names such as `snowfall_ecmwf_ifs`. Snowfall covers the hour ending at the timestamp. Snow depth uses metres, while station snow depth uses centimetres. A null marks an unavailable value.
+- Label forecasts separately from observations. Give each model, target time, unit, requested location and `fetchedAt` (when Powdercrawl retrieved the response). Distinguish the returned grid coordinates from the requested coordinates. A model can miss local conditions on a summit or slope. Keep the values separate and unchanged. Link to `url`, credit [Open-Meteo](https://open-meteo.com/) and link to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) alongside the forecast.
+
 ## Report readings and cite sources
 
-- Answer in the user's language. Set `lang` to `en` for English source pages or `ja` for Japanese ones. Use `nameEn` for English surface station names. Give the station, metric, period, observation time in Japan Standard Time (JST), and value with its unit. Every time in a result is already JST with its offset, such as `2026-12-18T21:00:00+09:00`: report it as Japan time without converting. `from_jst` excludes its hour, so `start` and `end` from `get_snowfall_totals` or hourly `get_observation_history` pass as `from_jst` and `to_jst` for the same hours. `weather_from_jst`, `weatherWindow.from` and the `start` of `get_statistics` include their hour: for the same hours with `from_jst`, pass the hour before. Cite the response's `url` and, when available, the reading's `sourceUrl` from the Japan Meteorological Agency (JMA).
+- Answer in the user's language. Set `lang` to `en` for English source pages or `ja` for Japanese ones. Use `nameEn` for English surface station names. Give the station, metric, period, observation time in Japan Standard Time (JST), and value with its unit. Every observation time in a result is already JST with its offset, such as `2026-12-18T21:00:00+09:00`: report it as Japan time without converting. `from_jst` excludes its hour, so `start` and `end` from `get_snowfall_totals` or hourly `get_observation_history` pass as `from_jst` and `to_jst` for the same hours. `weather_from_jst`, `weatherWindow.from` and the `start` of `get_statistics` include their hour: for the same hours with `from_jst`, pass the hour before. Cite the response's `url` and, when available, the reading's `sourceUrl` from the Japan Meteorological Agency (JMA).
 - For upper-air reports, cite JMA via WIS 2.0 Core, the station's `name` and `url`, `referenceAt` and `pressureHpa`. Report `levelAt` when available. It can differ from the scheduled sounding time. Balloons drift from the launch site and each pressure level varies in height. Never describe a sounding as a summit or slope reading.
 - Check each upper-air station's `status`. Distinguish reports pending receipt (`not_received`), unavailable reports and times before collection began (`before_start`). For received reports, distinguish an absent pressure level (`level_absent`) from individual null fields. Never fill a gap using another station or time. An IUKC bulletin is an intermediate report. IUSC covers the completed sounding. Either can be corrected.
 - When `value` is `null`, use `state` to explain whether the reading is missing, no snow phenomenon was observed, or observations were suspended for the season. For a snow depth change with `zeroAssumedAt` set to `start` or `end`, label the change as an estimate and say which missing reading was assumed to be 0 cm. If `observedSpan` is present, also report the measured change and its actual start and end times.
@@ -73,6 +81,6 @@ Use `search_observations` to filter by criteria such as elevation and snow depth
 - Use the common `observedAt` for rankings, observation searches and comparisons. Give `start` and `end` for snowfall totals. For statistics, report `lastValidObservedAt` when a valid reading exists. Use each row’s `date` for daily history and the inclusive `seasonSnowfall.endDate` for season totals.
 - Mark CSV readings with quality code 5 as *quasi-normal*. For 1-hour snowfall, air temperature, wind, relative humidity, sunshine duration, weather, and visibility, check each hourly reading’s AMeDAS quality flag (AQC). Mark AQC 1 as *quasi-normal* and AQC 4 as *insufficient data*, even when a value is present. A snowfall total needs a numeric reading with an AQC of 0 or 1 for every hour in the period. Mark a total whose `quasiNormalCount` is above 0 as *quasi-normal*.
 
-## Read observations without MCP
+## Read observations and forecasts without MCP
 
-Fetch the Markdown version from the same origin as the MCP endpoint. Append `.md` to the HTML path before the query string. Keep the language prefix, station or region, time window, and row limit. For Hakuba's three-hour history in English, use `/en/stations/48141/hourly.md?hours=3`; for 21:00–06:00 JST, use `?from_jst=2026-12-17T21:00&to_jst=2026-12-18T06:00`. For the top three stations in Nagano over 24 hours, use `/en/regions/nagano/rankings/snowfall/24h.md?limit=3`. For Nagano's totals since 21:00 JST, use `/en/observations/snowfall-totals.md?region=nagano`. Use `/en/upper-air.md` for the latest soundings and `/en/upper-air/47412.md` for Sapporo's upper-air history. Cite the matching HTML link at the top of the Markdown page and the sources for the readings you use.
+Fetch the Markdown version from the same origin as the MCP endpoint. Append `.md` to the HTML path before the query string. Keep the language prefix, station or region, time window, and row limit. For Hakuba's three-hour history in English, use `/en/stations/48141/hourly.md?hours=3`; for 21:00–06:00 JST, use `?from_jst=2026-12-17T21:00&to_jst=2026-12-18T06:00`. For the top three stations in Nagano over 24 hours, use `/en/regions/nagano/rankings/snowfall/24h.md?limit=3`. For Nagano's totals since 21:00 JST, use `/en/observations/snowfall-totals.md?region=nagano`. Use `/en/upper-air.md` for the latest soundings and `/en/upper-air/47412.md` for Sapporo's upper-air history. For a forecast, use `/en/forecast.md?latitude=36.7&longitude=137.83&elevation=1800&forecast_days=2&models=jma_seamless,ecmwf_ifs&hourly=snowfall` with the requested location and models. Cite the matching HTML link at the top of the Markdown page and the sources for the readings you use.

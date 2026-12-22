@@ -231,6 +231,7 @@ try {
     'get_statistics',
     'get_upper_air_history',
     'get_upper_air_observations',
+    'get_weather_forecast',
     'list_regions',
     'search_observations',
     'search_stations',
@@ -791,7 +792,7 @@ try {
   );
   assert.equal(await db.prepare('SELECT count(*) AS n FROM observations').first('n'), snowDepths.size * count);
   console.log(
-    'Passed: scheduled hourly, daily and season ingestion, upper-air ingestion, 12 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
+    'Passed: scheduled hourly, daily and season ingestion, upper-air ingestion, 13 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
   );
 } finally {
   await client.close();

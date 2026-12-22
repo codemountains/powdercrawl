@@ -42,6 +42,7 @@ const inputs = {
   search_observations: Object.keys(filterArgs),
   get_upper_air_observations: ['lang', 'reference_at', 'pressure_hpa'],
   get_upper_air_history: ['lang', 'wmo_station_id', 'days', 'pressure_hpa'],
+  get_weather_forecast: ['latitude', 'longitude', 'elevation', 'forecast_days', 'models', 'hourly', 'lang'],
 };
 
 function englishUrl(ctx, path, query = {}) {
@@ -648,6 +649,7 @@ export async function verifyInvalid(ctx) {
   for (const [path, status, heading] of [
     ['/stations/' + missingId, 404, 'Page not found'],
     ['/stations/nearby?latitude=91&longitude=138', 400, 'Invalid query'],
+    ['/forecast?latitude=91&longitude=138', 400, 'Invalid forecast query'],
   ]) {
     const response = await ctx.request(new URL('/en' + path, ctx.origin), { headers: { accept: 'text/markdown' } });
     ctx.check(path + ' status', status, response.status);
@@ -655,6 +657,8 @@ export async function verifyInvalid(ctx) {
   }
   if (!ctx.shared.toolDefinitions) ctx.blocked('The MCP client could not initialize and list the public tools');
   await expectToolError(ctx, 'get_latest_observations', { station_id: missingId }, /Station not found/);
+  // Check availability and validation without submitting a location to the provider on every probe.
+  await expectToolError(ctx, 'get_weather_forecast', { latitude: 91, longitude: 138 }, /latitude/i);
   await expectToolError(
     ctx,
     'find_nearby_stations',

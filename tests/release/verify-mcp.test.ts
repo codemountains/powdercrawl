@@ -10,7 +10,9 @@ test('the negative release case rejects a 500 and an unrelated MCP tool error', 
       assert.deepEqual(actual, expected, label);
     },
     async request(url: string) {
-      const missing = new URL(url).pathname.endsWith('00000');
+      const { pathname } = new URL(url);
+      if (pathname === '/en/forecast') return new Response('# Invalid forecast query', { status: 400 });
+      const missing = pathname.endsWith('00000');
       return new Response(missing ? '# Page not found' : '# Invalid query', { status: missing ? 404 : 400 });
     },
     shared: {

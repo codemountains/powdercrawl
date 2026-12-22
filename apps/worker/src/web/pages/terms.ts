@@ -12,8 +12,8 @@ export function termsPage(lang: Locale): Page {
       heading: t('利用規約が適用されるサービス', 'Services covered by these terms'),
       paragraphs: [
         t(
-          'codemountains が運営する Powdercrawl（以下「本サービス」）は、日本各地の積雪深や降雪量を無料・登録不要で調べられるサービスです。本規約は、Webサイト（HTML・Markdown）の閲覧とMCPツールによる照会に適用します。ChatGPTなどを通じて照会する場合、そのクライアントの利用には提供元の利用条件も適用されます。',
-          'Powdercrawl is a free service operated by codemountains for looking up snow depth and snowfall across Japan. No registration is required. These terms cover the website (HTML and Markdown) and queries made with the MCP tools. If you connect through ChatGPT or another client, the provider’s terms also apply to your use of that client.',
+          'codemountains が運営する Powdercrawl（以下「本サービス」）は、日本各地の雪と気象の観測値や Open-Meteo の予報を無料・登録不要で調べられるサービスです。本規約は、Webサイト（HTML・Markdown）の閲覧とMCPツールによる照会に適用します。ChatGPTなどを通じて照会する場合、そのクライアントの利用には提供元の利用条件も適用されます。',
+          'Powdercrawl is a free service operated by codemountains for looking up snow and weather observations and Open-Meteo forecasts across Japan. No registration is required. These terms cover the website (HTML and Markdown) and queries made with the MCP tools. If you connect through ChatGPT or another client, the provider’s terms also apply to your use of that client.',
         ),
       ],
       links: [link(t('プライバシーポリシー', 'Privacy Policy'), localPath('/privacy', lang))],
@@ -43,12 +43,16 @@ export function termsPage(lang: Locale): Page {
       heading: t('数値の再利用と出典の示し方', 'Reusing figures and crediting sources'),
       paragraphs: [
         t(
-          '観測値などの数値データは著作権の対象ではなく、公共データ利用規約も適用されないため、商用を含め自由に利用できます。Powdercrawl が計算した積雪深の変化量や降雪量ランキングなどの数値も、商用を含め自由に利用できます。ただし、計算値を気象庁の公表値として示すことはできません。記事やAIの回答で観測値を紹介する際は、観測所名、観測時刻、単位を添えると読み手が数値を確かめられます。降雪量ランキングなら「気象庁の過去24時間降雪量をもとに Powdercrawl が集計」と記し、集計の基準時刻と参照したランキングページのURLを添える方法があります。',
-          'Numerical data such as station readings is not protected by copyright and is outside the scope of the Public Data License, so you may reuse it freely, including for commercial purposes. You may also freely reuse figures calculated by Powdercrawl, such as snow depth changes and snowfall rankings, including for commercial purposes, but you must not present them as figures published by JMA. In an article or an AI response, giving the station name, observation time and unit helps readers verify a figure. For example, credit a ranking as “Ranked by Powdercrawl using JMA’s 24-hour snowfall totals” and include the time the reporting period ended and the URL of the ranking.',
+          '気象庁の観測値は著作権の対象ではなく、公共データ利用規約も適用されないため、商用を含め自由に利用できます。Powdercrawl が計算した積雪深の変化量や降雪量ランキングなどの数値も、商用を含め自由に利用できます。ただし、計算値を気象庁の公表値として示すことはできません。記事やAIの回答で観測値を紹介する際は、観測所名、観測時刻、単位を添えると読み手が数値を確かめられます。降雪量ランキングなら「気象庁の過去24時間降雪量をもとに Powdercrawl が集計」と記し、集計の基準時刻と参照したランキングページのURLを添える方法があります。',
+          'Numerical observation data from JMA is not protected by copyright and is outside the scope of the Public Data License, so you may reuse it freely, including for commercial purposes. You may also freely reuse figures calculated by Powdercrawl, such as snow depth changes and snowfall rankings, including for commercial purposes, but you must not present them as figures published by JMA. In an article or an AI response, giving the station name, observation time and unit helps readers verify a figure. For example, credit a ranking as “Ranked by Powdercrawl using JMA’s 24-hour snowfall totals” and include the time the reporting period ended and the URL of the ranking.',
         ),
         t(
           '気象庁の解説文など著作権で保護される資料を使う場合は、気象庁の利用規約に従い、出典名と元のページのURLを示してください。編集・加工した場合は、その旨と加工者を明記し、気象庁が加工結果を公表したと誤解される表示は避けてください。',
           'When reusing copyrighted JMA material, such as explanatory text, follow the JMA terms and give the source name and the URL of the original page. If you edit or adapt the material, identify it as edited, name the person or organization responsible and avoid presenting the edited version as an official JMA publication.',
+        ),
+        t(
+          '予報データの提供元は Open-Meteo（CC BY 4.0）です。Powdercrawl はモデルごとの予報値を補正・集計・統合せずに提供します。再利用するときは予報の近くに Open-Meteo を出典として明記し、提供元とライセンスへのリンクを添えてください。変更した場合はその旨を明示してください。',
+          'Open-Meteo provides forecast data under CC BY 4.0. Powdercrawl passes on each model’s values without correction, aggregation or blending. When reusing forecasts, credit and link to Open-Meteo next to the data, link to the licence and identify any changes you make.',
         ),
         t(
           '気象業務法により、気象庁以外の者が気象などの予報を業務として（反復・継続して）行うには、気象庁長官の許可が必要です。また、気象庁以外の者は、政令で定める場合を除き、気象などの警報をしてはなりません。Powdercrawl のデータを使って予報や警報を発表する場合は、気象庁の案内を確認してください。',
@@ -56,6 +60,9 @@ export function termsPage(lang: Locale): Page {
         ),
       ],
       links: [
+        link('Open-Meteo', 'https://open-meteo.com/'),
+        link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'),
+        link(t('Open-Meteo のライセンス（英語）', 'Open-Meteo licence'), 'https://open-meteo.com/en/licence'),
         link(
           t('気象庁ホームページの利用規約', 'JMA website terms of use'),
           t('https://www.jma.go.jp/jma/kishou/info/coment.html', 'https://www.jma.go.jp/jma/en/copyright.html'),
@@ -96,11 +103,11 @@ export function termsPage(lang: Locale): Page {
     },
     {
       id: 'safety',
-      heading: t('観測値の限界と現地での判断', 'Limits of observations and decisions in the field'),
+      heading: t('観測値・予報の限界と現地での判断', 'Limits of observations and forecasts in the field'),
       paragraphs: [
         t(
-          '観測値は各観測所の観測時刻の状況を示します。データには欠測、配信の遅れ、後日の訂正があり、運営者はその正確性、完全性、最新性を保証しません。観測所と山頂や滑走斜面では積もり方や雪質が異なります。Powdercrawl の提供範囲には、気象予報、雪崩リスクの評価、滑走の安全性の判定、スキー場やリフトの営業案内は含まれません。',
-          'Each reading describes conditions at the station at the observation time. Data can be missing, delayed or later corrected. The operator does not guarantee its accuracy, completeness or timeliness. Snow accumulation and quality can differ between a station, a summit and a slope. Powdercrawl does not provide weather forecasts, assess avalanche risk or slope safety, or report whether a resort or lift is open.',
+          '観測値は各観測所の観測時刻の状況を示します。データには欠測、配信の遅れ、後日の訂正があり、運営者はその正確性、完全性、最新性を保証しません。観測所と山頂や滑走斜面では積もり方や雪質が異なります。Open-Meteo の予報と現地の気象が大きく異なる場合があります。Powdercrawl の提供範囲には、独自の予報、雪崩リスクの評価、滑走の安全性の判定、スキー場やリフトの営業案内は含まれません。',
+          'Each reading describes conditions at the station at the observation time. Data can be missing, delayed or later corrected. The operator does not guarantee its accuracy, completeness or timeliness. Snow accumulation and quality can differ between a station, a summit and a slope. Open-Meteo forecasts can differ substantially from local conditions. Powdercrawl does not issue its own forecasts, assess avalanche risk or slope safety, or report whether a resort or lift is open.',
         ),
         t(
           'AIクライアントが提示する解釈や滑走先の提案は、そのクライアントが生成します。元の観測所名、時刻、品質表示を確かめてください。行き先や滑走の可否を決める際には、最新の予報・警報、現地の雪崩情報、施設の営業案内と実際の状況を確認してください。',
@@ -137,8 +144,12 @@ export function termsPage(lang: Locale): Page {
       heading: t('本サービスの変更・中断と規約の改定', 'Service changes, interruptions and revisions to these terms'),
       paragraphs: [
         t(
-          '保守、障害、配信元でのデータ提供の中断などにより、更新が遅れたり、観測データの配信やMCPツールを一時停止したりする場合があります。運営者は、本サービスの内容を変更し、または提供を終了することがあります。本規約を改定する際は、変更内容と適用開始日を事前にこのページでお知らせします。',
+          '保守、障害、配信元でのデータ提供の中断などにより、更新が遅れたり、観測値や予報の配信、MCPツールを一時停止したりする場合があります。運営者は、本サービスの内容を変更し、または提供を終了することがあります。本規約を改定する際は、変更内容と適用開始日を事前にこのページでお知らせします。',
           'Maintenance, outages or interruptions to upstream data feeds can delay updates or temporarily interrupt data delivery or access to the MCP tools. The operator may change the service or stop providing it. When the operator revises these terms, it will publish the changes and their effective date on this page in advance.',
+        ),
+        t(
+          '予報の提供開始日から、Open-Meteo の予報の出典、再利用条件、利用上の注意を追加します。',
+          'The forecast attribution, reuse conditions and limitations apply from the day Powdercrawl starts serving Open-Meteo forecasts.',
         ),
       ],
     },
@@ -151,8 +162,8 @@ export function termsPage(lang: Locale): Page {
           'These terms are governed by the laws of Japan. The Japanese version is the official text. The English version is a translation for reference, and the Japanese version prevails if they differ. Depending on the amount in dispute, the summary court or district court with jurisdiction over the operator’s address has exclusive jurisdiction in the first instance over any dispute relating to these terms or the service, unless the law allows proceedings to be brought in another court.',
         ),
         t(
-          '規約の内容に関するご質問や観測データの誤りのご連絡は、お問い合わせ窓口へお寄せください。',
-          'Please use the contact details below for questions about the terms or to report a possible error in the observation data.',
+          '規約の内容に関するご質問やデータの誤りのご連絡は、お問い合わせ窓口へお寄せください。',
+          'Please use the contact details below for questions about the terms or to report a possible error in the data.',
         ),
       ],
       links: [link(t('お問い合わせ窓口', 'Contact the operator'), localPath('/privacy#contact', lang))],
@@ -161,8 +172,8 @@ export function termsPage(lang: Locale): Page {
   return {
     title: t('利用規約', 'Terms of Use'),
     description: t(
-      'Powdercrawl のWebサイトとMCPツールの利用条件と、観測データの再利用方法です。2026年12月1日制定。',
-      'Conditions for using the Powdercrawl website and MCP tools, and how to reuse observation data. Adopted December 1, 2026.',
+      'Powdercrawl のWebサイトとMCPツールの利用条件と、観測値や予報の再利用方法です。2026年12月1日制定。',
+      'Conditions for using the Powdercrawl website and MCP tools, and how to reuse observations and forecasts. Adopted December 1, 2026.',
     ),
     sections,
   };

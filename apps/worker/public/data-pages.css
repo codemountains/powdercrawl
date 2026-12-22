@@ -507,6 +507,9 @@ html {
 }
 
 @media (min-width: 48rem) {
+  #mcp-tools tbody th {
+    white-space: nowrap;
+  }
   .data-sections section:has(> .data-controls) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

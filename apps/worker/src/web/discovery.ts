@@ -82,7 +82,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
     const body = [
       '# Powdercrawl',
       '',
-      '> Find your next powder day. Compare snow and weather observations across Japan, from surface readings to upper-air soundings.',
+      '> Find your next powder day. Check snow, surface weather and upper-air observations across Japan and compare hourly Open-Meteo forecasts.',
       '',
       '## Data',
       '',
@@ -95,6 +95,9 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '- [Upper-air observations](' +
         origin +
         '/en/upper-air.md) — compare JMA radiosonde temperatures, dew points and Powdercrawl-calculated relative humidity at 850, 700 and 500 hPa for one sounding time. Follow a WMO station link for launch times, height and wind. Distributed via WIS 2.0 Core.',
+      '- [Hourly forecasts by model](' +
+        origin +
+        '/en/methodology#forecast) — call get_weather_forecast or request /en/forecast.md with latitude, longitude and optional elevation in metres. Coordinates and any specified elevation go to Open-Meteo. Cite [Open-Meteo](https://open-meteo.com/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), the model, forecast hour in JST, unit, retrieval time and forecast page. Keep each model separate from observations. A missing value is unknown.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
       '- [Time-window snowfall ranking](' +
         origin +
@@ -126,7 +129,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '- [Instructions for AI agents](' +
         origin +
         agentSkillPath +
-        ') — connect to Powdercrawl and cite snow observations.',
+        ') — connect to Powdercrawl and cite observations and forecasts.',
       '- [Complete public page directory](' + origin + sitemapIndexPath + ')',
       '- [Terms of Use](' + origin + '/en/terms)',
       '- [Privacy Policy](' + origin + '/en/privacy)',
@@ -197,7 +200,7 @@ export function ardManifest(request: Request) {
         representativeQueries: [
           'Where in Japan has the most new snow in the last 24 hours?',
           'What is the current snow depth at Hakuba?',
-          'How has snow depth at Sukayu changed over the past week?',
+          'How do hourly snowfall forecasts compare tomorrow near 36.7° N, 137.83° E at 1,800 m?',
           'Compare snowfall at Kutchan and Hakuba',
           'Find snow observation stations near Myoko Kogen',
         ],
@@ -222,7 +225,7 @@ export async function serverCard(request: Request) {
     name: 'com.powdercrawl/powdercrawl',
     version: serverInfo.version,
     title: serverInfo.name,
-    description: 'Compare snow, surface weather and upper-air observations across Japan.',
+    description: 'Compare snow, weather and upper-air observations across Japan and hourly Open-Meteo forecasts.',
     websiteUrl: origin + localPath('/docs/mcp', 'en'),
     repository: { url: 'https://github.com/codemountains/powdercrawl', source: 'github' },
     icons: [{ src: origin + '/powdercrawl-icon.png', mimeType: 'image/png', sizes: ['256x256'] }],

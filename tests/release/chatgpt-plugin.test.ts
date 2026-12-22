@@ -64,7 +64,15 @@ for (const [environment, origin, displayName] of [
     assert.equal(openai.interface.privacyPolicyURL, origin + '/en/privacy');
     assert.equal(openai.interface.termsOfServiceURL, origin + '/en/terms');
     assert.equal(openai.interface.supportURL, supportURL);
-    assert.ok(openai.review.test_cases.positive.length > 0);
+    assert.ok(
+      openai.review.test_cases.positive.some(
+        (example: { tools_triggered: string }) => example.tools_triggered === 'get_weather_forecast',
+      ),
+    );
+    const skill = strFromU8(files[skillPath]);
+    assert.match(skill, /get_weather_forecast/);
+    assert.ok(skill.includes('https://open-meteo.com/'));
+    assert.ok(skill.includes('https://creativecommons.org/licenses/by/4.0/'));
     assert.ok(openai.review.test_cases.negative.length > 0);
     assert.equal(openai.onboardingSkill, './' + skillPath);
     assert.ok(strFromU8(files[skillPath]).includes(origin + '/mcp'));

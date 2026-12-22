@@ -11,7 +11,12 @@ import { type RegisterTool, registerTools, type ToolConfig, toolUpdate } from '.
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const updateBlock = { type: 'text' as const, text: JSON.stringify(toolUpdate) };
 
-function result<T extends object>(data: T | null, upperAir: boolean) {
+const observationUpdateBlock = {
+  type: 'text' as const,
+  text: JSON.stringify({ ...toolUpdate, addedTools: toolUpdate.addedTools.filter((name) => name !== forecastTool) }),
+};
+
+function result<T extends object>(data: T | null, upperAir: boolean, notice: typeof updateBlock) {
   if (data === null) {
     return {
       isError: true,
@@ -27,7 +32,7 @@ function result<T extends object>(data: T | null, upperAir: boolean) {
   }
   return {
     structuredContent: { ...data },
-    content: [{ type: 'text' as const, text: JSON.stringify(data) }, updateBlock],
+    content: [{ type: 'text' as const, text: JSON.stringify(data) }, notice],
   };
 }
 
@@ -90,7 +95,11 @@ export function serverFor(
         }
         const data = new SnowData(env.DB, origin, args.lang, now, key?.bookmark);
         record?.readers.push(data);
-        const response = result(await read(data, args), upperAir);
+        const response = result(
+          await read(data, args),
+          upperAir,
+          env.FORECAST_ENABLED === 'true' ? updateBlock : observationUpdateBlock,
+        );
         if (!response.isError) {
           outcome = 'ok';
           if (edge && key) {

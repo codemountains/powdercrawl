@@ -20,38 +20,41 @@ export async function getForecast(env: Env, input: ForecastInput, request: Reque
   let outcome = 'error';
   const record = requestRecord(request);
   try {
-    const result = await cachedForecast(env, request, input, started, async () => {
-      const key = clientKey(request.headers.get('CF-Connecting-IP')) ?? 'unknown';
-      if (!(await env.FORECAST_LIMIT.limit({ key })).success) {
-        outcome = 'client_limit';
-        throw new ForecastError(429);
-      }
-      // One point, at most ten variables and seven days. Reserve a full call per model even for subsets.
-      const reservation = await reserveForecast(
-        env.DB,
-        Date.now(),
-        input.models.length,
-        env.FORECAST_BUDGET === 'production',
-      );
-      rowsRead = reservation.rowsRead;
-      rowsWritten = reservation.rowsWritten;
-      record.readers.push({ rowsRead });
-      if (!reservation.allowed) {
-        outcome = 'budget_limit';
-        throw new ForecastError(429);
-      }
-      calls = input.models.length;
-      // The private service has tracing off. Its outbound forecast URL contains precise coordinates.
-      const response = await env.HEARTBEAT.forecast(input);
-      if ('status' in response) {
-        outcome = 'upstream_' + response.status;
-        throw new ForecastError(response.status);
-      }
-      return response;
-    });
+    const result = await cachedForecast(
+      env,
+      request,
+      input,
+      started,
+      async (count) => {
+        const key = clientKey(request.headers.get('CF-Connecting-IP')) ?? 'unknown';
+        if (!(await env.FORECAST_LIMIT.limit({ key })).success) {
+          outcome = 'client_limit';
+          throw new ForecastError(429);
+        }
+        // One point, at most ten variables and seven days. Reserve a full call per model even for subsets.
+        const reservation = await reserveForecast(env.DB, Date.now(), count, env.FORECAST_BUDGET === 'production');
+        rowsRead = reservation.rowsRead;
+        rowsWritten = reservation.rowsWritten;
+        record.readers.push({ rowsRead });
+        if (!reservation.allowed) {
+          outcome = 'budget_limit';
+          throw new ForecastError(429);
+        }
+        calls = count;
+      },
+      async (single) => {
+        // The private service has tracing off. Its outbound forecast URL contains precise coordinates.
+        const response = await env.HEARTBEAT.forecast(single);
+        if ('status' in response) {
+          throw new ForecastError(response.status);
+        }
+        return response;
+      },
+    );
     outcome = 'ok';
     return result;
   } catch (error) {
+    if (calls && error instanceof ForecastError) outcome = 'upstream_' + error.status;
     throw error instanceof ForecastError ? error : new ForecastError(503);
   } finally {
     console.log(

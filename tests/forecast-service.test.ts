@@ -19,8 +19,9 @@ function setup(t: test.TestContext) {
   const env = {
     FORECAST_ENABLED: 'true',
     FORECAST_CACHE: {
-      async get(key: string) {
-        return JSON.parse(storage.get(key) ?? 'null');
+      async get(key: string | string[]) {
+        const read = (k: string) => JSON.parse(storage.get(k) ?? 'null');
+        return typeof key === 'string' ? read(key) : new Map(key.map((k) => [k, read(k)]));
       },
       async put(key: string, value: string) {
         storage.set(key, value);
@@ -40,12 +41,15 @@ function setup(t: test.TestContext) {
 
 test('reserve calls only on misses and record usage without request parameters', async (t) => {
   const { env, reserve, forecast, logs, allow } = setup(t);
-  const upstream = t.mock.method(globalThis, 'fetch', async () => Response.json(forecastFixture(input, Date.now())));
+  const upstream = t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    const single = parseInput({ ...input, models: [url.searchParams.get('models')] });
+    return Response.json(forecastFixture(single, Date.now()));
+  });
   const first = await getForecast(env, input, request());
   assert.deepEqual(await getForecast(env, input, request()), first);
   assert.equal(reserve.mock.callCount(), 1);
-  assert.equal(upstream.mock.callCount(), 1);
-  assert.equal(forecast.mock.callCount(), 1);
+  assert.equal(upstream.mock.callCount(), 4);
+  assert.equal(forecast.mock.callCount(), 4);
   assert.deepEqual(allow.mock.calls[0].arguments, [{ key: '192.0.2.8' }]);
   const output = logs.mock.calls.map((c) => String(c.arguments[0]));
   assert.doesNotMatch(output.join(' '), /36\.70003|137\.83|192\.0\.2/);
@@ -72,14 +76,15 @@ test('a disabled service, per-client refusal or a spent global budget stops befo
 
 test('the private relay masks network errors, honors quota refusals and never caches failures', async (t) => {
   const { env, reserve } = setup(t);
+  const single = parseInput({ ...input, models: ['ecmwf_ifs'] });
   const upstream = t.mock.method(globalThis, 'fetch', async () => {
     throw new Error('sensitive location');
   });
-  await assert.rejects(getForecast(env, input, request()), {
+  await assert.rejects(getForecast(env, single, request()), {
     status: 502,
     message: 'Forecast unavailable. Try again later.',
   });
   upstream.mock.mockImplementationOnce(async () => new Response('', { status: 429 }));
-  await assert.rejects(getForecast(env, input, request()), { status: 429 });
+  await assert.rejects(getForecast(env, single, request()), { status: 429 });
   assert.equal(reserve.mock.callCount(), 2);
 });

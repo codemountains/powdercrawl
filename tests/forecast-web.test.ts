@@ -36,21 +36,34 @@ test('each forecast model keeps the upstream units, JST hours, zero and missing 
   });
   const data = forecastFixture(request, Date.parse(fetchedAt));
   data.hourly.snow_depth_gfs_seamless[2] = 0.728;
+  data.modelMetadata = {
+    jma_seamless: { latitude: 36.65, longitude: 137.75, elevation: 728, fetchedAt: '2026-12-22T07:01:12+09:00' },
+    gfs_seamless: { latitude: 36.75, longitude: 138, elevation: 842, fetchedAt },
+  };
   const result = { request, data, fetchedAt, source: 'https://open-meteo.com/' };
   const en = new URL(forecastUrl(origin, 'en', request));
   const md = renderPage(forecastView(result, 'en'), forecastPath, en, 'en', true);
   assert.match(md, /Requested latitude, longitude: 36.7, 137.83/);
   assert.match(md, /Requested elevation: Unspecified/);
-  assert.match(md, /Returned grid center \(latitude, longitude\): 36.65, 137.75/);
-  assert.match(md, /Returned elevation: 728 m/);
-  assert.match(md, /Retrieved: 2026-12-22 06:32:01 JST/);
+  const [shared, jma, gfs] = md.split(/^## /m);
+  assert.doesNotMatch(shared, /Returned grid center|Returned elevation|Retrieved/);
+  assert.ok(jma.startsWith('JMA Seamless'));
+  assert.ok(
+    jma.includes(
+      'Returned grid center (latitude, longitude) 36.65, 137.75 · Returned elevation 728 m · Retrieved 2026-12-22 07:01:12 JST',
+    ),
+  );
+  assert.ok(gfs.startsWith('GFS Seamless'));
+  assert.ok(
+    gfs.includes(
+      'Returned grid center (latitude, longitude) 36.75, 138 · Returned elevation 842 m · Retrieved 2026-12-22 06:32:01 JST',
+    ),
+  );
   assert.ok(md.includes('[Open-Meteo](https://open-meteo.com/)'));
   assert.ok(md.includes('[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)'));
-  assert.ok(md.includes('## JMA Seamless'));
   assert.ok(md.includes('| Forecast time (JST) | 1-hour snowfall (cm) | Snow depth |'));
   assert.ok(md.includes('| 2026-12-22 00:00 | 0 | — |'));
   assert.ok(md.includes('| 2026-12-22 01:00 | — | — |'));
-  assert.ok(md.includes('## GFS Seamless'));
   assert.ok(md.includes('| Forecast time (JST) | 1-hour snowfall (cm) | Snow depth (m) |'));
   assert.ok(md.includes('| 2026-12-22 02:00 | 1.2 | 0.728 |'));
   assert.doesNotMatch(md, /undefined/);
@@ -58,6 +71,16 @@ test('each forecast model keeps the upstream units, JST hours, zero and missing 
   const ja = new URL(forecastUrl(origin, 'ja', request));
   const html = renderPage(forecastView(result, 'ja'), forecastPath, ja, 'ja', false);
   assert.ok(html.includes('<link rel="canonical" href="' + ja.href.replaceAll('&', '&amp;') + '">'));
+  assert.ok(
+    html.includes(
+      '<h2>JMA Seamless</h2><p>応答の格子中心（緯度・経度） 36.65, 137.75 · 応答の標高 728 m · 取得時刻 2026-12-22 07:01:12 JST</p>',
+    ),
+  );
+  assert.ok(
+    html.includes(
+      '<h2>GFS Seamless</h2><p>応答の格子中心（緯度・経度） 36.75, 138 · 応答の標高 842 m · 取得時刻 2026-12-22 06:32:01 JST</p>',
+    ),
+  );
   assert.match(html, /<time datetime="2026-12-22T02:00\+09:00">2026-12-22 02:00<\/time>/);
   assert.ok(html.includes('<td>1.2</td><td>0.728</td>'));
   assert.ok(html.includes('1時間降雪量 (cm)'));
@@ -71,6 +94,10 @@ test('one model uses unsuffixed fields and keeps a specified elevation of zero',
   const page = forecastView({ request, data, source: 'https://open-meteo.com/', fetchedAt }, 'ja');
   const md = renderPage(page, forecastPath, new URL(forecastUrl(origin, 'ja', request)), 'ja', true);
   assert.ok(md.includes('指定標高: 0 m'));
+  assert.ok(md.includes('応答の格子中心（緯度・経度）: 36.65, 137.75'));
+  assert.ok(md.includes('応答の標高: 0 m'));
+  assert.ok(md.includes('取得時刻: 2026-12-22 06:32:01 JST'));
+  assert.equal(page.sections[0].paragraphs, undefined);
   assert.ok(md.includes('## ECMWF IFS'));
   assert.ok(md.includes('気温（地上2 m） (°C)'));
   assert.ok(md.includes('| 2026-12-22 02:00 | -12.5 |'));

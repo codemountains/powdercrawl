@@ -909,12 +909,16 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Powdercrawl shows the individual model forecasts from Open-Meteo without adjusting, adding up or averaging the values. A model may lack a value for an hour or variable. A missing value is unknown.',
               ),
               t(
-                '予報の対象時刻は日本時間です。たとえば9時の降雪量（cm）と降水量（mm）は直前の1時間分、積雪深（m）は9時時点の予報です。観測所の積雪深は cm で示します。取得時刻は Powdercrawl が予報を受け取った時刻です。同じリンクを開いても予報が更新されると値が変わることがあります。',
-                'Forecast times are in JST. At 09:00, snowfall (cm) and precipitation (mm) cover the preceding hour. Forecast snow depth (m) refers to 09:00 itself. Station snow depth uses cm. The retrieval time records when Powdercrawl fetched the forecast. The same link can show different values after an update.',
+                '予報の対象時刻は日本時間です。たとえば9時の降雪量（cm）と降水量（mm）は直前の1時間分、積雪深（m）は9時時点の予報です。観測所の積雪深は cm で示します。',
+                'Forecast times are in JST. At 09:00, snowfall (cm) and precipitation (mm) cover the preceding hour. Forecast snow depth (m) refers to 09:00 itself. Station snow depth uses cm.',
               ),
               t(
-                'Open-Meteo は予報格子を選び、標高に応じた補正を行います。応答の格子座標は指定した緯度・経度から数km離れることがあり、モデルごとの格子位置は示していません。山頂や斜面では予報と実際の気象に大きな差が出る場合があります。',
-                'Open-Meteo selects a weather grid cell and accounts for elevation. Its response gives one grid location, which may be kilometres from the requested coordinates, even for multiple models. Conditions on a slope or summit can differ greatly from the forecast.',
+                '取得時刻は Powdercrawl が各モデルの予報を受け取った時刻です。モデルごとに予報を一時保存して更新するため、取得時刻が異なることがあります。同じリンクを開いても、予報が更新されると値が変わることがあります。',
+                'The retrieval time shows when Powdercrawl fetched each forecast. Powdercrawl caches and refreshes each model separately, so retrieval times can differ. The same link can show different values after an update.',
+              ),
+              t(
+                'Open-Meteo は予報格子を選び、標高に応じた補正を行います。各モデルの格子座標と標高を表の上に示します。格子の中心は指定地点から数km離れることがあり、山頂や斜面では予報と実際の気象に大きな差が出る場合があります。',
+                'Open-Meteo selects a weather grid cell and accounts for elevation. Each table shows the model’s grid location and returned elevation above the forecast values. The grid center may be kilometres from the requested point. Conditions on a slope or summit can differ greatly from the forecast.',
               ),
             ],
             links: [

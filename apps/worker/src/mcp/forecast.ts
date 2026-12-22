@@ -30,9 +30,20 @@ const outputSchema = cacheJsonSchema(
     request: selection,
     source: z.url(),
     licenseUrl: z.url(),
-    fetchedAt: jstTime,
+    fetchedAt: jstTime.describe('Oldest retrieval across the selected models, in JST.'),
     url: z.url(),
     data: z.looseObject({
+      modelMetadata: z
+        .partialRecord(
+          z.enum(models),
+          z.object({
+            fetchedAt: jstTime,
+            latitude: z.number(),
+            longitude: z.number(),
+            elevation: z.number(),
+          }),
+        )
+        .describe('Each requested model’s retrieval time and returned grid coordinates and elevation.'),
       latitude: z.number(),
       longitude: z.number(),
       elevation: z.number(),
@@ -50,8 +61,8 @@ const outputSchema = cacheJsonSchema(
 const description = [
   'Get Open-Meteo hourly forecasts for one location in or near Japan. The requested coordinates and optional elevation go to Open-Meteo and appear in the citation URL. Use destination coordinates only.',
   'Choose one to seven calendar days from midnight today JST (default three). Request only needed hourly fields and models. Omit either selection for all supported values.',
-  'Read data.hourly.time in JST and use data.hourly_units. Keys are variable_model for multiple models and variable for one. Keep null unavailable. Cite each model separately with its forecast time, retrieved fetchedAt, url, Open-Meteo source and CC BY 4.0 licenseUrl.',
-  'Distinguish request from the returned grid in data. Model output can differ greatly from summit or slope conditions. For measured snow use observation tools.',
+  'Read data.hourly.time in JST and use data.hourly_units. Keys are variable_model for multiple models and variable for one. Keep null unavailable. Cite each model separately with its forecast time, retrieval time from data.modelMetadata[model].fetchedAt, url, Open-Meteo source and CC BY 4.0 licenseUrl.',
+  'Use data.modelMetadata[model] for each returned grid and distinguish it from the requested point. The grid in data is for request.models[0]. Top-level fetchedAt is the oldest retrieval. Model output can differ greatly from summit or slope conditions. For measured snow use observation tools.',
 ].join(' ');
 
 export function registerForecast(

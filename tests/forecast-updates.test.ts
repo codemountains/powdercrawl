@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { type Forecast, type Model, parseInput } from '../apps/worker/src/forecast/provider.ts';
-import { outdated, refreshUpdates } from '../apps/worker/src/forecast/updates.ts';
-import { forecastFixture } from './support/forecast.ts';
+import { availability, outdated, refreshUpdates } from '../apps/worker/src/forecast/updates.ts';
 
 function store() {
   const writes: string[] = [];
@@ -22,16 +20,6 @@ function store() {
 
 const now = Date.parse('2026-12-22T06:45:00Z');
 const minute = 60_000;
-
-function cached(models: Model[], at = now - 30 * minute): Forecast {
-  const request = parseInput({ latitude: 36.7, longitude: 137.83, models, hourly: ['snowfall'] });
-  return {
-    request,
-    fetchedAt: new Date(at).toISOString(),
-    data: forecastFixture(request, at),
-    source: 'https://open-meteo.com/',
-  };
-}
 
 function published(ms: number) {
   return Response.json({ last_run_availability_time: ms / 1000, last_run_modification_time: ms / 1000 - 1200 });
@@ -59,13 +47,14 @@ test('all six component timestamps share one KV entry and expire only matching m
     assert.equal(urls.size, 6);
     assert.ok(urls.has(`https://api.open-meteo.com/data/${domain}/static/meta.json`));
     const ready = now + 10 * minute;
-    assert.equal(await outdated(kv, cached([model]), ready - 1), false);
-    assert.equal(await outdated(kv, cached([model]), ready), true);
-    assert.equal(await outdated(kv, cached([model], ready - 1), ready), true);
-    assert.equal(await outdated(kv, cached([model], ready), ready), false);
+    const times = await availability(kv);
+    const fetched = now - 30 * minute;
+    assert.equal(outdated(times, model, fetched, ready - 1), false);
+    assert.equal(outdated(times, model, fetched, ready), true);
+    assert.equal(outdated(times, model, ready - 1, ready), true);
+    assert.equal(outdated(times, model, ready, ready), false);
     const other = model === 'jma_seamless' ? 'ecmwf_ifs' : 'jma_seamless';
-    assert.equal(await outdated(kv, cached([other]), ready), false);
-    assert.equal(await outdated(kv, cached([model, other]), ready), true);
+    assert.equal(outdated(times, other, fetched, ready), false);
   }
 });
 
@@ -83,9 +72,12 @@ test('partial outages keep the last good update and a pending run cannot hide a 
     if (String(url).includes('/ncep_gfs025/')) return Response.json({ last_run_availability_time: 'invalid' });
     throw new Error('timeout');
   });
-  assert.equal(await outdated(kv, cached(['jma_seamless']), now), true);
-  assert.equal(await outdated(kv, cached(['ecmwf_ifs']), now), true);
-  assert.equal(await outdated(kv, cached(['gfs_seamless', 'icon_seamless']), now + 90 * minute), false);
+  const times = await availability(kv);
+  const fetched = now - 30 * minute;
+  assert.equal(outdated(times, 'jma_seamless', fetched, now), true);
+  assert.equal(outdated(times, 'ecmwf_ifs', fetched, now), true);
+  assert.equal(outdated(times, 'gfs_seamless', fetched, now + 90 * minute), false);
+  assert.equal(outdated(times, 'icon_seamless', fetched, now + 90 * minute), false);
 });
 
 test('missing metadata and KV read failures leave the normal age limit in control', async (t) => {
@@ -93,9 +85,9 @@ test('missing metadata and KV read failures leave the normal age limit in contro
   const { kv, writes } = store();
   await refreshUpdates(kv, now, async () => new Response('invalid'));
   assert.equal(writes.length, 0);
-  assert.equal(await outdated(kv, cached(['icon_seamless']), now), false);
+  assert.deepEqual(await availability(kv), {});
   t.mock.method(kv, 'get', async () => {
     throw new Error('unavailable');
   });
-  assert.equal(await outdated(kv, cached(['icon_seamless']), now), false);
+  assert.deepEqual(await availability(kv), {});
 });

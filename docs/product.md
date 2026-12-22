@@ -6,9 +6,9 @@ This document records what Powdercrawl is for, the principles behind its design,
 
 **Find your next powder day.**
 
-Powdercrawl helps skiers and snowboarders in Japan decide where to ride next. It collects recent snow and weather observations from trusted observing agencies and makes them easy for AI clients to search, compare, analyze, and cite.
+Powdercrawl helps skiers and snowboarders in Japan decide where to ride next. A rider choosing a destination needs to know both where snow has fallen and what forecasters expect. Powdercrawl makes recent observations and external weather forecasts easy for AI clients to compare and cite separately.
 
-We choose sources for their reliability, traceable measurements, quality information and terms that allow redistribution. The [current sources](data-sources.md) include surface measurements and balloon soundings from the Japan Meteorological Agency (JMA). We identify the observing agency separately from the network that distributes its reports.
+We choose sources for their reliability, traceable measurements, quality information and terms that allow redistribution. The [current sources](data-sources.md) include surface measurements and balloon soundings from the Japan Meteorological Agency (JMA). We identify the observing agency separately from the network that distributes its reports. For forecasts, we identify the provider and the model behind each series.
 
 **Concept:** the AI-native data source for powder hunters. Powdercrawl collects, normalizes, calculates, and serves data. AI clients such as ChatGPT interpret, analyze, and visualize it.
 
@@ -27,15 +27,16 @@ Typical questions:
 - Show snow depth over the past seven days.
 - Which stations above 1,000 m have the most snowfall?
 - How cold was the air at 850 hPa in the morning soundings from Sapporo and Akita?
-- Where should I go for powder tomorrow? (Powdercrawl supplies the observations; the AI forms the recommendation.)
+- What do the models say about snowfall and wind at the coordinates and elevation I supply?
+- Where should I go for powder tomorrow? Powdercrawl supplies observations and external forecasts. The AI forms the recommendation.
 
 ## Design principles
 
 - **AI native.** AI clients are the primary consumers of the data.
 - **Data first.** Accuracy and traceability come before features.
-- **Freshness first.** The latest observations matter most.
+- **Freshness first.** The latest observations and forecast updates matter most. Keep the time a forecast describes separate from the time it was retrieved.
 - **Data, not opinions.** No subjective ratings.
-- **Calculate, not predict.** Calculate from observations; never forecast.
+- **Preserve forecasts.** Calculate metrics from observations. Relay external forecasts without changing their values, units, times, missing data or meaning. Leave each model’s output separate.
 - **AI as the interface.** Interpretation, analysis, and visualization belong to the AI client.
 - **Minimal UI.** Pages for people are text and tables, with no charts or dashboards.
 - **Open access.** No sign-up or login.
@@ -48,7 +49,7 @@ Typical questions:
 The official name is **Powdercrawl**.
 
 - Start from the joy of looking for snow. Headlines speak plainly to someone choosing where to ride next.
-- Include the station name, reference time, unit, and source with every value. Distinguish the observing agency's measurements and aggregates from Powdercrawl's calculations.
+- Include the station name, reference time, unit, and source with every value. For forecasts, give the requested location, the location returned by the provider, the model, the time the forecast covers and the source. Distinguish the observing agency's measurements and aggregates from Powdercrawl's calculations.
 - Keep wording consistent across formats so values are easy to compare. Name the period in each metric ("24-hour snowfall"), place the source next to the value, and identify missing readings.
 - Keep sentences short and concrete.
 
@@ -64,8 +65,8 @@ The official name is **Powdercrawl**.
 
 | Party | Responsible for |
 | --- | --- |
-| Powdercrawl | Collect, normalize, validate, calculate, aggregate, search, compare, and serve data |
-| AI client | Interpret, analyze, visualize, and recommend; combine with weather forecasts; resolve mountain or resort names to coordinates |
+| Powdercrawl | Collect, validate, search and aggregate observations. Retrieve and cite external forecasts on demand |
+| AI client | Interpret, analyze, visualize, and recommend, compare observations with forecasts, and resolve mountain or resort names to coordinates |
 | User | Choose where to ride, check local conditions, and judge safety |
 
 ## Service terms
@@ -74,9 +75,10 @@ The website, MCP server, and ChatGPT plugin are free. There is no registration, 
 
 ## Data use and disclaimers
 
-The published [terms](https://powdercrawl.com/en/terms#reuse) say how the observations and Powdercrawl's calculations may be reused and credited, and what Powdercrawl does not guarantee. Every page and tool response also follows two rules:
+The published [terms](https://powdercrawl.com/en/terms#reuse) say how the observations and Powdercrawl's calculations may be reused and credited, and what Powdercrawl does not guarantee. Every page and tool response also follows these rules:
 
 - Distinguish observed values from Powdercrawl's calculations.
+- Keep model output separate from observed conditions. A grid cell can cover terrain far beyond the requested slope.
 - Never present a station or balloon reading as a summit or upper-slope reading. Balloons drift, and the height of a pressure level varies.
 
 ## Out of scope
@@ -85,7 +87,7 @@ The following are deliberate non-goals:
 
 - Filling gaps by interpolating observations or substituting readings from another station or time
 - Long-term archives, past-season data, and year-over-year comparisons
-- Weather forecasts or Powdercrawl's own predictions
+- Creating, adjusting or blending forecasts, including calculating new snowfall totals from forecast values
 - Powder scores, snow quality ratings, rideability ratings, and custom anomaly detection
 - Mountain or ski resort master data
 - Interactive maps, charts, and dashboards
@@ -103,6 +105,7 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 | KPI | Meaning |
 | --- | --- |
 | Data freshness | How current the served observations are |
+| Forecast fidelity | Agreement with the provider for each model, location, time and value, including gaps |
 | Data completeness | Share of expected observations available |
 | Data accuracy | Agreement with the source report for the same station, time and revision |
 | AI citation rate | How often test AI answers cite Powdercrawl |

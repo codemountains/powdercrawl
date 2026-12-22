@@ -1,6 +1,6 @@
 # Data sources
 
-This document describes the observations published by the Japan Meteorological Agency (JMA), how they reach Powdercrawl, and the reasons behind the data rules.
+This document describes observations from the Japan Meteorological Agency (JMA) and forecasts from Open-Meteo, how they reach Powdercrawl, and the reasons behind the data rules.
 
 The rules themselves are defined in code and published on the [Metrics and quality](https://powdercrawl.com/en/methodology) page (`apps/worker/src/web/pages/guide.ts`). That page covers metric definitions, quality codes, observation times, ranking eligibility, snow depth changes, and hourly totals. Do not restate them here.
 
@@ -25,6 +25,14 @@ JMA uses sunshine recorders at meteorological observatories and special automate
 Only weather stations, such as meteorological observatories, report weather and horizontal visibility in the map. The weather is from automatic observation and arrives as a numeric code. The map has no code table, so the [labels](../packages/snow-data/src/jma/weather-codes.ts) follow the inline table on the [AMeDAS page](https://www.jma.go.jp/bosai/amedas/), which also names code 30 unknown weather and code 31 missing.
 
 Beyond its [non-goals](product.md#out-of-scope), Powdercrawl omits JMA's climatological normals, ratios to normal, all-time records, analyzed snow depth or snowfall, and surface pressure.
+
+## External forecasts
+
+The [Open-Meteo Forecast API](https://open-meteo.com/en/docs) provides weather model output for coordinates. The returned coordinates describe the forecast grid and may differ from the request. Open-Meteo selects grid cells, applies statistical downscaling for elevation and can interpolate model time steps to hourly values. A model may lack a variable or cover only part of the requested period.
+
+[Model updates](https://open-meteo.com/en/docs/model-updates) distinguish initialization, processing and availability. One time series can span multiple model runs. An API retrieval time cannot establish which run produced an individual value.
+
+[Open-Meteo’s licence](https://open-meteo.com/en/licence) requires a link alongside the data, credit, a link to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and disclosure of changes. The [API terms](https://open-meteo.com/en/terms) restrict the free endpoint to non-commercial use. The [call budget](https://open-meteo.com/en/pricing) depends on locations, models, variables and duration.
 
 ## Upstream behavior
 

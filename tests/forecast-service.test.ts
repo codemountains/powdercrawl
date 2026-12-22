@@ -61,7 +61,7 @@ test('reserve calls only on misses and record usage without request parameters',
   assert.deepEqual(
     events().map((e) => [e.cache, e.outcome, e.reservedCalls]),
     [
-      ['miss', 'ok', 4],
+      ['miss', 'ok', 4.4],
       ['hit', 'ok', 0],
     ],
   );
@@ -103,9 +103,9 @@ test('the private relay masks network errors, honors quota refusals and never ca
   assert.deepEqual(
     events().map((e) => [e.outcome, e.reservedCalls]),
     [
-      ['upstream_502', 1],
-      ['upstream_429', 1],
-      ['upstream_504', 1],
+      ['upstream_502', 1.1],
+      ['upstream_429', 1.1],
+      ['upstream_504', 1.1],
     ],
   );
 });
@@ -129,7 +129,7 @@ test('an internal failure logs the failed step and error name without its messag
     [
       ['error', 'client_limit', 'TypeError', 0],
       ['error', 'budget', 'TypeError', 0],
-      ['error', 'upstream', 'TypeError', 4],
+      ['error', 'upstream', 'TypeError', 4.4],
       ['error', 'cache', 'TypeError', 0],
     ],
   );

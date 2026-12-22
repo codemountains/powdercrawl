@@ -1,4 +1,11 @@
-import { type Forecast, type ForecastData, type ForecastInput, type ModelForecast, seriesKey } from './provider';
+import {
+  dailyVariable,
+  type Forecast,
+  type ForecastData,
+  type ForecastInput,
+  type ModelForecast,
+  seriesKey,
+} from './provider';
 
 export class MixedHoursError extends Error {
   override name = 'MixedHoursError';
@@ -12,6 +19,8 @@ export function combineForecasts(request: ForecastInput, entries: ModelForecast[
   const time = first.data.hourly.time;
   const hourly = { time } as ForecastData['hourly'];
   const hourly_units: Record<string, string> = { time: first.data.hourly_units.time };
+  const daily = { time: first.data.daily.time } as ForecastData['daily'];
+  const daily_units: Record<string, string> = { time: first.data.daily_units.time };
   let oldest = first.fetchedAt;
   for (const [i, model] of request.models.entries()) {
     const { data, fetchedAt } = entries[i];
@@ -21,6 +30,9 @@ export function combineForecasts(request: ForecastInput, entries: ModelForecast[
     }
     if (fetchedAt < oldest) oldest = fetchedAt;
     modelMetadata[model] = { fetchedAt, latitude: data.latitude, longitude: data.longitude, elevation: data.elevation };
+    const dailyKey = seriesKey(request, model, dailyVariable);
+    daily[dailyKey] = data.daily[dailyVariable];
+    daily_units[dailyKey] = data.daily_units[dailyVariable];
     for (const variable of request.hourly) {
       const key = seriesKey(request, model, variable);
       hourly[key] = data.hourly[variable];
@@ -44,6 +56,6 @@ export function combineForecasts(request: ForecastInput, entries: ModelForecast[
     request,
     source: first.source,
     fetchedAt: oldest,
-    data: { ...summary, modelMetadata, hourly_units, hourly },
+    data: { ...summary, modelMetadata, hourly_units, hourly, daily_units, daily },
   };
 }

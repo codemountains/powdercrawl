@@ -3,7 +3,9 @@ import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
 // Reserve before fetching. A failed fetch may still count at the provider, so reservations are final.
 // Staging and production have separate databases and share the Open-Meteo request limits.
 export async function reserveForecast(db: D1Database, now: number, calls: number, production: boolean) {
-  if (!Number.isSafeInteger(calls) || calls < 1) throw new RangeError('Expected a positive forecast call count.');
+  if (!Number.isFinite(calls) || !Number.isSafeInteger(calls * 10) || calls < 1) {
+    throw new RangeError('Expected forecast calls in tenths, at least one.');
+  }
   const limits = production ? [240, 2000, 8000, 248_000] : [40, 400, 800, 24_800];
   const date = new Date(now);
   const minute = Math.floor(now / 60_000) * 60_000;
@@ -16,10 +18,10 @@ export async function reserveForecast(db: D1Database, now: number, calls: number
   const { meta } = await db
     .prepare(`UPDATE forecast_budget SET
     minute_at = max(minute_at, ?1),
-    minute_calls = iif(minute_at >= ?1, minute_calls, 0) + ?5,
-    hour_calls = iif(minute_at >= ?2, hour_calls, 0) + ?5,
-    day_calls = iif(minute_at >= ?3, day_calls, 0) + ?5,
-    month_calls = iif(minute_at >= ?4, month_calls, 0) + ?5
+    minute_calls = round(iif(minute_at >= ?1, minute_calls, 0) + ?5, 1),
+    hour_calls = round(iif(minute_at >= ?2, hour_calls, 0) + ?5, 1),
+    day_calls = round(iif(minute_at >= ?3, day_calls, 0) + ?5, 1),
+    month_calls = round(iif(minute_at >= ?4, month_calls, 0) + ?5, 1)
     WHERE id = 1 AND ?5 <= ?6
       AND (minute_at < ?1 OR minute_calls + ?5 <= ?6)
       AND (minute_at < ?2 OR hour_calls + ?5 <= ?7)

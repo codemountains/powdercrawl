@@ -92,9 +92,19 @@ test('the UTC reset rolls over only elapsed forecast windows', async (t) => {
   );
 });
 
+test('daily and hourly calls share the budget to the tenth without accumulating rounding errors', async (t) => {
+  const db = await database(t, migration);
+  for (let i = 0; i < 9; i++) assert.ok((await reserveForecast(db, now, 4.4, false)).allowed);
+  assert.equal((await reserveForecast(db, now, 1.1, false)).allowed, false);
+  assert.deepEqual(
+    await db.prepare('SELECT minute_calls,hour_calls,day_calls,month_calls FROM forecast_budget').first(),
+    { minute_calls: 39.6, hour_calls: 39.6, day_calls: 39.6, month_calls: 39.6 },
+  );
+});
+
 test('invalid or excessive charges cannot create credit or bypass an empty window', async (t) => {
   const db = await database(t, migration);
-  for (const invalid of [0, -2, 0.5, Number.NaN])
+  for (const invalid of [0, -2, 0.5, 1.01, Number.NaN])
     await assert.rejects(reserveForecast(db, now, invalid, false), RangeError);
   assert.equal((await reserveForecast(db, now, 41, false)).allowed, false);
   assert.equal((await reserveForecast(db, now, 40, false)).allowed, true);

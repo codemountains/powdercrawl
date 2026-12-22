@@ -82,7 +82,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
     const body = [
       '# Powdercrawl',
       '',
-      '> Find your next powder day. Check snow, surface weather and upper-air observations across Japan and compare hourly Open-Meteo forecasts.',
+      '> Find your next powder day. Check snow, surface weather and upper-air observations across Japan and compare hourly forecasts and daily snowfall totals from Open-Meteo.',
       '',
       '## Data',
       '',
@@ -95,9 +95,9 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '- [Upper-air observations](' +
         origin +
         '/en/upper-air.md) — compare JMA radiosonde temperatures, dew points and Powdercrawl-calculated relative humidity at 850, 700 and 500 hPa for one sounding time. Follow a WMO station link for launch times, height and wind. Distributed via WIS 2.0 Core.',
-      '- [Hourly forecasts by model](' +
+      '- [Hourly forecasts and daily snowfall by model](' +
         origin +
-        '/en/methodology#forecast) — call get_weather_forecast or request /en/forecast.md with latitude, longitude and optional elevation in metres. Coordinates and any specified elevation go to Open-Meteo. Cite [Open-Meteo](https://open-meteo.com/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), the model, forecast hour in JST, unit, retrieval time and forecast page. Keep each model separate from observations. A missing value is unknown.',
+        '/en/methodology#forecast) — call get_weather_forecast or request /en/forecast.md with latitude, longitude and optional elevation in metres. Coordinates and any specified elevation go to Open-Meteo. Cite [Open-Meteo](https://open-meteo.com/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), the model, forecast date or hour in JST, unit, retrieval time and forecast page. Keep each model separate from observations. A missing value is unknown.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
       '- [Time-window snowfall ranking](' +
         origin +
@@ -225,7 +225,7 @@ export async function serverCard(request: Request) {
     name: 'com.powdercrawl/powdercrawl',
     version: serverInfo.version,
     title: serverInfo.name,
-    description: 'Compare snow, weather and upper-air observations across Japan and hourly Open-Meteo forecasts.',
+    description: 'Compare snow, weather and upper-air observations in Japan with hourly and daily forecasts.',
     websiteUrl: origin + localPath('/docs/mcp', 'en'),
     repository: { url: 'https://github.com/codemountains/powdercrawl', source: 'github' },
     icons: [{ src: origin + '/powdercrawl-icon.png', mimeType: 'image/png', sizes: ['256x256'] }],

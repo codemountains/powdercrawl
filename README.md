@@ -19,7 +19,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
 </p>
 
-Powdercrawl is an AI-native snow data service for Japan. Compare fresh snowfall, check station weather and follow the temperature and wind aloft from balloon observations. Look ahead with hourly forecasts from [Open-Meteo](https://open-meteo.com/). The same data is available as HTML, Markdown, and through a read-only [MCP](https://modelcontextprotocol.io/) server.
+Powdercrawl is an AI-native snow data service for Japan. Compare fresh snowfall, check station weather and follow the temperature and wind aloft from balloon observations. Look ahead with hourly forecasts and daily snowfall totals from [Open-Meteo](https://open-meteo.com/). The same data is available as HTML, Markdown, and through a read-only [MCP](https://modelcontextprotocol.io/) server.
 
 Ask your AI assistant where the fresh snow is. Powdercrawl gives it numbers it can check and cite.
 
@@ -80,7 +80,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `get_rankings` | Snowfall rankings over 3, 6, 12, 24, 48, or 72 hours, nationwide or by region |
 | `get_snowfall_totals` | Snowfall added up between chosen JST hours, ranked or compared |
 | `compare_stations` | Snow depth and snowfall for 2–10 stations at the same time |
-| `get_weather_forecast` | Hourly Open-Meteo forecasts by model for one latitude, longitude and optional elevation |
+| `get_weather_forecast` | Hourly forecasts and daily snowfall totals from Open-Meteo by model for one latitude, longitude and optional elevation |
 
 ### Example questions
 

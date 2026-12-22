@@ -65,6 +65,8 @@ export async function verifyForecast(origin) {
     assert.ok(!result.isError, JSON.stringify(result.content));
     const forecast = result.structuredContent;
     assert.deepEqual(JSON.parse(result.content[0].text), forecast);
+    const updates = JSON.parse(result.content[1].text).addedOutputs[name];
+    assert.ok(updates.includes('data.daily') && updates.includes('data.daily_units'));
     assert.deepEqual(forecast.request, input);
     const { modelMetadata } = forecast.data;
     assert.deepEqual(Object.keys(modelMetadata).sort(), input.models.toSorted());
@@ -78,6 +80,9 @@ export async function verifyForecast(origin) {
       assert.match(fetchedAt, /\+09:00$/);
       assert.deepEqual(grid, { latitude: data.latitude, longitude: data.longitude, elevation: data.elevation });
       assert.deepEqual(forecast.data.hourly.time, data.hourly.time);
+      assert.deepEqual(forecast.data.daily.time, data.daily.time);
+      assert.deepEqual(forecast.data.daily['snowfall_sum_' + model], data.daily.snowfall_sum);
+      assert.equal(forecast.data.daily_units['snowfall_sum_' + model], 'cm');
       for (const variable of input.hourly) {
         const key = variable + '_' + model;
         assert.deepEqual(forecast.data.hourly[key], data.hourly[variable]);
@@ -96,6 +101,7 @@ export async function verifyForecast(origin) {
     assert.deepEqual(modelsSince(0), input.models.toSorted());
     for (const request of requests) {
       assert.equal(request.origin + request.pathname, 'https://api.open-meteo.com/v1/forecast');
+      assert.equal(request.searchParams.get('daily'), 'snowfall_sum');
       for (const [k, v] of Object.entries(input)) {
         if (k !== 'models') assert.equal(request.searchParams.get(k), String(v));
       }
@@ -110,6 +116,7 @@ export async function verifyForecast(origin) {
       assert.equal(page.headers.get('cache-control'), 'no-store');
       assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
       const body = await page.text();
+      assert.ok(body.includes(path.endsWith('.md') ? '| 2026-12-22 | -0.02 | 0 |' : '<td>-0.02</td><td>0</td>'));
       for (const label of [
         'Open-Meteo',
         'CC BY 4.0',
@@ -162,6 +169,16 @@ export async function verifyForecast(origin) {
     const retry = await call(other);
     assert.ok(!retry.isError, JSON.stringify(retry.content));
     assert.deepEqual(Object.keys(retry.structuredContent.data.modelMetadata).sort(), other.models.toSorted());
+    assert.deepEqual(retry.structuredContent.data.daily, {
+      time: ['2026-12-22'],
+      snowfall_sum_jma_seamless: [-0.02],
+      snowfall_sum_ecmwf_ifs: [0],
+      snowfall_sum_gfs_seamless: [null],
+      snowfall_sum_icon_seamless: [3.89],
+    });
+    const comparison = await runtime.dispatchFetch(retry.structuredContent.url);
+    assert.equal(comparison.status, 200);
+    assert.ok((await comparison.text()).includes('<td>-0.02</td><td>0</td><td>—</td><td>3.89</td>'));
     assert.deepEqual(modelsSince(7), ['icon_seamless']);
     assert.equal(await calls(), 8);
     await db.prepare('UPDATE forecast_budget SET month_calls=24800').run();

@@ -1,5 +1,6 @@
 import type { Env } from '../../env';
 import {
+  dailyVariable,
   type Forecast,
   type ForecastInput,
   type Model,
@@ -9,7 +10,7 @@ import {
 } from '../../forecast/provider';
 import { ForecastError, getForecast } from '../../forecast/service';
 import { jstTime } from '../data-format';
-import { type Locale, link, type Page, translator } from '../model';
+import { type Locale, link, type Page, type Section, translator } from '../model';
 import { numericParam } from './params';
 
 const modelNames: Record<Model, string> = {
@@ -53,6 +54,28 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
   const grid = t('応答の格子中心（緯度・経度）', 'Returned grid center (latitude, longitude)');
   const elevation = t('応答の標高', 'Returned elevation');
   const retrieved = t('取得時刻', 'Retrieved');
+  const dailyTitle = t('日別降雪量', 'Daily snowfall totals');
+  const dailyKeys = request.models.map((model) => seriesKey(request, model, dailyVariable));
+  const daily: Section = {
+    id: 'daily',
+    heading: dailyTitle,
+    paragraphs: [
+      t(
+        '日本時間の1日ごとに、Open-Meteo が提供する合計降雪量を負の値も含めてそのまま表示します。',
+        'Each total covers one calendar day in JST. Values appear as supplied by Open-Meteo, including negative values.',
+      ),
+    ],
+    table: {
+      headers: [
+        t('予報対象日（JST）', 'Forecast date (JST)'),
+        ...request.models.map((model, i) => modelNames[model] + ' (' + data.daily_units[dailyKeys[i]] + ')'),
+      ],
+      rows: data.daily.time.map((date, i) => [
+        { kind: 'time', iso: date, label: date },
+        ...dailyKeys.map((key) => String(data.daily[key][i] ?? '—')),
+      ]),
+    },
+  };
   return {
     title: t('モデル別の気象予報', 'Weather forecasts by model'),
     description: t(
@@ -82,34 +105,37 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
         { label: t('出典', 'Source'), value: link('Open-Meteo', source) },
         { label: t('ライセンス', 'License'), value: link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/') },
       ],
-      navigation: multiple ? request.models.map((model) => link(modelNames[model], '#' + model)) : undefined,
+      navigation: [link(dailyTitle, '#daily'), ...request.models.map((model) => link(modelNames[model], '#' + model))],
     },
-    sections: request.models.map((model) => {
-      const keys = request.hourly.map((variable) => seriesKey(request, model, variable));
-      const metadata = multiple ? data.modelMetadata[model] : undefined;
-      return {
-        id: model,
-        heading: modelNames[model],
-        paragraphs: metadata
-          ? [
-              `${grid} ${metadata.latitude}, ${metadata.longitude} · ${elevation} ${metadata.elevation} m · ${retrieved} ${jstTime(metadata.fetchedAt)} JST`,
-            ]
-          : undefined,
-        table: {
-          headers: [
-            t('予報対象日時（JST）', 'Forecast time (JST)'),
-            ...keys.map((key, i) => {
-              const unit = data.hourly_units[key];
-              return t(...labels[request.hourly[i]]) + (unit === 'undefined' ? '' : ' (' + unit + ')');
-            }),
-          ],
-          rows: data.hourly.time.map((time, i) => [
-            { kind: 'time', iso: time + '+09:00', label: time.replace('T', ' ') },
-            ...keys.map((key) => String(data.hourly[key][i] ?? '—')),
-          ]),
-        },
-      };
-    }),
+    sections: [
+      daily,
+      ...request.models.map((model): Section => {
+        const keys = request.hourly.map((variable) => seriesKey(request, model, variable));
+        const metadata = multiple ? data.modelMetadata[model] : undefined;
+        return {
+          id: model,
+          heading: modelNames[model],
+          paragraphs: metadata
+            ? [
+                `${grid} ${metadata.latitude}, ${metadata.longitude} · ${elevation} ${metadata.elevation} m · ${retrieved} ${jstTime(metadata.fetchedAt)} JST`,
+              ]
+            : undefined,
+          table: {
+            headers: [
+              t('予報対象日時（JST）', 'Forecast time (JST)'),
+              ...keys.map((key, i) => {
+                const unit = data.hourly_units[key];
+                return t(...labels[request.hourly[i]]) + (unit === 'undefined' ? '' : ' (' + unit + ')');
+              }),
+            ],
+            rows: data.hourly.time.map((time, i) => [
+              { kind: 'time', iso: time + '+09:00', label: time.replace('T', ' ') },
+              ...keys.map((key) => String(data.hourly[key][i] ?? '—')),
+            ]),
+          },
+        };
+      }),
+    ],
   };
 }
 

@@ -46,7 +46,10 @@ test('each forecast model keeps the upstream units, JST hours, zero and missing 
   const md = renderPage(forecastView(result, 'en'), forecastPath, en, 'en', true);
   assert.match(md, /Requested latitude, longitude: 36.7, 137.83/);
   assert.match(md, /Requested elevation: Unspecified/);
-  const [shared, jma, gfs] = md.split(/^## /m);
+  const [shared, daily, jma, gfs] = md.split(/^## /m);
+  assert.ok(daily.startsWith('Daily snowfall totals'));
+  assert.ok(daily.includes('| Forecast date (JST) | JMA Seamless (cm) | GFS Seamless (cm) |'));
+  assert.ok(daily.includes('| 2026-12-22 | -0.02 | — |'));
   assert.doesNotMatch(shared, /Returned grid center|Returned elevation|Retrieved/);
   assert.ok(jma.startsWith('JMA Seamless'));
   assert.ok(
@@ -72,6 +75,8 @@ test('each forecast model keeps the upstream units, JST hours, zero and missing 
   const ja = new URL(forecastUrl(origin, 'ja', request));
   const html = renderPage(forecastView(result, 'ja'), forecastPath, ja, 'ja', false);
   assert.ok(html.includes('<link rel="canonical" href="' + ja.href.replaceAll('&', '&amp;') + '">'));
+  assert.ok(html.includes('<h2>日別降雪量</h2>'));
+  assert.ok(html.includes('<time datetime="2026-12-22">2026-12-22</time></th><td>-0.02</td><td>—</td>'));
   assert.ok(
     html.includes(
       '<h2>JMA Seamless</h2><p>応答の格子中心（緯度・経度） 36.65, 137.75 · 応答の標高 728 m · 取得時刻 2026-12-22 07:01:12 JST</p>',
@@ -98,7 +103,10 @@ test('one model uses unsuffixed fields and keeps a specified elevation of zero',
   assert.ok(md.includes('応答の格子中心（緯度・経度）: 36.65, 137.75'));
   assert.ok(md.includes('応答の標高: 0 m'));
   assert.ok(md.includes('取得時刻: 2026-12-22 06:32:01 JST'));
-  assert.equal(page.sections[0].paragraphs, undefined);
+  assert.equal(page.sections[1].paragraphs, undefined);
+  assert.ok(md.includes('| 予報対象日（JST） | ECMWF IFS (cm) |'));
+  assert.ok(md.includes('| 2026-12-22 | 0 |'));
+  assert.ok(md.includes('| 2026-12-23 | 1.23 |'));
   assert.ok(md.includes('## ECMWF IFS'));
   assert.ok(md.includes('気温（地上2 m） (°C)'));
   assert.ok(md.includes('| 2026-12-22 02:00 | -12.5 |'));

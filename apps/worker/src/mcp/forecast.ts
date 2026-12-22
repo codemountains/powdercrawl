@@ -49,6 +49,11 @@ const outputSchema = cacheJsonSchema(
       elevation: z.number(),
       timezone: z.string(),
       utc_offset_seconds: z.number(),
+      daily_units: z.record(z.string(), z.string()),
+      daily: z
+        .object({ time: z.array(z.iso.date()).describe('Calendar dates in JST for daily snowfall totals.') })
+        .catchall(z.array(z.number().nullable()))
+        .describe('Open-Meteo snowfall_sum in cm for each selected model, including negative values and nulls.'),
       hourly_units: z.record(z.string(), z.string()),
       hourly: z
         .object({
@@ -59,10 +64,10 @@ const outputSchema = cacheJsonSchema(
   }),
 );
 const description = [
-  'Get Open-Meteo hourly forecasts for one location in or near Japan. The requested coordinates and optional elevation go to Open-Meteo and appear in the citation URL. Use destination coordinates only.',
-  'Choose one to seven calendar days from midnight today JST (default three). Request only needed hourly fields and models. Omit either selection for all supported values.',
-  'Read data.hourly.time in JST and use data.hourly_units. Keys are variable_model for multiple models and variable for one. Keep null unavailable. Cite each model separately with its forecast time, retrieval time from data.modelMetadata[model].fetchedAt, url, Open-Meteo source and CC BY 4.0 licenseUrl.',
-  'Use data.modelMetadata[model] for each returned grid and distinguish it from the requested point. The grid in data is for request.models[0]. Top-level fetchedAt is the oldest retrieval. Model output can differ greatly from summit or slope conditions. For measured snow use observation tools.',
+  'Get hourly forecasts and daily snowfall for one location in or near Japan. Destination coordinates and optional elevation go to Open-Meteo and appear in the citation URL.',
+  'Choose 1–7 days starting today JST (default 3). Omit models or hourly for all options. Use data.hourly.time and data.hourly_units.',
+  'Always use data.daily.snowfall_sum for daily totals, with data.daily.time (JST) and data.daily_units. Preserve negative values. Keep null unavailable. Multiple models use variable_model keys such as snowfall_sum_ecmwf_ifs.',
+  'Cite each model with its forecast date or time, data.modelMetadata[model].fetchedAt, url, Open-Meteo source and CC BY 4.0 licenseUrl. Distinguish each model’s grid in data.modelMetadata from the requested point. The summary uses the first grid and oldest retrieval. Conditions on slopes and summits may differ greatly. For measured snow use observation tools.',
 ].join(' ');
 
 export function registerForecast(
@@ -76,7 +81,7 @@ export function registerForecast(
   server.registerTool(
     forecastTool,
     {
-      title: 'Get hourly weather forecasts',
+      title: 'Get hourly weather forecasts and daily snowfall totals',
       description,
       inputSchema,
       outputSchema,

@@ -73,6 +73,7 @@ test('a response keeps every time, unit, value and unsupported series from the p
         forecast_days: '7',
         models: 'jma_seamless',
         hourly: hourly.join(','),
+        daily: 'snowfall_sum',
         timezone: 'Asia/Tokyo',
         wind_speed_unit: 'ms',
       });
@@ -86,6 +87,9 @@ test('a response keeps every time, unit, value and unsupported series from the p
     data: original,
   });
   assert.equal(forecast.data.hourly.time.at(-1), '2026-12-28T23:00');
+  assert.equal(forecast.data.daily.time.at(-1), '2026-12-28');
+  assert.equal(forecast.data.daily.snowfall_sum[0], -0.02);
+  assert.equal(forecast.data.daily_units.snowfall_sum, 'cm');
   assert.equal(forecast.data.latitude, 36.65);
   assert.equal(forecast.data.hourly_units.freezing_level_height, 'undefined');
   assert.deepEqual(forecast.data.hourly.freezing_level_height, Array(168).fill(null));
@@ -112,12 +116,22 @@ test('reject missing or malformed series, stale days, unexpected keys, units and
   const input = single('ecmwf_ifs', { hourly: ['snowfall'] });
   const original = forecastFixture(input, now);
   const { time, snowfall } = original.hourly;
+  const { daily, daily_units } = original;
   for (const data of [
     null,
     { ...original, latitude: null },
     { ...original, longitude: 181 },
     { ...original, timezone: 'UTC' },
     { ...original, utc_offset_seconds: 0 },
+    { ...original, daily: undefined },
+    { ...original, daily_units: undefined },
+    { ...original, daily_units: { ...daily_units, snowfall_sum: 'mm' } },
+    { ...original, daily_units: { ...daily_units, time: 'unix' } },
+    { ...original, daily: { ...daily, time: daily.time.with(1, daily.time[0]) } },
+    { ...original, daily: { ...daily, time: daily.time.slice(1) } },
+    { ...original, daily: { ...daily, snowfall_sum: [1, '0', null] } },
+    { ...original, daily: { ...daily, snowfall_sum: [1, null] } },
+    { ...original, daily: { ...daily, extra: daily.snowfall_sum } },
     { ...original, hourly: { time } },
     { ...original, hourly: { time, snowfall_ecmwf_ifs: snowfall } },
     { ...original, hourly: { time, snowfall, extra: snowfall } },

@@ -35,7 +35,7 @@ export async function cachedForecast(
   record.readers.push(reader);
   const { models, ...selection } = input;
   const digest = await forecastDigest(env, request, now, JSON.stringify(selection), reader);
-  const keys = models.map((model) => 'forecast:v2:' + digest + ':' + model);
+  const keys = models.map((model) => 'forecast:v3:' + digest + ':' + model);
   const kv = env.FORECAST_CACHE;
   const [entries, times] = await Promise.all([
     kv.get<ModelForecast>(keys, 'json').catch(() => {

@@ -5,22 +5,31 @@ import { parseArgs } from 'node:util';
 import { bounds, csv, geojson, point, readCatalog, validateCatalog } from './catalog.ts';
 import { generate } from './generate.ts';
 import { checksum, download, elevation, loadSnapshot } from './gsi.ts';
-import { reviewData, reviewPage, validateAnswers } from './review.ts';
+import { boundaryChecks, extractMaster, masterFiles, relief, validateMaster } from './master.ts';
+import { offlinePage, reviewData, reviewPage, validateAnswers } from './review.ts';
 import { inside, reconcile, survey } from './survey.ts';
+import { terrainMap } from './terrain-map.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { run: { type: 'string', default: 'current' }, national: { type: 'boolean' }, answers: { type: 'string' } },
+  options: {
+    run: { type: 'string', default: 'current' },
+    national: { type: 'boolean' },
+    answers: { type: 'string' },
+    write: { type: 'boolean' },
+    all: { type: 'boolean' },
+  },
 });
 const [step] = positionals;
 if (
   positionals.length !== 1 ||
-  !['download', 'extract', 'match', 'generate', 'validate', 'diff', 'update', 'review'].includes(step) ||
-  (values.answers !== undefined && (step !== 'review' || !values.answers)) ||
+  !['download', 'extract', 'match', 'generate', 'validate', 'diff', 'update', 'review', 'master'].includes(step) ||
+  (values.answers !== undefined && (!['review', 'master'].includes(step) || !values.answers)) ||
+  ((values.write || values.all) && step !== 'master') ||
   !/^[a-zA-Z0-9][\w-]*$/.test(values.run)
 ) {
   throw Error(
-    'Usage: npm run ski -- download|extract|match|generate|validate|diff|update|review [--run NAME] [--national] [--answers CSV (review only)]',
+    'Usage: npm run ski -- download|extract|match|generate|validate|diff|update|review|master [--run NAME] [--national] [--answers CSV (review or master)] [--write] [--all (master only)]',
   );
 }
 const output = join('.tmp/ski-resorts', values.run);
@@ -29,6 +38,8 @@ const proposal = join(output, 'proposed.csv');
 if (['generate', 'diff', 'update'].includes(step)) await rm(proposal, { force: true });
 const directory = join(output, 'tiles');
 const catalog = readCatalog('data/ski-resorts');
+const masterPath = join('data/ski-resorts', 'master.csv');
+const loadChecks = async () => boundaryChecks(await readFile('data/ski-resorts/boundary-checks.csv', 'utf8'), catalog);
 const boxes = catalog.resorts.map(bounds);
 const save = (file: string, body: string) => writeFile(join(output, file), body);
 const json = (data: unknown) => JSON.stringify(data, null, 2) + '\n';
@@ -38,6 +49,8 @@ async function run() {
   if (step === 'validate') {
     log('Resorts', catalog.resorts.length);
     log('Published points', catalog.published.length);
+    await loadChecks();
+    log('Master resorts', validateMaster(catalog, await readFile(masterPath, 'utf8')));
     return;
   }
   if (step === 'update' || step === 'download') {
@@ -51,6 +64,52 @@ async function run() {
   const { discovery, observations } = survey(tiles, catalog.resorts);
   const { files, ...metadata } = tiles.snapshot;
   const version = metadata.etag.replaceAll('"', '');
+  const sources = { ...metadata, snapshot_sha256: checksum(JSON.stringify(files)) };
+  if (step === 'master') {
+    const path = masterPath;
+    const context = terrainMap(tiles.detail);
+    const sample = (p: [number, number]) => elevation(p, tiles.images);
+    const extracted = extractMaster(
+      catalog,
+      observations,
+      context,
+      version + ':' + sources.snapshot_sha256,
+      await loadChecks(),
+      values.all,
+    );
+    const previous = existsSync(path) ? await readFile(path, 'utf8') : undefined;
+    const answers = values.answers ? await readFile(values.answers, 'utf8') : undefined;
+    const { master, records, review } = masterFiles(catalog, extracted, sample, context, previous, answers);
+    // A dry run with a partial answer file must leave the original queue intact.
+    const render = !answers || values.write;
+    const page = render
+      ? offlinePage('boundaries', {
+          ...review,
+          resorts: review.resorts.map((r) => ({ ...r, relief: relief(r.bounds, sample) })),
+        })
+      : null;
+    await save('master.csv', master);
+    if (values.write) {
+      const sourcePath = join('data/ski-resorts', 'source-versions.json');
+      await writeFile(path + '.partial', master);
+      await writeFile(sourcePath + '.partial', json(sources));
+      await rename(sourcePath + '.partial', sourcePath);
+      await rename(path + '.partial', path);
+    }
+    if (page) {
+      const file = values.all ? 'all-boundaries.html' : 'boundaries.html';
+      await save(file, page);
+      console.log(join(output, file));
+    }
+    for (const status of ['verified', 'estimated', 'needs_review', 'excluded'])
+      log(status, records.filter((r) => r.status === status).length);
+    log(
+      'Points',
+      records.reduce((n, r) => n + r.point_count, 0),
+    );
+    console.log(values.write ? path : join(output, 'master.csv'));
+    return;
+  }
   if (step !== 'review') {
     const coverage = catalog.resorts.map((r) => {
       const lines = observations.filter((o) => o.resorts.includes(r.resort_id));
@@ -63,7 +122,7 @@ async function run() {
         shared: lines.filter((l) => l.resorts.length > 1).length,
       };
     });
-    await save('source-versions.json', json({ ...metadata, snapshot_sha256: checksum(JSON.stringify(files)) }));
+    await save('source-versions.json', json(sources));
     await save('coverage.csv', csv(coverage, ['resort_id', 'name_ja', 'z13', 'z16', 'incomplete', 'shared']));
     await save('discovery.json', json(discovery));
     await save('observations.json', json(observations));

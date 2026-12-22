@@ -64,7 +64,8 @@ The code is the source of truth. Look here, not in prose:
 | Station master, regions, romanization | `packages/snow-data/src/stations/`, `migrations/`, [station master update workflow](../.github/workflows/propose-station-master-update.yml) |
 | Quality, observation times, rankings, search, statistics | `packages/snow-data/src/query/` |
 | D1 schema | `migrations/` |
-| Offline resort master | [Input schema](../scripts/ski-resorts/catalog.ts), [route identity](../scripts/ski-resorts/match.ts), [snapshot reconciliation](../scripts/ski-resorts/survey.ts), [endpoint selection](../scripts/ski-resorts/generate.ts), [review tool](../scripts/ski-resorts/review.ts), [review procedure](operations.md#review-ski-resort-locations) |
+| Representative points inside ski areas | [Master and boundary decisions](../scripts/ski-resorts/master.ts), [terminal selection](../scripts/ski-resorts/endpoints.ts), [map features](../scripts/ski-resorts/terrain-map.ts), [boundary review page](../scripts/ski-resorts/boundaries/client.js), [master workflow](operations.md#build-the-resort-master) |
+| Resort catalog and lift terminals | [Input schema](../scripts/ski-resorts/catalog.ts), [route identity](../scripts/ski-resorts/match.ts), [snapshot reconciliation](../scripts/ski-resorts/survey.ts), [endpoint selection](../scripts/ski-resorts/generate.ts), [review tool](../scripts/ski-resorts/review.ts), [lift review procedure](operations.md#review-lift-terminals) |
 | Forecast requests and model output | [Provider](../apps/worker/src/forecast/provider.ts), [shared service](../apps/worker/src/forecast/service.ts), [citation pages](../apps/worker/src/web/pages/forecast.ts) |
 | MCP tools: names, inputs, outputs, descriptions | [Observations](../apps/worker/src/mcp/tools.ts), [schemas](../apps/worker/src/mcp/schemas.ts), [forecasts](../apps/worker/src/mcp/forecast.ts) |
 | MCP transport, CORS, and the Host check | `apps/worker/src/mcp/index.ts` |

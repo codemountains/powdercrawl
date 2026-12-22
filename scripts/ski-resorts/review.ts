@@ -60,10 +60,23 @@ function hints(r: Resort, observations: Observation[], assigned: boolean) {
   };
 }
 
-export function reviewData(data: Catalog, observations: Observation[], reviewIds: Set<string>, mapVersion: string) {
+export function resortDetails(data: Catalog) {
   const cities: Record<string, string> = JSON.parse(
     readFileSync(new URL('../../data/ski-resorts/municipalities.json', import.meta.url), 'utf8'),
   );
+  const sources = new Map(data.sources.map((s) => [s.source_id, s.url]));
+  return (r: Resort) => ({
+    id: r.resort_id,
+    prefecture: prefectures[Number(r.prefecture_code) - 1],
+    municipality: cities[r.municipality_code] ?? '',
+    code: r.municipality_code,
+    name: r.name_ja,
+    src: sources.get(r.source_id)!,
+  });
+}
+
+export function reviewData(data: Catalog, observations: Observation[], reviewIds: Set<string>, mapVersion: string) {
+  const describe = resortDetails(data);
   const names = new Map(data.resorts.map((r) => [r.resort_id, r.name_ja]));
   const sources = new Map(data.sources.map((s) => [s.source_id, s.url]));
   const assigned = new Set([...data.links, ...data.overrides, ...data.published].map((r) => r.resort_id));
@@ -72,15 +85,9 @@ export function reviewData(data: Catalog, observations: Observation[], reviewIds
     .map((r) => {
       const id = r.resort_id;
       const routes = observations.filter((o) => o.resorts.includes(id)).sort((a, b) => a.id.localeCompare(b.id));
-      const src = sources.get(r.source_id)!;
       const extra = data.links.find((l) => l.resort_id === id && l.source_id !== r.source_id);
       return {
-        id,
-        prefecture: prefectures[Number(r.prefecture_code) - 1],
-        municipality: cities[r.municipality_code] ?? '',
-        code: r.municipality_code,
-        name: r.name_ja,
-        src,
+        ...describe(r),
         more: extra ? sources.get(extra.source_id)! : '',
         map:
           'https://maps.gsi.go.jp/#14/' +
@@ -100,10 +107,14 @@ export function reviewData(data: Catalog, observations: Observation[], reviewIds
 type Review = ReturnType<typeof reviewData>;
 
 export function reviewPage(review: Review) {
-  const asset = (name: string) => readFileSync(new URL('./review/' + name, import.meta.url), 'utf8');
+  return offlinePage('review', review);
+}
+
+export function offlinePage(folder: 'review' | 'boundaries', payload: object) {
+  const asset = (name: string, dir = folder) => readFileSync(new URL('./' + dir + '/' + name, import.meta.url), 'utf8');
   const parts: Record<string, string> = {
-    '/*__CSS__*/': asset('style.css'),
-    '"__PAYLOAD__"': JSON.stringify(review).replaceAll('<', '\\u003c'),
+    '/*__CSS__*/': asset('style.css', 'review') + (folder === 'boundaries' ? '\n' + asset('style.css') : ''),
+    '"__PAYLOAD__"': JSON.stringify(payload).replaceAll('<', '\\u003c'),
     __CLIENT__: asset('client.js'),
   };
   return asset('index.html').replace(/\/\*__CSS__\*\/|"__PAYLOAD__"|__CLIENT__/g, (key) => parts[key]);

@@ -1,0 +1,108 @@
+#tools {
+  margin: 10px 0;
+}
+#tools label {
+  margin: 0;
+  flex: none;
+  font-size: 12px;
+}
+#tools input {
+  width: auto;
+  margin: 0;
+  vertical-align: middle;
+  accent-color: #006358;
+}
+#picks {
+  gap: 5px;
+  margin-right: auto;
+}
+#picks button,
+.coords strong {
+  width: 28px;
+  line-height: 26px;
+  text-align: center;
+  padding: 0;
+  color: var(--pin);
+  font-weight: 700;
+}
+#picks [aria-pressed="true"],
+.coords strong {
+  background: var(--pin);
+  border-color: var(--pin);
+  color: white;
+}
+#map {
+  width: 100%;
+  display: block;
+  cursor: crosshair;
+}
+#marks {
+  margin-top: 8px;
+}
+#marks,
+#reliefKey {
+  font-size: 12px;
+  color: #516479;
+}
+#ramp {
+  flex: 1;
+  height: 9px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #abd3ca, #f0e1bd);
+}
+#spacing {
+  margin-left: 12px;
+}
+#guide {
+  margin: 12px 0 8px;
+  font-weight: 600;
+}
+#feedback,
+#photoStatus {
+  color: #9d3b00;
+  font-weight: 600;
+  margin: 10px 0;
+}
+#points {
+  margin-top: 10px;
+}
+.coords {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1.08fr) minmax(0, 1fr) 60px 28px;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.coords strong {
+  border-radius: 50%;
+  line-height: 28px;
+}
+.coords button {
+  grid-column: 5;
+  padding: 0;
+  line-height: 26px;
+  font-size: 16px;
+}
+.coords input {
+  padding: 5px 3px;
+}
+.coords.selected input {
+  border-color: var(--pin);
+}
+#note {
+  margin-top: 9px;
+  font-size: 12px;
+  color: #516479;
+}
+#reset {
+  font-size: 12px;
+  padding: 0;
+}
+@media (max-width: 700px) {
+  #map {
+    touch-action: manipulation;
+  }
+}

@@ -13,8 +13,8 @@ the data is licensed separately under the Apache License 2.0.
 Third-party sources
 
 Powdercrawl processed the following data from the Geospatial Information
-Authority of Japan (GSI) to locate facilities, trace ropeways and estimate
-ground elevations at their endpoints.
+Authority of Japan (GSI) to locate facilities, trace ropeways, screen terrain
+and estimate ground elevations at representative points and lift terminals.
 
 GSI Optimized Vector Tiles (PMTiles)
 https://github.com/gsi-cyberjapan/optimal_bvmap

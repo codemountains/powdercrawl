@@ -6,8 +6,12 @@ import { distance, matchRoutes, type Route } from './match.ts';
 
 export type Observation = Route & { start_m: number | null; end_m: number | null; resorts: string[] };
 
+export function hasTerrainProfile(o: Observation): o is Observation & { start_m: number; end_m: number } {
+  return !o.incomplete && o.start_m !== null && o.end_m !== null && o.start_m !== o.end_m;
+}
+
 export function canRegisterLift(o: Observation): o is Observation & { start_m: number; end_m: number } {
-  return !o.incomplete && !o.suspended && o.start_m !== null && o.end_m !== null && o.start_m !== o.end_m;
+  return !o.suspended && hasTerrainProfile(o);
 }
 
 export function inside([x, y]: Position, r: Resort) {
@@ -53,13 +57,16 @@ function shifted(old: Lift, now: Observation) {
 }
 
 export function oneGroup(lifts: Lift[]) {
-  const todo = new Set(lifts);
-  const connected = new Set(lifts.slice(0, 1));
+  return oneNetwork(lifts.map((l) => l.geometry.coordinates));
+}
+
+export function oneNetwork(lines: Position[][]) {
+  const todo = new Set(lines);
+  const connected = new Set(lines.slice(0, 1));
   for (const line of connected) {
     todo.delete(line);
     for (const other of todo) {
-      if (line.geometry.coordinates.some((a) => other.geometry.coordinates.some((b) => distance(a, b) <= 500)))
-        connected.add(other);
+      if (line.some((a) => other.some((b) => distance(a, b) <= 500))) connected.add(other);
     }
   }
   return !todo.size;

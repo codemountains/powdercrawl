@@ -4,7 +4,7 @@ import { SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
-import { cacheJsonSchema } from '../apps/worker/src/mcp/server';
+import { cacheJsonSchema } from '../apps/worker/src/mcp/schema-cache';
 import { type RegisterTool, registerTools } from '../apps/worker/src/mcp/tools';
 import { fakeD1 } from './support/database';
 

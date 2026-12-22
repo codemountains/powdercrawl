@@ -3,15 +3,26 @@ import { fileURLToPath } from 'node:url';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { applyMigrations } from './migrations.mjs';
 
-export async function localWorker(outboundService, assetsDirectory, { now, upstream } = {}) {
+export async function localWorker(outboundService, assetsDirectory, { now, upstream, forecastEnabled } = {}) {
   const root = new URL('../../', import.meta.url);
   const config = JSON.parse(await readFile(new URL('wrangler.jsonc', root), 'utf8'));
-  const replayClock =
-    now === undefined
-      ? {}
-      : {
-          script:
-            `{
+  const heartbeat = JSON.parse(await readFile(new URL('apps/heartbeat/wrangler.jsonc', root), 'utf8'));
+
+  // Exercise the built service binding with the same replay time and outbound fixtures in both Workers.
+  async function bundle(scriptPath, manifest) {
+    const options = {
+      name: manifest.name,
+      scriptPath,
+      modules: true,
+      compatibilityDate: manifest.compatibility_date,
+      compatibilityFlags: manifest.compatibility_flags,
+      outboundService: outboundService ?? (() => new Response(null, { status: 502 })),
+    };
+    if (now === undefined) return options;
+    return {
+      ...options,
+      script:
+        `{
       const realNow = Date.now;
       let started;
       Date.now = () => {
@@ -19,27 +30,34 @@ export async function localWorker(outboundService, assetsDirectory, { now, upstr
         started ??= time;
         return ${Number(now)} + (time - started);
       };
-    }\n` + (await readFile(new URL('dist/index.js', root), 'utf8')),
-        };
+    }\n` + (await readFile(new URL(scriptPath, root), 'utf8')),
+    };
+  }
+
   const runtime = new Miniflare(
     convertV4MiniflareOptions({
       rootPath: fileURLToPath(root),
-      scriptPath: 'dist/index.js',
-      ...replayClock,
-      modules: true,
-      compatibilityDate: config.compatibility_date,
-      compatibilityFlags: config.compatibility_flags,
-      bindings: config.vars,
-      d1Databases: ['DB'],
-      r2Buckets: ['RAW'],
-      analyticsEngineDatasets: Object.fromEntries(
-        config.analytics_engine_datasets.map(({ binding, dataset }) => [binding, { dataset }]),
-      ),
-      ratelimits: Object.fromEntries(config.ratelimits.map(({ name, ...options }) => [name, options])),
-      versionMetadata: 'WORKER_VERSION',
-      outboundService,
       upstream,
-      ...(assetsDirectory && { assets: { directory: assetsDirectory, routerConfig: { has_user_worker: true } } }),
+      workers: [
+        {
+          ...(await bundle('dist/index.js', config)),
+          bindings: {
+            ...config.vars,
+            ...(forecastEnabled !== undefined && { FORECAST_ENABLED: String(forecastEnabled) }),
+          },
+          d1Databases: ['DB'],
+          r2Buckets: ['RAW'],
+          kvNamespaces: config.kv_namespaces.map(({ binding }) => binding),
+          serviceBindings: Object.fromEntries(config.services.map(({ service, binding }) => [binding, service])),
+          analyticsEngineDatasets: Object.fromEntries(
+            config.analytics_engine_datasets.map(({ binding, dataset }) => [binding, { dataset }]),
+          ),
+          ratelimits: Object.fromEntries(config.ratelimits.map(({ name, ...options }) => [name, options])),
+          versionMetadata: 'WORKER_VERSION',
+          ...(assetsDirectory && { assets: { directory: assetsDirectory, routerConfig: { has_user_worker: true } } }),
+        },
+        await bundle('apps/heartbeat/dist/index.js', heartbeat),
+      ],
     }),
   );
   try {

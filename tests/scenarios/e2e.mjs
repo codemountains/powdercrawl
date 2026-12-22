@@ -10,6 +10,7 @@ import { runReleaseProbe } from '../../scripts/release/probe.mjs';
 import { runVerification } from '../../scripts/release/verification.mjs';
 import { releaseChecks } from '../../scripts/release/verify-release.mjs';
 import { localWorker } from '../support/local-worker.mjs';
+import { verifyForecast } from './forecast.mjs';
 import { verifyOpenAIAppsChallenge } from './openai-apps-challenge.mjs';
 import { verifyReadTools } from './read-tools.mjs';
 import { verifyUpperAir } from './upper-air.mjs';
@@ -160,6 +161,7 @@ async function jma(request) {
 }
 
 await verifyOpenAIAppsChallenge();
+await verifyForecast(origin);
 await verifyUpperAir(origin);
 const assetsDirectory = fileURLToPath(new URL('../../apps/worker/public/', import.meta.url));
 // Have Miniflare use the staging URL for both request.url and the Host header checked by MCP.

@@ -12,6 +12,7 @@ const origin = 'https://powder.example';
 const point = { latitude: 36.7, longitude: 137.83 };
 const fetchedAt = '2026-12-22T06:32:01+09:00';
 const app = createWebApp();
+const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
 
 test('a forecast citation keeps the exact coordinates and selections across languages and formats', () => {
   for (const request of [
@@ -34,13 +35,13 @@ test('each forecast model keeps the upstream units, JST hours, zero and missing 
     hourly: ['snowfall', 'snow_depth'],
     forecast_days: 1,
   });
-  const data = forecastFixture(request, Date.parse(fetchedAt));
-  data.hourly.snow_depth_gfs_seamless[2] = 0.728;
-  data.modelMetadata = {
+  const fixture = forecastFixture(request, Date.parse(fetchedAt));
+  fixture.hourly.snow_depth_gfs_seamless[2] = 0.728;
+  const modelMetadata = {
     jma_seamless: { latitude: 36.65, longitude: 137.75, elevation: 728, fetchedAt: '2026-12-22T07:01:12+09:00' },
     gfs_seamless: { latitude: 36.75, longitude: 138, elevation: 842, fetchedAt },
   };
-  const result = { request, data, fetchedAt, source: 'https://open-meteo.com/' };
+  const result = { request, data: { ...fixture, modelMetadata }, fetchedAt, source: 'https://open-meteo.com/' };
   const en = new URL(forecastUrl(origin, 'en', request));
   const md = renderPage(forecastView(result, 'en'), forecastPath, en, 'en', true);
   assert.match(md, /Requested latitude, longitude: 36.7, 137.83/);
@@ -89,7 +90,7 @@ test('each forecast model keeps the upstream units, JST hours, zero and missing 
 
 test('one model uses unsuffixed fields and keeps a specified elevation of zero', () => {
   const request = parseInput({ ...point, elevation: 0, models: ['ecmwf_ifs'], hourly: ['temperature_2m'] });
-  const data = forecastFixture(request, Date.parse(fetchedAt));
+  const data = { ...forecastFixture(request, Date.parse(fetchedAt)), modelMetadata: {} };
   data.hourly.temperature_2m[2] = -12.5;
   const page = forecastView({ request, data, source: 'https://open-meteo.com/', fetchedAt }, 'ja');
   const md = renderPage(page, forecastPath, new URL(forecastUrl(origin, 'ja', request)), 'ja', true);
@@ -117,7 +118,7 @@ test('disabled or invalid forecast requests never need an upstream request or an
     'latitude=36&longitude=137&apikey=secret',
     'latitude=36&longitude=137&hourly=invalid',
   ]) {
-    const response = await app.request(origin + '/en/forecast.md?' + query, {}, env);
+    const response = await app.request(origin + '/en/forecast.md?' + query, {}, env, ctx);
     assert.equal(response.status, 400);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.equal(response.headers.get('referrer-policy'), 'no-referrer');

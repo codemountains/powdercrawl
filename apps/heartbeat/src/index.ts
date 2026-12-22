@@ -1,5 +1,5 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
-import type { ForecastInput } from '../../worker/src/forecast/provider';
+import type { ModelInput } from '../../worker/src/forecast/provider';
 import { relayForecast } from './forecast';
 import { ping } from './ping';
 
@@ -9,9 +9,10 @@ interface HeartbeatEnv {
 }
 
 /**
- * Sends the ingestion heartbeat for the main Worker, which calls `ping` through a service binding.
- * It is a separate Worker with tracing and logs off, because Workers Traces record the full URL of
- * every outbound fetch, and only this Worker holds the monitor URL.
+ * Sends requests with sensitive URLs for the main Worker, which calls these methods through a
+ * service binding: the ingestion heartbeat, whose URL is a credential that only this Worker holds,
+ * and forecasts, whose URLs contain the requested coordinates. It is a separate Worker with tracing
+ * and logs off, because Workers Traces record the full URL of every outbound fetch.
  */
 export default class Heartbeat extends WorkerEntrypoint<HeartbeatEnv> {
   /**
@@ -22,8 +23,7 @@ export default class Heartbeat extends WorkerEntrypoint<HeartbeatEnv> {
     return new Response(null, { status: 404 });
   }
 
-  // Keep the outbound URL with the requested coordinates out of the main Worker's traces.
-  forecast(input: ForecastInput) {
+  forecast(input: ModelInput) {
     return relayForecast(input);
   }
 

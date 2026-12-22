@@ -91,7 +91,7 @@ export function createWebApp() {
       }
       // Forecasts have their own expiry, independent of observation revisions.
       const { forecastPage } = await import('./pages/forecast');
-      const page = await forecastPage(c.env, c.req.raw, url, lang);
+      const page = await forecastPage(c.env, c.req.raw, url, lang, c.executionCtx);
       const response = await pageResponse(page, {
         path,
         url,

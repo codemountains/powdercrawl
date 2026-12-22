@@ -1,7 +1,7 @@
 import type { ForecastData, ForecastInput, Variable } from '../../apps/worker/src/forecast/provider.ts';
 
 // Synthetic Open-Meteo response for a point near Hakuba. Generate the wire keys independently of the provider.
-export function forecastFixture(input: ForecastInput, now: number): ForecastData {
+export function forecastFixture(input: ForecastInput, now: number): Omit<ForecastData, 'modelMetadata'> {
   const units: Record<Variable, string> = {
     snowfall: 'cm',
     snow_depth: 'm',

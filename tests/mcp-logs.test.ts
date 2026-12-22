@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Env } from '../apps/worker/src/env';
+import { fetchForecast, type ModelInput } from '../apps/worker/src/forecast/provider';
 import worker from '../apps/worker/src/index';
 import { database } from './support/database';
+import { forecastFixture } from './support/forecast';
 
 // The privacy policy states that MCP request bodies, including tool inputs and the metadata
 // that clients such as ChatGPT attach, are not recorded in execution logs.
@@ -20,11 +22,27 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
       );
     });
   }
+  const forecasts: ModelInput[] = [];
   const points: AnalyticsEngineDataPoint[] = [];
   const env = {
     DB: db,
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
     READ_LIMIT: { limit: async () => ({ success: true }) },
+    FORECAST_ENABLED: 'true',
+    FORECAST_BUDGET: 'staging',
+    FORECAST_LIMIT: { limit: async () => ({ success: true }) },
+    FORECAST_CACHE: {
+      get: async (key: string | string[]) => (typeof key === 'string' ? null : new Map()),
+      put: async () => {},
+    },
+    HEARTBEAT: {
+      forecast: async (input: ModelInput) => {
+        forecasts.push(input);
+        if (forecasts.length > 1) throw new Error('failed at 36.123457');
+        const now = Date.now();
+        return fetchForecast(input, async () => Response.json(forecastFixture(input, now)), now);
+      },
+    },
     MCP_USAGE: { writeDataPoint: (point: AnalyticsEngineDataPoint) => points.push(point) },
   } as unknown as Env;
   const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
@@ -62,6 +80,8 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
     ['get_rankings', { region: 'ZZREGION' }],
     ['get_latest_observations', { station_id: '00000' }],
     ['get_latest_observations', { station_id: 'ZZBADID' }],
+    ['get_weather_forecast', { latitude: 36.123457, longitude: 137.654321, models: ['ecmwf_ifs'] }],
+    ['get_weather_forecast', { latitude: 36.123457, longitude: 137.654321, models: ['ecmwf_ifs'] }],
     ['ZZTOOL', { query: 'ZZQUERY' }],
   ];
   for (const [name, args] of calls) await call('tools/call', { name, arguments: args, _meta });
@@ -70,6 +90,8 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
     lines.some((line) => line.includes('"operation":"query.nearby"')),
     'the tool calls reach the logged queries',
   );
+  assert.equal(forecasts[0].latitude, 36.123457);
+  assert.equal(forecasts.length, 2);
   assert.deepEqual(
     lines.filter((line) => /36\.123457|137\.654321|ZZ[A-Z]+/.test(line)),
     [],
@@ -87,7 +109,7 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
       status: 200,
       rpc: 'tools/call',
       tool: name === 'ZZTOOL' ? 'unknown' : name,
-      cache: reached(name, args) ? 'bypass' : undefined,
+      cache: name === 'get_weather_forecast' ? 'miss' : reached(name, args) ? 'bypass' : undefined,
     })),
   ]);
   assert.deepEqual(
@@ -97,6 +119,8 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
       [['search_stations'], ['ok', 'bypass']],
       [['get_rankings'], ['error', 'bypass']],
       [['get_latest_observations'], ['error', 'bypass']],
+      [['get_weather_forecast'], ['ok', 'miss']],
+      [['get_weather_forecast'], ['error', 'miss']],
     ],
   );
   for (const point of points) {

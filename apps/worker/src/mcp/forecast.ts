@@ -70,6 +70,7 @@ export function registerForecast(
   env: Env,
   origin: string,
   request: Request,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
   notice: { type: 'text'; text: string },
 ) {
   server.registerTool(
@@ -86,7 +87,7 @@ export function registerForecast(
       let outcome = 'error';
       try {
         const input = parseInput(args);
-        const forecast = await getForecast(env, input, request);
+        const forecast = await getForecast(env, input, request, ctx);
         const result = {
           ...forecast,
           licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',

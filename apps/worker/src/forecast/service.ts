@@ -1,5 +1,5 @@
 import type { Env } from '../env';
-import { requestRecord } from '../observability';
+import { errorFields, requestRecord } from '../observability';
 import { clientKey } from '../rate-limit';
 import { reserveForecast } from './budget';
 import { cachedForecast } from './cache';
@@ -11,13 +11,20 @@ export class ForecastError extends Error {
   }
 }
 
-export async function getForecast(env: Env, input: ForecastInput, request: Request): Promise<Forecast> {
+export async function getForecast(
+  env: Env,
+  input: ForecastInput,
+  request: Request,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
+): Promise<Forecast> {
   if (env.FORECAST_ENABLED !== 'true') throw new ForecastError(503);
   const started = Date.now();
   let calls = 0;
   let rowsRead = 0;
   let rowsWritten = 0;
   let outcome = 'error';
+  let stage = 'cache';
+  let failure: { stage: string; error: string } | undefined;
   const record = requestRecord(request);
   try {
     const result = await cachedForecast(
@@ -26,11 +33,14 @@ export async function getForecast(env: Env, input: ForecastInput, request: Reque
       input,
       started,
       async (count) => {
+        stage = 'client_limit';
         const key = clientKey(request.headers.get('CF-Connecting-IP')) ?? 'unknown';
-        if (!(await env.FORECAST_LIMIT.limit({ key })).success) {
+        // Count upstream calls, so a multi-model request pays for each model it fetches.
+        if (!(await env.FORECAST_LIMIT.limit({ key, delta: count })).success) {
           outcome = 'client_limit';
           throw new ForecastError(429);
         }
+        stage = 'budget';
         // One point, at most ten variables and seven days. Reserve a full call per model even for subsets.
         const reservation = await reserveForecast(env.DB, Date.now(), count, env.FORECAST_BUDGET === 'production');
         rowsRead = reservation.rowsRead;
@@ -41,21 +51,25 @@ export async function getForecast(env: Env, input: ForecastInput, request: Reque
           throw new ForecastError(429);
         }
         calls = count;
+        stage = 'upstream';
       },
       async (single) => {
-        // The private service has tracing off. Its outbound forecast URL contains precise coordinates.
         const response = await env.HEARTBEAT.forecast(single);
         if ('status' in response) {
           throw new ForecastError(response.status);
         }
         return response;
       },
+      ctx,
     );
     outcome = 'ok';
     return result;
   } catch (error) {
     if (calls && error instanceof ForecastError) outcome = 'upstream_' + error.status;
-    throw error instanceof ForecastError ? error : new ForecastError(503);
+    if (error instanceof ForecastError) throw error;
+    // Record only the name. Messages can contain request coordinates.
+    failure = { stage, error: errorFields(error).name };
+    throw new ForecastError(503);
   } finally {
     console.log(
       JSON.stringify({
@@ -66,6 +80,7 @@ export async function getForecast(env: Env, input: ForecastInput, request: Reque
         rowsRead,
         rowsWritten,
         durationMs: Date.now() - started,
+        ...failure,
       }),
     );
   }

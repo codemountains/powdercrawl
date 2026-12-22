@@ -17,7 +17,7 @@ locals {
   )
 
   data_paths = join("\n", [
-    for path in ["/stations*", "/regions*", "/rankings*", "/observations*"] :
+    for path in ["/stations*", "/regions*", "/rankings*", "/observations*", "/forecast*"] :
     "or http.request.uri.path strict wildcard ${jsonencode(path)} or http.request.uri.path strict wildcard ${jsonencode("/en${path}")}"
   ])
 

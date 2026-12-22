@@ -2,7 +2,14 @@ import { HOUR, jstDayStart } from '@powdercrawl/snow-data/jma/source';
 import type { Env } from '../env';
 import { requestRecord } from '../observability';
 import { forecastDigest } from '../web/cache';
-import { type Forecast, type ForecastInput, type Model, validData } from './provider';
+import {
+  type Forecast,
+  type ForecastInput,
+  type Model,
+  type ModelForecast,
+  type ModelInput,
+  validData,
+} from './provider';
 import { combineForecasts } from './result';
 import { availability, outdated } from './updates';
 
@@ -14,15 +21,14 @@ const maxAge: Record<Model, number> = {
   icon_seamless: 6 * HOUR,
 };
 
-type Entry = Omit<Forecast, 'request'>;
-
 export async function cachedForecast(
   env: Env,
   request: Request,
   input: ForecastInput,
   now: number,
   reserve: (count: number) => Promise<void>,
-  load: (single: ForecastInput) => Promise<Forecast>,
+  load: (single: ModelInput) => Promise<ModelForecast>,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
 ): Promise<Forecast> {
   const record = requestRecord(request);
   const reader = { rowsRead: 0 };
@@ -32,16 +38,16 @@ export async function cachedForecast(
   const keys = models.map((model) => 'forecast:v2:' + digest + ':' + model);
   const kv = env.FORECAST_CACHE;
   const [entries, times] = await Promise.all([
-    kv.get<Entry>(keys, 'json').catch(() => {
+    kv.get<ModelForecast>(keys, 'json').catch(() => {
       console.warn(JSON.stringify({ operation: 'forecast.cache_read_error' }));
-      return new Map<string, Entry>();
+      return new Map<string, ModelForecast>();
     }),
     availability(kv),
   ]);
 
   const day = jstDayStart(now);
   const parts = models.map((model, i) => {
-    const single = { ...selection, models: [model] };
+    const single: ModelInput = { ...selection, models: [model] };
     const entry = entries.get(keys[i]);
     const fetched = entry && Date.parse(entry.fetchedAt);
     const hit =
@@ -58,15 +64,17 @@ export async function cachedForecast(
   record.cache = misses ? 'miss' : 'hit';
   if (misses) await reserve(misses);
 
-  // Finish successful writes even if another model fails. A retry then needs only the missing models.
+  // Wait for every model, even if one fails, so each success is cached. A retry then needs only the missing models.
   const results = await Promise.allSettled(
-    parts.map(async ({ single, key, model, cached }): Promise<Entry> => {
+    parts.map(async ({ single, key, model, cached }): Promise<ModelForecast> => {
       if (cached) return cached;
       const { source, fetchedAt, data } = await load(single);
       const entry = { source, fetchedAt, data };
-      await kv.put(key, JSON.stringify(entry), { expirationTtl: maxAge[model] / 1000 }).catch(() => {
-        console.warn(JSON.stringify({ operation: 'forecast.cache_write_error' }));
-      });
+      ctx.waitUntil(
+        kv.put(key, JSON.stringify(entry), { expirationTtl: maxAge[model] / 1000 }).catch(() => {
+          console.warn(JSON.stringify({ operation: 'forecast.cache_write_error' }));
+        }),
+      );
       return entry;
     }),
   );

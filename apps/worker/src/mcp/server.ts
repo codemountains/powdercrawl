@@ -134,7 +134,7 @@ export function serverFor(
 
   for (const tool of definedTools()) registerTool(...tool);
   if (env.FORECAST_ENABLED === 'true') {
-    registerForecast(server, env, origin, request ?? new Request(new URL('/mcp', origin)), updateBlock);
+    registerForecast(server, env, origin, request ?? new Request(new URL('/mcp', origin)), ctx, updateBlock);
   }
   return server;
 }

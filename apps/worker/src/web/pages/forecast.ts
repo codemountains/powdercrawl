@@ -86,7 +86,7 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
     },
     sections: request.models.map((model) => {
       const keys = request.hourly.map((variable) => seriesKey(request, model, variable));
-      const metadata = multiple ? data.modelMetadata?.[model] : undefined;
+      const metadata = multiple ? data.modelMetadata[model] : undefined;
       return {
         id: model,
         heading: modelNames[model],
@@ -113,7 +113,13 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
   };
 }
 
-export async function forecastPage(env: Env, request: Request, url: URL, lang: Locale): Promise<Page> {
+export async function forecastPage(
+  env: Env,
+  request: Request,
+  url: URL,
+  lang: Locale,
+  ctx: Pick<ExecutionContext, 'waitUntil'>,
+): Promise<Page> {
   const t = translator(lang);
   let input: ForecastInput;
   try {
@@ -133,7 +139,7 @@ export async function forecastPage(env: Env, request: Request, url: URL, lang: L
   }
 
   try {
-    return forecastView(await getForecast(env, input, request), lang);
+    return forecastView(await getForecast(env, input, request, ctx), lang);
   } catch (error) {
     if (!(error instanceof ForecastError)) throw error;
     return {

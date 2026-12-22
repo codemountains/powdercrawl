@@ -122,6 +122,7 @@ locals {
   log_lines = {
     for name, stream in local.log_streams : name => {
       request  = "${stream} |= `\"operation\":\"request\"` | json | __error__=\"\" | operation=\"request\""
+      forecast = "${stream} |= `\"operation\":\"forecast.request\"` | json | __error__=\"\" | operation=\"forecast.request\""
       cron     = "${stream} |= `\"elapsedMs\":` | json | __error__=\"\" | outcome!=\"\""
       d1       = "${stream} |~ `\"operation\":\"(query\\.|web\\.cache_revision|mcp\\.cache_hit)` | json | __error__=\"\""
       problems = "${stream} |~ `\"operation\":\"(error|heartbeat)\"|\"outcome\":\"failed\"`"
@@ -150,6 +151,8 @@ locals {
       cron_runs     = [{ expr = "sum by (operation, outcome) (count_over_time(${q.cron} [$__auto]))", legend = "{{operation}} {{outcome}}" }]
       cron_rows     = [{ expr = "sum by (operation) (sum_over_time(${q.cron} | unwrap rowsWritten [$__auto]))", legend = "{{operation}}" }]
       d1_reads      = [{ expr = "sum by (operation) (sum_over_time(${q.d1} | unwrap rowsRead [$__auto]))", legend = "{{operation}}" }]
+      forecasts     = [{ expr = "sum by (cache, outcome) (count_over_time(${q.forecast} [$__auto]))", legend = "{{cache}} {{outcome}}" }]
+      reserved      = [{ expr = "sum(sum_over_time(${q.forecast} | unwrap reservedCalls [$__auto]))", legend = "Calls reserved" }]
       problems      = [{ expr = q.problems }]
     }
   }

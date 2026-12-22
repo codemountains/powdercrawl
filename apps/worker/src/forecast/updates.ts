@@ -27,7 +27,7 @@ export async function refreshUpdates(kv: KVNamespace, now: number, fetcher: type
         try {
           const response = await fetcher(`https://api.open-meteo.com/data/${domain}/static/meta.json`, {
             signal: AbortSignal.timeout(5000),
-            redirect: 'error',
+            redirect: 'manual',
           });
           if (!response.ok || !response.body) {
             await response.body?.cancel();

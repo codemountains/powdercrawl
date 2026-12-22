@@ -1,6 +1,6 @@
 # Architecture
 
-Powdercrawl is one Cloudflare Worker that collects observations on a schedule and serves them as HTML, Markdown, and MCP, plus a small heartbeat Worker. This document explains how the pieces fit and why they were chosen. For details, read the code that each section points to.
+Powdercrawl is one Cloudflare Worker that collects observations on a schedule and serves them as HTML, Markdown, and MCP, plus a private Worker for requests with sensitive URLs. This document explains how the pieces fit and why they were chosen. For details, read the code that each section points to.
 
 ## Data flow
 
@@ -32,8 +32,9 @@ flowchart LR
 | A dedicated BUFR decoder | The JMA land soundings use a known template. Reading the required fields directly avoids expanding thousands of samples into objects. Rejecting unknown layouts protects against silent errors when the template changes. |
 | Stateless Streamable HTTP MCP (`createMcpHandler` from the MCP TypeScript SDK) | No session state to store, so any client can connect without authentication. |
 | No browser `Origin` check on `/mcp` | The data is public and read-only, with no cookies or credentials, so browser-based clients on any origin may connect. The per-client budgets still apply. |
+| [Forecast reservations](../apps/worker/src/forecast/budget.ts) | An atomic D1 update bounds total upstream calls across locations. Each environment gets a separate share. Only cache misses consume this allowance. Failure leaves observations available. |
 | Per-client budgets for requests and D1 rows read, in the Worker | D1 rows read are the scarcest plan allowance, and one uncached ranking page reads more rows than a thousand cached pages. A request count alone cannot protect them, so each served request also pays for the rows it read. The site has no accounts, so a client is its IP address, or its /64 network for IPv6, where one subscriber or server usually holds the whole network. Workers Rate Limiting needs no storage and counts per Cloudflare location. The Zone WAF still limits a few expensive paths before the Worker runs. It also challenges self-declared bots that Cloudflare has not verified, and browser-like clients from hosting networks, on data pages: these crawled from many IPs, each below any rate limit. Verified crawlers pass, so AI crawlers stay allowed. |
-| A separate heartbeat Worker | The monitor URL is a credential, and Workers Traces record the full URL of every outbound fetch. Only the heartbeat Worker holds the URL, with tracing and logs off, and the main Worker calls it through a service binding. |
+| A private Worker for heartbeats and [forecast requests](../apps/heartbeat/src/forecast.ts) | The monitor URL is a credential, and Workers Traces record the full URL of every outbound fetch. Only the heartbeat Worker holds the URL, with tracing and logs off, and the main Worker calls it through a service binding. |
 | Hono for HTML, Markdown, and `/mcp` | Lightweight routing with content negotiation. MCP is a separate Hono app so that web-only middleware stays off it. CORS and the DNS rebinding Host check are Hono middleware (`hono/cors`, `@modelcontextprotocol/hono`) in front of the SDK handler, so MCP needs no Workers-specific wrapper. |
 | Pagefind for station suggestions | The index is built at deploy time from the station master in the migrations and served as static assets. Search needs no D1 reads. |
 | WebGL 2 without a library for the home hero scene | The scene draws everything with its own few shaders, so a 3D library would add over 100 KB of compressed script and gain nothing. Like the other browser scripts, it needs no build step. |

@@ -1,4 +1,6 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
+import type { ForecastInput } from '../../worker/src/forecast/provider';
+import { relayForecast } from './forecast';
 import { ping } from './ping';
 
 interface HeartbeatEnv {
@@ -18,6 +20,11 @@ export default class Heartbeat extends WorkerEntrypoint<HeartbeatEnv> {
    */
   fetch() {
     return new Response(null, { status: 404 });
+  }
+
+  // Keep the outbound URL with the requested coordinates out of the main Worker's traces.
+  forecast(input: ForecastInput) {
+    return relayForecast(input);
   }
 
   ping() {

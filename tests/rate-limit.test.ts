@@ -73,7 +73,7 @@ test('a served request pays one read unit per ten rows, including the unit the c
   }
 });
 
-test('a refused client is told to retry after the period of both budgets in every environment', async () => {
+test('a refused client is told to retry after the period of all client limits in every environment', async () => {
   const refuse = { limit: async () => ({ success: false }) };
   const env = { DB: {}, REQUEST_LIMIT: refuse, READ_LIMIT: refuse } as unknown as Env;
   const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
@@ -92,6 +92,6 @@ test('a refused client is told to retry after the period of both budgets in ever
   );
   for (const { name, ratelimits } of [config, ...Object.values(config.env)]) {
     const periods = Object.fromEntries(ratelimits.map((limit) => [limit.name, limit.simple.period]));
-    assert.deepEqual(periods, { REQUEST_LIMIT: wait, READ_LIMIT: wait }, name);
+    assert.deepEqual(periods, { REQUEST_LIMIT: wait, READ_LIMIT: wait, FORECAST_LIMIT: wait }, name);
   }
 });

@@ -37,8 +37,11 @@ for (const [env, worker, requests, reads] of [
     assert.deepEqual(Object.fromEntries(config.ratelimits.map((limit) => [limit.name, limit.namespace_id])), {
       REQUEST_LIMIT: requests,
       READ_LIMIT: reads,
+      FORECAST_LIMIT: env ? '843075' : '843076',
     });
     assert.ok(['shadow', 'enforce'].includes(String(config.vars.READ_LIMIT_MODE)), 'READ_LIMIT_MODE');
+    assert.equal(config.vars.FORECAST_BUDGET, env || 'staging');
+    assert.deepEqual(config.kv_namespaces, [{ binding: 'FORECAST_CACHE' }]);
     const heartbeat = readConfig({ config: 'apps/heartbeat/wrangler.jsonc', env });
     assert.equal(heartbeat.name, worker.replace('powdercrawl-', 'powdercrawl-heartbeat-'));
     assert.deepEqual(config.services, [{ binding: 'HEARTBEAT', service: heartbeat.name }]);

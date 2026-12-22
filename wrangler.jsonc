@@ -27,10 +27,12 @@
   "services": [{ "binding": "HEARTBEAT", "service": "powdercrawl-heartbeat-staging" }],
   "ratelimits": [
     { "name": "REQUEST_LIMIT", "namespace_id": "843072", "simple": { "limit": 120, "period": 60 } },
+    { "name": "FORECAST_LIMIT", "namespace_id": "843076", "simple": { "limit": 12, "period": 60 } },
     { "name": "READ_LIMIT", "namespace_id": "843074", "simple": { "limit": 300, "period": 60 } }
   ],
   "vars": {
     "FORECAST_ENABLED": "false",
+    "FORECAST_BUDGET": "staging",
     "RAW_WRITES_ENABLED": "true",
     "READ_LIMIT_MODE": "shadow",
     "NOINDEX": true,
@@ -66,10 +68,12 @@
       "services": [{ "binding": "HEARTBEAT", "service": "powdercrawl-heartbeat-production" }],
       "ratelimits": [
         { "name": "REQUEST_LIMIT", "namespace_id": "843071", "simple": { "limit": 120, "period": 60 } },
+        { "name": "FORECAST_LIMIT", "namespace_id": "843075", "simple": { "limit": 12, "period": 60 } },
         { "name": "READ_LIMIT", "namespace_id": "843073", "simple": { "limit": 300, "period": 60 } }
       ],
       "vars": {
         "FORECAST_ENABLED": "false",
+        "FORECAST_BUDGET": "production",
         "RAW_WRITES_ENABLED": "true",
         "READ_LIMIT_MODE": "shadow",
         "NOINDEX": false,

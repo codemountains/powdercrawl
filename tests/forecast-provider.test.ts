@@ -59,7 +59,7 @@ test('four model response keeps every time, unit, value and unsupported series f
     async (url, init) => {
       assert.ok(url instanceof URL);
       assert.equal(url.origin + url.pathname, 'https://api.open-meteo.com/v1/forecast');
-      assert.equal(init?.redirect, 'error');
+      assert.equal(init?.redirect, 'manual');
       assert.deepEqual(Object.fromEntries(url.searchParams), {
         latitude: '36.70003',
         longitude: '137.83',
@@ -140,6 +140,7 @@ test('upstream failure exposes only the HTTP status and a generic message', asyn
     async () => {
       throw new Error('sensitive');
     },
+    async () => Response.redirect('https://example.org/', 302),
     async () => new Response('invalid sensitive json'),
     async () => new Response(' '.repeat(512 * 1024) + JSON.stringify(forecastFixture(input, now))),
   ]) {

@@ -177,7 +177,7 @@ export async function fetchForecast(request: ForecastInput, fetcher: typeof fetc
   url.searchParams.set('wind_speed_unit', 'ms');
 
   try {
-    const response = await fetcher(url, { redirect: 'error' });
+    const response = await fetcher(url, { redirect: 'manual' });
     if (!response.ok || !response.body) {
       await response.body?.cancel();
       throw new ForecastError(response.status);

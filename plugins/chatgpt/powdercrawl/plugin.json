@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.0.6",
-  "description": "Look up snow, surface weather and upper-air observations across Japan.",
+  "version": "0.0.7",
+  "description": "Look up snow and weather observations across Japan and compare hourly forecasts from Open-Meteo.",
   "author": {
     "name": "Kazuno Fukuda",
     "url": "https://github.com/codemountains"
@@ -15,7 +15,7 @@
         "displayName": "Powdercrawl",
         "developerName": "codemountains",
         "shortDescription": "Explore powder snow in Japan",
-        "longDescription": "Find where fresh snow has fallen across Japan and how much. Check snow depth and hourly snowfall in places like Hakuba, compare stations, or see where the most snow fell over the past 24 hours or between hours you choose, such as overnight. Explore precipitation, temperature, wind, humidity, sunshine, weather and visibility. Compare temperature and wind aloft at 850, 700 and 500 hPa using balloon observations. Check observation times and follow source links to verify the readings.",
+        "longDescription": "Find where fresh snow has fallen across Japan. Compare snow depth, hourly snowfall and overnight totals at stations. Check temperature, wind, precipitation, humidity and visibility. Explore balloon observations at 850, 700 and 500 hPa. For the hours ahead, compare hourly forecasts from Open-Meteo by model. Powdercrawl sends the coordinates and optional elevation to Open-Meteo. Check the times, units and sources for each result.",
         "category": "Data & Analytics",
         "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",
@@ -27,7 +27,7 @@
         "defaultPrompt": [
           "過去24時間で雪が最も多く降ったのはどこ？ 全国の上位3観測所と、それぞれの降雪量を教えて。",
           "白馬と飯山では、過去24時間にそれぞれ何cmの雪が降った？",
-          "What weather, relative humidity and visibility were last reported at Nagano? Give the observation time."
+          "Compare tomorrow morning’s hourly snowfall forecasts from JMA and ECMWF at 36.7° N, 137.83° E, elevation 1,800 m."
         ]
       },
       "review": {
@@ -80,12 +80,18 @@
               "prompt": "長野県の標高1,000 m以上で現在の積雪が最も深い観測所を1つ選んで、直近24時間の平均積雪深と有効な観測数を教えて。",
               "tools_triggered": "search_observations, get_statistics",
               "expected_behavior": "Filter Nagano by min_elevation 1000, sort by snow_depth descending, and request limit 1. Use the returned station ID with hours 24. Report the station, elevation in metres, mean in cm, start and end in JST, validCount and expectedCount, and the statistics link. Flag quasi-normal readings if present. If no station qualifies or the mean is null, explain which data are unavailable."
+            },
+            {
+              "description": "Compare two hourly snowfall forecasts for the same location and hours. Keep forecasts separate from observed snowfall.",
+              "prompt": "北緯36.7度、東経137.83度、標高1,800 mで、明日の日本時間6時から9時の各時刻までの1時間降雪量の予報を、気象庁とECMWFのモデルで比べて。",
+              "tools_triggered": "get_weather_forecast",
+              "expected_behavior": "Request latitude 36.7, longitude 137.83, elevation 1800, forecast_days 2, models [\"jma_seamless\",\"ecmwf_ifs\"], hourly [\"snowfall\"] and lang ja. Read each model’s snowfall in cm at tomorrow’s 06:00, 07:00, 08:00 and 09:00 JST. Report each hour and model separately. Mark null values unavailable. Distinguish the requested location from the returned grid coordinates. Identify the retrieval time and link to the forecast URL, Open-Meteo and CC BY 4.0."
             }
           ],
           "negative": [
             {
-              "description": "The request is solely for a forecast. Explain that Powdercrawl provides observed snowfall and leave its tools unused.",
-              "prompt": "白馬では来週の土曜日に何cmの降雪が予想されている？"
+              "description": "The destination and date fall outside the forecast coverage. Leave Powdercrawl tools unused and explain the limits.",
+              "prompt": "来月のカナダ・ウィスラーの降雪予報を教えて。"
             },
             {
               "description": "Lift operations are managed by the resort. Refer the user to the resort's operating information and leave Powdercrawl tools unused.",
@@ -100,11 +106,11 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Compare upper-air temperature and wind across Japan at 850, 700 and 500 hPa for the same observation time. Explore up to seven days of twice-daily balloon observations at each station, including the height of each pressure level. The data come from the Japan Meteorological Agency via WIS 2.0 Core. Add up hourly snowfall between hours you choose, such as overnight, and rank stations across Japan or a region. Read a station's hourly readings between the same hours to see when the snow fell. When stations beyond the number shown tie with the last one, rankings say how many more stations share that rank. Read only a station's hourly snowfall, without its other readings, when that is all a question needs. Add the hourly temperature, wind, precipitation and weather alongside it to see the conditions during and after the snow. The English and Japanese listings now explain how to verify surface and upper-air readings using observation times and source links.",
+        "release_notes": "Compare hourly snowfall, temperature and wind forecasts from Open-Meteo for a location in Japan. Choose a model or compare JMA, ECMWF, GFS and ICON side by side. The requested coordinates and optional elevation go to Open-Meteo. Each model’s values retain the original units and gaps, with links to the source and forecast page.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",
-            "description": "日本のどこに、どれだけ新雪が降ったかを調べられます。白馬などの最新の積雪深や1時間ごとの降雪量を確認し、観測所の比較や、過去24時間・夜間など指定した時間帯の降雪量ランキングも調べられます。降水量・気温・風・相対湿度・日照時間のほか、気象台などでは天気と視程も確認できます。高層観測では850・700・500 hPaの気温や風を比較できます。観測時刻と出典へのリンクから、数値を確かめられます。"
+            "description": "日本のどこに、どれだけ新雪が降ったかを調べられます。観測所の積雪深や毎時の降雪量、夜間の降雪量ランキング、上空の気温や風も確認できます。これからの降雪量・気温・風は、Open-Meteo の予報をモデル別に比較できます。予報の取得時に、指定した緯度・経度と任意の標高を Open-Meteo に送ります。各結果の時刻や単位、出典も確認できます。"
           }
         }
       }

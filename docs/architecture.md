@@ -13,6 +13,11 @@ flowchart LR
   D1 --> Query[packages/snow-data/src/query]
   Query --> Web[Web: HTML and Markdown]
   Query --> MCP["MCP: /mcp"]
+  OpenMeteo[Open-Meteo] -->|on demand via private Worker| Forecast[apps/worker/src/forecast]
+  KV[(Workers KV)] <--> Forecast
+  D1 -->|usage reservations| Forecast
+  Forecast --> Web
+  Forecast --> MCP
 ```
 
 1. **Collect.** Cron triggers in `wrangler.jsonc` call `scheduled()` in `apps/worker/src/index.ts`, which hands them to `apps/worker/src/ingest/index.ts` to dispatch to the jobs. Each CSV and BUFR job stores the original file in R2, validates it, and publishes the normalized rows to D1 in one batch. The AMeDAS map job keeps no copy and compares each map's digest with the stored one before writing.
@@ -59,7 +64,8 @@ The code is the source of truth. Look here, not in prose:
 | Station master, regions, romanization | `packages/snow-data/src/stations/`, `migrations/`, [station master update workflow](../.github/workflows/propose-station-master-update.yml) |
 | Quality, observation times, rankings, search, statistics | `packages/snow-data/src/query/` |
 | D1 schema | `migrations/` |
-| MCP tools: names, inputs, outputs, descriptions | `apps/worker/src/mcp/tools.ts`, `schemas.ts` |
+| Forecast requests and model output | [Provider](../apps/worker/src/forecast/provider.ts), [shared service](../apps/worker/src/forecast/service.ts), [citation pages](../apps/worker/src/web/pages/forecast.ts) |
+| MCP tools: names, inputs, outputs, descriptions | [Observations](../apps/worker/src/mcp/tools.ts), [schemas](../apps/worker/src/mcp/schemas.ts), [forecasts](../apps/worker/src/mcp/forecast.ts) |
 | MCP transport, CORS, and the Host check | `apps/worker/src/mcp/index.ts` |
 | Web URLs, HTML, Markdown, JSON-LD, caching | `apps/worker/src/web/` |
 | Home hero scene (snow falling on mountains) | `apps/worker/public/home-scene.js` |

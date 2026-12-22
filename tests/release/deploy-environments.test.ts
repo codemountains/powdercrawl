@@ -40,6 +40,7 @@ for (const [env, worker, requests, reads] of [
       FORECAST_LIMIT: env ? '843075' : '843076',
     });
     assert.ok(['shadow', 'enforce'].includes(String(config.vars.READ_LIMIT_MODE)), 'READ_LIMIT_MODE');
+    assert.equal(config.vars.FORECAST_ENABLED, 'true');
     assert.equal(config.vars.FORECAST_BUDGET, env || 'staging');
     assert.deepEqual(config.kv_namespaces, [{ binding: 'FORECAST_CACHE' }]);
     const heartbeat = readConfig({ config: 'apps/heartbeat/wrangler.jsonc', env });

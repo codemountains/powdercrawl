@@ -437,7 +437,20 @@ test('guides, legal pages and error pages share one layout on mobile and desktop
           assert.ok(await endpoint.isVisible());
           assert.ok(await endpoint.evaluate((el) => el.scrollWidth <= el.clientWidth), 'connection URL fits the page');
           const tools = page.getByRole('table', { name: prefix ? 'Read-only tools' : '読み取り専用ツール' });
-          assert.deepEqual(await tools.getByRole('rowheader').allTextContents(), [
+          const identifiers = tools.getByRole('rowheader');
+          if (width === 1280) {
+            assert.ok(
+              await identifiers.evaluateAll((headers) =>
+                headers.every((header) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(header);
+                  return range.getClientRects().length === 1;
+                }),
+              ),
+              'desktop tool names fit on one line',
+            );
+          }
+          assert.deepEqual(await identifiers.allTextContents(), [
             'search_stations',
             'list_regions',
             'find_nearby_stations',
@@ -450,6 +463,7 @@ test('guides, legal pages and error pages share one layout on mobile and desktop
             'search_observations',
             'get_upper_air_observations',
             'get_upper_air_history',
+            'get_weather_forecast',
           ]);
         }
         if (status >= 400) {

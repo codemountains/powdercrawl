@@ -21,6 +21,8 @@ const base = {
 test('registered MCP tools round-trip without a diff', async () => {
   const current = await snapshot('.');
   assert.ok(current.tools.some(({ name }) => name === 'get_observation_history'));
+  assert.ok(current.tools.some(({ name }) => name === 'get_weather_forecast'));
+  assert.ok(current.toolUpdate.addedTools.includes('get_weather_forecast'));
   assert.ok(current.toolUpdate.toolsRevision);
   assert.deepEqual(review(current, structuredClone(current)), { lines: [], warnings: [] });
 });

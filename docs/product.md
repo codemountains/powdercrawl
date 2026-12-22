@@ -71,11 +71,11 @@ The official name is **Powdercrawl**.
 
 ## Service terms
 
-The website, MCP server, and ChatGPT plugin are free. There is no registration, login, paid plan, advertising, personalization, favorites, or notifications. The service covers all of Japan, in Japanese and English. It stores no user information beyond what the [privacy policy](https://powdercrawl.com/en/privacy) describes. Rate limits exist only to prevent abuse.
+The website, MCP server, and ChatGPT plugin are free. There is no registration, login, paid plan, advertising, personalization, favorites, or notifications. The service covers all of Japan, in Japanese and English. It stores no user information beyond what the [privacy policy](https://powdercrawl.com/en/privacy) describes. Rate limits prevent abuse and keep forecast requests within the shared provider allowance.
 
 ## Data use and disclaimers
 
-The published [terms](https://powdercrawl.com/en/terms#reuse) say how the observations and Powdercrawl's calculations may be reused and credited, and what Powdercrawl does not guarantee. Every page and tool response also follows these rules:
+The published [terms](https://powdercrawl.com/en/terms#reuse) say how the observations, external forecasts and Powdercrawl’s calculations may be reused and credited, and what Powdercrawl does not guarantee. Every page and tool response also follows these rules:
 
 - Distinguish observed values from Powdercrawl's calculations.
 - Keep model output separate from observed conditions. A grid cell can cover terrain far beyond the requested slope.

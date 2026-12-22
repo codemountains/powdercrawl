@@ -5,6 +5,7 @@ import { cors } from 'hono/cors';
 import { isTransientD1Error } from '../d1-errors';
 import type { Env } from '../env';
 import { executionContextOf, logError, requestRecord } from '../observability';
+import { limitPeriodSeconds } from '../rate-limit';
 import { cacheKey, cacheQuery, edgeCacheControl, pageCacheScope } from './cache';
 import { apiCatalogPath, ardManifest, ardPaths, discovery, isSitemap, serverCard, serverCardPaths } from './discovery';
 import { conditional } from './http';
@@ -90,7 +91,15 @@ export function createWebApp() {
       // Forecasts have their own expiry, independent of observation revisions.
       const { forecastPage } = await import('./pages/forecast');
       const page = await forecastPage(c.env, c.req.raw, url, lang);
-      const response = await pageResponse(page, { path, url, lang, format, request: c.req.raw, status: page.status });
+      const response = await pageResponse(page, {
+        path,
+        url,
+        lang,
+        format,
+        request: c.req.raw,
+        status: page.status,
+        retryAfterSeconds: page.status === 429 ? limitPeriodSeconds : undefined,
+      });
       response.headers.set('Cache-Control', 'no-store');
       response.headers.set('Referrer-Policy', 'no-referrer');
       return response;

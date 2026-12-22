@@ -77,7 +77,9 @@ export async function verifyForecast(origin) {
     assert.equal(await calls(), 6);
     await db.prepare('UPDATE forecast_budget SET month_calls=24800').run();
     url.searchParams.set('elevation', '2000');
-    assert.equal((await runtime.dispatchFetch(url.href)).status, 429);
+    const limited = await runtime.dispatchFetch(url.href);
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get('retry-after'), '60');
     assert.equal(requests.length, 2);
     assert.deepEqual((await call(input)).structuredContent.data, forecast.data);
   } finally {

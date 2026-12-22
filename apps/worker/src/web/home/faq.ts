@@ -14,8 +14,8 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
           {
             question: t('Powdercrawl とは何ですか？', 'What is Powdercrawl?'),
             answer: t(
-              '日本全国の雪と気象の観測データを検索・比較できる無料サービスです。スキーやスノーボードの行き先を決める前に、どこで新雪が多く降ったか、今どれだけ積もっているか、上空の気温や風はどうかを調べられます。',
-              'Powdercrawl is a free service for comparing snow and weather observations across Japan. Before you choose where to ski or snowboard, check where the most fresh snow fell, how deep the snow is and how cold or windy it is aloft.',
+              '全国の雪と気象の観測値や、Open-Meteo の予報を調べられる無料サービスです。スキーやスノーボードの行き先を決める前に、どこで新雪が多く降ったか、今どれだけ積もっているか、上空の気温や風はどうかを調べられます。',
+              'Powdercrawl is a free way to check snow and weather observations across Japan and compare forecasts from Open-Meteo. Before you choose where to ski or snowboard, check where the most fresh snow fell, how deep the snow is and how cold or windy it is aloft.',
             ),
             link: localLink('観測所一覧', 'Station directory', '/stations'),
           },
@@ -61,9 +61,10 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
           {
             question: t('降雪予報や天気予報はありますか？', 'Does Powdercrawl offer snow or weather forecasts?'),
             answer: t(
-              'ありません。Powdercrawl は観測された値だけを扱い、予測はしません。予報は気象庁の天気予報で確認してください。AI に聞く場合は、観測値と予報を組み合わせて検討してもらえます。',
-              'No. Powdercrawl only works with observed values and makes no predictions. Check JMA weather forecasts for the outlook. If you use an AI assistant, it can weigh Powdercrawl’s observations together with a forecast.',
+              'はい。緯度・経度と、必要に応じて標高を指定すると、Open-Meteo の毎時予報をモデル別に確認できます。Powdercrawl は各モデルの値をそのまま示します。山頂や斜面の実際の状況とは大きく異なる場合があります。',
+              'Yes. You can compare hourly forecasts from Open-Meteo by latitude, longitude and optional elevation. Powdercrawl shows each model’s values unchanged. Forecasts may differ substantially from conditions on a summit or slope.',
             ),
+            link: localLink('予報の見方', 'Reading forecasts', '/methodology#forecast'),
           },
         ],
       },
@@ -73,16 +74,16 @@ export function homeFaqContent(lang: Locale): HomeContent['faq'] {
           {
             question: t('データの出典はどこですか？', 'Where does the data come from?'),
             answer: t(
-              '地上の観測値は気象庁の「最新の気象データ」とアメダスから取得しています。上空の観測値は、世界気象機関（WMO）のWIS 2.0を通じて配信される気象庁のラジオゾンデ観測に基づきます。積雪深の変化量や上空の相対湿度は Powdercrawl が計算した値です。',
-              'Surface observations come from the Japan Meteorological Agency (JMA) through its latest data files and AMeDAS network. We receive JMA balloon observations through the World Meteorological Organization’s WIS 2.0 network. Powdercrawl calculates changes in snow depth and relative humidity aloft.',
+              '地上の観測値は気象庁の「最新の気象データ」とアメダスから取得しています。上空の観測値は、世界気象機関（WMO）のWIS 2.0を通じて配信される気象庁のラジオゾンデ観測に基づきます。積雪深の変化量や上空の相対湿度は Powdercrawl が計算した値です。予報の配信元は Open-Meteo です。',
+              'Surface observations come from the Japan Meteorological Agency (JMA) through its latest data files and AMeDAS network. We receive JMA balloon observations through the World Meteorological Organization’s WIS 2.0 network. Powdercrawl calculates changes in snow depth and relative humidity aloft. Forecasts come from Open-Meteo.',
             ),
             link: methodology,
           },
           {
             question: t('データはいつ更新されますか？', 'How often is the data updated?'),
             answer: t(
-              '地上の観測値は原則1時間ごとに更新します。高層観測は日本時間9時と21時が基準で、WIS 2.0から取得できた地点から順に公開します。表示時刻は日本時間です。',
-              'Ground observations normally update hourly. Upper-air observations are scheduled for 09:00 and 21:00 JST. Powdercrawl publishes each station’s report as it arrives through WIS 2.0. Times are in Japan Standard Time (JST).',
+              '地上の観測値は原則1時間ごとに更新します。高層観測は日本時間9時と21時が基準で、WIS 2.0から取得できた地点から順に公開します。予報は照会に応じて取得し、同じ条件の予報を一時的に再利用します。予報の更新時刻はモデルごとに異なります。表示時刻は日本時間です。',
+              'Ground observations normally update hourly. Upper-air observations are scheduled for 09:00 and 21:00 JST. Powdercrawl publishes each station’s report as it arrives through WIS 2.0. Powdercrawl fetches forecasts on demand and caches them temporarily. Models update on different schedules. Times are in Japan Standard Time (JST).',
             ),
             link: localLink('全国の高層観測', 'Upper-air observations in Japan', '/upper-air'),
           },

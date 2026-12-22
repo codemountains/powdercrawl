@@ -168,8 +168,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         action: t(client.name + ' で開く', 'Open in ' + client.name),
       }));
       const lead = t(
-        'Powdercrawl は、AI エージェントが読むための雪と気象の観測データです。',
-        'Powdercrawl serves snow and weather observations made for AI agents to read.',
+        'Powdercrawl は、雪と気象の観測値や Open-Meteo の予報を AI エージェントに届けます。',
+        'Powdercrawl gives AI agents snow and weather observations and forecasts from Open-Meteo.',
       );
       return {
         title: t('Powdercrawl の使い方', 'Using Powdercrawl'),
@@ -197,15 +197,15 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 [
                   'Powdercrawl',
                   t(
-                    '地上と上空の観測値を集め、観測値とそこから計算した値に観測時刻と出典を付けて AI エージェントに渡す',
-                    'Collects surface and upper-air observations and gives your AI agent the readings and derived values with observation times and sources',
+                    '地上と上空の観測値、観測値からの計算結果、Open-Meteo のモデル別予報を、時刻と出典を添えて返す',
+                    'Reports surface and upper-air observations, calculations based on them and Open-Meteo forecasts by model, with times and sources',
                   ),
                 ],
                 [
                   t('AI エージェント', 'AI agent'),
                   t(
-                    '観測値を比べてまとめ、天気予報と合わせて行き先を提案する',
-                    'Compares and summarizes the observations, and suggests where to go alongside a weather forecast',
+                    '観測値と予報を読み解き、行き先を提案する',
+                    'Interprets observations and forecasts and suggests where to ride',
                   ),
                 ],
                 [
@@ -315,11 +315,15 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 '長野県の標高1,000 m以上で、過去24時間に5 cm以上降った観測所は？',
                 'Which stations in Nagano Prefecture at or above 1,000 m had at least 5 cm of snowfall in the past 24 hours?',
               ),
+              t(
+                '白馬の過去24時間の観測値と、明朝の標高1,800 m付近の降雪予報を分けて見せて',
+                'Show the past 24 hours of observations at Hakuba and, separately, tomorrow morning’s snowfall forecasts near 1,800 m.',
+              ),
             ],
             afterBullets: [
               t(
-                'Powdercrawl が返すのは、観測値とそこから計算した値です。予報や行き先のおすすめが欲しいときは、天気予報と合わせて考えるよう AI に頼んでください。',
-                'Powdercrawl returns observations and values calculated from them. For a forecast or a suggestion of where to go, ask your AI to weigh them against a weather forecast.',
+                '予報を取得する際は、地点の緯度・経度と、指定した場合は標高を Open-Meteo に送ります。予報の引用リンクにも指定した位置が含まれます。',
+                'To fetch a forecast, Powdercrawl sends the coordinates and any requested elevation to Open-Meteo. Forecast links also include the requested location.',
               ),
             ],
           },
@@ -327,8 +331,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             heading: t('答えを確かめる', 'Check the answer'),
             paragraphs: [
               t(
-                'Powdercrawl が AI に渡すデータには、観測所名、観測時刻、値と単位、出典のページが付いています。回答の数値は、そのページで確かめられます。ページが示されていなければ、AI に出典を尋ねてください。',
-                'The data Powdercrawl gives your AI includes the station, observation time, value and unit, and a source page. Open that page to check a figure in the answer. If the answer does not link to it, ask your AI for the source.',
+                '観測値は観測所名と観測時刻を、予報はモデル名と対象時刻、取得時刻を確認してください。回答の数値と単位は出典のページで確かめられます。ページが示されていなければ、AI に出典を尋ねてください。',
+                'Check the station and observation time for readings. For forecasts, check the model, time the forecast covers and retrieval time. Open the source page to verify values and units. If the answer does not link to it, ask your AI for the source.',
               ),
               t(
                 '地上の観測値を使うときは、観測所の標高と行き先からの距離を確かめてください。上空を観測する気球は風で流されます。どちらの値もゲレンデや山頂の状況とは異なる場合があります。',
@@ -395,8 +399,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       return {
         title: t('MCP接続手順', 'Connect via MCP'),
         description: t(
-          'Streamable HTTPに対応したAIクライアントから、登録不要で観測データを照会できます。',
-          'Connect a Streamable HTTP MCP client to query observations without an account.',
+          'Streamable HTTPに対応したAIクライアントから、登録不要で観測値と Open-Meteo の予報を照会できます。',
+          'Connect a Streamable HTTP MCP client to query observations and Open-Meteo forecasts without an account.',
         ),
         sections: [
           {
@@ -416,6 +420,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             ],
           },
           {
+            id: 'mcp-tools',
             heading: t('読み取り専用ツール', 'Read-only tools'),
             table: {
               headers: ['Tool', t('用途', 'Use')],
@@ -560,6 +565,13 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                     'Pass a radiosonde wmo_station_id for temperature, height and wind over 1–7 days (days defaults to 7). Filter by pressure_hpa to select one level.',
                   ),
                 ],
+                [
+                  'get_weather_forecast',
+                  t(
+                    '緯度・経度と任意の標高（m）を指定して、Open-Meteo の毎時予報を取得する。forecast_days は日本時間の今日から1〜7日間（既定3日）。models でモデル、hourly で項目を選ぶ',
+                    'Get hourly Open-Meteo forecasts for a latitude, longitude and optional elevation in metres. Set forecast_days to 1–7 days starting today in JST (default 3). Use models to pick forecast models and hourly to select weather variables.',
+                  ),
+                ],
               ],
             },
           },
@@ -578,8 +590,12 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 '青森県で、積雪深が100 cm以上の観測所は？',
                 'Which stations in Aomori Prefecture have at least 100 cm of snow on the ground?',
               ),
+              t(
+                '北緯36.7度、東経137.83度、標高1,800 mで、明朝の降雪予報を気象庁とECMWFのモデルで比べて。',
+                'Compare JMA and ECMWF snowfall forecasts for tomorrow morning at 36.7° N, 137.83° E, elevation 1,800 m.',
+              ),
             ],
-            links: [stations, rankings, upperAir],
+            links: [stations, rankings, upperAir, l('予報の見方', 'Reading forecasts', '/methodology#forecast')],
           },
           {
             heading: t('接続できない場合', 'If you cannot connect'),
@@ -594,8 +610,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       return {
         title: t('指標と品質', 'Metrics and quality'),
         description: t(
-          '地上と上空の観測データでは、時刻や品質情報の読み方が異なります。ここでは、観測機関が公表する値の見方と、積雪深の変化量や上空の相対湿度などを Powdercrawl が計算する方法を説明します。',
-          'Times and quality information differ between surface and upper-air observations. Learn how to read the reported values and how Powdercrawl calculates figures such as changes in snow depth and relative humidity aloft.',
+          '地上と上空の観測時刻と品質情報、積雪深の変化量や上空の相対湿度の計算方法、Open-Meteo の予報の見方を説明します。',
+          'Learn how to read observation times, quality flags and Open-Meteo forecasts, and how Powdercrawl calculates snow depth changes and relative humidity aloft.',
         ),
         sections: [
           { heading: t('観測値と品質情報', 'Observations and quality information') },
@@ -871,17 +887,40 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'A reported snow depth of zero appears as “0 cm”. A missing reading appears as “Missing”. Measurements outside a station’s scope and seasonal suspensions each have their own label.',
               ),
               t(
-                'WebページとMarkdownでは時刻を日本標準時（JST、UTC+09:00）で表示します。MCPの結果も、2026-12-18T21:00:00+09:00 のようにオフセット付きのJSTで返します。観測時刻は測定の基準、取得時刻は Powdercrawl がデータを取得した時刻、公開時刻は Powdercrawl で配信可能になった時刻です。公開からWebページ、Markdown、MCPの結果に反映されるまで最大' +
+                'WebページとMarkdownでは観測時刻を日本標準時（JST、UTC+09:00）で表示します。MCPの観測時刻も、2026-12-18T21:00:00+09:00 のようにオフセット付きのJSTで返します。観測時刻は測定の基準、取得時刻は Powdercrawl がデータを取得した時刻、公開時刻は Powdercrawl で配信可能になった時刻です。公開からWebページ、Markdown、MCPの結果に反映されるまで最大' +
                   revisionReuseMs / 1000 +
                   '秒かかります。毎時履歴は直近' +
                   historyLimitDays +
                   '日分を保持し、欠測した時刻も表示します。',
-                'Web and Markdown pages show times in Japan Standard Time (JST, UTC+09:00). MCP results also give JST with its offset, such as 2026-12-18T21:00:00+09:00. Observation time is the time the reading refers to. Fetch time is when Powdercrawl retrieved it. Publication time is when it became available on Powdercrawl. Pages, Markdown and MCP results reflect a publication within ' +
+                'Web and Markdown pages show observation times in Japan Standard Time (JST, UTC+09:00). MCP results also give observation times in JST with the offset, such as 2026-12-18T21:00:00+09:00. Observation time is the time the reading refers to. Fetch time is when Powdercrawl retrieved it. Publication time is when it became available on Powdercrawl. Pages, Markdown and MCP results reflect a publication within ' +
                   revisionReuseMs / 1000 +
                   ' seconds. Hourly history covers the most recent ' +
                   historyLimitDays +
                   ' days and shows gaps at the hours when readings are missing.',
               ),
+            ],
+          },
+          {
+            id: 'forecast',
+            heading: t('Open-Meteo の予報', 'Open-Meteo forecasts'),
+            paragraphs: [
+              t(
+                '予報は Open-Meteo から取得したモデル別の値です。Powdercrawl は予報値の補正、合算、モデル間の平均を行いません。モデルや項目によっては値がありません。欠けた値はゼロと区別します。',
+                'Powdercrawl shows the individual model forecasts from Open-Meteo without adjusting, adding up or averaging the values. A model may lack a value for an hour or variable. A missing value is unknown.',
+              ),
+              t(
+                '予報の対象時刻は日本時間です。たとえば9時の降雪量（cm）と降水量（mm）は直前の1時間分、積雪深（m）は9時時点の予報です。観測所の積雪深は cm で示します。取得時刻は Powdercrawl が予報を受け取った時刻です。同じリンクを開いても予報が更新されると値が変わることがあります。',
+                'Forecast times are in JST. At 09:00, snowfall (cm) and precipitation (mm) cover the preceding hour. Forecast snow depth (m) refers to 09:00 itself. Station snow depth uses cm. The retrieval time records when Powdercrawl fetched the forecast. The same link can show different values after an update.',
+              ),
+              t(
+                'Open-Meteo は予報格子を選び、標高に応じた補正を行います。応答の格子座標は指定した緯度・経度から数km離れることがあり、モデルごとの格子位置は示していません。山頂や斜面では予報と実際の気象に大きな差が出る場合があります。',
+                'Open-Meteo selects a weather grid cell and accounts for elevation. Its response gives one grid location, which may be kilometres from the requested coordinates, even for multiple models. Conditions on a slope or summit can differ greatly from the forecast.',
+              ),
+            ],
+            links: [
+              link('Open-Meteo', 'https://open-meteo.com/'),
+              link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'),
+              link(t('予報項目の定義（英語）', 'Forecast variable definitions'), 'https://open-meteo.com/en/docs'),
             ],
           },
         ],

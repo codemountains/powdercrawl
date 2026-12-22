@@ -8,7 +8,8 @@ export async function snapshot(root) {
   const { toolUpdate } = await import(resolve(root, 'apps/worker/src/mcp/tools.ts'));
   const skill = await readFile(resolve(root, 'plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md'), 'utf8');
   const client = new Client({ name: 'tool-review', version: '1' });
-  const server = serverFor({}, {}, 'https://powder.example');
+  const config = JSON.parse(await readFile(resolve(root, 'wrangler.jsonc'), 'utf8'));
+  const server = serverFor(config.vars, {}, 'https://powder.example');
   const [local, remote] = InMemoryTransport.createLinkedPair();
   const tools = [];
   try {

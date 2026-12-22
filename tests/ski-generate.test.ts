@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { type Catalog, type Lift, readCatalog, validateCatalog } from '../scripts/ski-resorts/catalog.ts';
 import { generate } from '../scripts/ski-resorts/generate.ts';
+import { type Observation, reconcile } from '../scripts/ski-resorts/survey.ts';
 
 const resort_id = 'ski-000001',
   source_id = 'operator';
@@ -83,6 +84,39 @@ test('resort extrema span different areas and exclude the lower access station',
   data.lifts.reverse();
   assert.deepEqual(generate(data).proposed, proposed);
   assert.ok(generate(data).diff.every((row) => row.change === 'unchanged'));
+});
+
+test('a new route with equal endpoint heights holds back an otherwise valid resort update', () => {
+  const data = fixture();
+  const published = generate(data).proposed;
+  assert.equal(published.find((p) => p.end === 'base')?.elevation_m, 500);
+  const observations: Observation[] = data.lifts.map(({ id, geometry, properties }) => ({
+    id: 'obs-' + id,
+    coordinates: geometry.coordinates,
+    start_m: properties.start_m,
+    end_m: properties.end_m,
+    resorts: [resort_id],
+  }));
+  observations[0].start_m = 501;
+  observations.push({
+    id: 'obs-flat',
+    coordinates: [
+      [138.03, 36],
+      [138.03, 36.001],
+    ],
+    start_m: 499,
+    end_m: 499,
+    resorts: [resort_id],
+  });
+  const { changes, lifts, links } = reconcile(data, observations, 'v2');
+  assert.equal(changes.find((c) => c.observation_id === 'obs-flat')?.action, 'unresolved');
+  const review = { ...data, lifts, links };
+  const result = generate(review, observations);
+  assert.equal(result.candidates.find((p) => p.end === 'base')?.elevation_m, 501);
+  assert.deepEqual(generate(review, observations.slice(0, -1)).proposed, result.candidates);
+  assert.ok(result.diagnostics.some((d) => d.severity === 'REVIEW' && d.resort_id === resort_id));
+  assert.deepEqual(result.proposed, []);
+  assert.deepEqual(generate({ ...review, published }, observations).proposed, published);
 });
 
 test('a fixed coordinate works without a lift and an explicitly set elevation wins over DEM', () => {

@@ -4,6 +4,11 @@ import { checksum, elevation, type loadSnapshot } from './gsi.ts';
 import { distance, matchRoutes, type Route } from './match.ts';
 
 export type Observation = Route & { start_m: number | null; end_m: number | null; resorts: string[] };
+
+export function canRegisterLift(o: Observation): o is Observation & { start_m: number; end_m: number } {
+  return !o.incomplete && !o.suspended && o.start_m !== null && o.end_m !== null && o.start_m !== o.end_m;
+}
+
 export function inside([x, y]: Position, r: Resort) {
   return r.west <= x && x <= r.east && r.south <= y && y <= r.north;
 }
@@ -71,10 +76,10 @@ export function reconcile(catalog: Catalog, observations: Observation[], version
     let id = previousId;
     let action: string = status;
     if (status === 'new' && observation) {
-      const { start_m, end_m, coordinates, resorts, incomplete, suspended } = observation;
-      if (!resorts.length || incomplete || suspended || start_m === null || end_m === null || start_m === end_m) {
+      if (!observation.resorts.length || !canRegisterLift(observation)) {
         action = 'unresolved';
       } else {
+        const { start_m, end_m, coordinates } = observation;
         id = 'lift-' + String(++next).padStart(6, '0');
         lifts.push({
           type: 'Feature',

@@ -1,6 +1,6 @@
 import { type Catalog, type Lift, type Point, pointId } from './catalog.ts';
 import { distance, type Position } from './match.ts';
-import { inside, type Observation, oneGroup } from './survey.ts';
+import { canRegisterLift, inside, type Observation, oneGroup } from './survey.ts';
 
 type Diagnostic = { resort_id: string; area_id: string; severity: 'REVIEW' | 'WARNING' | 'ERROR'; reason: string };
 const position = (row: { longitude: number; latitude: number }): Position => [row.longitude, row.latitude];
@@ -70,8 +70,8 @@ export function generate(data: Catalog, raw: Observation[] = [], sample: (p: Pos
       continue;
     }
     if (assigned.some((l) => l.role === 'unknown')) report('REVIEW', 'Unknown lift role');
-    if (nearby.some((o) => o.incomplete || o.suspended || o.start_m === null || o.end_m === null))
-      report('REVIEW', 'Incomplete, suspended or unmeasured routes in search window');
+    if (nearby.some((o) => !canRegisterLift(o)))
+      report('REVIEW', 'Incomplete, suspended, unmeasured or equal-height routes in search window');
     const windowsOverlap = nearby.some((o) => o.resorts.length > 1);
     if (windowsOverlap) report(r.selection === 'automatic' ? 'REVIEW' : 'WARNING', 'Overlapping search windows');
     if (

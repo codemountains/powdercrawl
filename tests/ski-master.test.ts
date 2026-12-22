@@ -240,17 +240,59 @@ test('disconnected groups require review even when all four terminals fall insid
   assert.equal(result.review.resorts[0].points.length, 2);
 });
 
-test('terminal elevation checks allow 30 m of tolerance and require half the known vertical range', () => {
+test('terminal elevation checks hold a side over 50 m from its reference and a pair under half the known range', () => {
   const extraction = (upper_m: number | null, base_m: number | null) =>
     extractMaster(catalog({ ...resort, upper_m, base_m }), [lift], context, 'v1');
   assert.deepEqual(extraction(570, 530).decisions.get(id)?.points, [top, base]);
   assert.deepEqual(extraction(569, null).review.resorts[0].points, []);
   assert.deepEqual(extraction(null, 531).review.resorts[0].points, []);
-  assert.deepEqual(extraction(700, 500).decisions.get(id)?.points, [top, base]);
-  const short = extraction(701, 500);
+  assert.deepEqual(extraction(650, 450).decisions.get(id)?.points, [top, base]);
+  for (const [upper_m, base_m] of [
+    [651, 500],
+    [600, 449],
+    [651, null],
+    [null, 449],
+    [650, 449],
+  ]) {
+    const held = extraction(upper_m, base_m);
+    assert.equal(held.decisions.get(id)?.status, 'needs_review');
+    assert.deepEqual(held.decisions.get(id)?.points, []);
+    assert.deepEqual(held.review.resorts[0].points, [top, base]);
+  }
+  const small = { ...lift, start_m: 560 };
+  const short = extractMaster(catalog({ ...resort, upper_m: 610, base_m: 520 }), [small], context, 'v1');
   assert.equal(short.decisions.get(id)?.status, 'needs_review');
-  assert.deepEqual(short.decisions.get(id)?.points, []);
-  assert.deepEqual(short.review.resorts[0].points, [top, base]);
+});
+
+test('omitted lifts that extend an unreferenced side by more than 50 m require review', () => {
+  const rival = { ...other, west: 140.0075, east: 140.009 };
+  const extraction = (omitted: Observation, heights: Partial<Resort> = {}) =>
+    extractMaster(catalog({ ...resort, ...heights }, rival), [lift, omitted], context, 'v1');
+  const shared = (start_m: number | null, end_m: number | null): Observation => ({
+    ...second,
+    resorts: [id, other.resort_id],
+    start_m,
+    end_m,
+  });
+  const status = (...args: Parameters<typeof extraction>) => extraction(...args).decisions.get(id)?.status;
+  // A main gondola inside a neighbouring window must not vanish unnoticed.
+  const gondola = extraction(shared(965, 504));
+  assert.equal(gondola.decisions.get(id)?.status, 'needs_review');
+  assert.deepEqual(gondola.decisions.get(id)?.points, []);
+  assert.deepEqual(gondola.review.resorts[0].points, [top, base]);
+  assert.match(gondola.review.resorts[0].reason, /上部の候補より365 m高い/);
+  const both = extraction(shared(965, 300)).review.resorts[0].reason;
+  assert.match(both, /上部の候補より365 m高い.*山麓の候補より200 m低い/);
+  assert.equal(status(shared(650, 450)), 'estimated');
+  assert.equal(status(shared(651, 500)), 'needs_review');
+  assert.equal(status(shared(600, 449)), 'needs_review');
+  assert.equal(status(shared(null, 550)), 'needs_review');
+  const crossing: Observation = { ...second, coordinates: [[140.02, 42.006], second.coordinates[1]], start_m: 700 };
+  for (const route of [{ ...second, incomplete: true, end_m: 300 }, crossing])
+    assert.equal(status(route), 'needs_review');
+  // The operator's height settles its own side only.
+  assert.equal(status(shared(965, 504), { upper_m: 600 }), 'estimated');
+  assert.equal(status(shared(965, 300), { upper_m: 600 }), 'needs_review');
 });
 
 test('a warning keeps proposed points out of the master and explicit checks also hide suggestions', () => {

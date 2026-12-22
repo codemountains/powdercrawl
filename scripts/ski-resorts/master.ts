@@ -48,26 +48,66 @@ function published(data: Catalog, id: string): Pair {
   return [end('upper'), end('base')];
 }
 
+// A larger gap than this between the selected pair and the evidence needs a reviewer.
+const tolerance = 50;
+
+// Compare each side with the operator's height, or else with the terminals
+// that were left out. An omitted lift may be the main one of this resort.
+function doubt(r: Resort, [upper, base]: [Endpoint, Endpoint], omitted: (number | null)[]) {
+  const heights = omitted.filter((z) => z !== null);
+  const reasons: string[] = [];
+  for (const [label, z, reference, beyond] of [
+    ['上部', upper[2], r.upper_m, Math.max(upper[2], ...heights) - upper[2]],
+    ['山麓', base[2], r.base_m, base[2] - Math.min(base[2], ...heights)],
+  ] as const) {
+    if (reference !== null) {
+      const gap = Math.abs(z - reference);
+      if (gap > tolerance)
+        reasons.push(`${label}の候補が登録標高と${gap} m離れています。対象となる索道の範囲を確認してください。`);
+    } else if (beyond > tolerance) {
+      reasons.push(
+        `隣接施設との重複や線の途切れなどで候補から外した索道に、${label}の候補より${beyond} m${label === '上部' ? '高い' : '低い'}末端があります。この施設の索道か確認してください。`,
+      );
+    } else if (heights.length < omitted.length) {
+      reasons.push(`候補から外した索道に標高不明の末端があります。${label}の位置を確認してください。`);
+    }
+  }
+  return reasons.join('');
+}
+
 // Use only complete routes contained by a single search window. A line
 // crossing a neighbouring window cannot supply a point in that overlap.
 // This is a geographic estimate, independent of whether a lift is running.
 function terminals(r: Resort, routes: Observation[], neighbors: Resort[], map: TerrainMap) {
   const eligible: Observation[] = [];
   const candidates: Endpoint[] = [];
+  const omitted: (number | null)[] = [];
   for (const o of routes) {
-    if (!hasTerrainProfile(o) || !o.coordinates.every((p) => inside(p, r))) continue;
     const others = neighbors.filter((other) => o.resorts.includes(other.resort_id));
-    if (others.some((other) => o.coordinates.every((p) => inside(p, other)))) continue;
+    if (
+      !hasTerrainProfile(o) ||
+      !o.coordinates.every((p) => inside(p, r)) ||
+      others.some((other) => o.coordinates.every((p) => inside(p, other)))
+    ) {
+      omitted.push(o.start_m, o.end_m);
+      continue;
+    }
     const ends: [Position, number][] = [
       [o.coordinates[0], o.start_m],
       [o.coordinates.at(-1)!, o.end_m],
     ];
     let kept = false;
     for (const [p, z] of ends) {
-      if (others.some((other) => inside(p, other))) continue;
+      if (others.some((other) => inside(p, other))) {
+        omitted.push(z);
+        continue;
+      }
       if ((r.upper_m !== null && z > r.upper_m + 30) || (r.base_m !== null && z < r.base_m - 30)) continue;
       // A terminal may be in a station building. Water is not a plausible site.
-      if (map.obstruction(p) === 'water') continue;
+      if (map.obstruction(p) === 'water') {
+        omitted.push(z);
+        continue;
+      }
       candidates.push([...p, z]);
       kept = true;
     }
@@ -84,6 +124,7 @@ function terminals(r: Resort, routes: Observation[], neighbors: Resort[], map: T
     reason = '離れた索道群があります。同じ施設の滑走エリアか確認してください。';
   else if (/ロープウェ[イー]/.test(r.name_ja))
     reason = 'ロープウェイの上下の駅が滑走エリアに含まれるか確認してください。';
+  else reason = doubt(r, points, omitted);
   return { points, reason };
 }
 

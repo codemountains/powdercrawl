@@ -82,7 +82,7 @@ test('partial outages keep the last good update and a pending run cannot hide a 
 
 test('missing metadata and KV read failures leave the normal age limit in control', async (t) => {
   t.mock.method(console, 'warn', () => {});
-  const { kv, writes } = store();
+  const { kv, rows, writes } = store();
   await refreshUpdates(kv, now, async () => new Response('invalid'));
   assert.equal(writes.length, 0);
   assert.deepEqual(await availability(kv), {});
@@ -90,4 +90,10 @@ test('missing metadata and KV read failures leave the normal age limit in contro
     throw new Error('unavailable');
   });
   assert.deepEqual(await availability(kv), {});
+  // A refresh that cannot read the stored times must not replace them.
+  await assert.rejects(
+    refreshUpdates(kv, now, async () => published(now)),
+    /unavailable/,
+  );
+  assert.equal(rows.size, 0);
 });

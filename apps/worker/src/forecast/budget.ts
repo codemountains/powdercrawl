@@ -11,16 +11,16 @@ export async function reserveForecast(db: D1Database, now: number, calls: number
   const day = Math.floor(now / DAY) * DAY;
   const month = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
 
-  // One conditional write reserves all four UTC windows together. Refuse a delayed request
-  // from a previous minute so it cannot reset a newer window and free calls a second time.
+  // One conditional write reserves all four UTC windows together. Charge a delayed request
+  // from a previous minute to the newest windows, so it cannot reset them and free calls a second time.
   const { meta } = await db
     .prepare(`UPDATE forecast_budget SET
-    minute_at = ?1,
-    minute_calls = iif(minute_at = ?1, minute_calls, 0) + ?5,
+    minute_at = max(minute_at, ?1),
+    minute_calls = iif(minute_at >= ?1, minute_calls, 0) + ?5,
     hour_calls = iif(minute_at >= ?2, hour_calls, 0) + ?5,
     day_calls = iif(minute_at >= ?3, day_calls, 0) + ?5,
     month_calls = iif(minute_at >= ?4, month_calls, 0) + ?5
-    WHERE id = 1 AND minute_at <= ?1 AND ?5 <= ?6
+    WHERE id = 1 AND ?5 <= ?6
       AND (minute_at < ?1 OR minute_calls + ?5 <= ?6)
       AND (minute_at < ?2 OR hour_calls + ?5 <= ?7)
       AND (minute_at < ?3 OR day_calls + ?5 <= ?8)

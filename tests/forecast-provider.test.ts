@@ -1,17 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  ForecastError,
   fetchForecast,
   hourly,
+  type Model,
+  type ModelInput,
   models,
   parseInput,
   seriesKey,
+  UpstreamError,
 } from '../apps/worker/src/forecast/provider.ts';
 import { forecastFixture } from './support/forecast.ts';
 
 const point = { latitude: 36.70003, longitude: 137.83 };
 const now = Date.parse('2026-12-21T16:00:00Z');
+const single = (model: Model, params: object = {}): ModelInput => ({
+  ...parseInput({ ...point, ...params }),
+  models: [model],
+});
 
 test('one bounded forecast request has a stable key and preserves exact coordinates and omitted elevation', () => {
   const defaults = parseInput(point);
@@ -49,11 +55,11 @@ test('one bounded forecast request has a stable key and preserves exact coordina
   }
 });
 
-test('four model response keeps every time, unit, value and unsupported series from the provider', async () => {
-  const input = parseInput({ ...point, elevation: 1800, forecast_days: 7 });
+test('a response keeps every time, unit, value and unsupported series from the provider', async () => {
+  const input = single('jma_seamless', { elevation: 1800, forecast_days: 7 });
   const original = forecastFixture(input, now);
-  original.hourly.snowfall_ecmwf_ifs[0] = 2.67;
-  original.hourly.temperature_2m_gfs_seamless[0] = -8.2;
+  original.hourly.snowfall[0] = 2.67;
+  original.hourly.temperature_2m[0] = -8.2;
   const forecast = await fetchForecast(
     input,
     async (url, init) => {
@@ -65,7 +71,7 @@ test('four model response keeps every time, unit, value and unsupported series f
         longitude: '137.83',
         elevation: '1800',
         forecast_days: '7',
-        models: 'jma_seamless,ecmwf_ifs,gfs_seamless,icon_seamless',
+        models: 'jma_seamless',
         hourly: hourly.join(','),
         timezone: 'Asia/Tokyo',
         wind_speed_unit: 'ms',
@@ -75,20 +81,18 @@ test('four model response keeps every time, unit, value and unsupported series f
     now,
   );
   assert.deepEqual(forecast, {
-    request: input,
     source: 'https://open-meteo.com/',
     fetchedAt: '2026-12-22T01:00:00+09:00',
     data: original,
   });
   assert.equal(forecast.data.hourly.time.at(-1), '2026-12-28T23:00');
   assert.equal(forecast.data.latitude, 36.65);
-  const key = seriesKey(input, 'jma_seamless', 'freezing_level_height');
-  assert.equal(forecast.data.hourly_units[key], 'undefined');
-  assert.deepEqual(forecast.data.hourly[key], Array(168).fill(null));
+  assert.equal(forecast.data.hourly_units.freezing_level_height, 'undefined');
+  assert.deepEqual(forecast.data.hourly.freezing_level_height, Array(168).fill(null));
 });
 
 test('single model keys have no suffix and elevation defaults to the provider value when omitted', async () => {
-  const input = parseInput({ ...point, hourly: ['snowfall'], models: ['jma_seamless'], forecast_days: 1 });
+  const input = single('jma_seamless', { hourly: ['snowfall'], forecast_days: 1 });
   const { data } = await fetchForecast(
     input,
     async (url) => {
@@ -100,11 +104,12 @@ test('single model keys have no suffix and elevation defaults to the provider va
   );
   assert.equal(data.elevation, 728);
   assert.equal(seriesKey(input, 'jma_seamless', 'snowfall'), 'snowfall');
+  assert.equal(seriesKey(parseInput(point), 'jma_seamless', 'snowfall'), 'snowfall_jma_seamless');
   assert.deepEqual(data.hourly.snowfall.slice(0, 3), [0, null, 1.2]);
 });
 
 test('reject missing or malformed series, stale days, unexpected keys, units and times', async () => {
-  const input = parseInput({ ...point, hourly: ['snowfall'], models: ['ecmwf_ifs'] });
+  const input = single('ecmwf_ifs', { hourly: ['snowfall'] });
   const original = forecastFixture(input, now);
   const { time, snowfall } = original.hourly;
   for (const data of [
@@ -125,13 +130,13 @@ test('reject missing or malformed series, stale days, unexpected keys, units and
   ]) {
     await assert.rejects(
       fetchForecast(input, async () => Response.json(data), now),
-      ForecastError,
+      UpstreamError,
     );
   }
 });
 
 test('upstream failure exposes only the HTTP status and a generic message', async () => {
-  const input = parseInput(point);
+  const input = single('ecmwf_ifs');
   await assert.rejects(
     fetchForecast(input, async () => new Response('sensitive', { status: 429 }), now),
     { status: 429, message: 'Open-Meteo forecast unavailable.' },

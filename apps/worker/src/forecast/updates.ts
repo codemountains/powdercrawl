@@ -11,14 +11,18 @@ const domains = {
 const key = 'forecast:availability:v1';
 const propagationMs = 10 * 60_000;
 
-export async function availability(kv: KVNamespace) {
-  // The forecast cache has its own age limit when this optional hint is unavailable.
-  return (await kv.get<Record<string, number>>(key, 'json').catch(() => null)) ?? {};
+async function readTimes(kv: KVNamespace) {
+  return (await kv.get<Record<string, number>>(key, 'json')) ?? {};
+}
+
+export function availability(kv: KVNamespace) {
+  return readTimes(kv).catch((): Record<string, number> => ({}));
 }
 
 /** Poll only public metadata on the free API. A change costs one KV write across all domains. */
 export async function refreshUpdates(kv: KVNamespace, now: number, fetcher: typeof fetch = fetch): Promise<void> {
-  const times = await availability(kv);
+  // A failed read must stop the refresh. Starting from an empty record would erase stored times.
+  const times = await readTimes(kv);
   let changed = false;
   await Promise.all(
     Object.values(domains)

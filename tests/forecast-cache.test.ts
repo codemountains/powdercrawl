@@ -30,6 +30,8 @@ function setup() {
   });
   const env = { DB, FORECAST_CACHE: kv } as unknown as Env;
   const reservations: number[] = [];
+  const pending: Promise<unknown>[] = [];
+  const ctx = { waitUntil: (promise: Promise<unknown>) => pending.push(promise) };
   async function run(time: number, params: object = point, upstreamTime = time) {
     const input = parseInput(params);
     const request = new Request('https://powder.example/forecast');
@@ -49,10 +51,12 @@ function setup() {
         if (single.hourly.includes('snowfall')) data.hourly.snowfall[2] = (upstreamTime - now) / hour;
         return fetchForecast(single, async () => Response.json(data), upstreamTime);
       },
+      ctx,
     );
+    await Promise.all(pending);
     return { forecast, status: requestRecord(request).cache, loads };
   }
-  return { rows, kv, run, reservations, writes };
+  return { env, rows, kv, run, reservations, writes };
 }
 
 test('each model shares one cache entry across selections without leaking the requested coordinates', async () => {
@@ -124,6 +128,25 @@ test('a response spanning a JST date change never aligns values with the wrong d
   assert.deepEqual((await run(now + 14 * hour + 1)).loads, ['jma_seamless']);
 });
 
+test('malformed, future or mismatched cache entries are fetched again', async () => {
+  const { run, rows } = setup();
+  const jma = { ...point, models: ['jma_seamless'] };
+  await run(now, jma);
+  const [key, stored] = [...rows][0];
+  const entry = JSON.parse(stored);
+  for (const bad of [
+    {},
+    { ...entry, fetchedAt: 'invalid' },
+    { ...entry, fetchedAt: '2026-12-22T10:00:02+09:00' },
+    { ...entry, data: null },
+    { ...entry, data: { ...entry.data, hourly: { time: entry.data.hourly.time } } },
+  ]) {
+    rows.set(key, JSON.stringify(bad));
+    assert.deepEqual((await run(now + 1000, jma)).loads, ['jma_seamless'], JSON.stringify(bad).slice(0, 80));
+    assert.equal((await run(now + 1000, jma)).status, 'hit');
+  }
+});
+
 test('storage failures do not block a valid forecast', async (t) => {
   const { run, kv } = setup();
   t.mock.method(console, 'warn', () => {});
@@ -134,4 +157,24 @@ test('storage failures do not block a valid forecast', async (t) => {
     throw new Error('KV unavailable');
   });
   assert.deepEqual((await run(now + hour)).loads, models);
+});
+
+test('a slow cache write does not delay the forecast', async (t) => {
+  const { env } = setup();
+  const write = Promise.withResolvers<void>();
+  t.mock.method(env.FORECAST_CACHE, 'put', () => write.promise);
+  const pending: Promise<unknown>[] = [];
+  const forecast = await cachedForecast(
+    env,
+    new Request('https://powder.example/forecast'),
+    parseInput({ ...point, models: ['jma_seamless'] }),
+    now,
+    async () => {},
+    (single) => fetchForecast(single, async () => Response.json(forecastFixture(single, now)), now),
+    { waitUntil: (promise) => pending.push(promise) },
+  );
+  assert.equal(forecast.fetchedAt, '2026-12-22T10:00:00+09:00');
+  assert.equal(pending.length, 1);
+  write.resolve();
+  await Promise.all(pending);
 });

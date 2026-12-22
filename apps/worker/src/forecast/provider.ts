@@ -36,6 +36,9 @@ export type ForecastInput = {
   hourly: Variable[];
 };
 
+/** Each upstream request covers one model, so models can be cached and refreshed separately. */
+export type ModelInput = ForecastInput & { models: [Model] };
+
 export type ModelMetadata = {
   fetchedAt: string;
   latitude: number;
@@ -43,15 +46,27 @@ export type ModelMetadata = {
   elevation: number;
 };
 
-export type ForecastData = {
+type Grid = {
   latitude: number;
   longitude: number;
   elevation: number;
   timezone: string;
   utc_offset_seconds: number;
   timezone_abbreviation?: string;
-  modelMetadata?: Partial<Record<Model, ModelMetadata>>;
   hourly_units: Record<string, string>;
+};
+
+/** One model's response from Open-Meteo. */
+export type ModelData = Grid & { hourly: { time: string[] } & Record<Variable, (number | null)[]> };
+
+export type ModelForecast = {
+  fetchedAt: string;
+  source: string;
+  data: ModelData;
+};
+
+export type ForecastData = Grid & {
+  modelMetadata: Partial<Record<Model, ModelMetadata>>;
   hourly: { time: string[] } & Record<SeriesKey, (number | null)[]>;
 };
 
@@ -103,7 +118,7 @@ export function parseInput(input: unknown): ForecastInput {
   };
 }
 
-/** Open-Meteo omits model suffixes when a request specifies just one model. */
+/** Follow Open-Meteo's naming, which omits model suffixes when a request specifies just one model. */
 export function seriesKey(input: ForecastInput, model: Model, variable: Variable): SeriesKey {
   return input.models.length === 1 ? variable : `${variable}_${model}`;
 }
@@ -121,7 +136,7 @@ const units: Record<Variable, string> = {
   freezing_level_height: 'm',
 };
 
-export function validData(data: unknown, input: ForecastInput, now: number): data is ForecastData {
+export function validData(data: unknown, input: ModelInput, now: number): data is ModelData {
   if (
     !record(data) ||
     typeof data.latitude !== 'number' ||
@@ -135,7 +150,7 @@ export function validData(data: unknown, input: ForecastInput, now: number): dat
     return false;
   }
   const { hourly: rows, hourly_units: labels } = data;
-  const keys = 1 + input.models.length * input.hourly.length;
+  const keys = 1 + input.hourly.length;
   if (
     !record(rows) ||
     !record(labels) ||
@@ -154,30 +169,25 @@ export function validData(data: unknown, input: ForecastInput, now: number): dat
   ) {
     return false;
   }
-  for (const model of input.models) {
-    for (const variable of input.hourly) {
-      const key = seriesKey(input, model, variable);
-      const values = rows[key];
-      if (!Array.isArray(values) || values.length !== hours || !values.every((v) => v === null || Number.isFinite(v))) {
-        return false;
-      }
-      // Unsupported fields can have the literal unit "undefined" and a complete series of nulls.
-      if (labels[key] !== units[variable] && !(labels[key] === 'undefined' && values.every((v) => v === null))) {
-        return false;
-      }
+  for (const variable of input.hourly) {
+    const values = rows[variable];
+    if (!Array.isArray(values) || values.length !== hours || !values.every((v) => v === null || Number.isFinite(v))) {
+      return false;
     }
+    // Unsupported fields can have the literal unit "undefined" and a complete series of nulls.
+    const unit = labels[variable];
+    if (unit !== units[variable] && !(unit === 'undefined' && values.every((v) => v === null))) return false;
   }
   return true;
 }
 
-export class ForecastError extends Error {
+export class UpstreamError extends Error {
   constructor(readonly status?: number) {
     super('Open-Meteo forecast unavailable.');
   }
 }
 
-export async function fetchForecast(request: ForecastInput, fetcher: typeof fetch, now: number): Promise<Forecast> {
-  const input = parseInput(request);
+export async function fetchForecast(input: ModelInput, fetcher: typeof fetch, now: number): Promise<ModelForecast> {
   const url = new URL('https://api.open-meteo.com/v1/forecast');
   for (const [name, value] of Object.entries(input)) {
     url.searchParams.set(name, String(value));
@@ -189,14 +199,14 @@ export async function fetchForecast(request: ForecastInput, fetcher: typeof fetc
     const response = await fetcher(url, { redirect: 'manual' });
     if (!response.ok || !response.body) {
       await response.body?.cancel();
-      throw new ForecastError(response.status);
+      throw new UpstreamError(response.status);
     }
     const bytes = await readBounded(response.body, 512 * 1024, 'Oversized forecast.');
     const data: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    if (!validData(data, input, now)) throw new ForecastError();
-    return { request: input, fetchedAt: jstTimestamp(now), source: 'https://open-meteo.com/', data };
+    if (!validData(data, input, now)) throw new UpstreamError();
+    return { fetchedAt: jstTimestamp(now), source: 'https://open-meteo.com/', data };
   } catch (error) {
     // Transport and parsing errors can contain request coordinates or upstream payloads.
-    throw error instanceof ForecastError ? error : new ForecastError();
+    throw error instanceof UpstreamError ? error : new UpstreamError();
   }
 }

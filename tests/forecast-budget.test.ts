@@ -26,16 +26,20 @@ test('racing requests share the last forecast slots across all models without pa
   );
   assert.equal((await reserveForecast(db, now, 1, false)).allowed, false);
   assert.equal((await reserveForecast(db, now + 1, 4, false)).allowed, true);
-  assert.equal((await reserve()).allowed, false);
+  // A request delayed since the previous month joins the newest windows.
+  assert.equal((await reserve()).allowed, true);
   assert.deepEqual(
     await db.prepare('SELECT minute_calls,hour_calls,day_calls,month_calls FROM forecast_budget').first(),
     {
-      minute_calls: 4,
-      hour_calls: 4,
-      day_calls: 4,
-      month_calls: 4,
+      minute_calls: 8,
+      hour_calls: 8,
+      day_calls: 8,
+      month_calls: 8,
     },
   );
+  assert.equal((await reserveForecast(db, now, 33, false)).allowed, false);
+  assert.equal((await reserveForecast(db, now, 32, false)).allowed, true);
+  assert.equal((await reserveForecast(db, now + 1, 1, false)).allowed, false);
 });
 
 test('staging and production reject an overrun in any one window and reset on the next UTC boundary', async (t) => {

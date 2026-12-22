@@ -17,6 +17,17 @@ export function canRegisterLift(o: Observation): o is Observation & { start_m: n
 export function inside([x, y]: Position, r: Resort) {
   return r.west <= x && x <= r.east && r.south <= y && y <= r.north;
 }
+
+// Presence on the detailed map is independent of service, elevation and
+// ownership. Shared or incomplete lines still warrant a boundary check.
+export function unmappedResorts(resorts: Resort[], observations: Observation[]) {
+  const unmapped = new Set(resorts.map((r) => r.resort_id));
+  for (const line of observations) {
+    for (const id of line.resorts) unmapped.delete(id);
+  }
+  return unmapped;
+}
+
 export function survey(tiles: Awaited<ReturnType<typeof loadSnapshot>>, resorts: Resort[]) {
   const { overview, detail, images } = tiles;
   const discovery = extractLines(overview);

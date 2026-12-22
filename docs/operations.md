@@ -10,6 +10,8 @@ Run the [maintenance tool](../scripts/ski-resorts/cli.ts) from the repository ro
 
 Keep operating status in [resorts.csv](../data/ski-resorts/resorts.csv). Review suspended facilities on the same geographic criteria as active ones. Only retired facilities are excluded on operating status alone.
 
+Keep search windows in the catalog even when the detailed map shows no ropeway. Check the [snapshot metadata](../data/ski-resorts/source-versions.json) for facilities omitted from the master and review pages. A new survey checks those windows again. If a previously reviewed facility disappears, inspect the map and the master diff before committing.
+
 1. Reuse a saved run or download a new snapshot with `npm run ski -- download --run winter --national`. Run `npm run ski -- master --run winter` to preview the [representative points](../scripts/ski-resorts/master.ts) in `.tmp/ski-resorts/winter/master.csv`.
 2. Open `.tmp/ski-resorts/winter/boundaries.html`. Start with unresolved areas or switch the filter to inspect automatic estimates and committed locations. Compare the official trail map with the terrain and optional aerial photos. Check which ropeways serve the ski area. Select an upper location and a base location inside it, cite the source and export the answer CSV. Check the two elevations before saving. The map can snap to nearby terminals. Turn snapping off to mark a point directly. Leave uncertain cases on hold.
 3. Preview a batch with `npm run ski -- master --run winter --answers /path/to/answers.csv` using the same snapshot and catalog. Inspect the temporary CSV. This preview keeps the original review page intact.

@@ -72,12 +72,12 @@ test('review hints sort line numbers independently of direction and input order 
   assert.notEqual(review.version, reviewData(data, routes, ids, 'v2').version);
   assert.notEqual(review.version, reviewData(data, [{ ...upper, start_m: 901 }, lower], ids, 'v1').version);
   assert.deepEqual(reviewData(data, routes, new Set(), 'v1').resorts, []);
+  assert.deepEqual(reviewData(data, [], ids, 'v1').resorts, []);
   assert.deepEqual(data, catalog());
 });
 
 test('unresolved, shared and parallel routes cannot be accepted as a suggested pair', () => {
   for (const [observations, reason] of [
-    [[], '索道なし'],
     [[{ ...upper, suspended: true }], '設備要確認'],
     [[{ ...upper, incomplete: true }], '設備要確認'],
     [[{ ...upper, end_m: null }], '設備要確認'],

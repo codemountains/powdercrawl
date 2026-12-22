@@ -8,7 +8,7 @@ import { generate } from './generate.ts';
 import { checksum, download, elevation, loadSnapshot } from './gsi.ts';
 import { boundaryChecks, extractMaster, masterFiles, relief, validateMaster } from './master.ts';
 import { offlinePage, reviewData, reviewPage, validateAnswers } from './review.ts';
-import { inside, reconcile, survey } from './survey.ts';
+import { inside, reconcile, survey, unmappedResorts } from './survey.ts';
 import { terrainMap } from './terrain-map.ts';
 
 const { values, positionals } = parseArgs({
@@ -40,6 +40,7 @@ if (['generate', 'diff', 'update'].includes(step)) await rm(proposal, { force: t
 const directory = join(output, 'tiles');
 const catalog = readCatalog('data/ski-resorts');
 const masterPath = join('data/ski-resorts', 'master.csv');
+const sourcePath = join('data/ski-resorts', 'source-versions.json');
 function committedMaster() {
   const result = spawnSync('git', ['show', 'HEAD:data/ski-resorts/master.csv'], { encoding: 'utf8' });
   if (result.status === 0) return result.stdout;
@@ -55,10 +56,11 @@ const log = (key: string, n: number) => console.log(`${key}: ${n}`);
 
 async function run() {
   if (step === 'validate') {
-    log('Resorts', catalog.resorts.length);
+    log('Survey windows', catalog.resorts.length);
     log('Published points', catalog.published.length);
     await loadChecks();
-    log('Master resorts', validateMaster(catalog, await readFile(masterPath, 'utf8')));
+    const { unmapped_resort_ids: unmapped } = JSON.parse(await readFile(sourcePath, 'utf8'));
+    log('Master resorts', validateMaster(catalog, await readFile(masterPath, 'utf8'), unmapped));
     return;
   }
   if (step === 'update' || step === 'download') {
@@ -72,7 +74,11 @@ async function run() {
   const { discovery, observations } = survey(tiles, catalog.resorts);
   const { files, ...metadata } = tiles.snapshot;
   const version = metadata.etag.replaceAll('"', '');
-  const sources = { ...metadata, snapshot_sha256: checksum(JSON.stringify(files)) };
+  const sources = {
+    ...metadata,
+    snapshot_sha256: checksum(JSON.stringify(files)),
+    unmapped_resort_ids: [...unmappedResorts(catalog.resorts, observations)].sort(),
+  };
   if (step === 'master') {
     const path = masterPath;
     const context = terrainMap(tiles.detail);
@@ -87,7 +93,7 @@ async function run() {
     );
     const previous = existsSync(path) ? await readFile(path, 'utf8') : undefined;
     const answers = values.answers ? await readFile(values.answers, 'utf8') : undefined;
-    const { master, records, review } = masterFiles(
+    const { master, records, review, ignoredAnswers } = masterFiles(
       catalog,
       extracted,
       sample,
@@ -96,6 +102,7 @@ async function run() {
       answers,
       committedMaster(),
     );
+    if (ignoredAnswers.length) console.warn('Skipped answers without mapped ropeways: ' + ignoredAnswers.join(', '));
     // A dry run with a partial answer file must leave the original queue intact.
     const render = !answers || values.write;
     const page = render
@@ -105,8 +112,8 @@ async function run() {
         })
       : null;
     await save('master.csv', master);
+    await save('source-versions.json', json(sources));
     if (values.write) {
-      const sourcePath = join('data/ski-resorts', 'source-versions.json');
       await writeFile(path + '.partial', master);
       await writeFile(sourcePath + '.partial', json(sources));
       await rename(sourcePath + '.partial', sourcePath);
@@ -117,6 +124,8 @@ async function run() {
       await save(file, page);
       console.log(join(output, file));
     }
+    log('Outside master (no mapped ropeways)', extracted.unmapped.size);
+    log('Master resorts', records.length);
     for (const status of ['verified', 'estimated', 'needs_review', 'excluded'])
       log(status, records.filter((r) => r.status === status).length);
     log(

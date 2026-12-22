@@ -4,7 +4,7 @@ import { parse } from 'csv-parse/sync';
 import type { Catalog, Resort } from './catalog.ts';
 import { checksum } from './gsi.ts';
 import { matchRoutes, type Position } from './match.ts';
-import { canRegisterLift, inside, type Observation } from './survey.ts';
+import { canRegisterLift, inside, type Observation, unmappedResorts } from './survey.ts';
 
 // JIS X 0401 codes start at 01.
 const prefectures = (
@@ -35,7 +35,6 @@ function hints(r: Resort, observations: Observation[], assigned: boolean) {
   const hold = (category: string, reason: string) => ({ category, reason, up: '', down: '' });
   if (r.status === 'suspended' || r.status === 'retired') return hold('休止情報', '再開の告知と対象シーズンを確認');
   if (assigned) return hold('登録済み', '登録済みの設備・手動補正と今回の差分を確認');
-  if (!observations.length) return hold('索道なし', '公式図から滑走範囲を確認。駐車場やホテルは対象外');
   if (observations.some((o) => o.resorts.length > 1)) return hold('隣接施設', '各施設のリフトと連絡線を区別');
   if (!observations.every(canRegisterLift)) return hold('設備要確認', '線の欠落・休止・標高不明などを確認');
   if (observations.some((o) => !o.coordinates.every((p) => inside(p, r))))
@@ -76,12 +75,13 @@ export function resortDetails(data: Catalog) {
 }
 
 export function reviewData(data: Catalog, observations: Observation[], reviewIds: Set<string>, mapVersion: string) {
+  const unmapped = unmappedResorts(data.resorts, observations);
   const describe = resortDetails(data);
   const names = new Map(data.resorts.map((r) => [r.resort_id, r.name_ja]));
   const sources = new Map(data.sources.map((s) => [s.source_id, s.url]));
   const assigned = new Set([...data.links, ...data.overrides, ...data.published].map((r) => r.resort_id));
   const resorts = data.resorts
-    .filter((r) => reviewIds.has(r.resort_id))
+    .filter((r) => reviewIds.has(r.resort_id) && !unmapped.has(r.resort_id))
     .map((r) => {
       const id = r.resort_id;
       const routes = observations.filter((o) => o.resorts.includes(id)).sort((a, b) => a.id.localeCompare(b.id));

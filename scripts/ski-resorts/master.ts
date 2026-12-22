@@ -5,7 +5,7 @@ import { type Endpoint, type Pair, selectEndpoints } from './endpoints.ts';
 import { type Bounds, checksum } from './gsi.ts';
 import { distance, type Position } from './match.ts';
 import { resortDetails } from './review.ts';
-import { hasTerrainProfile, inside, type Observation, oneNetwork } from './survey.ts';
+import { hasTerrainProfile, inside, type Observation, oneNetwork, unmappedResorts } from './survey.ts';
 import type { TerrainMap } from './terrain-map.ts';
 
 type Sample = (p: Position) => number | null;
@@ -132,10 +132,16 @@ export function extractMaster(
       marks: context.marks?.(box) ?? [],
     });
   }
-  // Both initial filters open the same data. Only a change to that data
-  // should invalidate an outstanding review.
+  // Hash the full survey before filtering. Existing drafts and CSVs from
+  // this snapshot remain valid for the resorts still in scope.
   const version = 'boundary-v4-' + checksum(JSON.stringify([snapshot, resorts])).slice(0, 16);
-  return { decisions, review: { version, columns, resorts, all } };
+  const unmapped = unmappedResorts(data.resorts, observations);
+  for (const id of unmapped) decisions.delete(id);
+  return {
+    decisions,
+    unmapped,
+    review: { version, columns, resorts: resorts.filter((r) => !unmapped.has(r.id)), all },
+  };
 }
 type Extraction = ReturnType<typeof extractMaster>;
 
@@ -262,8 +268,12 @@ function readMaster(input: string) {
   });
 }
 
-export function validateMaster(data: Catalog, input: string) {
+export function validateMaster(data: Catalog, input: string, unmapped: readonly string[] = []) {
   const resorts = new Map(data.resorts.map((r) => [r.resort_id, r]));
+  if (!Array.isArray(unmapped)) throw Error('Invalid unmapped resort list');
+  for (const id of unmapped) {
+    if (!resorts.delete(id)) throw Error('Unknown or duplicate unmapped resort: ' + id);
+  }
   const records = readMaster(input);
   if (records.length !== resorts.size) throw Error('Incomplete resort master');
   for (const { row, coords } of records) {
@@ -319,11 +329,13 @@ export function masterFiles(
 ) {
   const byId = new Map(data.resorts.map((r) => [r.resort_id, r]));
   const decisions = new Map(extracted.decisions);
+  const ignoredAnswers: string[] = [];
   // Re-sample manual locations only. Estimates and notes are never imported.
   if (previous !== undefined) {
     for (const { row, coords } of readMaster(previous)) {
       if (row.method !== 'boundary') continue;
       const id = row.resort_id;
+      if (extracted.unmapped.has(id)) continue;
       const r = byId.get(id);
       if (!r || r.status === 'retired') throw Error('Resolve saved boundary decision: ' + id);
       const saved = manual(r, coords, row.evidence_url, row.status === 'excluded', sample, context);
@@ -334,7 +346,7 @@ export function masterFiles(
   if (answers !== undefined) {
     const received = rows(answers, columns);
     if (!received.length) throw Error('Empty boundary answers');
-    const offered = new Set(extracted.review.resorts.map((r) => r.id));
+    const offered = new Set([...extracted.review.resorts.map((r) => r.id), ...extracted.unmapped]);
     for (const values of received) {
       const [version, id, name, verdict] = values;
       const url = values.at(-2)!,
@@ -342,9 +354,14 @@ export function masterFiles(
       const r = byId.get(id);
       if (!r || r.name_ja !== name || !offered.delete(id))
         throw Error('Unexpected or duplicate boundary answer: ' + id);
-      const current = decisions.get(id)!;
       const base = extracted.review.version;
       if (version !== base && !version.startsWith(base + '-')) throw Error('Different boundary review version');
+      if (extracted.unmapped.has(id)) {
+        if (version !== base) throw Error('Different boundary review version');
+        ignoredAnswers.push(id);
+        continue;
+      }
+      const current = decisions.get(id)!;
       if (verdict === '保留') continue;
       if (verdict !== '確定' && !(verdict === '対象外' && (memo.trim() || current.status === 'excluded')))
         throw Error('Invalid boundary decision: ' + id);
@@ -354,31 +371,33 @@ export function masterFiles(
       decisions.set(id, next);
     }
   }
-  const records = data.resorts.map((r) => {
-    const d = decisions.get(r.resort_id)!;
-    const { resort_id, name_ja, prefecture_code, municipality_code, source_id } = r;
-    const [upper, base] = d.points;
-    return {
-      resort_id,
-      name_ja,
-      prefecture_code,
-      municipality_code,
-      status: d.status,
-      method: d.method,
-      point_count: d.points.length,
-      upper_longitude: upper?.[0],
-      upper_latitude: upper?.[1],
-      upper_elevation_m: upper?.[2],
-      base_longitude: base?.[0],
-      base_latitude: base?.[1],
-      base_elevation_m: base?.[2],
-      source_id,
-      evidence_url: d.evidence,
-      reason: d.reason,
-    };
-  });
+  const records = data.resorts
+    .filter((r) => !extracted.unmapped.has(r.resort_id))
+    .map((r) => {
+      const d = decisions.get(r.resort_id)!;
+      const { resort_id, name_ja, prefecture_code, municipality_code, source_id } = r;
+      const [upper, base] = d.points;
+      return {
+        resort_id,
+        name_ja,
+        prefecture_code,
+        municipality_code,
+        status: d.status,
+        method: d.method,
+        point_count: d.points.length,
+        upper_longitude: upper?.[0],
+        upper_latitude: upper?.[1],
+        upper_elevation_m: upper?.[2],
+        base_longitude: base?.[0],
+        base_latitude: base?.[1],
+        base_elevation_m: base?.[2],
+        source_id,
+        evidence_url: d.evidence,
+        reason: d.reason,
+      };
+    });
   const master = csv(records, fields);
-  validateMaster(data, master);
+  validateMaster(data, master, [...extracted.unmapped]);
   // Compare complete CSV records by permanent ID. Sorting the file, a BOM
   // or CRLF changes should not turn every resort into an uncommitted edit.
   const head = new Map(
@@ -409,5 +428,5 @@ export function masterFiles(
         : r.reason,
     };
   });
-  return { master, records, review: { ...extracted.review, resorts } };
+  return { master, records, ignoredAnswers, review: { ...extracted.review, resorts } };
 }

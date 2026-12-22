@@ -49,6 +49,10 @@ export function forecastQuery(query: URLSearchParams) {
 
 export function forecastView({ data, request, fetchedAt, source }: Forecast, lang: Locale): Page {
   const t = translator(lang);
+  const multiple = request.models.length > 1;
+  const grid = t('応答の格子中心（緯度・経度）', 'Returned grid center (latitude, longitude)');
+  const elevation = t('応答の標高', 'Returned elevation');
+  const retrieved = t('取得時刻', 'Retrieved');
   return {
     title: t('モデル別の気象予報', 'Weather forecasts by model'),
     description: t(
@@ -65,26 +69,32 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
           label: t('指定標高', 'Requested elevation'),
           value: request.elevation === undefined ? t('指定なし', 'Unspecified') : request.elevation + ' m',
         },
-        {
-          label: t('応答の格子中心（緯度・経度）', 'Returned grid center (latitude, longitude)'),
-          value: data.latitude + ', ' + data.longitude,
-        },
-        { label: t('応答の標高', 'Returned elevation'), value: data.elevation + ' m' },
-        {
-          label: t('取得時刻', 'Retrieved'),
-          value: { kind: 'time', iso: fetchedAt, label: jstTime(fetchedAt) + ' JST' },
-        },
+        ...(multiple
+          ? []
+          : [
+              { label: grid, value: data.latitude + ', ' + data.longitude },
+              { label: elevation, value: data.elevation + ' m' },
+              {
+                label: retrieved,
+                value: { kind: 'time' as const, iso: fetchedAt, label: jstTime(fetchedAt) + ' JST' },
+              },
+            ]),
         { label: t('出典', 'Source'), value: link('Open-Meteo', source) },
         { label: t('ライセンス', 'License'), value: link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/') },
       ],
-      navigation:
-        request.models.length > 1 ? request.models.map((model) => link(modelNames[model], '#' + model)) : undefined,
+      navigation: multiple ? request.models.map((model) => link(modelNames[model], '#' + model)) : undefined,
     },
     sections: request.models.map((model) => {
       const keys = request.hourly.map((variable) => seriesKey(request, model, variable));
+      const metadata = multiple ? data.modelMetadata?.[model] : undefined;
       return {
         id: model,
         heading: modelNames[model],
+        paragraphs: metadata
+          ? [
+              `${grid} ${metadata.latitude}, ${metadata.longitude} · ${elevation} ${metadata.elevation} m · ${retrieved} ${jstTime(metadata.fetchedAt)} JST`,
+            ]
+          : undefined,
         table: {
           headers: [
             t('予報対象日時（JST）', 'Forecast time (JST)'),

@@ -36,12 +36,21 @@ export type ForecastInput = {
   hourly: Variable[];
 };
 
+export type ModelMetadata = {
+  fetchedAt: string;
+  latitude: number;
+  longitude: number;
+  elevation: number;
+};
+
 export type ForecastData = {
   latitude: number;
   longitude: number;
   elevation: number;
   timezone: string;
   utc_offset_seconds: number;
+  timezone_abbreviation?: string;
+  modelMetadata?: Partial<Record<Model, ModelMetadata>>;
   hourly_units: Record<string, string>;
   hourly: { time: string[] } & Record<SeriesKey, (number | null)[]>;
 };
@@ -112,7 +121,7 @@ const units: Record<Variable, string> = {
   freezing_level_height: 'm',
 };
 
-function validData(data: unknown, input: ForecastInput, now: number): data is ForecastData {
+export function validData(data: unknown, input: ForecastInput, now: number): data is ForecastData {
   if (
     !record(data) ||
     typeof data.latitude !== 'number' ||

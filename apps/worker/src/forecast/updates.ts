@@ -1,5 +1,5 @@
 import { readBounded } from '../ingest/shared/fetch.ts';
-import type { Forecast, Model } from './provider.ts';
+import type { Model } from './provider.ts';
 
 // Model inputs for Japan. The metadata API publishes each component of a seamless forecast separately.
 const domains = {
@@ -11,7 +11,7 @@ const domains = {
 const key = 'forecast:availability:v1';
 const propagationMs = 10 * 60_000;
 
-async function availability(kv: KVNamespace) {
+export async function availability(kv: KVNamespace) {
   // The forecast cache has its own age limit when this optional hint is unavailable.
   return (await kv.get<Record<string, number>>(key, 'json').catch(() => null)) ?? {};
 }
@@ -49,14 +49,10 @@ export async function refreshUpdates(kv: KVNamespace, now: number, fetcher: type
   if (changed) await kv.put(key, JSON.stringify(times));
 }
 
-export async function outdated(kv: KVNamespace, forecast: Forecast, now: number): Promise<boolean> {
-  const times = await availability(kv);
-  const fetched = Date.parse(forecast.fetchedAt);
+export function outdated(times: Record<string, number>, model: Model, fetched: number, now: number): boolean {
   // Fetches during propagation might have reached a server that was still running the previous version.
-  return forecast.request.models.some((model) =>
-    domains[model].some((domain) => {
-      const ready = times[domain] + propagationMs;
-      return Number.isSafeInteger(ready) && ready <= now && fetched < ready;
-    }),
-  );
+  return domains[model].some((domain) => {
+    const ready = times[domain] + propagationMs;
+    return Number.isSafeInteger(ready) && ready <= now && fetched < ready;
+  });
 }

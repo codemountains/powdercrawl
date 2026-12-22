@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { forecastFixture } from '../support/forecast.ts';
 import { localWorker } from '../support/local-worker.mjs';
@@ -14,12 +15,33 @@ export async function verifyForecast(origin) {
     hourly: ['snowfall', 'snow_depth'],
   };
   const now = Date.parse('2026-12-22T12:00:00+09:00');
-  const data = { ...forecastFixture(input, now), generationtime_ms: 0.15, timezone_abbreviation: 'GMT+9' };
+  function fixture(model, elevation) {
+    const data = forecastFixture({ ...input, models: [model], elevation }, now);
+    if (model === 'ecmwf_ifs') {
+      data.latitude = 36.73;
+      data.longitude = 137.91;
+      data.hourly.snowfall[2] = 3.25;
+    }
+    return { ...data, generationtime_ms: 0.15, timezone_abbreviation: 'GMT+9' };
+  }
   const requests = [];
+  const second = Promise.withResolvers();
+  let failIcon = true;
   async function upstream(request) {
-    requests.push(new URL(request.url));
-    if (requests.length > 1) return new Response('private upstream details', { status: 503 });
-    return Response.json(data);
+    const url = new URL(request.url);
+    requests.push(url);
+    // The first pair must reach the provider before either response is needed.
+    if (requests.length === 2) second.resolve();
+    if (requests.length === 1) {
+      await Promise.race([second.promise, delay(4000, undefined, { ref: false })]);
+      assert.equal(requests.length, 2);
+    }
+    const model = url.searchParams.get('models');
+    if (model === 'icon_seamless' && failIcon) {
+      failIcon = false;
+      return new Response('private upstream details', { status: 503 });
+    }
+    return Response.json(fixture(model, Number(url.searchParams.get('elevation'))));
   }
   const { runtime, db } = await localWorker(upstream, undefined, { now, upstream: origin, forecastEnabled: true });
   const client = new Client({ name: 'powdercrawl-forecast', version: '1.0' });
@@ -33,18 +55,52 @@ export async function verifyForecast(origin) {
     const toolDefinition = tools.find((tool) => tool.name === name);
     assert.ok(toolDefinition?.annotations.openWorldHint && toolDefinition.annotations.readOnlyHint);
     const call = (args) => client.callTool({ name, arguments: args }, { toolDefinition });
+    const calls = () => db.prepare('SELECT day_calls FROM forecast_budget').first('day_calls');
+    const modelsSince = (index) =>
+      requests
+        .slice(index)
+        .map((url) => url.searchParams.get('models'))
+        .sort();
     const result = await call({ ...input, lang: 'en' });
     assert.ok(!result.isError, JSON.stringify(result.content));
     const forecast = result.structuredContent;
     assert.deepEqual(JSON.parse(result.content[0].text), forecast);
     assert.deepEqual(forecast.request, input);
-    assert.deepEqual(forecast.data, data);
+    const { modelMetadata } = forecast.data;
+    assert.deepEqual(Object.keys(modelMetadata).sort(), input.models.toSorted());
+    assert.equal(forecast.data.latitude, 36.65);
+    assert.equal(forecast.data.longitude, 137.75);
+    assert.equal(forecast.data.elevation, point.elevation);
+    assert.ok(!Object.hasOwn(forecast.data, 'generationtime_ms'));
+    for (const model of input.models) {
+      const data = fixture(model, point.elevation);
+      const { fetchedAt, ...grid } = modelMetadata[model];
+      assert.match(fetchedAt, /\+09:00$/);
+      assert.deepEqual(grid, { latitude: data.latitude, longitude: data.longitude, elevation: data.elevation });
+      assert.deepEqual(forecast.data.hourly.time, data.hourly.time);
+      for (const variable of input.hourly) {
+        const key = variable + '_' + model;
+        assert.deepEqual(forecast.data.hourly[key], data.hourly[variable]);
+        assert.equal(forecast.data.hourly_units[key], data.hourly_units[variable]);
+      }
+    }
+    assert.equal(
+      forecast.fetchedAt,
+      Object.values(modelMetadata)
+        .map((entry) => entry.fetchedAt)
+        .sort()[0],
+    );
     assert.equal(forecast.source, 'https://open-meteo.com/');
     assert.equal(forecast.licenseUrl, 'https://creativecommons.org/licenses/by/4.0/');
     assert.match(forecast.fetchedAt, /\+09:00$/);
-    assert.equal(requests.length, 1);
-    assert.equal(requests[0].origin + requests[0].pathname, 'https://api.open-meteo.com/v1/forecast');
-    for (const [k, v] of Object.entries(input)) assert.equal(requests[0].searchParams.get(k), String(v));
+    assert.deepEqual(modelsSince(0), input.models.toSorted());
+    for (const request of requests) {
+      assert.equal(request.origin + request.pathname, 'https://api.open-meteo.com/v1/forecast');
+      for (const [k, v] of Object.entries(input)) {
+        if (k !== 'models') assert.equal(request.searchParams.get(k), String(v));
+      }
+    }
+    assert.equal(await calls(), 2);
     const url = new URL(forecast.url);
     assert.equal(url.pathname, '/en/forecast');
     for (const path of ['/forecast', '/en/forecast.md']) {
@@ -54,14 +110,39 @@ export async function verifyForecast(origin) {
       assert.equal(page.headers.get('cache-control'), 'no-store');
       assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
       const body = await page.text();
-      for (const label of ['Open-Meteo', 'CC BY 4.0', 'JMA Seamless', 'ECMWF IFS', '1800 m', '1.2', '—'])
+      for (const label of [
+        'Open-Meteo',
+        'CC BY 4.0',
+        'JMA Seamless',
+        'ECMWF IFS',
+        '1800 m',
+        '36.65',
+        '137.75',
+        '36.73',
+        '137.91',
+        '1.2',
+        '3.25',
+        '—',
+      ])
         assert.ok(body.includes(label), label);
     }
     const again = await call({ ...input, models: [...input.models].reverse() });
     assert.deepEqual(again.structuredContent.data, forecast.data);
-    assert.equal(requests.length, 1);
-    const calls = () => db.prepare('SELECT day_calls FROM forecast_budget').first('day_calls');
+    const single = (await call({ ...input, models: ['ecmwf_ifs'] })).structuredContent;
+    assert.deepEqual(single.data, {
+      ...fixture('ecmwf_ifs', point.elevation),
+      modelMetadata: { ecmwf_ifs: modelMetadata.ecmwf_ifs },
+    });
+    assert.equal(single.fetchedAt, modelMetadata.ecmwf_ifs.fetchedAt);
+    assert.equal(requests.length, 2);
     assert.equal(await calls(), 2);
+    const extended = { ...input, models: [...input.models, 'gfs_seamless'] };
+    const added = (await call(extended)).structuredContent;
+    assert.deepEqual(added.data.modelMetadata.jma_seamless, modelMetadata.jma_seamless);
+    assert.deepEqual(added.data.modelMetadata.ecmwf_ifs, modelMetadata.ecmwf_ifs);
+    assert.deepEqual(added.data.hourly.snowfall_gfs_seamless, fixture('gfs_seamless', point.elevation).hourly.snowfall);
+    assert.deepEqual(modelsSince(2), ['gfs_seamless']);
+    assert.equal(await calls(), 3);
     for (const args of [
       { ...input, models: ['ecmwf_ifs', 'ecmwf_ifs'] },
       { ...input, latitude: 88 },
@@ -69,19 +150,28 @@ export async function verifyForecast(origin) {
     ]) {
       assert.ok((await call(args)).isError);
     }
-    assert.equal(requests.length, 1);
-    const failed = await call({ ...point, elevation: 1900 });
+    assert.equal(requests.length, 3);
+    // At a different elevation the first attempt charges all four. Only the failed model needs a retry.
+    const other = { ...extended, elevation: 1900, models: [...extended.models, 'icon_seamless'] };
+    const failed = await call(other);
     assert.ok(failed.isError);
+    assert.equal(failed.structuredContent, undefined);
     assert.doesNotMatch(JSON.stringify(failed.content), /private upstream|36\.701/);
-    assert.equal(requests.length, 2);
-    assert.equal(await calls(), 6);
+    assert.deepEqual(modelsSince(3), other.models.toSorted());
+    assert.equal(await calls(), 7);
+    const retry = await call(other);
+    assert.ok(!retry.isError, JSON.stringify(retry.content));
+    assert.deepEqual(Object.keys(retry.structuredContent.data.modelMetadata).sort(), other.models.toSorted());
+    assert.deepEqual(modelsSince(7), ['icon_seamless']);
+    assert.equal(await calls(), 8);
     await db.prepare('UPDATE forecast_budget SET month_calls=24800').run();
     url.searchParams.set('elevation', '2000');
     const limited = await runtime.dispatchFetch(url.href);
     assert.equal(limited.status, 429);
     assert.equal(limited.headers.get('retry-after'), '60');
-    assert.equal(requests.length, 2);
     assert.deepEqual((await call(input)).structuredContent.data, forecast.data);
+    assert.equal(requests.length, 8);
+    assert.equal(await calls(), 8);
   } finally {
     await client.close();
     await runtime.dispose();

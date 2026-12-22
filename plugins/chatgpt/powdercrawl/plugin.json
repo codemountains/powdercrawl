@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Look up snow and weather observations across Japan and compare hourly forecasts from Open-Meteo.",
   "author": {
     "name": "Kazuno Fukuda",
@@ -85,7 +85,7 @@
               "description": "Compare two hourly snowfall forecasts for the same location and hours. Keep forecasts separate from observed snowfall.",
               "prompt": "北緯36.7度、東経137.83度、標高1,800 mで、明日の日本時間6時から9時の各時刻までの1時間降雪量の予報を、気象庁とECMWFのモデルで比べて。",
               "tools_triggered": "get_weather_forecast",
-              "expected_behavior": "Request latitude 36.7, longitude 137.83, elevation 1800, forecast_days 2, models [\"jma_seamless\",\"ecmwf_ifs\"], hourly [\"snowfall\"] and lang ja. Read each model’s snowfall in cm at tomorrow’s 06:00, 07:00, 08:00 and 09:00 JST. Report each hour and model separately. Mark null values unavailable. Distinguish the requested location from the returned grid coordinates. Identify the retrieval time and link to the forecast URL, Open-Meteo and CC BY 4.0."
+              "expected_behavior": "Request latitude 36.7, longitude 137.83, elevation 1800, forecast_days 2, models [\"jma_seamless\",\"ecmwf_ifs\"], hourly [\"snowfall\"] and lang ja. Read each model’s snowfall in cm at tomorrow’s 06:00, 07:00, 08:00 and 09:00 JST. Report each hour and model separately. Mark null values unavailable. Use data.modelMetadata for each model’s retrieval time and grid coordinates. Distinguish these from the requested location. Link to the forecast URL, Open-Meteo and CC BY 4.0."
             }
           ],
           "negative": [

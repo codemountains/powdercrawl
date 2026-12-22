@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Env } from '../apps/worker/src/env';
 import { cachedForecast } from '../apps/worker/src/forecast/cache';
-import { fetchForecast, parseInput } from '../apps/worker/src/forecast/provider';
+import { fetchForecast, type Model, models, parseInput } from '../apps/worker/src/forecast/provider';
 import { requestRecord } from '../apps/worker/src/observability';
 import { fakeD1 } from './support/database';
 import { forecastFixture } from './support/forecast';
@@ -10,14 +10,18 @@ import { forecastFixture } from './support/forecast';
 const point = { latitude: 36.70003, longitude: 137.83 };
 const now = Date.parse('2026-12-22T10:00:00+09:00');
 const hour = 3600_000;
+const minute = 60_000;
+const availabilityKey = 'forecast:availability:v1';
 function setup() {
   const rows = new Map<string, string>();
+  const writes: [string, number | undefined][] = [];
+  const read = (key: string) => JSON.parse(rows.get(key) ?? 'null');
   const kv = {
-    async get(key: string) {
-      return JSON.parse(rows.get(key) ?? 'null');
+    async get(key: string | string[]) {
+      return typeof key === 'string' ? read(key) : new Map(key.map((k) => [k, read(k)]));
     },
     async put(key: string, value: string, options: KVNamespacePutOptions) {
-      assert.equal(options.expirationTtl, 10800);
+      writes.push([key.split(':').at(-1)!, options.expirationTtl]);
       rows.set(key, value);
     },
   };
@@ -25,48 +29,103 @@ function setup() {
     prepare: () => ({ all: async () => ({ results: [{ version: 1, cache_secret: 'test' }], meta: { rows_read: 1 } }) }),
   });
   const env = { DB, FORECAST_CACHE: kv } as unknown as Env;
-  let misses = 0;
-  async function run(time: number, params: object = point) {
+  const reservations: number[] = [];
+  async function run(time: number, params: object = point, upstreamTime = time) {
     const input = parseInput(params);
     const request = new Request('https://powder.example/forecast');
-    const forecast = await cachedForecast(env, request, input, time, () => {
-      misses++;
-      return fetchForecast(input, async () => Response.json(forecastFixture(input, time)), time);
-    });
-    return { forecast, status: requestRecord(request).cache };
+    const loads: Model[] = [];
+    const forecast = await cachedForecast(
+      env,
+      request,
+      input,
+      time,
+      async (count) => {
+        reservations.push(count);
+      },
+      (single) => {
+        assert.equal(single.models.length, 1);
+        loads.push(single.models[0]);
+        const data = forecastFixture(single, upstreamTime);
+        if (single.hourly.includes('snowfall')) data.hourly.snowfall[2] = (upstreamTime - now) / hour;
+        return fetchForecast(single, async () => Response.json(data), upstreamTime);
+      },
+    );
+    return { forecast, status: requestRecord(request).cache, loads };
   }
-  return { rows, kv, run, misses: () => misses };
+  return { rows, kv, run, reservations, writes };
 }
 
-test('shared forecast reuse is bounded by age, the JST day and the exact selection', async () => {
-  const { run, misses, rows } = setup();
+test('each model shares one cache entry across selections without leaking the requested coordinates', async () => {
+  const { run, reservations, rows, writes } = setup();
   const first = await run(now);
   assert.equal(first.status, 'miss');
-  const cached = await run(now + hour, { ...point, models: first.forecast.request.models.toReversed() });
+  assert.deepEqual(first.loads, models);
+  assert.deepEqual(writes, [
+    ['jma_seamless', 10800],
+    ['ecmwf_ifs', 21600],
+    ['gfs_seamless', 21600],
+    ['icon_seamless', 21600],
+  ]);
+  const cached = await run(now + hour, { ...point, models: models.toReversed() });
   assert.equal(cached.status, 'hit');
   assert.deepEqual(cached.forecast, first.forecast);
-  assert.equal(misses(), 1);
+  const solo = await run(now + hour, { ...point, models: ['gfs_seamless'] });
+  assert.equal(solo.status, 'hit');
+  assert.deepEqual(solo.forecast.data.hourly.snowfall, first.forecast.data.hourly.snowfall_gfs_seamless);
+  assert.equal(solo.forecast.data.hourly.snowfall_gfs_seamless, undefined);
+  assert.deepEqual(reservations, [4]);
+  assert.equal(rows.size, 4);
   assert.doesNotMatch(JSON.stringify([...rows]), /36\.70003|137\.83/);
-  for (const change of [
-    { latitude: 36.7 },
-    { elevation: 0 },
-    { forecast_days: 2 },
-    { hourly: ['snowfall'] },
-    { models: ['gfs_seamless'] },
-  ]) {
-    assert.equal((await run(now + hour, { ...point, ...change })).status, 'miss');
+  for (const change of [{ latitude: 36.7 }, { elevation: 0 }, { forecast_days: 2 }, { hourly: ['snowfall'] }]) {
+    assert.deepEqual((await run(now + hour, { ...point, ...change })).loads, models);
   }
-  assert.equal((await run(now + 3 * hour)).status, 'miss');
-  assert.equal((await run(now + 13 * hour)).status, 'miss');
-  assert.equal((await run(now + 14 * hour)).status, 'miss');
 });
 
-test('a ready model invalidates a cached forecast and storage failures do not block retrieval', async (t) => {
-  const { run, rows, kv } = setup();
+test('JMA expires after three hours, the others after six, and every model expires at midnight JST', async () => {
+  const { run, reservations } = setup();
   await run(now);
-  rows.set('forecast:availability:v1', JSON.stringify({ jma_msm: now }));
-  assert.equal((await run(now + 600_000)).status, 'miss');
-  assert.equal((await run(now + 601_000)).status, 'hit');
+  assert.equal((await run(now + 3 * hour - 1)).status, 'hit');
+  const refreshed = await run(now + 3 * hour);
+  assert.deepEqual(refreshed.loads, ['jma_seamless']);
+  const { data, fetchedAt } = refreshed.forecast;
+  assert.equal(data.hourly.snowfall_jma_seamless[2], 3);
+  assert.equal(data.hourly.snowfall_ecmwf_ifs[2], 0);
+  assert.equal(data.hourly.snowfall_gfs_seamless[1], null);
+  assert.equal(data.modelMetadata?.jma_seamless?.fetchedAt, '2026-12-22T13:00:00+09:00');
+  assert.equal(fetchedAt, '2026-12-22T10:00:00+09:00');
+  assert.equal((await run(now + 6 * hour - 1)).status, 'hit');
+  assert.deepEqual((await run(now + 6 * hour)).loads, models);
+  await run(now + 13 * hour);
+  const midnight = await run(now + 14 * hour);
+  assert.deepEqual(midnight.loads, models);
+  assert.equal(midnight.forecast.data.hourly.time[0], '2026-12-23T00:00');
+  assert.deepEqual(reservations, [4, 1, 4, 4, 4]);
+});
+
+test('only releases that have propagated refresh their model, including either component of a seamless model', async () => {
+  const { run, rows, reservations, writes } = setup();
+  await run(now);
+  rows.set(availabilityKey, JSON.stringify({ jma_msm: now, ncep_gfs025: now + minute, ecmwf_ifs: now + minute }));
+  assert.equal((await run(now + 10 * minute - 1)).status, 'hit');
+  assert.deepEqual((await run(now + 10 * minute)).loads, ['jma_seamless']);
+  assert.deepEqual((await run(now + 11 * minute)).loads, ['ecmwf_ifs', 'gfs_seamless']);
+  assert.equal((await run(now + 12 * minute)).status, 'hit');
+  rows.set(availabilityKey, JSON.stringify({ jma_gsm: now + 15 * minute, dwd_icon_global_native: now + 15 * minute }));
+  assert.deepEqual((await run(now + 25 * minute, { ...point, models: ['icon_seamless'] })).loads, ['icon_seamless']);
+  assert.deepEqual((await run(now + 26 * minute)).loads, ['jma_seamless']);
+  assert.deepEqual(reservations, [4, 1, 2, 1, 1]);
+  assert.equal(writes.length, 9);
+});
+
+test('a response spanning a JST date change never aligns values with the wrong day', async () => {
+  const { run } = setup();
+  await run(now + 13 * hour, { ...point, models: ['jma_seamless'] });
+  await assert.rejects(run(now + 14 * hour - 1, point, now + 14 * hour), /hours do not match/);
+  assert.deepEqual((await run(now + 14 * hour + 1)).loads, ['jma_seamless']);
+});
+
+test('storage failures do not block a valid forecast', async (t) => {
+  const { run, kv } = setup();
   t.mock.method(console, 'warn', () => {});
   t.mock.method(kv, 'get', async () => {
     throw new Error('KV unavailable');
@@ -74,5 +133,5 @@ test('a ready model invalidates a cached forecast and storage failures do not bl
   t.mock.method(kv, 'put', async () => {
     throw new Error('KV unavailable');
   });
-  assert.equal((await run(now + hour)).status, 'miss');
+  assert.deepEqual((await run(now + hour)).loads, models);
 });

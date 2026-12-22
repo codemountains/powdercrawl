@@ -13,7 +13,11 @@ const updateBlock = { type: 'text' as const, text: JSON.stringify(toolUpdate) };
 
 const observationUpdateBlock = {
   type: 'text' as const,
-  text: JSON.stringify({ ...toolUpdate, addedTools: toolUpdate.addedTools.filter((name) => name !== forecastTool) }),
+  text: JSON.stringify({
+    ...toolUpdate,
+    addedOutputs: {},
+    addedTools: toolUpdate.addedTools.filter((name) => name !== forecastTool),
+  }),
 };
 
 function result<T extends object>(data: T | null, upperAir: boolean, notice: typeof updateBlock) {

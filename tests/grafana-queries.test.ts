@@ -104,6 +104,11 @@ test('the AI budget alert watches client families the Worker assigns and leaves 
   const expr = /ai_limit_log_targets = \{[\s\S]*?expr = "(.*)"/.exec(alerts)![1].replaceAll('\\"', '"');
   const included = /client=~"([^"]*)"/.exec(expr)![1].split('|');
   const excluded = /client!="([^"]*)"/.exec(expr)![1];
+  // Shadow overruns are served, so only refusals fire the alert. Loki regex matchers are unanchored and would also match reads-shadow.
+  assert.deepEqual(
+    [...expr.matchAll(/limit([=!~]+)"([^"]*)"/g)].map((m) => m[1] + m[2]),
+    ['=requests', '=reads'],
+  );
 
   const aiAgents = [
     'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0',

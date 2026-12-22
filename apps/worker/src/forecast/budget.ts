@@ -1,7 +1,7 @@
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
 
 // Reserve before fetching. A failed fetch may still count at the provider, so reservations are final.
-// Staging and production have separate databases and share the provider's free allowance.
+// Staging and production have separate databases and share the Open-Meteo request limits.
 export async function reserveForecast(db: D1Database, now: number, calls: number, production: boolean) {
   if (!Number.isSafeInteger(calls) || calls < 1) throw new RangeError('Expected a positive forecast call count.');
   const limits = production ? [240, 2000, 8000, 248_000] : [40, 400, 800, 24_800];

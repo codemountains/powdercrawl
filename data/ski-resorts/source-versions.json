@@ -2,8 +2,8 @@
   "map": "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles",
   "dem": "https://cyberjapandata.gsi.go.jp/xyz/dem_png/14",
   "etag": "\"8f362ed1d08130b73c6936bc72d0fc76-2015\"",
-  "fetched": "2026-12-22T12:54:14.951Z",
-  "coverage": "caaacfdc87d91ea62f82c81e5ddfeea88d17f28db21d419a038c4054c9344560",
-  "national": false,
-  "snapshot_sha256": "8eb55bcd78af12c09623daf0db2a1b87a3545032a6fccb825a8bc937ca4ceefc"
+  "fetched": "2026-12-22T13:38:05.875Z",
+  "coverage": "0f88cbabc843b1b12cb686ac049b10e895105b809ac391cb5dda840ae03bac7f",
+  "national": true,
+  "snapshot_sha256": "35bd2eed6d7462ada9e1e7bbf3f14fac5947a676f7e7a2ec3ad8fcd8407e0991"
 }

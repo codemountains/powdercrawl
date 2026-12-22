@@ -42,7 +42,7 @@
       "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2 }, "overrides": [] }
     },
     {
-      "id": 5, "type": "stat", "title": "Edge cache hit rate",
+      "id": 5, "type": "stat", "title": "Response and forecast cache hit rate",
       "description": "Hits among requests that looked up the edge cache. Requests that bypass the cache, such as searches, are excluded.",
       "gridPos": { "x": 12, "y": 8, "w": 6, "h": 4 },
       "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.cache_hits)},
@@ -66,7 +66,7 @@
       "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] }
     },
     {
-      "id": 8, "type": "bargauge", "title": "Edge cache hit rate by route",
+      "id": 8, "type": "bargauge", "title": "Response and forecast cache hit rate by route",
       "gridPos": { "x": 6, "y": 12, "w": 6, "h": 10 },
       "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.route_cache)},
       "options": { "orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
@@ -115,9 +115,21 @@
       "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
     },
     {
+      "id": 16, "type": "timeseries", "title": "Forecast requests by cache and outcome",
+      "gridPos": { "x": 0, "y": 38, "w": 12, "h": 8 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.forecasts)},
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
+    },
+    {
+      "id": 17, "type": "timeseries", "title": "Open-Meteo calls reserved on misses",
+      "gridPos": { "x": 12, "y": 38, "w": 12, "h": 8 },
+      "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.reserved)},
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }
+    },
+    {
       "id": 14, "type": "logs", "title": "Errors, failed Cron runs and heartbeat warnings",
       "description": "Open a line's details to find its trace_id, then search for it in Tempo.",
-      "gridPos": { "x": 0, "y": 38, "w": 24, "h": 10 },
+      "gridPos": { "x": 0, "y": 46, "w": 24, "h": 10 },
       "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.problems)},
       "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true }
     }

@@ -4,7 +4,7 @@ Procedures that people carry out: local development, recovery, deployment, ChatG
 
 ## Local development
 
-Install, migrate, and start the Worker as in [Run locally](../README.md#run-locally). `db:local` and `dev` use the staging configuration with local D1 and R2, and `dev` also runs the heartbeat Worker that the main Worker calls.
+Install, migrate, and start the Worker as in [Run locally](../README.md#run-locally). `db:local` and `dev` use the staging configuration with local D1, R2 and KV, and `dev` also runs the heartbeat Worker that the main Worker calls.
 
 Before starting, `dev` runs `npm run types`, which regenerates `worker-configuration.d.ts` from both Wrangler configurations, so the heartbeat binding gets the heartbeat Worker's RPC types. Commit the regenerated file with the change that caused it.
 
@@ -49,6 +49,7 @@ The workflows run their steps in the same shells: Node.js jobs in the default sh
 Normal collection, retries, and gap filling are automatic. Step in only in these cases:
 
 - **Gaps older than the automatic window.** Use the [manual backfill](#backfill-from-github-actions).
+- **Forecast failures.** Check the forecast panels in the [traffic dashboard](../infra/grafana/dashboards/traffic.json.tftpl). Compare upstream errors with per-client and [shared budget](../apps/worker/src/forecast/budget.ts) refusals. Reservations are conservative upper bounds, including failed calls. Check `forecast.metadata_unavailable` and KV errors before attributing a drop in hits to demand.
 - **Missing sounding.** Check the [collector](../apps/worker/src/ingest/upper-air/schedule.ts) logs for the reference time. Compare `upper_air.list` and `upper_air.coverage` with `upper_air.cache`, `upper_air.object` and `upper_air.list_rejected`. Investigate `upper_air.no_reports` and every unsupported format. If both listings failed, check connectivity and the [Core prefixes](../apps/worker/src/ingest/upper-air/cache.ts). If a listing succeeded, check individual download and decode errors before attributing a gap to the provider. The hourly ingestion heartbeat only monitors surface data.
 - **Quarantined sounding.** Look up the object ID in `upper_air_ingests` and inspect its failure reason, key and SHA-256. Compare the heading, update number and selected levels with a trusted decoder. Keep the last validated report in service while investigating a conflict. Test new formats against the raw bytes before retrying.
 - **R2 budget.** When monthly R2 usage approaches the budget, stop any replay testing first. If normal collection alone would exceed it, set `RAW_WRITES_ENABLED` to the string `false` for that environment in the [Wrangler configuration](../wrangler.jsonc) and deploy. R2 reads and writes stop and the affected hours are recorded as failures in D1. After re-enabling, check automatic gap filling for hourly observations. For soundings, check both caches before the [retention window](data-sources.md#radiosondes) closes and use R2 for files already stored.
@@ -110,7 +111,7 @@ Wrangler deploys to staging by default. For production, the workflow sets `CLOUD
 | Secret | Value |
 | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID` | ID of the Cloudflare account that holds the D1 database and R2 bucket |
-| `CLOUDFLARE_API_TOKEN` | Token for that account that can deploy Workers, edit D1, and read R2 buckets. The first deploy also needs permission to create Workers. See [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/). |
+| `CLOUDFLARE_API_TOKEN` | Token for that account that can deploy Workers, edit D1, provision Workers KV namespaces, and read R2 buckets. The first deploy also needs permission to create Workers. See [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/). |
 | `CLOUDFLARE_CUSTOM_DOMAIN` (production only, optional) | Hostname only, with no scheme, path, or wildcard |
 | `STAGING_HOSTNAME` (staging only) | Full `powdercrawl-staging.<registered-subdomain>.workers.dev` hostname from **Workers & Pages → Settings → Domains & Routes** |
 | `STAGING_ACCESS_CLIENT_ID`, `STAGING_ACCESS_CLIENT_SECRET` (staging only) | Access service token for release verification and backfills on the staging Worker |

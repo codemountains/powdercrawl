@@ -1,0 +1,215 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "lift-000001",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            135.885074,
+            35.212465
+          ],
+          [
+            135.88577,
+            35.21421
+          ],
+          [
+            135.886724,
+            35.216667
+          ],
+          [
+            135.886807,
+            35.216884
+          ],
+          [
+            135.887265,
+            35.217934
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1089,
+        "end_m": 943,
+        "name_ja": "",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000002",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            135.885258,
+            35.212188
+          ],
+          [
+            135.885266,
+            35.209865
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1094,
+        "end_m": 1169,
+        "name_ja": "",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000003",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            135.886156,
+            35.209488
+          ],
+          [
+            135.886595,
+            35.209722
+          ],
+          [
+            135.889844,
+            35.211442
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1170,
+        "end_m": 1067,
+        "name_ja": "",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000004",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            135.890004,
+            35.212166
+          ],
+          [
+            135.891666,
+            35.212707
+          ],
+          [
+            135.893581,
+            35.213316
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1062,
+        "end_m": 1101,
+        "name_ja": "",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000005",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            135.890622,
+            35.217893
+          ],
+          [
+            135.891491,
+            35.216667
+          ],
+          [
+            135.891666,
+            35.216422
+          ],
+          [
+            135.893232,
+            35.21421
+          ],
+          [
+            135.893652,
+            35.213617
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 956,
+        "end_m": 1098,
+        "name_ja": "",
+        "status": "active",
+        "successors": []
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lift-000006",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            135.895079,
+            35.213088
+          ],
+          [
+            135.895386,
+            35.212841
+          ],
+          [
+            135.899263,
+            35.209722
+          ],
+          [
+            135.899999,
+            35.209132
+          ],
+          [
+            135.900879,
+            35.208413
+          ],
+          [
+            135.900977,
+            35.208333
+          ],
+          [
+            135.904827,
+            35.205233
+          ],
+          [
+            135.906372,
+            35.203993
+          ],
+          [
+            135.907296,
+            35.203249
+          ]
+        ]
+      },
+      "properties": {
+        "version": "8f362ed1d08130b73c6936bc72d0fc76-2015",
+        "start_m": 1079,
+        "end_m": 319,
+        "name_ja": "",
+        "status": "active",
+        "successors": []
+      }
+    }
+  ]
+}

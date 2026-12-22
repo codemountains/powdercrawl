@@ -175,4 +175,6 @@ Report vulnerabilities privately, not in public issues. See the [security policy
 
 The source code, including page text and design, is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
 
+Powdercrawl licenses its [ski resort data](data/ski-resorts/LICENSE) under CC BY 4.0. Third-party sources retain their own terms.
+
 The Powdercrawl name and logo are not covered by the license, except for use as attribution. Bundled third-party assets (fonts and client logos) keep their own licenses. See [Licensing](docs/product.md#licensing) for details.

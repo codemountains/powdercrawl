@@ -82,8 +82,9 @@ export function createWebApp() {
     if (format) record.format = format;
     if (!format) return errorResponse(c.req.raw, 406);
 
+    const forecastEnabled = c.env.FORECAST_ENABLED === 'true';
     if (path === forecastPath || path === '/ja' + forecastPath) {
-      if (c.env.FORECAST_ENABLED !== 'true') return errorResponse(c.req.raw, 404);
+      if (!forecastEnabled) return errorResponse(c.req.raw, 404);
       if (path !== forecastPath) {
         url.pathname = forecastPath + (explicitMd ? '.md' : '');
         return c.redirect(url.href, 308);
@@ -139,7 +140,7 @@ export function createWebApp() {
     let page = guide(path, lang, url.origin, c.env);
     if (!page) {
       try {
-        page = await dataPage(snowData(key?.bookmark), path, url, lang);
+        page = await dataPage({ data: snowData(key?.bookmark), path, url, lang, forecastEnabled });
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
         return errorResponse(c.req.raw, 400, { detail: error.message });

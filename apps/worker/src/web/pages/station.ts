@@ -17,6 +17,7 @@ import { coverage, type DisplayMetric, dataFormat, type MetricKind, qualityLabel
 import {
   type Cell,
   elementControls,
+  forecastPointUrl,
   type Link,
   type Locale,
   link,
@@ -663,6 +664,14 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
     `${site}で記録した最新の観測値（${metrics}）と対象日の集計値です。`,
     `Latest observations (${metrics}) and reporting-day aggregates at ${site}.`,
   );
+  const views = navigation(s);
+  if (ctx.forecastEnabled) {
+    views.push({
+      label: t('この地点の予報を見る', 'View forecast for this location'),
+      href: forecastPointUrl(ctx.url.origin, ctx.lang, s).href,
+      nofollow: true,
+    });
+  }
   return {
     title: snow
       ? t(
@@ -703,7 +712,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
       isBasedOn: snow || weather.active ? hourlySources : [jma],
     },
     dataView: {
-      navigation: navigation(s),
+      navigation: views,
       facts: [
         ...(snow
           ? [

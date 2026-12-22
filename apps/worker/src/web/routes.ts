@@ -1,10 +1,4 @@
-import {
-  dailyHistoryLimitDays,
-  maxResultLimit,
-  type SnowData,
-  type SnowfallHours,
-  snowfallHours,
-} from '@powdercrawl/snow-data/query';
+import { dailyHistoryLimitDays, maxResultLimit, type SnowfallHours, snowfallHours } from '@powdercrawl/snow-data/query';
 import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import { forecastPath, type Locale, localPath, type Page, type PageContext } from './model';
 import { rankingPage, regionPage, regionsPage } from './pages/area';
@@ -130,9 +124,9 @@ export function dataRouteName(path: string) {
   return findRoute(path)?.route.name ?? null;
 }
 
-export async function dataPage(data: SnowData, path: string, url: URL, lang: Locale): Promise<Page | null> {
-  const found = findRoute(path);
-  return found ? found.route.page({ data, path, url, lang }, found.match) : null;
+export async function dataPage(context: PageContext): Promise<Page | null> {
+  const found = findRoute(context.path);
+  return found ? found.route.page(context, found.match) : null;
 }
 
 export function markdownPath(path: string, lang: Locale) {

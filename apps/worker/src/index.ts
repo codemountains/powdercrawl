@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { refreshUpdates } from './forecast/updates';
 import { runScheduled } from './ingest';
 import type { createMcpApp } from './mcp';
 import { logError, logRequest, requestRecord, rowsReadBy, type Surface } from './observability';
@@ -49,7 +50,19 @@ export default {
     logRequest({ surface, route, request, status: response.status, startedAt, isolateFirst, mcpColdStart, limit }, ctx);
     return response;
   },
-  async scheduled({ cron, scheduledTime }, env) {
+  async scheduled({ cron, scheduledTime }, env, ctx) {
+    // Reuse the quarter-hour ticks of the existing five-minute schedule. Metadata has no coordinates.
+    if (
+      env.FORECAST_ENABLED === 'true' &&
+      cron === '1-56/5 * * * *' &&
+      new Date(scheduledTime).getUTCMinutes() % 15 === 1
+    ) {
+      ctx.waitUntil(
+        refreshUpdates(env.FORECAST_CACHE, Date.now()).catch(() => {
+          console.warn(JSON.stringify({ operation: 'forecast.metadata_error' }));
+        }),
+      );
+    }
     try {
       await runScheduled(cron, scheduledTime, env);
     } finally {

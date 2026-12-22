@@ -20,6 +20,7 @@
   "compatibility_date": "2026-11-27",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [{ "binding": "DB", "database_name": "powdercrawl-staging" }],
+  "kv_namespaces": [{ "binding": "FORECAST_CACHE" }],
   "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-staging-raw" }],
   "analytics_engine_datasets": [{ "binding": "MCP_USAGE", "dataset": "powdercrawl_mcp_staging" }],
   "version_metadata": { "binding": "WORKER_VERSION" },
@@ -29,6 +30,7 @@
     { "name": "READ_LIMIT", "namespace_id": "843074", "simple": { "limit": 300, "period": 60 } }
   ],
   "vars": {
+    "FORECAST_ENABLED": "false",
     "RAW_WRITES_ENABLED": "true",
     "READ_LIMIT_MODE": "shadow",
     "NOINDEX": true,
@@ -57,6 +59,7 @@
       "name": "powdercrawl-production",
       "build": { "command": "npm run build:assets -- --production" },
       "d1_databases": [{ "binding": "DB", "database_name": "powdercrawl-production" }],
+      "kv_namespaces": [{ "binding": "FORECAST_CACHE" }],
       "r2_buckets": [{ "binding": "RAW", "bucket_name": "powdercrawl-production-raw" }],
       "analytics_engine_datasets": [{ "binding": "MCP_USAGE", "dataset": "powdercrawl_mcp_production" }],
       "version_metadata": { "binding": "WORKER_VERSION" },
@@ -66,6 +69,7 @@
         { "name": "READ_LIMIT", "namespace_id": "843073", "simple": { "limit": 300, "period": 60 } }
       ],
       "vars": {
+        "FORECAST_ENABLED": "false",
         "RAW_WRITES_ENABLED": "true",
         "READ_LIMIT_MODE": "shadow",
         "NOINDEX": false,

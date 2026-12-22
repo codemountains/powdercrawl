@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -39,6 +40,13 @@ if (['generate', 'diff', 'update'].includes(step)) await rm(proposal, { force: t
 const directory = join(output, 'tiles');
 const catalog = readCatalog('data/ski-resorts');
 const masterPath = join('data/ski-resorts', 'master.csv');
+function committedMaster() {
+  const result = spawnSync('git', ['show', 'HEAD:data/ski-resorts/master.csv'], { encoding: 'utf8' });
+  if (result.status === 0) return result.stdout;
+  // A new checkout or an exported project may have no committed file.
+  console.warn('Cannot read master.csv at HEAD. No locations will be marked as committed.');
+  return undefined;
+}
 const loadChecks = async () => boundaryChecks(await readFile('data/ski-resorts/boundary-checks.csv', 'utf8'), catalog);
 const boxes = catalog.resorts.map(bounds);
 const save = (file: string, body: string) => writeFile(join(output, file), body);
@@ -79,7 +87,15 @@ async function run() {
     );
     const previous = existsSync(path) ? await readFile(path, 'utf8') : undefined;
     const answers = values.answers ? await readFile(values.answers, 'utf8') : undefined;
-    const { master, records, review } = masterFiles(catalog, extracted, sample, context, previous, answers);
+    const { master, records, review } = masterFiles(
+      catalog,
+      extracted,
+      sample,
+      context,
+      previous,
+      answers,
+      committedMaster(),
+    );
     // A dry run with a partial answer file must leave the original queue intact.
     const render = !answers || values.write;
     const page = render
@@ -107,6 +123,7 @@ async function run() {
       'Points',
       records.reduce((n, r) => n + r.point_count, 0),
     );
+    log('Committed resorts', review.resorts.filter((r) => r.committed).length);
     console.log(values.write ? path : join(output, 'master.csv'));
     return;
   }

@@ -70,7 +70,7 @@ function publish(data: Catalog) {
     });
 }
 
-test('the master retains published points, estimates lift terminals and queues only unresolved boundaries', () => {
+test('the review includes estimated, published and unresolved resorts but omits retired facilities', () => {
   const data = catalog(
     resort,
     { ...other, status: 'active', selection: 'manual' },
@@ -95,9 +95,18 @@ test('the master retains published points, estimates lift terminals and queues o
     [141.005, 42.001, 555],
   ]);
   assert.deepEqual(
-    review.resorts.map((r) => r.id),
-    ['ski-000004'],
+    result.review.resorts.map((r) => r.id),
+    [id, other.resort_id, 'ski-000004'],
   );
+  assert.deepEqual(
+    review.resorts.map((r) => [r.id, r.status, r.method]),
+    [
+      [id, 'estimated', 'terminals'],
+      [other.resort_id, 'verified', 'published'],
+      ['ski-000004', 'needs_review', 'pending'],
+    ],
+  );
+  assert.ok(review.resorts.every((r) => r.version === result.review.version && !r.committed));
 });
 
 test('adding registered ski lift terminals preserves published points but marks the combined set as estimated', () => {
@@ -135,7 +144,7 @@ test('a suspended facility and lift remain eligible, and marks are review hints 
   const data = catalog({ ...resort, status: 'suspended' });
   const estimated = extractMaster(data, [{ ...lift, suspended: true }], context, 'v1');
   assert.equal(estimated.decisions.get(id)?.status, 'estimated');
-  assert.equal(estimated.review.resorts.length, 0);
+  assert.deepEqual(estimated.review.resorts[0].points, [top, base]);
   const marks = [{ name: resort.name_ja, position: lift.coordinates[0] }];
   const uncertain = extractMaster(data, [], { ...context, marks: () => marks }, 'v1');
   assert.equal(uncertain.decisions.get(id)?.status, 'needs_review');
@@ -173,8 +182,8 @@ test('overlapping windows exclude a shared line and only the shared end of a cro
   const partial = overlap(42.005);
   assert.deepEqual(partial.decisions.get(id)?.points, [base]);
   assert.deepEqual(
-    partial.review.resorts.map((r) => r.id),
-    [other.resort_id],
+    partial.review.resorts.map((r) => r.points),
+    [[base], []],
   );
 });
 
@@ -209,9 +218,11 @@ test('terminal elevation checks allow 30 m of tolerance and require half the kno
 test('a warning keeps proposed points out of the master and explicit checks also hide suggestions', () => {
   const data = catalog({ ...resort, name_ja: '雪山ロープウェイ' });
   const extraction = extractMaster(data, [lift], context, 'v1');
-  const { records, review } = masterFiles(data, extraction, sample, context);
+  const { records, review, master } = masterFiles(data, extraction, sample, context);
   assert.equal(records[0].point_count, 0);
   assert.deepEqual(review.resorts[0].points, [top, base]);
+  const saved = masterFiles(data, extraction, sample, context, master, undefined, master);
+  assert.equal(saved.review.resorts[0].committed, false);
   const forced = extractMaster(catalog(resort), [lift], context, 'v1', new Map([[id, '確認が必要']]));
   assert.equal(forced.review.resorts[0].reason, '確認が必要');
   assert.deepEqual(forced.review.resorts[0].points, []);
@@ -250,8 +261,8 @@ function batch(routes: Observation[] = [], all = false) {
     '営業終了',
   ];
   const csv = (...rows: string[][]) => stringify([columns, ...rows], { bom: true, record_delimiter: '\r\n' });
-  const run = (answers?: string, previous?: string) =>
-    masterFiles(data, extraction, sample, context, previous, answers);
+  const run = (answers?: string, previous?: string, committedMaster?: string) =>
+    masterFiles(data, extraction, sample, context, previous, answers, committedMaster);
   return { data, extraction, points, accept: points(2), exclude, csv, run };
 }
 
@@ -279,29 +290,55 @@ test('one to four hand-picked points, even close together, are sorted by sampled
   }
 });
 
-test('only --all offers estimated resorts for manual decisions and its answers cannot cross versions', () => {
+test('--all and the default filter offer the same resorts and accept the same answers', () => {
   const pending = batch([lift]);
   const all = batch([lift], true);
-  assert.throws(() => pending.run(pending.csv(pending.accept)), /Unexpected/);
-  assert.throws(() => all.run(pending.csv(pending.exclude)), /version/);
+  assert.equal(pending.run().review.all, false);
+  assert.equal(all.run().review.all, true);
+  assert.equal(pending.extraction.review.version, all.extraction.review.version);
+  assert.deepEqual(pending.extraction.review.resorts, all.extraction.review.resorts);
   assert.equal(all.run().records[0].method, 'terminals');
   assert.deepEqual(all.extraction.review.resorts[0].points, [top, base]);
-  const corrected = all.run(all.csv(all.accept));
+  const answers = all.csv(all.accept);
+  const corrected = pending.run(answers);
+  assert.equal(all.run(answers).master, corrected.master);
   assert.equal(corrected.records[0].method, 'boundary');
-  assert.deepEqual(
-    corrected.review.resorts.map((r) => r.id),
-    [other.resort_id],
-  );
+  assert.deepEqual(corrected.review.resorts[0].points, [
+    [140.004, 42.006, 580],
+    [140.006, 42.003, 520],
+  ]);
   const refreshed = batch().run(undefined, all.run().master);
   assert.equal(refreshed.records[0].method, 'pending');
+});
+
+test('only rows with coordinates matching the entire committed row are marked committed', () => {
+  const { run, csv, accept, exclude } = batch([lift]);
+  const flags = (result: ReturnType<typeof run>) => result.review.resorts.map((r) => r.committed);
+  const head = run().master;
+  assert.deepEqual(flags(run(undefined, head)), [false, false]);
+  assert.deepEqual(flags(run(undefined, undefined, head)), [true, false]);
+  const changed = run(csv(accept, exclude), head, head);
+  assert.deepEqual(flags(changed), [false, false]);
+  const saved = run(undefined, changed.master, changed.master);
+  assert.deepEqual(flags(saved), [true, false]);
+  const [header, ...rows] = changed.master.trimEnd().split('\n');
+  const reordered = '\uFEFF' + [header, ...rows.reverse()].join('\r\n');
+  assert.deepEqual(flags(run(undefined, changed.master, reordered)), [true, false]);
+  const otherSource = changed.master.replace(evidence, 'https://example.com/other');
+  assert.deepEqual(flags(run(undefined, changed.master, otherSource)), [false, false]);
+  const partial = run(csv(accept)).master;
+  assert.deepEqual(flags(run(undefined, partial, changed.master)), [true, false]);
 });
 
 test('partial boundary decisions survive replay and accumulate without promoting deferred answers', () => {
   const { data, accept, exclude, csv, run } = batch();
   const first = run(csv(accept, exclude.with(3, '保留')));
   assert.deepEqual(
-    first.review.resorts.map((r) => r.id),
-    [other.resort_id],
+    first.review.resorts.map((r) => [r.id, r.status]),
+    [
+      [id, 'verified'],
+      [other.resort_id, 'needs_review'],
+    ],
   );
   assert.equal(first.records[1].status, 'needs_review');
   assert.equal(first.records[0].evidence_url, evidence);
@@ -314,16 +351,52 @@ test('partial boundary decisions survive replay and accumulate without promoting
       ['excluded', 'boundary', 0],
     ],
   );
-  assert.equal(next.review.resorts.length, 0);
+  assert.deepEqual(
+    next.review.resorts.map((r) => [r.id, r.method, r.status, r.evidence]),
+    [
+      [id, 'boundary', 'verified', evidence],
+      [other.resort_id, 'boundary', 'excluded', evidence],
+    ],
+  );
+  assert.deepEqual(next.review.resorts[1].points, []);
   assert.equal(next.master, run(undefined, next.master).master);
   assert.equal(next.master, run(csv(accept, exclude), next.master).master);
-  assert.throws(() => run(csv(accept.with(4, '140.003')), next.master), /Conflicting/);
+  assert.throws(() => run(csv(accept.with(4, '140.003')), next.master), /Conflicting|version/);
   const changed = (p: Position) => sample(p) + 7;
   const replay = masterFiles(data, extractMaster(data, [lift], context, 'v2'), changed, context, next.master);
   const saved: Record<string, unknown> = replay.records[0];
   assert.equal(saved.point_1_longitude, 140.004);
   assert.equal(saved.point_1_elevation_m, 587);
-  assert.equal(replay.review.resorts.length, 0);
+  assert.equal(replay.review.resorts[0].points[0][2], 587);
+  assert.equal(replay.review.resorts[1].status, 'excluded');
+});
+
+test('a manual correction requires the current resort version and repeating it is idempotent', () => {
+  const { run, csv, accept, exclude, extraction } = batch();
+  const first = run(csv(accept));
+  const version = first.review.resorts[0].version;
+  assert.notEqual(version, extraction.review.version);
+  assert.equal(first.review.resorts[1].version, extraction.review.version);
+  const change = accept.with(0, version).with(4, '140.003');
+  const updated = run(csv(change, exclude), first.master);
+  assert.equal(updated.review.resorts[0].points[0][0], 140.003);
+  assert.notEqual(updated.review.resorts[0].version, version);
+  assert.equal(updated.review.resorts[1].status, 'excluded');
+  assert.equal(run(csv(change, exclude), updated.master).master, updated.master);
+  assert.throws(() => run(csv(accept), updated.master), /Conflicting|version/);
+  assert.throws(() => run(csv(change.with(4, '140.002')), updated.master), /Conflicting|version/);
+});
+
+test('a previously excluded resort can be corrected from its own review row', () => {
+  const { run, csv, exclude } = batch();
+  const first = run(csv(exclude));
+  const row = first.review.resorts[1];
+  assert.equal(row.status, 'excluded');
+  const restore = exclude.with(0, row.version).with(3, '確定').with(4, '141.005').with(5, '42.006').with(-1, '');
+  const updated = run(csv(restore), first.master);
+  assert.equal(updated.review.resorts[1].status, 'verified');
+  assert.deepEqual(updated.review.resorts[1].points, [[141.005, 42.006, 580]]);
+  assert.throws(() => run(csv(exclude), updated.master), /Conflicting|version/);
 });
 
 test('reject empty, repeated, skipped and incomplete hand-picked points', () => {

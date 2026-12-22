@@ -29,17 +29,21 @@
       <input id="query" type="search" placeholder="施設名・市町村・IDを検索" aria-label="施設を検索">
       <select id="region" aria-label="都道府県"><option value="">全国</option></select>
       <select id="filter" aria-label="確認対象">
+        <option value="needs_review">要確認</option>
+        <option value="estimated">自動推定</option>
+        <option value="verified">確定済み</option>
         <option value="">全件</option>
-        <option value="open">未回答</option>
-        <option value="確定">確定</option>
+        <option value="uncommitted">未コミット</option>
+        <option value="excluded">対象外</option>
+        <option value="dirty">未反映の変更</option>
         <option value="保留">保留</option>
-        <option value="対象外">対象外</option>
       </select>
+      <p id="filterHelp">「確定済み」は画面生成時に、地点のある施設の行が Git の最新コミットのマスターCSVと一致したことを表します。</p>
       <div id="hint"></div>
       <div id="list"></div>
     </aside>
     <section id="view">
-      <div id="head"></div>
+      <div class="row"><strong id="currentStatus"></strong><strong id="editStatus" hidden></strong><span id="head"></span></div>
       <h1 id="name">スキー場</h1>
       <p id="reason"></p>
       <div class="row" id="resources">
@@ -85,21 +89,21 @@
       <p id="note">標高を押すと地理院地図が開きます。「約」は概算で、CSV取り込み時に再計算します。</p>
       <label>判定
         <select id="verdict">
-          <option value="">未回答</option>
-          <option>確定</option>
+          <option value="">未変更</option>
+          <option value="確定">採用</option>
           <option>保留</option>
           <option>対象外</option>
         </select>
       </label>
       <label>根拠URL<input type="url" id="url" placeholder="公式サイト・コース図など"></label>
-      <label>メモ<textarea id="memo" rows="2" placeholder="対象外の場合は理由を記入"></textarea></label>
+      <label>メモ<textarea id="memo" rows="2" placeholder="対象外に変更する場合は理由を記入"></textarea></label>
       <p role="status" id="feedback"></p>
       <div class="row">
         <button type="button" id="back">前へ</button>
         <button type="button" id="next">次の施設へ</button>
       </div>
       <p id="status"></p>
-      <button type="button" id="reset">この施設を初期状態に戻す</button>
+      <button type="button" id="reset">この施設の変更を取り消す</button>
     </section>
     <section id="empty" hidden>条件に一致する施設がありません。検索や絞り込みを変更してください。</section>
   </main>

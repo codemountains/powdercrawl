@@ -1,3 +1,27 @@
+#currentStatus,
+#editStatus {
+  border-radius: 5px;
+  font-size: 12px;
+  padding: 2px 7px;
+  color: #536576;
+  background: #eff2f6;
+}
+#currentStatus[data-status="needs_review"],
+#editStatus {
+  color: #903c05;
+  background: #ffefdb;
+}
+#currentStatus[data-status="estimated"] {
+  color: #17549d;
+  background: #e4f0fb;
+}
+#currentStatus[data-status="verified"] {
+  color: #00665e;
+  background: #e5f5f0;
+}
+#list [data-changed] span {
+  color: #8b3a0b;
+}
 #tools {
   margin: 10px 0;
 }
@@ -39,6 +63,7 @@
 #marks {
   margin-top: 8px;
 }
+#filterHelp,
 #marks,
 #reliefKey {
   font-size: 12px;

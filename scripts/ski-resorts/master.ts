@@ -130,7 +130,6 @@ export function extractMaster(
     else if (saved.length > 2) decisions.set(id, { status: 'estimated', method: 'registered', points: saved });
     else if (saved.length) decisions.set(id, { status: 'verified', method: 'published', points: saved });
     else decisions.set(id, { status: 'estimated', method: 'terminals', points: result.points });
-    if (!reason && !all) continue;
     resorts.push({
       ...describe(r),
       bounds: box,
@@ -140,11 +139,19 @@ export function extractMaster(
       marks: context.marks?.(box) ?? [],
     });
   }
-  // Keep this identity independent of the set of answers already returned.
-  const version = 'boundary-v2-' + checksum(JSON.stringify([snapshot, all, resorts])).slice(0, 16);
-  return { decisions, review: { version, columns, resorts } };
+  // Both initial filters open the same data. Only a change to that data
+  // should invalidate an outstanding review.
+  const version = 'boundary-v3-' + checksum(JSON.stringify([snapshot, resorts])).slice(0, 16);
+  return { decisions, review: { version, columns, resorts, all } };
 }
 type Extraction = ReturnType<typeof extractMaster>;
+
+// Corrections require the version of the manual decision the reviewer saw.
+// A change to one decision must not invalidate drafts for other resorts.
+function reviewVersion(version: string, decision: Decision) {
+  return decision.method === 'boundary' ? version + '-' + checksum(JSON.stringify(decision)).slice(0, 16) : version;
+}
+
 // A small display grid keeps the standalone map usable offline. Never use
 // the display resolution for the elevations written into the master.
 export function relief([w, s, e, n]: Bounds, sample: Sample) {
@@ -312,6 +319,7 @@ export function masterFiles(
   context: TerrainMap,
   previous?: string,
   answers?: string,
+  committedMaster?: string,
 ) {
   const byId = new Map(data.resorts.map((r) => [r.resort_id, r]));
   const decisions = new Map(extracted.decisions);
@@ -336,14 +344,16 @@ export function masterFiles(
       const url = values.at(-2)!,
         memo = values.at(-1)!;
       const r = byId.get(id);
-      if (version !== extracted.review.version) throw Error('Different boundary review version');
       if (!r || r.name_ja !== name || !offered.delete(id))
         throw Error('Unexpected or duplicate boundary answer: ' + id);
+      const current = decisions.get(id)!;
+      const base = extracted.review.version;
+      if (version !== base && !version.startsWith(base + '-')) throw Error('Different boundary review version');
       if (verdict === '保留') continue;
-      if (verdict !== '確定' && !(verdict === '対象外' && memo.trim())) throw Error('Invalid boundary decision: ' + id);
+      if (verdict !== '確定' && !(verdict === '対象外' && (memo.trim() || current.status === 'excluded')))
+        throw Error('Invalid boundary decision: ' + id);
       const next = manual(r, values.slice(4, -2), url, verdict === '対象外', sample, context);
-      const current = decisions.get(id);
-      if (current?.method === 'boundary' && JSON.stringify(current) !== JSON.stringify(next))
+      if (version !== reviewVersion(base, current) && JSON.stringify(current) !== JSON.stringify(next))
         throw Error('Conflicting boundary decisions: ' + id);
       decisions.set(id, next);
     }
@@ -372,8 +382,37 @@ export function masterFiles(
       reason: d.reason,
     };
   });
-  const resorts = extracted.review.resorts.filter((r) => decisions.get(r.id)?.method !== 'boundary');
   const master = csv(records, fields);
   validateMaster(data, master);
+  // Compare complete CSV records by permanent ID. Sorting the file, a BOM
+  // or CRLF changes should not turn every resort into an uncommitted edit.
+  const head = new Map(
+    committedMaster === undefined
+      ? []
+      : readMaster(committedMaster).map(({ row }) => [row.resort_id, JSON.stringify(row)]),
+  );
+  const committed = new Set(
+    readMaster(master)
+      .filter(({ row }) => row.point_count !== '0' && head.get(row.resort_id) === JSON.stringify(row))
+      .map(({ row }) => row.resort_id),
+  );
+  const resorts = extracted.review.resorts.map((r) => {
+    const d = decisions.get(r.id)!;
+    const manualSelection = d.method === 'boundary';
+    return {
+      ...r,
+      status: d.status,
+      method: d.method,
+      evidence: d.evidence ?? '',
+      committed: committed.has(r.id),
+      version: reviewVersion(extracted.review.version, d),
+      points: manualSelection ? d.points : r.points,
+      reason: manualSelection
+        ? d.status === 'excluded'
+          ? '対象外として登録されています。'
+          : '手動で選択した地点です。'
+        : r.reason,
+    };
+  });
   return { master, records, review: { ...extracted.review, resorts } };
 }

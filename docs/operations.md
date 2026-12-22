@@ -11,13 +11,12 @@ Run the [maintenance tool](../scripts/ski-resorts/cli.ts) from the repository ro
 Keep operating status in [resorts.csv](../data/ski-resorts/resorts.csv). Review suspended facilities on the same geographic criteria as active ones. Only retired facilities are excluded on operating status alone.
 
 1. Reuse a saved run or download a new snapshot with `npm run ski -- download --run winter --national`. Run `npm run ski -- master --run winter` to preview the [representative points](../scripts/ski-resorts/master.ts) in `.tmp/ski-resorts/winter/master.csv`.
-2. Open `.tmp/ski-resorts/winter/boundaries.html` to review only uncertain ski areas. Compare the official trail map with the terrain and optional aerial photos. Check which ropeways serve the ski area. Select up to four locations inside it, cite the source and export the answer CSV. The map can snap to nearby terminals. Turn snapping off to mark a point directly. Leave uncertain cases on hold.
+2. Open `.tmp/ski-resorts/winter/boundaries.html`. Start with unresolved areas or switch the filter to inspect automatic estimates and committed locations. Compare the official trail map with the terrain and optional aerial photos. Check which ropeways serve the ski area. Select up to four locations inside it, cite the source and export the answer CSV. The map can snap to nearby terminals. Turn snapping off to mark a point directly. Leave uncertain cases on hold.
 3. Preview a batch with `npm run ski -- master --run winter --answers /path/to/answers.csv` using the same snapshot and catalog. Inspect the temporary CSV. This preview keeps the original review page intact.
-4. Repeat the command with `--write` to update `master.csv` and `source-versions.json` in the catalog and rebuild the page for unresolved areas. Omit `--answers` if there are no new decisions. Run `npm run ski -- validate`, inspect the diff and stage both files with `git add data/ski-resorts/master.csv data/ski-resorts/source-versions.json` before committing.
+4. Repeat the command with `--write` to update `master.csv` and `source-versions.json` in the catalog and rebuild the review page. Omit `--answers` if there are no new decisions. Run `npm run ski -- validate`, inspect the diff and stage both files with `git add data/ski-resorts/master.csv data/ski-resorts/source-versions.json` before committing.
+5. After committing, rerun `npm run ski -- master --run winter` and reload the page. The committed filter compares each resort with the master in Git HEAD at page generation time. A committed location can also be an automatic estimate. Empty rows stay out of the committed filter.
 
-For a full manual pass, add `--all` to the master command and open `all-boundaries.html`. Keep the same flag when importing those answers. Each page omits decisions already saved in the master. Regenerate the other page before switching modes.
-
-The master carries forward manual boundary decisions. To reopen one, add the resort ID and reason to `boundary-checks.csv` in the catalog, remove only that resort's saved `boundary` row from the master and rerun the workflow with `--write`. Stage the changed checklist with the master.
+To correct a saved location, select it on the latest page, adjust the points and choose a decision. Export and import the changes as above. Reopen the regenerated page before editing the same resort again. The tool rejects conflicting answers from older copies. Use `--all` to open `all-boundaries.html` with every resort initially visible.
 
 ### Review lift terminals
 

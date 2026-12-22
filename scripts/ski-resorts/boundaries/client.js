@@ -1,10 +1,10 @@
 const $ = (id) => document.getElementById(id);
-const { version, columns, resorts } = JSON.parse($('payload').textContent);
-const storageKey = (r) => 'pc-boundaries-' + location.pathname + '-' + version + '-' + r.id;
+const { version, columns, resorts, all } = JSON.parse($('payload').textContent);
+const storageKey = (r) => 'pc-boundary-edits-' + location.pathname + '-' + (r.version ?? version) + '-' + r.id;
 const slots = [1, 2, 3, 4];
 const colors = ['#17549d', '#ab4206', '#007256', '#753582'];
 const fields = [...slots.flatMap((i) => ['lon' + i, 'lat' + i]), 'verdict', 'url', 'memo'];
-const answers = new Map();
+const changes = new Map();
 let cached = true;
 let current;
 let visible = [];
@@ -14,7 +14,18 @@ let view;
 let photo;
 let relief;
 
-// Only restore entries that still belong to this review queue.
+function initial(r) {
+  const a = { verdict: '', memo: '', url: r.evidence || r.src };
+  for (const i of slots) {
+    const p = r.points[i - 1];
+    a['lon' + i] = String(p?.[0] ?? '');
+    a['lat' + i] = String(p?.[1] ?? '');
+  }
+  return a;
+}
+const answer = (r) => changes.get(r.id) ?? initial(r);
+
+// Drafts belong to one version of one resort, even when the list filter changes.
 for (const r of resorts) {
   try {
     const a = JSON.parse(localStorage.getItem(storageKey(r)));
@@ -23,7 +34,7 @@ for (const r of resorts) {
       fields.every((f) => typeof a[f] === 'string') &&
       Array.from($('verdict').options).some((o) => o.value === a.verdict)
     )
-      answers.set(r.id, a);
+      changes.set(r.id, a);
   } catch {
     cached = false;
   }
@@ -49,7 +60,8 @@ function validUrl(value) {
 }
 
 function problem(r, a) {
-  if (!a.verdict) return '';
+  if (!a) return '';
+  if (!a.verdict) return '変更があります。判定を選ぶか、この施設の変更を取り消してください。';
   if (a.verdict === '確定') {
     const seen = new Set();
     for (const i of slots) {
@@ -61,7 +73,7 @@ function problem(r, a) {
     }
     if (!seen.size) return '滑走エリア内の地点を1〜4点指定してください。';
   }
-  if (a.verdict === '対象外' && !a.memo) return '対象外の理由をメモに記入してください。';
+  if (a.verdict === '対象外' && r.status !== 'excluded' && !a.memo) return '対象外の理由をメモに記入してください。';
   if ((a.url || a.verdict !== '保留') && !validUrl(a.url))
     return '根拠URLを https:// または http:// から入力してください。';
   return '';
@@ -218,7 +230,7 @@ function mapLink([lon, lat], z = 17) {
 }
 
 function draw() {
-  const a = answers.get(current.id);
+  const a = answer(current);
   const [w, s, e, n] = current.bounds;
   ctx.clearRect(0, 0, width, height);
   const [x, y] = view.position([w, n]),
@@ -341,25 +353,52 @@ canvas.onclick = (e) => {
     $('guide').textContent = '破線の内側を選んでください。';
     return;
   }
-  const added = blank(answers.get(current.id), target);
+  const added = blank(answer(current), target);
   $('lon' + target).value = coords[0];
   $('lat' + target).value = coords[1];
   edit();
-  const next = slots.find((i) => blank(answers.get(current.id), i));
+  const next = slots.find((i) => blank(answer(current), i));
   pick(added && next ? next : target);
 };
 
 function progress() {
-  const count = resorts.filter((r) => answers.get(r.id)?.verdict && !problem(r, answers.get(r.id))).length;
-  $('count').textContent = '回答 ' + count + ' / ' + resorts.length + ' 施設';
+  $('count').textContent = '変更 ' + changes.size + ' ／ 全 ' + resorts.length + ' 施設';
   $('status').textContent =
-    (cached ? 'このブラウザに入力を保存します。' : '一時保存のみです。閉じる前にCSVを保存してください。') +
-    '判定済みの施設だけを書き出します。';
+    (cached ? '入力はブラウザに下書き保存します。' : '一時保存のみです。閉じる前にCSVを保存してください。') +
+    '回答CSVには変更分だけを書き出します。マスターCSVに取り込むまで未反映です。';
 }
 
 function label(r) {
-  const a = answers.get(r.id);
-  return a?.verdict ? (problem(r, a) ? '入力中' : a.verdict) : '';
+  if (r.status === 'needs_review') return '要確認';
+  if (r.status === 'excluded') return '対象外';
+  const origin = r.status === 'estimated' ? '自動推定' : r.method === 'boundary' ? '手動' : '登録済み';
+  return r.committed ? '確定済み・' + origin : origin + '・未コミット';
+}
+
+function draftLabel(r) {
+  const a = changes.get(r.id);
+  if (!a) return '';
+  return '未反映・' + (problem(r, a) ? '入力中' : a.verdict === '確定' ? '採用' : a.verdict);
+}
+
+function subtitle(r) {
+  return [r.prefecture, r.municipality, label(r), draftLabel(r)].join(' ').trim();
+}
+
+function feedback() {
+  const a = changes.get(current.id);
+  $('feedback').textContent = problem(current, a);
+  $('reset').disabled = !a;
+  $('editStatus').hidden = !a;
+  $('editStatus').textContent = draftLabel(current);
+}
+
+function matches(r, f) {
+  if (f === 'verified') return r.committed;
+  if (f === 'uncommitted') return !r.committed && ['estimated', 'verified'].includes(r.status);
+  if (f === 'dirty') return changes.has(r.id);
+  if (f === '保留') return changes.get(r.id)?.verdict === f;
+  return !f || r.status === f;
 }
 
 function select(selected) {
@@ -369,7 +408,7 @@ function select(selected) {
   visible = resorts.filter(
     (r) =>
       (!$('region').value || r.prefecture === $('region').value) &&
-      (!f || (f === 'open' ? !label(r) || label(r) === '入力中' : label(r) === f)) &&
+      matches(r, f) &&
       (r.name + r.prefecture + r.municipality + r.code + r.id).normalize('NFKC').toLowerCase().includes(q),
   );
   current = visible.includes(selected) ? selected : visible.includes(previous) ? previous : visible[0];
@@ -386,9 +425,10 @@ function select(selected) {
       button.textContent = r.name;
       button.onclick = () => select(r);
       if (current === r) button.setAttribute('aria-current', 'true');
-      const subtitle = document.createElement('span');
-      subtitle.textContent = [r.prefecture, r.municipality, label(r)].join(' ');
-      button.append(subtitle);
+      const detail = document.createElement('span');
+      detail.textContent = subtitle(r);
+      button.toggleAttribute('data-changed', changes.has(r.id));
+      button.append(detail);
       return button;
     }),
   );
@@ -399,6 +439,8 @@ function select(selected) {
   $('back').disabled = visible.indexOf(current) === 0;
   $('next').disabled = current === visible.at(-1);
   $('head').textContent = [current.prefecture, current.municipality, current.id].join('　');
+  $('currentStatus').textContent = label(current);
+  $('currentStatus').dataset.status = current.committed ? 'verified' : current.status;
   $('name').textContent = current.name;
   $('reason').textContent = current.reason;
   $('source').hidden = !validUrl(current.src);
@@ -430,18 +472,9 @@ function select(selected) {
     ? '索道 ' + current.lines.length + ' 本　○ 末端'
     : '索道データなし';
   $('snap').disabled = !endpoints.length;
-  if (!answers.has(current.id)) {
-    const initial = { verdict: '', memo: '', url: current.src };
-    for (const i of slots) {
-      const p = current.points[i - 1];
-      initial['lon' + i] = String(p?.[0] ?? '');
-      initial['lat' + i] = String(p?.[1] ?? '');
-    }
-    answers.set(current.id, initial);
-  }
-  const a = answers.get(current.id);
+  const a = answer(current);
   for (const f of fields) $(f).value = a[f];
-  $('feedback').textContent = problem(current, a);
+  feedback();
   pick(slots.find((i) => blank(a, i)) ?? 1);
   background();
   draw();
@@ -450,12 +483,17 @@ function select(selected) {
 
 function edit() {
   const a = Object.fromEntries(fields.map((f) => [f, $(f).value.trim()]));
-  answers.set(current.id, a);
-  $('feedback').textContent = problem(current, a);
-  $(current.id).lastChild.textContent = [current.prefecture, current.municipality, label(current)].join(' ');
+  const original = initial(current);
+  const changed = fields.some((f) => a[f] !== original[f]);
+  if (changed) changes.set(current.id, a);
+  else changes.delete(current.id);
+  feedback();
+  $(current.id).lastChild.textContent = subtitle(current);
+  $(current.id).toggleAttribute('data-changed', changed);
   $('result').hidden = true;
   try {
-    localStorage.setItem(storageKey(current), JSON.stringify(a));
+    if (changed) localStorage.setItem(storageKey(current), JSON.stringify(a));
+    else localStorage.removeItem(storageKey(current));
   } catch {
     cached = false;
     window.onbeforeunload = (e) => {
@@ -469,17 +507,18 @@ function edit() {
 
 for (const f of fields) $(f).addEventListener(f === 'verdict' ? 'change' : 'input', edit);
 $('reset').onclick = () => {
-  if (!confirm('選択中の施設を初期状態に戻しますか？')) return;
-  answers.delete(current.id);
-  $('filter').value = '';
-  select(current);
+  if (!confirm('選択中の施設の変更を取り消しますか？')) return;
+  const a = initial(current);
+  for (const f of fields) $(f).value = a[f];
   edit();
+  select(current);
 };
 $('back').onclick = () => select(visible[visible.indexOf(current) - 1]);
 $('next').onclick = () => select(visible[visible.indexOf(current) + 1]);
 for (const p of [...new Set(resorts.map((r) => r.prefecture))].sort((a, b) => a.localeCompare(b, 'ja')))
   $('region').add(new Option(p, p));
 $('region').onchange = $('filter').onchange = $('query').oninput = () => select();
+$('filter').value = all ? '' : 'needs_review';
 
 function quote(cell) {
   const text = String(cell);
@@ -494,8 +533,8 @@ $('export').onclick = () => {
   $('fallback').open = false;
   $('copied').textContent = '';
   for (const r of resorts) {
-    const a = answers.get(r.id);
-    if (!a?.verdict) continue;
+    const a = changes.get(r.id);
+    if (!a) continue;
     const error = problem(r, a);
     if (error) {
       $('query').value = $('region').value = $('filter').value = '';
@@ -505,10 +544,10 @@ $('export').onclick = () => {
     }
     const coordinates = a.verdict === '確定' ? slots.flatMap((i) => point(r, a, i) ?? []) : [];
     while (coordinates.length < slots.length * 2) coordinates.push('');
-    rows.push([version, r.id, r.name, a.verdict, ...coordinates, a.url, a.memo]);
+    rows.push([r.version ?? version, r.id, r.name, a.verdict, ...coordinates, a.url, a.memo]);
   }
   if (rows.length === 1) {
-    $('message').textContent = '施設の「判定」を選んでから保存してください。';
+    $('message').textContent = '変更はありません。判定を選ぶと、変更した施設だけを書き出せます。';
     return;
   }
   const csv = rows.map((row) => row.map(quote).join(',')).join('\r\n') + '\r\n';

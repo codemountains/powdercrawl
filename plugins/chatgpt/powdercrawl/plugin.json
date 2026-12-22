@@ -106,7 +106,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Compare hourly snowfall, temperature and wind forecasts from Open-Meteo for a location in Japan. Choose a model or compare JMA, ECMWF, GFS and ICON side by side. The requested coordinates and optional elevation go to Open-Meteo. Each model’s values retain the original units and gaps, with links to the source and forecast page.",
+        "release_notes": "Powdercrawl now caches Open-Meteo forecasts separately for JMA, ECMWF, GFS and ICON. When you compare forecasts, it fetches only the models that need an update. Each model shows its own retrieval time, grid coordinates and elevation so you can see when and where the values apply.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",

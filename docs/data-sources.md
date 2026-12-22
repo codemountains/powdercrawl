@@ -28,7 +28,7 @@ Beyond its [non-goals](product.md#out-of-scope), Powdercrawl omits JMA's climato
 
 ## Ski resort locations
 
-The [facility and lift sources](../data/ski-resorts/sources.csv) include operators, local governments and tourism associations. Powdercrawl used the Ministry of Land, Infrastructure, Transport and Tourism's [2024 administrative areas](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html) to check municipal boundaries and codes. A resort's lifts can cross those boundaries.
+The [facility and lift sources](../data/ski-resorts/sources.csv) include operators, local governments and tourism associations. Powdercrawl used the Ministry of Land, Infrastructure, Transport and Tourism's [2024 administrative areas](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html) to check municipal boundaries and codes and identify [municipality names](../data/ski-resorts/municipalities.json). A resort's lifts can cross those boundaries.
 
 Powdercrawl processes GSI's experimental [Optimized Vector Tiles](https://github.com/gsi-cyberjapan/optimal_bvmap) (PMTiles) to find candidate ropeways nationwide at zoom 13 and [trace their routes and endpoints](../scripts/ski-resorts/extract.ts) around each resort at zoom 16. A mapped endpoint only approximates a lift station. GSI warns that the map can lag behind changes on the ground.
 

@@ -1,0 +1,310 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f1f5f8;
+  color: #132c44;
+  font:
+    14px / 1.55 -apple-system,
+    BlinkMacSystemFont,
+    "Hiragino Sans",
+    sans-serif;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #c6d4dd;
+  border-radius: 7px;
+  padding: 9px 11px;
+  background: white;
+  min-width: 0;
+}
+select,
+input,
+textarea {
+  width: 100%;
+}
+textarea {
+  resize: vertical;
+}
+button,
+summary,
+svg g {
+  cursor: pointer;
+}
+button:hover {
+  border-color: #23736e;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+a {
+  color: #006566;
+  text-underline-offset: 3px;
+}
+a:hover {
+  color: #174c9b;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 22px;
+  line-height: 1.4;
+  margin: 4px 0;
+}
+h2 {
+  font-size: 16px;
+}
+.row:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+header {
+  padding: 13px max(20px, calc((100vw - 1380px) / 2));
+  background: #102943;
+  color: #d5e0ec;
+  font-size: 13px;
+}
+header strong {
+  font-size: 19px;
+  color: white;
+  letter-spacing: -0.4px;
+}
+#count {
+  margin-left: auto;
+}
+#export {
+  background: #9de4d2;
+  color: #11354a;
+  border: none;
+  font-weight: 600;
+}
+#result {
+  margin: 12px auto 0;
+  padding: 0 20px;
+  max-width: 1420px;
+}
+main {
+  max-width: 1420px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1.45fr) minmax(305px, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 20px;
+}
+section,
+aside {
+  padding: 16px;
+  border-radius: 13px;
+  border: 1px solid #dae4ea;
+  background: #fff;
+  min-width: 0;
+  font-size: 13px;
+}
+aside input,
+aside select {
+  margin-bottom: 9px;
+}
+#list,
+#routes {
+  overflow: auto;
+  position: relative;
+}
+#list {
+  max-height: calc(100vh - 305px);
+  min-height: 220px;
+}
+#list button,
+#routes button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px;
+  margin-bottom: 4px;
+}
+#list button {
+  border-color: transparent;
+  font-weight: 600;
+}
+#list button:hover {
+  background: #f4f8fb;
+}
+#list [aria-current="true"],
+#routes [aria-pressed="true"] {
+  background: #e5f5f0;
+  color: #004d44;
+  border-color: #98cfc3;
+}
+#list span,
+#routes span,
+#legend,
+#head,
+#hint,
+#status,
+footer {
+  font-size: 12px;
+  color: #516479;
+  font-weight: 400;
+}
+#list span,
+#routes span {
+  display: block;
+}
+#routes span {
+  color: #844800;
+}
+#hint {
+  padding: 3px 0 8px;
+}
+#resources {
+  gap: 14px;
+  font-weight: 600;
+  margin: 12px 0;
+}
+#diagram {
+  background-color: #f5f8fa;
+  background-image:
+    linear-gradient(#dbe6ed6b 1px, transparent 1px), linear-gradient(90deg, #dbe6ed6b 1px, transparent 1px);
+  background-size: 24px 24px;
+  border: 1px solid #e2e9ee;
+  border-radius: 8px;
+  text-align: center;
+}
+#diagram p {
+  padding: 54px 25px;
+}
+svg {
+  width: 100%;
+  max-height: 33vh;
+  min-height: 210px;
+  display: block;
+}
+svg:empty,
+svg:not(:empty) + p {
+  display: none;
+}
+svg g {
+  color: #597998;
+}
+svg .warning {
+  color: #b37422;
+}
+svg .selected {
+  color: #00665e;
+}
+#legend {
+  justify-content: space-between;
+  margin: 7px 0 10px;
+}
+#routes {
+  max-height: 29vh;
+}
+#pinlinks {
+  padding-top: 9px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-top: 13px;
+  flex: 1;
+}
+label input,
+label select,
+label textarea {
+  font-weight: 400;
+  margin-top: 5px;
+  font-size: 14px;
+}
+#reason {
+  line-height: 1.75;
+  margin: 8px 0;
+}
+#summary {
+  padding: 11px;
+  background: #eef6fa;
+  border-radius: 8px;
+  white-space: pre-line;
+  font-weight: 600;
+}
+#status,
+#done {
+  margin: 9px 0;
+}
+#back,
+#next {
+  flex-grow: 1;
+}
+#next {
+  background: #006358;
+  color: white;
+  font-weight: 600;
+}
+#reset {
+  color: #526478;
+  border: 0;
+  text-decoration: underline;
+}
+#empty {
+  grid-column: 2 / -1;
+}
+details {
+  font-size: 13px;
+}
+summary {
+  font-weight: 600;
+}
+details p,
+details textarea {
+  margin-top: 8px;
+}
+footer {
+  padding: 0 20px 18px;
+  max-width: 1420px;
+  margin: auto;
+}
+@media (max-width: 1100px) {
+  main {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+  aside {
+    grid-row: span 2;
+  }
+  #list {
+    max-height: 80vh;
+  }
+}
+@media (max-width: 700px) {
+  main {
+    display: block;
+    padding: 12px;
+  }
+  aside,
+  section {
+    margin-bottom: 12px;
+    padding: 13px;
+  }
+  header {
+    padding: 12px;
+  }
+  #list {
+    max-height: 126px;
+    min-height: 0;
+  }
+  aside select {
+    width: 49%;
+  }
+  svg {
+    min-height: 170px;
+  }
+}

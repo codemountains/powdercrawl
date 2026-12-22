@@ -1555,6 +1555,29 @@ test('midnight precipitation shows the preceding reporting date on latest and ho
   }
 });
 
+test('station details link to the forecast at the station coordinates and elevation only when enabled', async (t) => {
+  const { SnowData } = await import('@powdercrawl/snow-data/query');
+  t.mock.method(SnowData.prototype, 'latest', async () => ({
+    station: { ...station, elements: ['temperature'], latitude: 36.7012345, elevation: 0 },
+    observation: {},
+    snowDepthChanges: [],
+  }));
+  for (const prefix of ['', '/en']) {
+    const path = origin + prefix + '/stations/48141';
+    const target = origin + prefix + '/forecast?latitude=36.7012345&longitude=137.86&elevation=0';
+    const label = prefix ? 'View forecast for this location' : 'この地点の予報を見る';
+    const env = { DB: {}, FORECAST_ENABLED: 'true' };
+    const html = await (await app.request(path, {}, env)).text();
+    const views = html.match(/<nav class="data-views"[^>]*>(.*?)<\/nav>/)?.[1];
+    assert.ok(views?.includes(`<a href="${escapeHtml(target)}" rel="nofollow">${label}</a>`));
+    const md = await (await app.request(path + '.md', {}, env)).text();
+    assert.ok(md.includes(`[${label}](${target})`));
+    const disabled = await app.request(path, {}, { ...env, FORECAST_ENABLED: 'false' });
+    assert.equal(disabled.status, 200);
+    assert.doesNotMatch(await disabled.text(), /\/forecast\?/);
+  }
+});
+
 test('station details show signed changes, exact JST comparison times, source links and endpoint quality', async (t) => {
   const { SnowData } = await import('@powdercrawl/snow-data/query');
   const endpoint = (day: number, value: number | null, quality: number, state: Metric['state'] = 'observed') => ({

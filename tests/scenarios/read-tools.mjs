@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 
 export async function verifyReadTools(call, runtime, latest) {
+  // The bilingual citation checks are a separate browser from the ingestion
+  // and correction scenarios. Each has the Worker's usual per-client budget.
+  const citationClient = { 'cf-connecting-ip': '192.0.2.6' };
   const periods = [3, 6, 12, 24, 48, 72];
   assert.deepEqual(
     latest.observation.snowfallPeriods.map(({ hours, value }) => [hours, value]),
@@ -11,7 +14,7 @@ export async function verifyReadTools(call, runtime, latest) {
     for (const markdown of [false, true]) {
       const target = new URL(url);
       if (markdown) target.pathname += '.md';
-      const response = await runtime.dispatchFetch(target.href);
+      const response = await runtime.dispatchFetch(target.href, { headers: citationClient });
       assert.equal(response.status, 200, target.href);
       assert.equal(response.headers.get('content-language'), lang);
       if (!target.pathname.includes('/rankings/')) {
@@ -84,7 +87,7 @@ export async function verifyReadTools(call, runtime, latest) {
     });
     const time = observed.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' });
     for (const format of ['text/html', 'text/markdown']) {
-      const page = await runtime.dispatchFetch(topThree.url, { headers: { accept: format } });
+      const page = await runtime.dispatchFetch(topThree.url, { headers: { ...citationClient, accept: format } });
       assert.equal(page.status, 200);
       assert.equal(page.headers.get('content-language'), lang);
       const body = await page.text();

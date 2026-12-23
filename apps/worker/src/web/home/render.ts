@@ -73,16 +73,6 @@ export function renderHome(home: HomeContent, lang: Locale) {
         <p id="station-search-status" class="visually-hidden" role="status"></p>`,
     },
     {
-      target: 'mountain',
-      id: 'mountain',
-      icon: icon('mountain'),
-      name: t('山', 'Mountains'),
-      label: t('山名', 'Mountain name'),
-      placeholder: t('山名で検索', 'Search by mountain name'),
-      attributes: `action="${path(nearbySnowPath)}"`,
-      extra: '<input type="hidden" name="kind" value="mountain">',
-    },
-    {
       target: 'ski_resort',
       id: 'ski-resort',
       icon: icon('lift'),
@@ -91,6 +81,16 @@ export function renderHome(home: HomeContent, lang: Locale) {
       placeholder: t('スキー場名で検索', 'Ski resort name in Japanese'),
       attributes: `action="${path(nearbySnowPath)}"`,
       extra: '<input type="hidden" name="kind" value="ski_resort">',
+    },
+    {
+      target: 'mountain',
+      id: 'mountain',
+      icon: icon('mountain'),
+      name: t('山', 'Mountains'),
+      label: t('山名', 'Mountain name'),
+      placeholder: t('山名で検索', 'Search by mountain name'),
+      attributes: `action="${path(nearbySnowPath)}"`,
+      extra: '<input type="hidden" name="kind" value="mountain">',
     },
   ] as const;
   const searchForms = searches

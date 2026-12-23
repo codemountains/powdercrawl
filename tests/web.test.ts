@@ -446,6 +446,8 @@ test('both landing pages expose the headline, title, localized station search an
     assert.match(form, /method="get"/i);
     assert.match(form, /<input\b[^>]*\bname="q"/);
     assert.match(html, /<button\b[^>]*\btype="submit" form="station-search"/);
+    const targets = [...html.matchAll(/<input type="radio" name="target" value="([^"]+)"/g)].map(([, value]) => value);
+    assert.deepEqual(targets, ['station', 'ski_resort', 'mountain']);
     for (const [id, kind] of [
       ['mountain', 'mountain'],
       ['ski-resort', 'ski_resort'],

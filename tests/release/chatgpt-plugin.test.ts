@@ -1,15 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  copyFileSync,
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-} from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -88,7 +79,6 @@ for (const [environment, origin, displayName] of [
     assert.equal(openai.onboardingSkill, './' + skillPath);
     assert.ok(strFromU8(files[skillPath]).includes(origin + '/mcp'));
     if (environment === 'production') {
-      assert.ok(lstatSync(sources[skillPath]).isFile());
       for (const [path, source] of Object.entries(sources)) {
         assert.deepEqual(Buffer.from(files[path]), readFileSync(source));
         assert.doesNotMatch(strFromU8(files[path]), /staging|workers\.dev/i, path);

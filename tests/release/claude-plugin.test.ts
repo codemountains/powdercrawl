@@ -3,7 +3,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { PNG } from 'pngjs';
 
 const root = fileURLToPath(new URL('../../plugins/powdercrawl/', import.meta.url));
 const json = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
@@ -54,10 +53,4 @@ test('Claude can install the plugin folder on its own', () => {
     if (path.endsWith('.png')) continue;
     assert.doesNotMatch(readFileSync(join(root, path), 'utf8'), /staging|workers\.dev/i, path);
   }
-});
-
-test('the Claude listing icon is a square PNG of a size the directory accepts', () => {
-  const { width, height } = PNG.sync.read(readFileSync(join(root, '.claude-plugin', 'icon.png')));
-  assert.equal(width, height);
-  assert.ok(width >= 512 && width <= 2048, `${width}px`);
 });

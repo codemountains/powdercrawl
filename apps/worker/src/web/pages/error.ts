@@ -1,4 +1,5 @@
-import { nearbySnowPath } from '@powdercrawl/snow-data/query';
+import { maxNearbyRadiusKm, maxResultLimit, nearbySnowPath, snowfallHours } from '@powdercrawl/snow-data/query';
+import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
 import {
   type Locale,
   link,
@@ -82,12 +83,15 @@ export function errorPage({ status, path, url, lang, detail, retryAfterSeconds }
       title = t('検索条件を確認してください', 'Invalid query');
       if (path === nearbySnowPath) {
         description = t(
-          '山名・スキー場名か地点IDのどちらかを指定してください。上部・山麓の指定はスキー場でのみ使えます。',
-          'Enter either a name or a place ID. Only ski resorts accept an upper slope or base as the origin.',
+          `山名・スキー場名（${maxStationQueryLength}文字以内）か、検索候補の地点IDを1つ指定してください。上部・山麓はスキー場でのみ選べます。`,
+          `Enter a name (up to ${maxStationQueryLength} characters) or one place ID from the search results. Only ski resorts accept an upper slope or base as the origin.`,
         );
         next = {
           paragraphs: [
-            t('集計期間、検索半径、表示件数もご確認ください。', 'Check the snowfall period, radius and station limit.'),
+            t(
+              `集計期間は${snowfallHours.join('・')}時間から選んでください。検索半径は0 kmより大きく${maxNearbyRadiusKm} km以内、表示件数は1〜${maxResultLimit}件です。`,
+              `Choose a snowfall period in hours (${snowfallHours.join(', ')}), a radius greater than zero up to ${maxNearbyRadiusKm} km and a station limit from 1 to ${maxResultLimit}.`,
+            ),
           ],
           links: [l('山・スキー場を再検索', 'Search mountains and ski resorts', path), mcpGuide, stations],
         };

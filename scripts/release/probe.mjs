@@ -121,6 +121,9 @@ export async function runReleaseProbe(base, fetchImpl = fetch, emit = () => {}) 
             ) {
               fail(row, 'Expected a nonempty ' + lang + ' ' + accept + ' response');
             }
+            // Repeat cacheable pages to sample hits. Repeating uncached searches
+            // would spend the client's request budget before all tools run.
+            if (row.ok && row.cache === 'bypass') break;
           } catch (error) {
             fail(row, error);
           }

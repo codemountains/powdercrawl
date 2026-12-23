@@ -629,7 +629,7 @@ for (const javaScriptEnabled of [true, false]) {
     await serveHome(page);
     for (const [prefix, label, term] of [
       ['', '山・スキー場', '関山'],
-      ['/en', 'Mountains & resorts', 'Yoteizan'],
+      ['/en', 'Mountains & ski resorts', 'Yoteizan'],
     ]) {
       await page.goto(origin + prefix);
       const station = page.locator('#station-query');

@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { type NearbySnowOptions, nearbySnowPath, placePageSize, SnowData } from '@powdercrawl/snow-data/query';
 import { parse } from 'csv-parse/sync';
-import { build } from 'esbuild';
-import { placeAt } from '../packages/snow-data/src/query/place-index.ts';
+import { openPlaceIndex, placeAt } from '../packages/snow-data/src/query/place-index.ts';
 
 const origin = 'https://powder.example';
 const path = origin + nearbySnowPath;
@@ -35,18 +34,31 @@ test('the generated place index keeps the coordinates and point types of both ma
   }
 });
 
-test('ordinary queries leave the place index behind a dynamic import', async () => {
-  const entry = 'packages/snow-data/src/query/query.ts';
-  const { metafile } = await build({ entryPoints: [entry], bundle: true, write: false, metafile: true, format: 'esm' });
-  const loaded = new Set([entry]);
-  for (const path of loaded) {
-    for (const item of metafile.inputs[path]?.imports ?? []) {
-      if (item.kind !== 'dynamic-import') loaded.add(item.path);
-    }
-  }
-  const index = 'packages/snow-data/src/query/place-index.json';
-  assert.ok(index in metafile.inputs);
-  assert.ok(!loaded.has(index));
+test('the index opens each column on first use and parses only selected rows', () => {
+  const reads: string[] = [];
+  const index = openPlaceIndex({
+    get names() {
+      reads.push('names');
+      return '北山\n南山';
+    },
+    get ids() {
+      reads.push('ids');
+      return 'mountain-000001\nmountain-000002';
+    },
+    get details() {
+      reads.push('details');
+      return '["北山",["nagano"],"","summit",[36,138,500]]\nnot parsed';
+    },
+  });
+  assert.deepEqual(reads, []);
+  assert.equal(index.lookup('東山', undefined, 0).total, 0);
+  assert.equal(index.lookup('北山', undefined, 0).selected, 0);
+  assert.deepEqual(reads, ['names']);
+  assert.equal(index.lookup('', 'mountain-000001', 0).selected, 0);
+  assert.deepEqual(reads, ['names', 'ids']);
+  assert.equal(index.placeAt(0, 'ja').name, '北山');
+  assert.equal(index.placeAt(0, 'en').location, 'Nagano');
+  assert.deepEqual(reads, ['names', 'ids', 'details']);
 });
 
 test('one reading, alias, romanized name or substring still requires a choice', async () => {

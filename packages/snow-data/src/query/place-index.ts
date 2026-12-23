@@ -3,12 +3,6 @@ import { placePageSize } from './defaults.ts';
 import index from './place-index.json' with { type: 'json' };
 import type { SnowPlace } from './places.ts';
 
-// This module is loaded only for destination queries. The build has already folded
-// all spellings and aligned the three columns in the same stable ID order.
-const ids = index.ids.split('\n');
-const names = index.names.split('\n');
-const details = index.details.split('\n');
-
 type Position = [latitude: number, longitude: number, elevation: number | null];
 type Detail = [
   name: string,
@@ -19,7 +13,7 @@ type Detail = [
   base?: Position,
 ];
 
-function match(query: string, offset: number) {
+function match(names: string[], query: string, offset: number) {
   const official: number[] = [];
   const alternate: number[] = [];
   const partial: number[] = [];
@@ -35,15 +29,8 @@ function match(query: string, offset: number) {
   return { selected: undefined, candidates: matches.slice(offset, offset + placePageSize), total: matches.length };
 }
 
-export function lookup(query: string, placeId: string | undefined, offset: number) {
-  if (placeId === undefined) return match(query, offset);
-  const selected = ids.indexOf(placeId);
-  if (selected === -1) throw new RangeError('Unknown place_id. Search by name to find a current place ID.');
-  return { selected, candidates: [], total: 0 };
-}
-
-export function placeAt(i: number, lang: Language, point?: 'upper' | 'base'): Omit<SnowPlace, 'url'> {
-  const [name, regions, area, origin, primary, base]: Detail = JSON.parse(details[i]);
+function describe(id: string, detail: Detail, lang: Language, point?: 'upper' | 'base'): Omit<SnowPlace, 'url'> {
+  const [name, regions, area, origin, primary, base] = detail;
   const [latitude, longitude, elevation] = point === 'base' && base ? base : primary;
   const prefectures = regions.map((id) => areaByName(id)![lang]);
   const location =
@@ -51,7 +38,7 @@ export function placeAt(i: number, lang: Language, point?: 'upper' | 'base'): Om
       ? prefectures.join('・') + (base ? area : area && ' ' + area.replaceAll('|', '・'))
       : [...(area ? area.split('|') : []), ...prefectures].join(', ');
   return {
-    id: ids[i],
+    id,
     kind: base ? 'ski_resort' : 'mountain',
     name,
     location,
@@ -62,3 +49,30 @@ export function placeAt(i: number, lang: Language, point?: 'upper' | 'base'): Om
     estimated: origin === 'estimated' || origin === 'representative',
   };
 }
+
+// Bundle three string literals so the first search doesn't have to compile a large
+// dynamic import. Split each column only on first use and decode just the chosen rows.
+export function openPlaceIndex(data: typeof index) {
+  let ids: string[] | undefined;
+  let names: string[] | undefined;
+  let details: string[] | undefined;
+  return {
+    lookup(query: string, placeId: string | undefined, offset: number) {
+      if (placeId === undefined) {
+        names ??= data.names.split('\n');
+        return match(names, query, offset);
+      }
+      ids ??= data.ids.split('\n');
+      const selected = ids.indexOf(placeId);
+      if (selected === -1) throw new RangeError('Unknown place_id. Search by name to find a current place ID.');
+      return { selected, candidates: [], total: 0 };
+    },
+    placeAt(i: number, lang: Language, point?: 'upper' | 'base') {
+      ids ??= data.ids.split('\n');
+      details ??= data.details.split('\n');
+      return describe(ids[i], JSON.parse(details[i]), lang, point);
+    },
+  };
+}
+
+export const { lookup, placeAt } = openPlaceIndex(index);

@@ -97,7 +97,7 @@ export function renderHome(home: HomeContent, lang: Locale) {
       <fieldset class="search-target">
         <legend class="visually-hidden">${t('検索対象', 'Search for')}</legend>
         <label><input type="radio" name="target" value="station" checked><span id="station-label">${t('観測所', 'Stations')}</span></label>
-        <label><input type="radio" name="target" value="place"><span id="place-label">${t('山・スキー場', 'Mountains &amp; resorts')}</span></label>
+        <label><input type="radio" name="target" value="place"><span id="place-label">${t('山・スキー場', 'Mountains &amp; ski resorts')}</span></label>
       </fieldset>
       <form class="station-search" role="search" aria-labelledby="station-label" method="get" action="${path('/stations')}" data-query-limit="${maxStationQueryLength}">
         ${icon('search')}

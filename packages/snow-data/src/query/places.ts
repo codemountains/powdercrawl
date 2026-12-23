@@ -12,6 +12,7 @@ import {
 } from './defaults.ts';
 import { citationUrl, within } from './discovery.ts';
 import { maxStationQueryLength, normalizeStationQuery } from './filters.ts';
+import { lookup, placeAt } from './place-index.ts';
 import type { Metric, Observation, Station } from './readings.ts';
 import { stationSnapshots } from './snapshots.ts';
 import { nearby } from './stations.ts';
@@ -81,7 +82,6 @@ export async function nearbySnow(
   if (!within(radiusKm, 0, maxNearbyRadiusKm) || !radiusKm) throw new RangeError('Invalid radius');
   snowfallOffset(hours);
 
-  const { lookup, placeAt } = await import('./place-index.ts');
   const matches = lookup(key, placeId, offset);
   const path = q.base + nearbySnowPath;
   const settings = {

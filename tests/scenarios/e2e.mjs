@@ -737,7 +737,9 @@ try {
     return new Response(response.body, { status: response.status, headers });
   });
   const webSamples = probe.filter((row) => row.surface === 'web');
-  assert.equal(webSamples.length, 104);
+  assert.equal(webSamples.length, 84);
+  assert.ok(webSamples.filter((row) => row.cache === 'bypass').every((row) => row.attempt === 1));
+  assert.equal(webSamples.filter((row) => row.operation === 'nearbySnow').length, 4);
   assert.ok(webSamples.some((row) => row.cache === 'hit'));
   assert.ok(webSamples.filter((row) => row.operation === 'search').every((row) => row.cache === 'bypass'));
   const mcpOperations = probe

@@ -120,7 +120,7 @@ test('WebMCP returns the localized station directory Markdown without navigating
   ]) {
     const home = origin + (prefix || '/');
     await page.goto(home);
-    await page.getByRole('radio', { name: prefix ? 'Mountains & resorts' : '山・スキー場' }).check();
+    await page.getByRole('radio', { name: prefix ? 'Mountains & ski resorts' : '山・スキー場' }).check();
     const tool = (await page.webmcp.tools()).find(({ name }) => name === stationDirectoryTool);
     assert.equal(tool?.annotations?.readOnly, true);
     const url = origin + prefix + '/stations.md?' + new URLSearchParams({ q: query });

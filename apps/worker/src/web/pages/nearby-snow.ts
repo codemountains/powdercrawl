@@ -2,6 +2,7 @@ import {
   type NearbySnowResult,
   nearbySnowPath,
   placePageSize,
+  placeSources,
   type SnowPlace,
   snowfallHours,
 } from '@powdercrawl/snow-data/query';
@@ -18,19 +19,17 @@ import {
 } from '../model';
 import { numericParam, snowfallPeriodParam } from './params';
 
-const credits = 'https://github.com/codemountains/powdercrawl/blob/main/data/';
-
 function placeSource(lang: Locale, place?: SnowPlace): Cell {
   const t = translator(lang);
-  const mountains = link(t('山岳', 'Mountains'), credits + 'mountains/LICENSE');
-  const resorts = link(t('スキー場', 'Ski resorts'), credits + 'ski-resorts/LICENSE');
+  const mountains = link(t('山岳', 'Mountains'), placeSources.mountain);
+  const resorts = link(t('スキー場', 'Ski resorts'), placeSources.ski_resort);
   return {
     kind: 'parts',
     parts: [
       'Powdercrawl · ',
       ...(place ? [place.kind === 'mountain' ? mountains : resorts] : [mountains, ' / ', resorts]),
       ' · ',
-      link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'),
+      link('CC BY 4.0', placeSources.license),
     ],
   };
 }

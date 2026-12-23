@@ -7,7 +7,7 @@ export async function verifyReadTools(call, runtime, latest) {
     periods.map((hours, i) => [hours, [11, 13, 18, 23, 31, 41][i]]),
   );
 
-  async function citation(url, expected, lang, stationsByDistance = []) {
+  async function citation(url, expected, lang, nearbySnow) {
     for (const markdown of [false, true]) {
       const target = new URL(url);
       if (markdown) target.pathname += '.md';
@@ -26,8 +26,11 @@ export async function verifyReadTools(call, runtime, latest) {
       if (markdown) assert.ok(raw.includes('](' + url + ')'), 'Markdown links to the same query: ' + url);
       const body = markdown ? raw : raw.replace(/<[^>]+>/g, '');
       for (const text of expected) assert.ok(body.includes(text), target.href + ' expected ' + text);
+      if (!nearbySnow) continue;
+      const { place, placeSources, rows, source } = nearbySnow;
+      for (const href of [source, placeSources[place.kind], placeSources.license]) assert.ok(raw.includes(href), href);
       let previous = -1;
-      for (const { station, distanceKm } of stationsByDistance) {
+      for (const { station, distanceKm } of rows) {
         const index = raw.indexOf('/stations/' + station.id);
         assert.ok(index > previous, target.href + ' expected station ' + station.id + ' in distance order');
         assert.ok(body.includes(distanceKm + ' km'));
@@ -126,6 +129,8 @@ export async function verifyReadTools(call, runtime, latest) {
     assert.deepEqual(mountain.rows[0].snowfall, latest.observation.snowfall24h);
     assert.deepEqual(mountain.rows[0].observation.snowDepth, latest.observation.snowDepth);
     assert.equal(mountain.observedAt, comparison.observedAt);
+    assert.equal(mountain.source, comparison.source);
+    assert.match(mountain.placeSources.mountain, /\/mountains\/LICENSE$/);
     assert.equal(new URL(mountain.url).searchParams.get('place_id'), mountain.place.id);
     await citation(
       mountain.url,
@@ -139,7 +144,7 @@ export async function verifyReadTools(call, runtime, latest) {
         lang === 'ja' ? '気象庁 最新データCSV' : 'JMA latest data CSV',
       ],
       lang,
-      mountain.rows,
+      mountain,
     );
 
     const close = await snow({ place_id: mountain.place.id, period_hours: 3, radius_km: 15, limit: 1 });
@@ -155,8 +160,9 @@ export async function verifyReadTools(call, runtime, latest) {
     const resort = choices.candidates.find((candidate) => candidate.id === 'ski-000269');
     const base = await snow({ place_id: resort.id, point: 'base' });
     assert.equal(base.place.point, 'base');
+    assert.match(base.placeSources.ski_resort, /\/ski-resorts\/LICENSE$/);
     assert.equal(new URL(base.url).searchParams.get('point'), 'base');
-    await citation(base.url, ['赤倉温泉スキー場', lang === 'ja' ? '山麓' : 'Base'], lang);
+    await citation(base.url, ['赤倉温泉スキー場', lang === 'ja' ? '山麓' : 'Base'], lang, base);
 
     const empty = await snow({ query: '礼文岳' });
     assert.equal(empty.status, 'no_stations');

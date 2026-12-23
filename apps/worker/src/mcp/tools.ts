@@ -352,6 +352,9 @@ export function registerTools(registerTool: RegisterTool) {
         radiusKm: z.number().positive(),
         limit: z.int().positive(),
         suggestedRadiusKm: z.number().positive().nullable(),
+        placeSources: z
+          .object({ mountain: z.url(), ski_resort: z.url(), license: z.url() })
+          .describe('Powdercrawl place data credits by kind and CC BY 4.0 license. The observation source is JMA.'),
         ...citation,
       }),
     },

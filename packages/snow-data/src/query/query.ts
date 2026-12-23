@@ -27,7 +27,7 @@ export * from './defaults.ts';
 export type { ObservationFilters } from './discovery.ts';
 export type { HistoryRange } from './history.ts';
 export { snowDepthChangeHours } from './latest.ts';
-export type { NearbySnowOptions, NearbySnowResult, SnowPlace } from './places.ts';
+export { type NearbySnowOptions, type NearbySnowResult, placeSources, type SnowPlace } from './places.ts';
 export { type PrecipitationMetric, precipitationHours } from './precipitation.ts';
 export { hasReading, type Metric, type Observation, type Station } from './readings.ts';
 export {

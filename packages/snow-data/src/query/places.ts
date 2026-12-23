@@ -17,6 +17,13 @@ import type { Metric, Observation, Station } from './readings.ts';
 import { stationSnapshots } from './snapshots.ts';
 import { nearby } from './stations.ts';
 
+const catalogs = 'https://github.com/codemountains/powdercrawl/blob/main/data/';
+export const placeSources = {
+  mountain: catalogs + 'mountains/LICENSE',
+  ski_resort: catalogs + 'ski-resorts/LICENSE',
+  license: 'https://creativecommons.org/licenses/by/4.0/',
+} as const;
+
 export interface NearbySnowOptions {
   query?: string;
   placeId?: string;
@@ -54,6 +61,7 @@ export interface NearbySnowResult {
   radiusKm: number;
   limit: number;
   suggestedRadiusKm: number | null;
+  placeSources: typeof placeSources;
   url: string;
   source: string;
 }
@@ -99,7 +107,7 @@ export async function nearbySnow(
     return { ...place, url };
   }
 
-  const common = { query, radiusKm, limit, hours, source };
+  const common = { query, radiusKm, limit, hours, placeSources, source };
   if (matches.selected === undefined) {
     const url = citationUrl(path, {
       q: query!,

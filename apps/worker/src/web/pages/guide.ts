@@ -70,7 +70,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       const titleLines: [string, string] = ['Find your next ', 'powder day.'];
       const descriptionLines =
         lang === 'ja'
-          ? [['新雪は、どこに何cm降った？'], ['AI エージェントに聞けば、', '滑りたい場所が', 'すぐ見つかる。']]
+          ? [['AI エージェントに聞けば、', '滑りたい場所が', 'すぐ見つかる。']]
           : [
               ['How many centimeters of fresh snow fell, and where?'],
               ['Ask your AI agent to quickly find a spot you’ll want to ski or ride.'],

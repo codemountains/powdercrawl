@@ -6,6 +6,11 @@
     "command": "npm run build:assets",
     "watch_dir": [
       "migrations",
+      "data/mountains/master.csv",
+      "data/ski-resorts/master.csv",
+      "data/ski-resorts/municipalities.json",
+      "scripts/build-place-search.mjs",
+      "scripts/prefectures.ts",
       "scripts/build-worker-assets.mjs",
       "scripts/build-station-search.mjs",
       "scripts/openai-apps-challenge.mjs",

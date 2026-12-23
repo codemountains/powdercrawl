@@ -95,3 +95,76 @@ test('malformed web inputs return 400 before querying station data', async () =>
     assert.equal(response.headers.get('cache-control'), 'no-store', target);
   }
 });
+
+const nearbySnow = '/observations/nearby-snow';
+
+test('nearby snow offers a local search and escapes an unmatched name', async () => {
+  for (const prefix of ['', '/en']) {
+    const path = prefix + nearbySnow;
+    const entry = await get(path);
+    assert.equal(entry.status, 200);
+    assert.ok((await entry.text()).includes('method="get" action="' + path + '"'));
+    const search = new URLSearchParams({ q: '"><img src=x>' });
+    const response = await get(path + '?' + search);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, follow');
+    assert.equal(cacheable(nearbySnow, new URL(path + '?' + search, origin)), false);
+    const body = await response.text();
+    assert.ok(body.includes(prefix ? 'No matching destination' : '該当する地点が見つかりません'));
+    assert.ok(body.includes('value="&quot;&gt;&lt;img src=x&gt;"'));
+    assert.ok(!body.includes('<img src=x>'));
+  }
+});
+
+test('nearby snow keeps the locale and search settings when choosing between namesakes', async () => {
+  const options = '&point=base&period_hours=6&radius_km=20&limit=2';
+  const search = '?q=' + encodeURIComponent('赤倉温泉スキー場') + options;
+  const html = await (await get('/en' + nearbySnow + search)).text();
+  assert.ok(html.includes('Showing 1–2 of 2 matches.'));
+  assert.ok(html.includes('最上町, Yamagata') && html.includes('妙高市, Niigata'));
+  assert.ok(html.includes('href="' + nearbySnow + search.replaceAll('&', '&amp;') + '"'));
+  const markdown = await (await get(nearbySnow + '.md' + search)).text();
+  assert.ok(markdown.includes('山麓') && markdown.includes('全2件中 1〜2件'));
+  for (const id of ['ski-000199', 'ski-000269']) {
+    const path = nearbySnow + '?place_id=' + id + options;
+    assert.ok(html.includes('href="' + origin + '/en' + path.replaceAll('&', '&amp;') + '"'));
+    assert.ok(markdown.includes('[赤倉温泉スキー場](' + origin + path + ')'));
+  }
+});
+
+test('nearby snow paginates candidates and never auto-selects a partial match', async () => {
+  const one = await (await get(nearbySnow + '.md?q=八方尾根')).text();
+  assert.ok(one.includes('候補は1件です。'));
+  assert.ok(one.includes('[白馬八方尾根スキー場](' + origin + nearbySnow + '?place_id=ski-000360)'));
+  const search = '?q=' + encodeURIComponent('城山') + '&limit=2';
+  const page = await (await get(nearbySnow + '.md' + search + '&offset=20')).text();
+  assert.ok(page.includes('21〜40件'));
+  assert.equal(page.match(/\?place_id=mountain-\d+&limit=2/g)?.length, 20);
+  for (const offset of [0, 40]) assert.ok(page.includes(nearbySnow + search + '&offset=' + offset));
+  const empty = await (await get(nearbySnow + '.md' + search + '&offset=9999')).text();
+  assert.ok(empty.includes('これ以上の候補はありません。'));
+  assert.ok(empty.includes(nearbySnow + search + '&offset=0'));
+});
+
+test('nearby snow rejects invalid place or station parameters before querying D1', async () => {
+  for (const params of [
+    'q=',
+    'q=' + 'x'.repeat(101),
+    'q=白馬岳&place_id=mountain-000465',
+    'q=白馬岳&q=礼文岳',
+    'place_id=ski-000199&place_id=ski-000269',
+    'place_id=unknown',
+    'q=白馬岳&point=base',
+    'q=八方&point=invalid',
+    'q=八方&offset=-1',
+    'q=八方&radius_km=201',
+    'q=八方&radius_km=0',
+    'q=八方&period_hours=2',
+    'q=八方&limit=1.5',
+  ]) {
+    const response = await get('/en' + nearbySnow + '?' + params);
+    assert.equal(response.status, 400, params);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.ok((await response.text()).includes('href="/en' + nearbySnow + '"'));
+  }
+});

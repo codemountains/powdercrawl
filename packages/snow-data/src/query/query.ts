@@ -5,6 +5,7 @@ import type { QueryContext } from './context.ts';
 import type { ObservationFilters } from './discovery.ts';
 import { dailyHistory, type HistoryRange, history, statistics } from './history.ts';
 import { latest } from './latest.ts';
+import { type NearbySnowOptions, nearbySnow } from './places.ts';
 import type { Station } from './readings.ts';
 import { compare, rankings, regionObservations, searchObservations } from './snapshots.ts';
 import { type SnowfallTotalsOptions, snowfallTotals } from './snowfall-totals.ts';
@@ -26,6 +27,7 @@ export * from './defaults.ts';
 export type { ObservationFilters } from './discovery.ts';
 export type { HistoryRange } from './history.ts';
 export { snowDepthChangeHours } from './latest.ts';
+export { type NearbySnowOptions, type NearbySnowResult, placeSources, type SnowPlace } from './places.ts';
 export { type PrecipitationMetric, precipitationHours } from './precipitation.ts';
 export { hasReading, type Metric, type Observation, type Station } from './readings.ts';
 export {
@@ -137,6 +139,9 @@ export class SnowData implements QueryContext {
   }
   nearby(location: Parameters<typeof nearby>[1]) {
     return nearby(this, location);
+  }
+  nearbySnow(options: NearbySnowOptions) {
+    return nearbySnow(this, options);
   }
   latest(id: string) {
     return latest(this, id);

@@ -4,20 +4,11 @@ import { HOUR } from '@powdercrawl/snow-data/jma/source';
 import { SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
 import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { masterSource } from '@powdercrawl/snow-data/stations/master';
-import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { applyMigrations } from './support/migrations.mjs';
+import { distanceKm } from '../packages/snow-data/src/query/discovery.ts';
+import { database } from './support/database.ts';
 
 test('official snowfall periods and station read queries', async (t) => {
-  const mf = new Miniflare(
-    convertV4MiniflareOptions({
-      modules: true,
-      script: 'export default { fetch() { return new Response() } }',
-      d1Databases: ['DB'],
-    }),
-  );
-  t.after(() => mf.dispose());
-  const db = await mf.getD1Database('DB');
-  await applyMigrations(db);
+  const db = await database(t);
   const hour = Date.parse('2026-12-01T10:00:00+09:00');
   const data = (now = hour + HOUR / 2) => new SnowData(db, 'https://snow.example', 'en', now);
   const first = '48141',
@@ -173,5 +164,126 @@ test('official snowfall periods and station read queries', async (t) => {
     ]) {
       await assert.rejects(data().nearby(args), RangeError);
     }
+  });
+});
+
+test('nearby snow uses the selected point and a single observation hour', async (t) => {
+  const db = await database(t);
+  const hour = Date.parse('2026-12-01T10:00:00+09:00');
+  const data = new SnowData(db, 'https://snow.example', 'ja', hour + HOUR / 2);
+
+  await t.test('an official name wins over aliases and uses the registered representative point', async () => {
+    const result = await data.nearbySnow({ query: '八甲田山' });
+    assert.equal(result.place?.id, 'mountain-014913');
+    assert.equal(result.place?.point, 'representative');
+    assert.equal(result.rows[0].station.id, '31482');
+    assert.equal(result.observedAt, null);
+    assert.equal(result.rows[0].observation.snowDepth.state, 'missing');
+  });
+
+  await t.test('a resort defaults to upper, and changing the point can change the nearest station', async () => {
+    const upper = await data.nearbySnow({ query: 'ニセコアンヌプリ国際スキー場' });
+    const base = await data.nearbySnow({ placeId: upper.place!.id, point: 'base' });
+    assert.equal(upper.place?.point, 'upper');
+    assert.equal(upper.rows[0].station.name, '倶知安');
+    assert.equal(upper.rows[0].distanceKm, 8.492);
+    assert.equal(base.place?.point, 'base');
+    assert.equal(base.rows[0].station.name, '蘭越');
+    assert.equal(base.rows[0].distanceKm, 9.632);
+    assert.equal(base.url, upper.url + '&point=base');
+  });
+
+  await t.test('empty searches suggest a wider radius without fetching it', async () => {
+    const first = await data.nearbySnow({ query: '礼文岳' });
+    assert.equal(first.status, 'no_stations');
+    assert.equal(first.total, 0);
+    assert.equal(first.radiusKm, 50);
+    assert.equal(first.suggestedRadiusKm, 100);
+    const wider = await data.nearbySnow({ placeId: first.place!.id, radiusKm: first.suggestedRadiusKm });
+    assert.equal(wider.total, 6);
+    assert.equal(wider.rows.length, 5);
+    assert.equal(wider.rows[0].station.name, '稚内');
+    assert.equal(wider.suggestedRadiusKm, null);
+    const island = await data.nearbySnow({ placeId: 'mountain-000413', radiusKm: 200 });
+    assert.equal(island.status, 'no_stations');
+    assert.equal(island.suggestedRadiusKm, null);
+  });
+
+  await t.test('a full page of 100 stations needs one snapshot regardless of the station count', async (t) => {
+    const read = t.mock.method(data, 'read');
+    const full = await data.nearbySnow({ query: 'キャンモアスキーヴィレッジ', radiusKm: 200, limit: 100 });
+    assert.equal(full.total, 102);
+    assert.equal(full.rows.length, 100);
+    assert.equal(new Set(full.rows.map((r) => r.station.id)).size, 100);
+    assert.deepEqual(
+      read.mock.calls.map((c) => c.arguments[0]),
+      ['nearby', 'nearbySnow'],
+    );
+  });
+
+  const insert = db.prepare(`INSERT INTO observations
+    (station_id,observed_at,snow_depth,snow_depth_quality,snow_depth_status,snowfall_24h,snowfall_24h_quality,
+    snowfall_24h_status,extras,fetched_at,published_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+  const extra = JSON.stringify({ sndall: snowfallHours.flatMap((_, i) => [i, 8, 100, 8]) });
+  await db.batch([
+    insert.bind('48141', hour, 17, 5, 'observed', 3, 8, 'observed', extra, hour, hour),
+    insert.bind('48097', hour, 0, 8, 'observed', null, 1, 'missing', '{}', hour, hour),
+    insert.bind('55022', hour, null, 0, 'not_observed', null, 0, 'not_observed', '{}', hour, hour),
+    insert.bind('48191', hour, null, null, 'out_of_season', null, null, 'out_of_season', '{}', hour, hour),
+    insert.bind('55056', hour - HOUR, 55, 8, 'observed', 13, 8, 'observed', '{}', hour, hour),
+    insert.bind('48767', hour, 2, 8, 'observed', 1, 8, 'observed', '{}', hour, hour),
+  ]);
+
+  await t.test('one station still returns a reading', async () => {
+    const only = await data.nearbySnow({ query: '治部坂高原スキー場' });
+    assert.equal(only.total, 1);
+    assert.equal(only.rows[0].station.id, '48767');
+    assert.equal(only.rows[0].snowfall.value, 1);
+    assert.equal(only.rows[0].observation.snowDepth.value, 2);
+  });
+
+  await t.test('the nearest five retain gaps, zero and quality at the common hour for every period', async () => {
+    const result = await data.nearbySnow({ query: '白馬岳' });
+    assert.equal(result.status, 'observations');
+    assert.equal(result.place?.point, 'summit');
+    assert.equal(result.place?.elevation, 2932);
+    assert.equal(result.url, 'https://snow.example/observations/nearby-snow?place_id=mountain-000465');
+    assert.equal(result.total, 10);
+    assert.equal(result.hours, 24);
+    assert.equal(result.observedAt, jstTimestamp(hour));
+    assert.ok(result.rows.every((r) => r.observation.observedAt === result.observedAt));
+    assert.deepEqual(
+      result.rows.map((r) => [r.station.name, r.observation.snowDepth.value, r.snowfall.state]),
+      [
+        ['白馬', 17, 'observed'],
+        ['小谷', 0, 'missing'],
+        ['朝日', null, 'not_observed'],
+        ['大町', null, 'out_of_season'],
+        ['魚津', null, 'missing'],
+      ],
+    );
+    assert.equal(result.rows[0].observation.snowDepth.quality, 5);
+    assert.equal(result.rows[0].snowfall.value, 3);
+    for (const [index, hours] of snowfallHours.entries()) {
+      const single = await data.nearbySnow({ placeId: result.place!.id, hours, limit: 1 });
+      assert.equal(single.rows.length, 1);
+      assert.equal(single.total, 10);
+      assert.equal(single.rows[0].snowfall.value, index);
+      assert.equal(single.rows[0].snowfall.quality, 8);
+      assert.ok(single.rows[0].snowfall.sourceUrl);
+    }
+  });
+
+  await t.test('radius and tie breaking apply before rounding and limiting', async () => {
+    const query = '白馬岳';
+    await db.prepare("UPDATE stations SET latitude=36.76, longitude=137.76 WHERE id IN ('48141','48097')").run();
+    const radiusKm = distanceKm(36.75851, 137.758555, 36.76, 137.76);
+    const at = await data.nearbySnow({ query, radiusKm, limit: 1 });
+    assert.equal(at.total, 2);
+    assert.deepEqual(
+      at.rows.map((r) => r.station.id),
+      ['48097'],
+    );
+    assert.equal((await data.nearbySnow({ query, radiusKm: radiusKm - 0.000001 })).total, 0);
   });
 });

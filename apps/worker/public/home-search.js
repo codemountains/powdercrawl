@@ -1,5 +1,5 @@
 const input = document.querySelector('#station-query');
-const submitButton = input.form.querySelector('[type="submit"]');
+const placeInput = document.querySelector('#place-query');
 const list = document.querySelector('#station-suggestions');
 const status = document.querySelector('#station-search-status');
 const japanese = document.documentElement.lang === 'ja';
@@ -110,17 +110,25 @@ function scheduleSuggestions(openingKey) {
   timer = setTimeout(showSuggestions, 100, query, revision, openingKey);
 }
 
-function syncSubmitButton() {
-  submitButton.disabled = !input.validity.valid;
+for (const field of [input, placeInput]) {
+  const button = field.form.querySelector('[type="submit"]');
+  const sync = () => {
+    button.disabled = !field.validity.valid;
+  };
+  sync();
+  window.addEventListener('pageshow', sync);
+  field.addEventListener('input', sync);
 }
 
-syncSubmitButton();
-window.addEventListener('pageshow', syncSubmitButton);
-input.addEventListener('focus', () => scheduleSuggestions());
-input.addEventListener('input', () => {
-  syncSubmitButton();
-  scheduleSuggestions();
+// Keep the station form (including WebMCP) independent of the destination search.
+document.querySelector('.search-target').addEventListener('change', (event) => {
+  closeSuggestions();
+  const [from, to] = event.target.value === 'place' ? [input, placeInput] : [placeInput, input];
+  to.value = from.value;
+  to.dispatchEvent(new Event('input'));
 });
+input.addEventListener('focus', () => scheduleSuggestions());
+input.addEventListener('input', () => scheduleSuggestions());
 input.addEventListener('blur', closeSuggestions);
 input.addEventListener('compositionstart', () => {
   composing = true;

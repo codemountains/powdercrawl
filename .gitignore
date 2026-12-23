@@ -5,6 +5,7 @@ node_modules/
 /plugins-zip/
 dist/
 apps/worker/public/pagefind/
+packages/snow-data/src/query/place-index.json
 apps/worker/public/_headers
 apps/worker/public/agent-onboarding/SKILL.md
 apps/worker/public/.well-known/agent-skills/

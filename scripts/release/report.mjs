@@ -9,6 +9,7 @@ const queries = [
   'dailyHistory',
   'rankings',
   'nearby',
+  'nearbySnow',
   'compare',
   'statistics',
   'searchObservations',

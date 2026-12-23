@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { agentSkillsIndexPath, writeAgentSkillsIndex } from './agent-skills-index.mjs';
 import { syncOpenAIAppsChallenge } from './openai-apps-challenge.mjs';
 import { securityTxtPath, writeSecurityTxt } from './security-txt.mjs';
+import './build-place-search.mjs';
 import './build-station-search.mjs';
 
 const publicDir = fileURLToPath(new URL('../apps/worker/public/', import.meta.url));

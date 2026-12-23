@@ -446,6 +446,9 @@ test('both landing pages expose the headline, title, localized station search an
     assert.match(form, /method="get"/i);
     assert.match(form, /<input\b[^>]*\bname="q"/);
     assert.match(form, /<button\b[^>]*\btype="submit"/);
+    const placeForm = html.match(/<form class="place-search"[^>]*>[\s\S]*?<\/form>/)?.[0];
+    assert.ok(placeForm?.includes('method="get" action="' + prefix + '/observations/nearby-snow"'));
+    assert.match(placeForm, /<input\b[^>]*\bid="place-query" name="q"/);
     // Connecting an agent comes first: the search has its own section after GETTING STARTED, not in the hero.
     const sectionStart = (className: string) => html.search(new RegExp('<section\\b[^>]*class="' + className + '"'));
     const sections = ['chat-stage', 'getting-started', 'station-finder', 'home-faq'].map(sectionStart);
@@ -469,7 +472,7 @@ test('both landing pages expose the headline, title, localized station search an
       assert.match(html, new RegExp('<h2 id="' + id + '" class="section-heading" lang="en">'));
     }
     const markdown = await (await get(prefix + '/.md')).text();
-    const headings = ['USE CASES', 'GETTING STARTED', 'STATION SEARCH', 'FAQ'].map((heading) =>
+    const headings = ['USE CASES', 'GETTING STARTED', 'SNOW SEARCH', 'FAQ'].map((heading) =>
       markdown.indexOf('\n## ' + heading + '\n'),
     );
     assert.ok(
@@ -477,6 +480,7 @@ test('both landing pages expose the headline, title, localized station search an
       'Markdown section order',
     );
     assert.ok(markdown.slice(headings[2], headings[3]).includes('](' + origin + prefix + '/stations)'));
+    assert.ok(markdown.slice(headings[2], headings[3]).includes('](' + origin + prefix + '/observations/nearby-snow)'));
 
     for (const path of ['/stations', '/regions']) assert.ok(html.includes('href="' + prefix + path + '"'));
   }
@@ -569,7 +573,8 @@ test('the usage guide shows the home page prompts as copyable cards in HTML and 
     assert.ok(list);
     assert.doesNotMatch(list, /<button|[「」“”]/);
     const questions = [...list.matchAll(/<li>(.*?)<\/li>/g)].map((match) => match[1]);
-    assert.equal(questions.length, 7);
+    assert.equal(questions.length, 8);
+    assert.ok(questions.some((question) => question.includes('白馬岳')));
     assert.ok(questions.some((question) => question.includes(prefix ? 'forecast' : '予報')));
     assert.ok(markdown.includes(questions.map((question) => '- ' + question).join('\n')));
     for (const prompt of prompts) assert.ok(markdown.includes('\n```text\n' + prompt + '\n```\n'));
@@ -594,7 +599,7 @@ test('the guide leads the site navigation, which leaves out the methodology page
     const markdown = await (await get(prefix + '/.md')).text();
     const gettingStarted = markdown.slice(
       markdown.indexOf('\n## GETTING STARTED\n'),
-      markdown.indexOf('\n## STATION SEARCH\n'),
+      markdown.indexOf('\n## SNOW SEARCH\n'),
     );
     assert.ok(gettingStarted.includes('](' + origin + prefix + '/docs)'));
   }

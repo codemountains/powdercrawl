@@ -674,6 +674,43 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`the selected background moves to the chosen search target (motion: ${reducedMotion})`, async (t) => {
+    const page = await browser.newPage({ reducedMotion, viewport: { width: 375, height: 667 } });
+    t.after(() => page.close());
+    await serveHome(page);
+    await page.goto(origin + '/en');
+    const animations = () =>
+      page.locator('.search-target').evaluate((element) => {
+        const moves = element
+          .getAnimations({ subtree: true })
+          .filter((animation) => (animation as CSSTransition).transitionProperty === 'transform');
+        const count = moves.length;
+        for (const move of moves) move.finish();
+        return count;
+      });
+    for (const target of ['mountain', 'station', 'ski_resort']) {
+      await page.evaluate((value) => {
+        document.querySelector<HTMLInputElement>(`[name="target"][value="${value}"]`)!.click();
+      }, target);
+      if (reducedMotion === 'reduce') assert.equal(await animations(), 0);
+      else await animations();
+      const offset = await page.locator('.search-target').evaluate((element, value) => {
+        const thumb = getComputedStyle(element, '::before');
+        const x = Number.parseFloat(thumb.left) + new DOMMatrix(thumb.transform).e;
+        const label = element.querySelector(`[value="${value}"]`)!.closest('label')!.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return [x - (label.left - box.left), Number.parseFloat(thumb.width) - label.width];
+      }, target);
+      for (const difference of offset) assert.ok(Math.abs(difference) < 0.5, target + ': ' + offset);
+    }
+    const duration = await page
+      .locator('.search-target')
+      .evaluate((element) => getComputedStyle(element, '::before').transitionDuration);
+    assert.equal(duration, reducedMotion === 'reduce' ? '0s' : '0.2s');
+  });
+}
+
 test('each search target types out its own examples', async (t) => {
   const page = await browser.newPage({ reducedMotion: 'no-preference' });
   t.after(() => page.close());

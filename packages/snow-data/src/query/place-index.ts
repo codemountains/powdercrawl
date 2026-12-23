@@ -1,7 +1,7 @@
 import { areaByName, type Language } from '../stations/regions.ts';
 import { placePageSize } from './defaults.ts';
 import index from './place-index.json' with { type: 'json' };
-import type { SnowPlace } from './places.ts';
+import type { PlaceKind, SnowPlace } from './places.ts';
 
 type Position = [latitude: number, longitude: number, elevation: number | null];
 type Detail = [
@@ -13,13 +13,15 @@ type Detail = [
   base?: Position,
 ];
 
-function match(names: string[], query: string, offset: number) {
+const idPrefixes: Record<PlaceKind, string> = { mountain: 'mountain-', ski_resort: 'ski-' };
+
+function match(names: string[], query: string, offset: number, accepts: (index: number) => boolean) {
   const official: number[] = [];
   const alternate: number[] = [];
   const partial: number[] = [];
   for (let i = 0; i < names.length; i++) {
     const key = names[i];
-    if (!key.includes(query)) continue;
+    if (!key.includes(query) || !accepts(i)) continue;
     if (key === query || key.startsWith(query + '\t')) official.push(i);
     else if (key.endsWith('\t' + query) || key.includes('\t' + query + '\t')) alternate.push(i);
     else partial.push(i);
@@ -57,10 +59,12 @@ export function openPlaceIndex(data: typeof index) {
   let names: string[] | undefined;
   let details: string[] | undefined;
   return {
-    lookup(query: string, placeId: string | undefined, offset: number) {
+    lookup(query: string, placeId: string | undefined, offset: number, kind?: PlaceKind) {
       if (placeId === undefined) {
         names ??= data.names.split('\n');
-        return match(names, query, offset);
+        if (!kind) return match(names, query, offset, () => true);
+        const kindIds = (ids ??= data.ids.split('\n'));
+        return match(names, query, offset, (i) => kindIds[i].startsWith(idPrefixes[kind]));
       }
       ids ??= data.ids.split('\n');
       const selected = ids.indexOf(placeId);

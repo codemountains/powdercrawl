@@ -132,6 +132,18 @@ test('nearby snow keeps the locale and search settings when choosing between nam
   }
 });
 
+test('nearby snow keeps the chosen kind of place across searches and pages', async () => {
+  const search = '?q=' + encodeURIComponent('山') + '&kind=mountain';
+  const html = await (await get(nearbySnow + search)).text();
+  assert.ok(html.includes('山から雪を探す'));
+  assert.ok(html.includes('<input type="hidden" name="kind" value="mountain">'));
+  assert.ok(html.includes('href="' + origin + nearbySnow + search.replace('&', '&amp;') + '&amp;offset=20"'));
+  assert.ok(html.includes('href="' + nearbySnow + '?q=' + encodeURIComponent('山') + '"'));
+  const resorts = await (await get('/en' + nearbySnow + '.md?q=白馬&kind=ski_resort')).text();
+  assert.ok(resorts.includes('Snow near ski resorts'));
+  assert.ok(resorts.includes('place_id=ski-') && !resorts.includes('place_id=mountain-'));
+});
+
 test('nearby snow paginates candidates and never auto-selects a partial match', async () => {
   const one = await (await get(nearbySnow + '.md?q=八方尾根')).text();
   assert.ok(one.includes('候補は1件です。'));
@@ -161,6 +173,9 @@ test('nearby snow rejects invalid place or station parameters before querying D1
     'q=八方&radius_km=0',
     'q=八方&period_hours=2',
     'q=八方&limit=1.5',
+    'q=八方&kind=resort',
+    'q=八方&kind=mountain&kind=ski_resort',
+    'place_id=ski-000199&kind=ski_resort',
   ]) {
     const response = await get('/en' + nearbySnow + '?' + params);
     assert.equal(response.status, 400, params);

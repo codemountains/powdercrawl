@@ -120,7 +120,7 @@ test('WebMCP returns the localized station directory Markdown without navigating
   ]) {
     const home = origin + (prefix || '/');
     await page.goto(home);
-    await page.getByRole('radio', { name: prefix ? 'Mountains & ski resorts' : '山・スキー場' }).check();
+    await page.getByRole('radio', { name: prefix ? 'Ski resorts' : 'スキー場', exact: true }).check();
     const tool = (await page.webmcp.tools()).find(({ name }) => name === stationDirectoryTool);
     assert.equal(tool?.annotations?.readOnly, true);
     const url = origin + prefix + '/stations.md?' + new URLSearchParams({ q: query });
@@ -142,7 +142,7 @@ test('search and WebMCP work when the page has no typing overlay', async (t) => 
   await page.route(origin + '/', async (route) => {
     const response = await app.request(origin + '/', {}, { DB: db });
     const html = await response.text();
-    const withoutTyping = html.replace(/<span class="station-query-typing"[^>]*><\/span>/, '');
+    const withoutTyping = html.replace(/<span class="query-typing"[^>]*><\/span>/g, '');
     assert.notEqual(withoutTyping, html);
     return route.fulfill({ contentType: 'text/html; charset=utf-8', body: withoutTyping });
   });
@@ -510,9 +510,9 @@ test('nearby snow shows station readings and lets visitors switch origins and pe
   t.after(() => page.close());
   await serveData(page);
   await page.goto(origin);
-  await page.getByRole('radio', { name: '山・スキー場' }).check();
-  await page.locator('#place-query').fill('白馬岳');
-  await page.locator('#place-query').press('Enter');
+  await page.getByRole('radio', { name: '山', exact: true }).check();
+  await page.locator('#mountain-query').fill('白馬岳');
+  await page.locator('#mountain-query').press('Enter');
   await page.waitForURL('**/observations/nearby-snow?*');
   const readings = await checkDataTable(page, '24時間降雪量');
   const rows = readings.locator('tbody tr');

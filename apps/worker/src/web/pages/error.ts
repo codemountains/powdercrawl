@@ -89,8 +89,8 @@ export function errorPage({ status, path, url, lang, detail, retryAfterSeconds }
         next = {
           paragraphs: [
             t(
-              `集計期間は${snowfallHours.join('・')}時間から選んでください。検索半径は0 kmより大きく${maxNearbyRadiusKm} km以内、表示件数は1〜${maxResultLimit}件です。`,
-              `Choose a snowfall period in hours (${snowfallHours.join(', ')}), a radius greater than zero up to ${maxNearbyRadiusKm} km and a station limit from 1 to ${maxResultLimit}.`,
+              `種別（kind）を指定する場合は mountain か ski_resort です。集計期間は${snowfallHours.join('・')}時間から選んでください。検索半径は0 kmより大きく${maxNearbyRadiusKm} km以内、表示件数は1〜${maxResultLimit}件です。`,
+              `If you set kind, use mountain or ski_resort. Choose a snowfall period in hours (${snowfallHours.join(', ')}), a radius greater than zero up to ${maxNearbyRadiusKm} km and a station limit from 1 to ${maxResultLimit}.`,
             ),
           ],
           links: [l('山・スキー場を再検索', 'Search mountains and ski resorts', path), mcpGuide, stations],

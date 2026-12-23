@@ -6,9 +6,16 @@ export function renderNearbySnowForm(form: NonNullable<Section['nearbySnowForm']
   const t = translator(lang);
   const action = localPath(nearbySnowPath, lang);
   if ('query' in form) {
-    const label = t('山名・スキー場名', 'Mountain or ski resort name');
+    const label =
+      form.kind === 'mountain'
+        ? t('山名', 'Mountain name')
+        : form.kind === 'ski_resort'
+          ? t('スキー場名', 'Ski resort name')
+          : t('山名・スキー場名', 'Mountain or ski resort name');
+    const kind = form.kind ? `<input type="hidden" name="kind" value="${form.kind}">` : '';
     return `<form class="nearby-form" role="search" aria-label="${label}" method="get" action="${action}">
       <label>${label}<input type="search" required pattern=".*\\S.*" name="q" value="${escapeHtml(form.query)}"></label>
+      ${kind}
       <button type="submit">${t('検索', 'Search')}</button>
     </form>`;
   }

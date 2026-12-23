@@ -1,4 +1,4 @@
-import { type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
+import { type PlaceKind, type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
 import type { ForecastInput } from '../forecast/provider';
 
 export type Locale = 'ja' | 'en';
@@ -211,7 +211,7 @@ export interface Section {
   links?: Link[];
   controls?: Link[];
   nearbySnowForm?:
-    | { query: string }
+    | { query: string; kind?: PlaceKind }
     | { placeId: string; point?: 'upper' | 'base'; hours: number; radiusKm: number; limit: number };
   table?: Table;
 }
@@ -233,7 +233,7 @@ export interface HomeContent {
   };
   stationSearch: HomeSectionHeading & {
     descriptionPhrases: string[];
-    queryExamples: string[];
+    queryExamples: Record<'station' | PlaceKind, string[]>;
   };
   chat: HomeSectionHeading & {
     descriptionPhrases: string[];

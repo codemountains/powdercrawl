@@ -1,5 +1,6 @@
 const input = document.querySelector('#station-query');
-const placeInput = document.querySelector('#place-query');
+const searchBox = document.querySelector('.search-box');
+const fields = new Map([...searchBox.querySelectorAll('form')].map((form) => [form.dataset.target, form.elements.q]));
 const list = document.querySelector('#station-suggestions');
 const status = document.querySelector('#station-search-status');
 const japanese = document.documentElement.lang === 'ja';
@@ -54,7 +55,7 @@ function stationOption(station, index) {
 function positionDropdown() {
   const popup = list.hidden ? status : list;
   if (!popup.classList.contains('station-dropdown') || popup.hidden) return;
-  const field = input.form.getBoundingClientRect();
+  const field = searchBox.getBoundingClientRect();
   const viewport = window.visualViewport;
   const top = viewport?.offsetTop ?? 0;
   const bottom = top + (viewport?.height ?? window.innerHeight);
@@ -110,8 +111,8 @@ function scheduleSuggestions(openingKey) {
   timer = setTimeout(showSuggestions, 100, query, revision, openingKey);
 }
 
-for (const field of [input, placeInput]) {
-  const button = field.form.querySelector('[type="submit"]');
+for (const field of fields.values()) {
+  const button = [...field.form.elements].find((element) => element.type === 'submit');
   const sync = () => {
     button.disabled = !field.validity.valid;
   };
@@ -120,12 +121,18 @@ for (const field of [input, placeInput]) {
   field.addEventListener('input', sync);
 }
 
-// Keep the station form (including WebMCP) independent of the destination search.
-document.querySelector('.search-target').addEventListener('change', (event) => {
+// Each target has its own form, so the station form (including WebMCP) stays independent. Carry the text across.
+const checkedField = () => fields.get(searchBox.querySelector('[name="target"]:checked').value);
+let activeField = checkedField();
+window.addEventListener('pageshow', () => {
+  activeField = checkedField();
+});
+searchBox.querySelector('.search-target').addEventListener('change', () => {
   closeSuggestions();
-  const [from, to] = event.target.value === 'place' ? [input, placeInput] : [placeInput, input];
-  to.value = from.value;
-  to.dispatchEvent(new Event('input'));
+  const next = checkedField();
+  next.value = activeField.value;
+  activeField = next;
+  next.dispatchEvent(new Event('input'));
 });
 input.addEventListener('focus', () => scheduleSuggestions());
 input.addEventListener('input', () => scheduleSuggestions());
@@ -264,8 +271,8 @@ if (typeof document.modelContext?.registerTool === 'function') {
   }
 }
 
-function startTyping() {
-  const typing = input.form.querySelector('.station-query-typing');
+function startTyping(input) {
+  const typing = input.form.querySelector('.query-typing');
   if (!typing?.dataset.examples) return;
   const examples = JSON.parse(typing.dataset.examples);
   if (!examples.length) return;
@@ -334,7 +341,7 @@ function startTyping() {
 }
 
 try {
-  startTyping();
+  for (const field of fields.values()) startTyping(field);
 } catch (error) {
-  console.warn('Could not start the station search typing.', error);
+  console.warn('Could not start the search typing.', error);
 }

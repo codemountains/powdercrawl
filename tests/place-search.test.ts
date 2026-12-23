@@ -88,6 +88,46 @@ test('one reading, alias, romanized name or substring still requires a choice', 
   assert.equal(partial.candidates[0].estimated, true);
 });
 
+test('a mountain name shared with an alias requires a choice before reading stations', async () => {
+  const result = await search({ query: '乳頭山', kind: 'mountain', hours: 6, radiusKm: 25, limit: 1 });
+  assert.equal(result.status, 'candidates');
+  assert.equal(result.place, null);
+  assert.deepEqual(
+    result.candidates.map((p) => [p.id, p.name, p.elevation]),
+    [
+      ['mountain-016389', '乳頭山', 234],
+      ['mountain-000172', '烏帽子岳', 1478],
+    ],
+  );
+  assert.equal(result.candidates[1].url, path + '?place_id=mountain-000172&period_hours=6&radius_km=25&limit=1');
+});
+
+test('an explicit ski point finds resort matches even when a mountain has the exact name', async () => {
+  for (const point of ['upper', 'base'] as const) {
+    for (const [query, id] of [
+      ['ニセコアンヌプリ', 'ski-000004'],
+      ['霧ヶ峰', 'ski-000326'],
+      ['立山', 'ski-000303'],
+    ]) {
+      const result = await search({ query, point });
+      assert.equal(result.status, 'candidates');
+      assert.deepEqual(
+        result.candidates.map((p) => [p.id, p.point]),
+        [[id, point]],
+      );
+      assert.equal(new URL(result.url).searchParams.get('point'), point);
+    }
+  }
+  const second = await search({ query: '氷ノ山', point: 'base', offset: 1 });
+  assert.equal(second.candidateTotal, 2);
+  assert.deepEqual(
+    second.candidates.map((p) => p.id),
+    ['ski-000438'],
+  );
+  const mountain = { query: 'ニセコアンヌプリ', kind: 'mountain', point: 'base' } as const;
+  await assert.rejects(search(mountain), /Omit point for a mountain/);
+});
+
 test('ambiguous official names preserve settings on each candidate URL', async () => {
   const query = '赤倉温泉スキー場';
   const result = await search({ query, point: 'base', hours: 6, radiusKm: 25, limit: 1 });

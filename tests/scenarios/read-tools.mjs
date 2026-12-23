@@ -155,6 +155,14 @@ export async function verifyReadTools(call, runtime, latest) {
     assert.deepEqual(close.rows[0].snowfall, winner.reading);
     await citation(close.url, [name, '11 cm', '47 cm'], lang);
 
+    const shared = await snow({ query: '乳頭山' });
+    assert.equal(shared.status, 'candidates');
+    await citation(shared.url, ['乳頭山', '烏帽子岳', 'mountain-000172', 'mountain-016389'], lang);
+    const annupuri = await snow({ query: 'ニセコアンヌプリ', point: 'base' });
+    assert.equal(annupuri.status, 'candidates');
+    assert.equal(annupuri.candidates[0].point, 'base');
+    await citation(annupuri.url, ['ニセコアンヌプリ国際スキー場', 'ski-000004'], lang);
+
     const choices = await snow({ query: '赤倉温泉スキー場' });
     assert.equal(choices.status, 'candidates');
     assert.equal(choices.candidateTotal, 2);

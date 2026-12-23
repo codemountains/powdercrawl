@@ -1,7 +1,7 @@
 import { areaByName, type Language } from '../stations/regions.ts';
 import { placePageSize } from './defaults.ts';
 import index from './place-index.json' with { type: 'json' };
-import type { PlaceKind, SnowPlace } from './places.ts';
+import type { NearbySnowOptions, PlaceKind, SnowPlace } from './places.ts';
 
 type Position = [latitude: number, longitude: number, elevation: number | null];
 type Detail = [
@@ -15,7 +15,17 @@ type Detail = [
 
 const idPrefixes: Record<PlaceKind, string> = { mountain: 'mountain-', ski_resort: 'ski-' };
 
-function match(names: string[], query: string, offset: number, accepts: (index: number) => boolean) {
+function candidates(matches: number[], offset: number) {
+  return { selected: undefined, candidates: matches.slice(offset, offset + placePageSize), total: matches.length };
+}
+
+function match(
+  names: string[],
+  query: string,
+  offset: number,
+  accepts: (index: number) => boolean,
+  preferResort?: (index: number) => boolean,
+) {
   const official: number[] = [];
   const alternate: number[] = [];
   const partial: number[] = [];
@@ -26,9 +36,13 @@ function match(names: string[], query: string, offset: number, accepts: (index: 
     else if (key.endsWith('\t' + query) || key.includes('\t' + query + '\t')) alternate.push(i);
     else partial.push(i);
   }
-  if (official.length === 1) return { selected: official[0], candidates: [], total: 0 };
-  const matches = [...official, ...alternate, ...partial];
-  return { selected: undefined, candidates: matches.slice(offset, offset + placePageSize), total: matches.length };
+  // A slope request can name a mountain that forms only part of a resort's name.
+  if (preferResort && official.length && !official.some(preferResort)) {
+    const resorts = [...alternate, ...partial].filter(preferResort);
+    if (resorts.length) return candidates(resorts, offset);
+  }
+  if (official.length === 1 && !alternate.length) return { selected: official[0], candidates: [], total: 0 };
+  return candidates([...official, ...alternate, ...partial], offset);
 }
 
 function describe(id: string, detail: Detail, lang: Language, point?: 'upper' | 'base'): Omit<SnowPlace, 'url'> {
@@ -58,13 +72,22 @@ export function openPlaceIndex(data: typeof index) {
   let ids: string[] | undefined;
   let names: string[] | undefined;
   let details: string[] | undefined;
+  function ofKind(kind: PlaceKind) {
+    const column = (ids ??= data.ids.split('\n'));
+    return (i: number) => column[i].startsWith(idPrefixes[kind]);
+  }
   return {
-    lookup(query: string, placeId: string | undefined, offset: number, kind?: PlaceKind) {
+    lookup(
+      query: string,
+      placeId: string | undefined,
+      offset: number,
+      { kind, point }: Pick<NearbySnowOptions, 'kind' | 'point'> = {},
+    ) {
       if (placeId === undefined) {
         names ??= data.names.split('\n');
-        if (!kind) return match(names, query, offset, () => true);
-        const kindIds = (ids ??= data.ids.split('\n'));
-        return match(names, query, offset, (i) => kindIds[i].startsWith(idPrefixes[kind]));
+        const accepts = kind ? ofKind(kind) : () => true;
+        const preferResort = point && !kind ? ofKind('ski_resort') : undefined;
+        return match(names, query, offset, accepts, preferResort);
       }
       ids ??= data.ids.split('\n');
       const selected = ids.indexOf(placeId);

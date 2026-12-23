@@ -19,7 +19,12 @@ import { buildPluginArchive } from '../../scripts/package-chatgpt-plugin.mjs';
 const skillPath = 'skills/powdercrawl/SKILL.md';
 const composerIconPath = 'assets/powdercrawl-icon.png';
 const logoPath = 'assets/powdercrawl-logo.png';
-const pluginRoot = new URL('../../plugins/powdercrawl/', import.meta.url);
+const plugins = new URL('../../plugins/', import.meta.url);
+const sources = {
+  'mcp.json': new URL('chatgpt/mcp.json', plugins),
+  'plugin.json': new URL('chatgpt/plugin.json', plugins),
+  [skillPath]: new URL('powdercrawl/' + skillPath, plugins),
+};
 const production = 'https://powdercrawl.com';
 const staging = 'https://staging.example';
 const supportURL = production + '/en/privacy#contact';
@@ -83,9 +88,9 @@ for (const [environment, origin, displayName] of [
     assert.equal(openai.onboardingSkill, './' + skillPath);
     assert.ok(strFromU8(files[skillPath]).includes(origin + '/mcp'));
     if (environment === 'production') {
-      assert.ok(lstatSync(new URL(skillPath, pluginRoot)).isFile());
-      for (const path of ['mcp.json', 'plugin.json', skillPath]) {
-        assert.deepEqual(Buffer.from(files[path]), readFileSync(new URL(path, pluginRoot)));
+      assert.ok(lstatSync(sources[skillPath]).isFile());
+      for (const [path, source] of Object.entries(sources)) {
+        assert.deepEqual(Buffer.from(files[path]), readFileSync(source));
         assert.doesNotMatch(strFromU8(files[path]), /staging|workers\.dev/i, path);
       }
     }
@@ -116,7 +121,9 @@ test('the CLI writes each package to its own output path', (t) => {
   const script = join(root, 'scripts', 'package-chatgpt-plugin.mjs');
   copyFileSync(new URL('../../scripts/package-chatgpt-plugin.mjs', import.meta.url), script);
   mkdirSync(join(root, 'plugins'));
-  symlinkSync(pluginRoot, join(root, 'plugins', 'powdercrawl'), 'dir');
+  for (const name of ['chatgpt', 'powdercrawl']) {
+    symlinkSync(new URL(name + '/', plugins), join(root, 'plugins', name), 'dir');
+  }
 
   const appId = 'asdk_app_fixture';
   const env = { ...process.env };

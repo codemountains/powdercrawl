@@ -189,7 +189,7 @@ try {
         .digest('hex'),
     'The Agent Skills index digest matches the served SKILL.md',
   );
-  const logo = await readFile(new URL('../../plugins/powdercrawl/assets/powdercrawl-logo.png', import.meta.url));
+  const logo = await readFile(new URL('../../plugins/chatgpt/assets/powdercrawl-logo.png', import.meta.url));
   const webLogo = await runtime.dispatchFetch(origin + '/brand/powdercrawl-logo.png', { redirect: 'manual' });
   assert.equal(webLogo.status, 200);
   assert.equal(webLogo.headers.get('content-type'), 'image/png');

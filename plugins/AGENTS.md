@@ -4,14 +4,14 @@ These instructions apply to the ChatGPT and Claude plugins in this directory, in
 
 ## Which plugin a file belongs to
 
-- **Both plugins:** `powdercrawl/skills/`, and the metadata that `powdercrawl/plugin.json` and `powdercrawl/.claude-plugin/plugin.json` have in common. Change both manifests together; [`tests/release/claude-plugin.test.ts`](../tests/release/claude-plugin.test.ts) lists the fields that must match.
-- **ChatGPT only:** `powdercrawl/plugin.json`, `powdercrawl/mcp.json`, and `powdercrawl/assets/`.
-- **Claude only:** `powdercrawl/.claude-plugin/` and `powdercrawl/.mcp.json`.
+- **Both plugins:** `powdercrawl/skills/`, and the metadata that `chatgpt/plugin.json` and `powdercrawl/.claude-plugin/plugin.json` have in common. Change both manifests together; [`tests/release/claude-plugin.test.ts`](../tests/release/claude-plugin.test.ts) lists the fields that must match.
+- **ChatGPT only:** `chatgpt/`.
+- **Claude only:** everything else in `powdercrawl/`.
 
 ## Rules
 
-- Everything in `powdercrawl/`, including its README, is public: it is submitted to OpenAI, installed by Claude users, or served on the website. Keep secrets, App IDs, and staging hostnames out of it. Put maintainer notes in this directory.
-- Claude installs only `powdercrawl/`. Do not add symbolic links or refer to paths outside it, and use absolute URLs in its README. Do not add a `CLAUDE.md` there, because the Claude directory warns about it.
+- Everything in `chatgpt/` and `powdercrawl/`, including the README, is public: it is submitted to OpenAI, installed by Claude users, or served on the website. Keep secrets, App IDs, and staging hostnames out of both. Put maintainer notes in this directory.
+- Claude installs only `powdercrawl/`. Keep files for other tools out of it: the Claude directory accepts scripts and most configuration files only from organizations that Anthropic has verified. Do not add symbolic links or refer to paths outside it, and use absolute URLs in its README. Do not add a `CLAUDE.md` there, because the Claude directory warns about it.
 - Do not move or rename `powdercrawl/`. The Claude directory cannot change the folder of an existing submission.
 - Keep production URLs (`https://powdercrawl.com`). The packaging script rewrites them for ChatGPT staging packages, and the tests fail if staging URLs appear here.
 - To add, rename, or remove a file in the ChatGPT ZIP, update [`scripts/package-chatgpt-plugin.mjs`](../scripts/package-chatgpt-plugin.mjs) and [`tests/release/chatgpt-plugin.test.ts`](../tests/release/chatgpt-plugin.test.ts) in the same change. Moving the skill or the logo also affects [`scripts/build-worker-assets.mjs`](../scripts/build-worker-assets.mjs) and `build.watch_dir` in [`wrangler.jsonc`](../wrangler.jsonc).

@@ -7,10 +7,12 @@ import { PNG } from 'pngjs';
 
 const root = fileURLToPath(new URL('../../plugins/powdercrawl/', import.meta.url));
 const json = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
+const chatgptJson = (path: string) =>
+  JSON.parse(readFileSync(new URL('../../plugins/chatgpt/' + path, import.meta.url), 'utf8'));
 
 test('the Claude manifest matches the ChatGPT listing', () => {
   const claude = json('.claude-plugin/plugin.json');
-  const chatgpt = json('plugin.json');
+  const chatgpt = chatgptJson('plugin.json');
   const listing = chatgpt.extensions['com.openai'].interface;
   for (const field of ['name', 'version', 'description', 'author', 'repository']) {
     assert.ok(chatgpt[field], field);
@@ -30,16 +32,23 @@ test('the Claude manifest matches the ChatGPT listing', () => {
 });
 
 test('both plugins connect to the same MCP server', () => {
-  const { url } = json('mcp.json').mcpServers.powdercrawl;
+  const { url } = chatgptJson('mcp.json').mcpServers.powdercrawl;
   assert.deepEqual(json('.mcp.json'), { mcpServers: { powdercrawl: { type: 'http', url } } });
 });
 
 test('Claude can install the plugin folder on its own', () => {
-  // The directory rejects symbolic links, and only this folder reaches users.
+  // Only this folder reaches users. The directory rejects symbolic links, and configuration
+  // files for other tools unless Anthropic has verified the organization.
   const entries = readdirSync(root, { recursive: true, withFileTypes: true });
   const files = entries.filter((entry) => !entry.isDirectory());
   const paths = files.map((entry) => relative(root, join(entry.parentPath, entry.name)));
-  assert.ok(paths.includes(join('skills', 'powdercrawl', 'SKILL.md')));
+  assert.deepEqual(paths.toSorted(), [
+    join('.claude-plugin', 'icon.png'),
+    join('.claude-plugin', 'plugin.json'),
+    '.mcp.json',
+    'README.md',
+    join('skills', 'powdercrawl', 'SKILL.md'),
+  ]);
   for (const [index, path] of paths.entries()) {
     assert.ok(files[index].isFile(), path + ' must be a regular file');
     if (path.endsWith('.png')) continue;

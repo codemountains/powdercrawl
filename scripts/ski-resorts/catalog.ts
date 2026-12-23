@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parse } from 'csv-parse/sync';
-import { stringify } from 'csv-stringify/sync';
 import * as z from 'zod';
+import { table } from '../catalog-csv.ts';
 import type { Bounds } from './gsi.ts';
+
+export { csv } from '../catalog-csv.ts';
 
 const resortId = z.string().regex(/^ski-\d{6,}$/);
 const areaId = z
@@ -97,20 +98,6 @@ export type Point = z.infer<typeof point>;
 export const bounds = (r: Resort): Bounds => [r.west, r.south, r.east, r.north];
 export const pointId = (id: string, side: Point['end']) => `point-${id}-${side}`;
 export const geojson = (features: Lift[]) => JSON.stringify({ type: 'FeatureCollection', features }, null, 2) + '\n';
-export const csv = (rows: object[], columns: string[]) => stringify(rows, { header: true, columns });
-
-function table<T extends z.ZodRawShape>(path: string, schema: z.ZodObject<T>) {
-  const [header, ...values]: string[][] = parse(readFileSync(path), { bom: true, skip_empty_lines: true });
-  const keys = Object.keys(schema.shape);
-  if (header?.length !== keys.length || header.some((key, i) => key !== keys[i]))
-    throw Error(`Invalid columns in ${path}`);
-  return values.map((values, index) => {
-    const row = schema.safeParse(Object.fromEntries(header.map((k, i) => [k, values[i]])));
-    if (!row.success) throw Error(`${path}:${index + 2} ${row.error.message}`);
-    return row.data;
-  });
-}
-
 export function readCatalog(root: string) {
   const data = {
     sources: table(join(root, 'sources.csv'), source),

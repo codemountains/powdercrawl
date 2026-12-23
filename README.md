@@ -127,6 +127,7 @@ Powdercrawl runs on Cloudflare Workers with D1 and R2. The repository is an npm 
 | [`apps/worker`](apps/worker) | Worker: scheduled ingestion, web pages, and the MCP server |
 | [`apps/heartbeat`](apps/heartbeat) | Worker that reports successful hourly ingestion to the external monitor |
 | [`packages/snow-data`](packages/snow-data) | Surface data parsers, BUFR decoder, station directories, and query logic |
+| [`data`](data) | Mountain and ski resort catalogs, representative points, and source credits |
 | [`migrations`](migrations) | D1 schema and the station master seed |
 | [`plugins/chatgpt/powdercrawl`](plugins/chatgpt/powdercrawl) | ChatGPT plugin manifest and the agent skill |
 | [`scripts`](scripts) | Build, backfill, station master update, packaging, pull request checks, and release measurement scripts |
@@ -175,6 +176,6 @@ Report vulnerabilities privately, not in public issues. See the [security policy
 
 The source code, including page text and design, is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
 
-Powdercrawl licenses its [ski resort data](data/ski-resorts/LICENSE) under CC BY 4.0. Third-party sources retain their own terms.
+Powdercrawl licenses its [ski resort data](data/ski-resorts/LICENSE) and [mountain data](data/mountains/LICENSE) under CC BY 4.0. Third-party sources retain their own terms.
 
 The Powdercrawl name and logo are not covered by the license, except for use as attribution. Bundled third-party assets (fonts and client logos) keep their own licenses. See [Licensing](docs/product.md#licensing) for details.

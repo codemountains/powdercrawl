@@ -30,6 +30,7 @@
     "dev": "wrangler dev -c wrangler.jsonc -c apps/heartbeat/wrangler.jsonc --local --test-scheduled",
     "db:local": "wrangler d1 migrations apply DB --local",
     "check": "tsc --noEmit",
+    "mountains": "node --import tsx scripts/mountains/cli.ts",
     "ski": "node --import tsx scripts/ski-resorts/cli.ts",
     "lint": "biome check .",
     "format": "biome check --write .",

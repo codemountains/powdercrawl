@@ -26,6 +26,14 @@ Only weather stations, such as meteorological observatories, report weather and 
 
 Beyond its [non-goals](product.md#out-of-scope), Powdercrawl omits JMA's climatological normals, ratios to normal, all-time records, analyzed snow depth or snowfall, and surface pressure.
 
+## Mountain locations
+
+GSI's [major mountain list](https://www.gsi.go.jp/kihonjohochousa/kihonjohochousa41139.html) gives summit positions, elevations and prefectures. A mountain can have several listed peaks. GSI's [natural name tiles](https://github.com/gsi-cyberjapan/experimental_pni) also locate mountains by representative points. A point may describe a whole massif or lie away from the highest ground. Powdercrawl keeps low mountains, nearby peaks and names shared by multiple locations so that a name alone never determines a location. Coverage depends on the surveyed tiles.
+
+For representative points, the prefecture comes from the Ministry of Land, Infrastructure, Transport and Tourism's [administrative areas](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2026.html). Boundaries can be unsettled, and a point can miss other prefectures spanned by a mountain. The [DEM10B tiles](https://maps.gsi.go.jp/development/hyokochi.html) give an estimate of the ground height at that point. Neither a mountain location nor its elevation establishes that snow was measured there.
+
+GSI's [mountain directory](https://maps.gsi.go.jp/3d/mountain/mountain.html), map labels and [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) supplement the names and mountain ranges. Matching names and positions can miss or misidentify a feature. See the [source editions](../data/mountains/source-versions.json), [additional names and evidence](../data/mountains/aliases.csv) and [mountain data license and credits](../data/mountains/LICENSE).
+
 ## Ski resort locations
 
 The [facility and lift sources](../data/ski-resorts/sources.csv) include operators, local governments and tourism associations. Powdercrawl used the Ministry of Land, Infrastructure, Transport and Tourism's [2024 administrative areas](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2024.html) to check municipal boundaries and codes and identify [municipality names](../data/ski-resorts/municipalities.json). A resort's lifts can cross those boundaries.

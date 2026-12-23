@@ -64,7 +64,6 @@ export function renderHome(home: HomeContent, lang: Locale) {
     {
       target: 'station',
       id: 'station',
-      icon: icon('station'),
       name: t('観測所', 'Stations'),
       label: t('観測所名・番号・所在地・地域', 'Station name, number, address or region'),
       placeholder: t('観測所名・地名で検索', 'Search by station name or place'),
@@ -75,7 +74,6 @@ export function renderHome(home: HomeContent, lang: Locale) {
     {
       target: 'ski_resort',
       id: 'ski-resort',
-      icon: icon('lift'),
       name: t('スキー場', 'Ski resorts'),
       label: t('スキー場名', 'Ski resort name in Japanese'),
       placeholder: t('スキー場名で検索', 'Ski resort name in Japanese'),
@@ -85,7 +83,6 @@ export function renderHome(home: HomeContent, lang: Locale) {
     {
       target: 'mountain',
       id: 'mountain',
-      icon: icon('mountain'),
       name: t('山', 'Mountains'),
       label: t('山名', 'Mountain name'),
       placeholder: t('山名で検索', 'Search by mountain name'),
@@ -109,8 +106,8 @@ export function renderHome(home: HomeContent, lang: Locale) {
     .join('');
   const searchOptions = searches
     .map(
-      ({ target, id, icon, name }, i) =>
-        `<label><input type="radio" name="target" value="${target}"${i ? '' : ' checked'}><span>${icon}<span id="${id}-label">${name}</span></span></label>`,
+      ({ target, id, name }, i) =>
+        `<label><input type="radio" name="target" value="${target}"${i ? '' : ' checked'}><span id="${id}-label">${name}</span></label>`,
     )
     .join('');
   const searchButtons = searches

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "Look up snow near mountains and ski resorts in Japan, check station weather and compare Open-Meteo forecasts.",
   "author": {
     "name": "Kazuno Fukuda",
@@ -15,7 +15,7 @@
         "displayName": "Powdercrawl",
         "developerName": "codemountains",
         "shortDescription": "Explore powder snow in Japan",
-        "longDescription": "Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations in Japan. Check hourly and overnight snow, temperature, wind, precipitation, humidity and visibility. Explore balloon observations at 850, 700 and 500 hPa. Compare hourly forecasts and daily snowfall totals by model. For forecasts, Powdercrawl sends the coordinates and optional elevation to Open-Meteo. Check the times, units and sources for each result.",
+        "longDescription": "Find your next powder day. Explore fresh snowfall across Japan. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check hourly and overnight snow, temperature, wind, precipitation, humidity and visibility. View balloon observations at 850, 700 and 500 hPa. Compare hourly forecasts and daily snowfall totals by model. For forecasts, Powdercrawl sends the coordinates and optional elevation to Open-Meteo. Check the times, units and sources for each result.",
         "category": "Data & Analytics",
         "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",
@@ -122,11 +122,11 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Search by mountain or ski resort name to compare snowfall and snow depth at nearby JMA stations. Switch between a resort’s upper area and base, or adjust the search radius, station count and snowfall period. Compare hourly forecasts and daily snowfall totals from Open-Meteo by model for a location in Japan.",
+        "release_notes": "Search by mountain or ski resort name to compare snowfall and snow depth at nearby JMA stations. Switch between a resort’s upper area and base, or adjust the search radius, station count and snowfall period. Compare hourly forecasts and daily snowfall totals from Open-Meteo by model for a location in Japan. The listing description now opens with what Powdercrawl is for: finding your next powder day.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",
-            "description": "日本の山名・スキー場名から、周辺の気象庁観測所の降雪量と積雪深を比較できます。毎時や夜間の降雪量、気温、風、降水量、湿度、視程や上空の観測値も調べられます。Open-Meteo の毎時予報と日別降雪量をモデル別に比較できます。予報の取得時に、指定した緯度・経度と任意の標高を Open-Meteo に送ります。各結果の時刻や単位、出典も確認できます。"
+            "description": "次のパウダーデイを見つけよう。日本全国の新雪を調べられます。山名・スキー場名から、周辺の気象庁観測所の降雪量と積雪深を比較できます。毎時や夜間の降雪量、気温、風、降水量、湿度、視程や上空の観測値も調べられます。Open-Meteo の毎時予報と日別降雪量をモデル別に比較できます。予報の取得時に、指定した緯度・経度と任意の標高を Open-Meteo に送ります。各結果の時刻や単位、出典も確認できます。"
           }
         }
       }

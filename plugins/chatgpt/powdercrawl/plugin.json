@@ -15,7 +15,7 @@
         "displayName": "Powdercrawl",
         "developerName": "codemountains",
         "shortDescription": "Explore powder snow in Japan",
-        "longDescription": "Find your next powder day. Explore fresh snowfall across Japan. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check hourly and overnight snow, temperature, wind, precipitation, humidity and visibility. View balloon observations at 850, 700 and 500 hPa. Compare hourly forecasts and daily snowfall totals by model. For forecasts, Powdercrawl sends the coordinates and optional elevation to Open-Meteo. Check the times, units and sources for each result.",
+        "longDescription": "Find your next powder day. Explore fresh snowfall across Japan. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check hourly or overnight snowfall, plus temperature, wind, precipitation, humidity and visibility. You can also view weather balloon observations at 850, 700 and 500 hPa, and compare hourly forecasts and daily snowfall totals by model. For forecasts, Powdercrawl sends the coordinates you specify and any elevation to Open-Meteo. Each result includes its times, units and sources.",
         "category": "Data & Analytics",
         "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",

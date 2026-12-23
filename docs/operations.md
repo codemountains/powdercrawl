@@ -1,6 +1,6 @@
 # Operations
 
-Procedures that people carry out: local development, recovery, deployment, ChatGPT plugin publishing, and release measurements. Schedules, retention, and limits are defined in the code; see [Architecture](architecture.md#where-things-are-defined).
+Procedures that people carry out: local development, recovery, deployment, ChatGPT and Claude plugin publishing, and release measurements. Schedules, retention, and limits are defined in the code; see [Architecture](architecture.md#where-things-are-defined).
 
 ## Maintain the mountain master
 
@@ -339,9 +339,9 @@ export POWDERCRAWL_URL='https://<hostname>'
 ## MCP tool changes
 
 1. In the **Check** run summary, read the [tools/list diff](../scripts/compare-mcp-tools.mjs) against the pull request base. Confirm that removals and other breaking changes are intentional. They are allowed before the first stable release.
-2. Update `toolsRevision` in [toolUpdate](../apps/worker/src/mcp/tools.ts). Check that the notice covers capabilities a cached connection may lack and that the [onboarding skill](../plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md) uses the current tools and arguments. Explain any unchanged guidance in the pull request.
+2. Update `toolsRevision` in [toolUpdate](../apps/worker/src/mcp/tools.ts). Check that the notice covers capabilities a cached connection may lack and that the [onboarding skill](../plugins/powdercrawl/skills/powdercrawl/SKILL.md) uses the current tools and arguments. Explain any unchanged guidance in the pull request.
 3. On staging, compare the tools and schemas visible in existing ChatGPT and Claude connections with a fresh `tools/list`. Try a question that depends on the change before refreshing. If the answer is limited, check the update guidance. Refresh or reconnect, start a new chat, inspect the schemas again and repeat the question. Confirm the tool call uses the expected arguments.
-4. After production deployment, [package the plugin](#chatgpt-plugin) and submit a new version in ChatGPT when its bundled skill or connection needs updating. Once published, repeat the existing and refreshed connection checks on production. Record results in the issue or pull request.
+4. After production deployment, [package the plugin](#chatgpt-plugin) and submit a new version in ChatGPT when its bundled skill or connection needs updating. For the Claude plugin, [release an update](#update-the-claude-plugin). Once published, repeat the existing and refreshed connection checks on production. Record results in the issue or pull request.
 
 ## ChatGPT plugin
 
@@ -358,7 +358,7 @@ npm run package:chatgpt
 unzip -Z1 plugins/dist/chatgpt/powdercrawl.zip
 ```
 
-The [plugin README](../plugins/chatgpt/powdercrawl/README.md) describes the files in the ZIP.
+The [plugins README](../plugins/README.md#contents) describes the files in the ZIP.
 
 To test the production package format against staging, run `npm run package:chatgpt -- --staging` with `POWDERCRAWL_URL` set. This writes `plugins/dist/chatgpt/powdercrawl-staging.zip`.
 
@@ -381,7 +381,45 @@ Use **Powdercrawl (Staging)** to try the staging tools in ChatGPT.
 
 ### Manual check
 
-Ask the questions in the review test cases in `plugins/chatgpt/powdercrawl/plugin.json`, in Japanese and in English. For each answer, open the Powdercrawl page it cites. Check that it matches the `url` the tool returned, and that English questions cite pages under `/en/`. If the web page's reference time differs from the MCP observation time, fetch again before comparing.
+Ask the questions in the review test cases in `plugins/powdercrawl/plugin.json`, in Japanese and in English. For each answer, open the Powdercrawl page it cites. Check that it matches the `url` the tool returned, and that English questions cite pages under `/en/`. If the web page's reference time differs from the MCP observation time, fetch again before comparing.
+
+## Claude plugin
+
+Anthropic's directory reads the plugin from this repository, so there is no package to build. [Submit your plugin](https://claude.com/docs/plugins/submit.md) describes each step of the portal.
+
+### Check the Claude plugin locally
+
+1. Run the checks that Claude Code shares with the directory. The portal runs more checks, and a security scan follows the submission.
+
+   ```sh
+   claude plugin validate --strict --profile directory plugins/powdercrawl
+   ```
+
+2. Start a session with the plugin, and check that `/mcp` lists the Powdercrawl server as connected.
+
+   ```sh
+   claude --plugin-dir plugins/powdercrawl
+   ```
+
+3. Ask the questions from the [manual check](#manual-check).
+
+### Submit the Claude plugin
+
+The repository and folder cannot change after submission. The directory reads the icon only on the first submission.
+
+1. Merge the plugin to `main`.
+2. Sign in to claude.ai with a paid plan, in the organization that submits the Powdercrawl MCP server. The server is a separate submission, as an **MCP connector**. Submitting both from one organization lets you pair the two listings.
+3. Open <https://claude.ai/directory/manage>, select **Submit new**, and choose **Plugin bundle**.
+4. Enter `codemountains/powdercrawl` as the repository and `plugins/powdercrawl` as the plugin path. Leave the branch empty to follow the default branch. If the portal asks, connect a GitHub account that can push to this repository.
+5. Select **Validate**. Fix any blocking finding on `main`, then validate again.
+6. Check the listing details, and answer the data handling questions from the [privacy policy](https://powdercrawl.com/en/privacy). Submit for review.
+7. When the version passes, select **Publish** on the plugin's page.
+
+### Update the Claude plugin
+
+1. Raise `version` in both [manifests](../plugins/README.md#contents). Installed copies are updated only when it rises.
+2. Repeat the [local check](#check-the-claude-plugin-locally), then merge to `main`.
+3. The directory finds and scans the new commit. To start the scan at once, select **Check for new commits** on the plugin's page. Check the result under **Versions**, and publish the version if auto-publish is off.
 
 ## Release measurements
 

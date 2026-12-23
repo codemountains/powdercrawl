@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "powdercrawl": {
+      "type": "http",
+      "url": "https://powdercrawl.com/mcp"
+    }
+  }
+}

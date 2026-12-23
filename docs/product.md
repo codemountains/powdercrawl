@@ -71,7 +71,7 @@ The official name is **Powdercrawl**.
 
 ## Service terms
 
-The website, MCP server, and ChatGPT plugin are free. There is no registration, login, paid plan, advertising, personalization, favorites, or notifications. The service covers all of Japan, in Japanese and English. It stores no user information beyond what the [privacy policy](https://powdercrawl.com/en/privacy) describes. Rate limits prevent abuse and keep forecast requests within the shared provider allowance.
+The website, MCP server, and ChatGPT and Claude plugins are free. There is no registration, login, paid plan, advertising, personalization, favorites, or notifications. The service covers all of Japan, in Japanese and English. It stores no user information beyond what the [privacy policy](https://powdercrawl.com/en/privacy) describes. Rate limits prevent abuse and keep forecast requests within the shared provider allowance.
 
 ## Data use and disclaimers
 
@@ -116,7 +116,7 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 
 - The source code, including page text and design, is licensed under the [Apache License 2.0](../LICENSE). Copyright notices are in [NOTICE](../NOTICE).
 - The [ski resort data](../data/ski-resorts/LICENSE) and [mountain data adapted from MountainSet JP](../data/mountains/LICENSE) are available under CC BY 4.0. Third-party sources retain their own terms.
-- The Powdercrawl name and logo are not licensed, except for use in attribution. This covers `apps/worker/public/powdercrawl-*`, `apps/worker/public/apple-touch-icon.png`, `apps/worker/public/favicon.ico`, and the logos in [the plugin assets directory](../plugins/chatgpt/powdercrawl/assets/).
+- The Powdercrawl name and logo are not licensed, except for use in attribution. This covers `apps/worker/public/powdercrawl-*`, `apps/worker/public/apple-touch-icon.png`, `apps/worker/public/favicon.ico`, the logos in [the ChatGPT plugin assets directory](../plugins/powdercrawl/assets/), and the [Claude plugin icon](../plugins/powdercrawl/.claude-plugin/icon.png).
 - Bundled third-party assets keep their own licenses:
 
 | Asset | License |

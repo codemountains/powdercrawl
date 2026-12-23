@@ -160,7 +160,7 @@ function selectElements(row: HistoryRow, elements: HistoryElement[]) {
 
 // Clients can retain an older tools/list and skill independently of the server version.
 export const toolUpdate = {
-  toolsRevision: '2026-12-23.1',
+  toolsRevision: '2026-12-23.2',
   addedOutputs: { get_weather_forecast: ['data.modelMetadata', 'data.daily', 'data.daily_units'] },
   addedTools: [
     'get_snowfall_totals',
@@ -314,7 +314,7 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Get snow observations near a mountain or ski resort',
       description: [
-        'Search the Powdercrawl mountain and ski resort catalogs with either query or place_id. A unique exact official name returns nearby JMA snow stations, nearest first. Identify the search point, flag estimates and report distanceKm and station elevation. Never attribute station readings to a summit or slope.',
+        'Search the Powdercrawl mountain and ski resort catalogs with either query or place_id. An unambiguous official name returns nearby JMA snow stations, nearest first. A name shared with another place’s alias returns candidates. Identify the search point, flag estimates and report distanceKm and station elevation. Never attribute station readings to a summit or slope.',
         'For candidates, ask the user to choose by name, location and elevation, even for one partial match. Repeat with the chosen id as place_id and keep the search settings. For not_found, check the name. For no_stations, offer suggestedRadiusKm when available.',
         selectedSnowfall,
         'Cite url and the common observedAt in JST. Report observation.snowDepth and snowfall in cm with quality and gaps.',
@@ -323,7 +323,12 @@ export function registerTools(registerTool: RegisterTool) {
         .object({
           query: placeQuery.optional(),
           place_id: placeId.optional(),
-          point: z.enum(['upper', 'base']).optional().describe('Ski resorts only. Defaults to the upper area.'),
+          point: z
+            .enum(['upper', 'base'])
+            .optional()
+            .describe(
+              'Ski resorts only. Set explicitly to prefer a resort when the query also names a mountain. Defaults to the upper area.',
+            ),
           period_hours: snowfallPeriod.default(defaultSnowfallHours),
           radius_km: z.number().positive().max(maxNearbyRadiusKm).default(defaultNearbyRadiusKm),
           limit: z.int().min(1).max(maxResultLimit).default(defaultNearbySnowLimit).describe('Maximum station count.'),

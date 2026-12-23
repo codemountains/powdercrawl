@@ -172,8 +172,13 @@ test('nearby snow uses the selected point and a single observation hour', async 
   const hour = Date.parse('2026-12-01T10:00:00+09:00');
   const data = new SnowData(db, 'https://snow.example', 'ja', hour + HOUR / 2);
 
-  await t.test('an official name wins over aliases and uses the registered representative point', async () => {
-    const result = await data.nearbySnow({ query: '八甲田山' });
+  await t.test('the representative point and summits sharing its name can be selected separately', async () => {
+    const choices = await data.nearbySnow({ query: '八甲田山' });
+    assert.deepEqual(
+      choices.candidates.map((p) => p.id),
+      ['mountain-014913', 'mountain-000156', 'mountain-000157'],
+    );
+    const result = await data.nearbySnow({ placeId: choices.candidates[0].id });
     assert.equal(result.place?.id, 'mountain-014913');
     assert.equal(result.place?.point, 'representative');
     assert.equal(result.rows[0].station.id, '31482');
@@ -182,6 +187,8 @@ test('nearby snow uses the selected point and a single observation hour', async 
   });
 
   await t.test('a resort defaults to upper, and changing the point can change the nearest station', async () => {
+    const mountain = await data.nearbySnow({ query: 'ニセコアンヌプリ' });
+    assert.equal(mountain.place?.id, 'mountain-000104');
     const upper = await data.nearbySnow({ query: 'ニセコアンヌプリ国際スキー場' });
     const base = await data.nearbySnow({ placeId: upper.place!.id, point: 'base' });
     assert.equal(upper.place?.point, 'upper');

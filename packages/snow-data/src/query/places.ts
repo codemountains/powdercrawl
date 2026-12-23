@@ -98,7 +98,7 @@ export async function nearbySnow(
   if (!within(radiusKm, 0, maxNearbyRadiusKm) || !radiusKm) throw new RangeError('Invalid radius');
   snowfallOffset(hours);
 
-  const matches = lookup(key, placeId, offset, kind);
+  const matches = lookup(key, placeId, offset, { kind, point });
   const path = q.base + nearbySnowPath;
   const settings = {
     period_hours: hours === defaultSnowfallHours ? undefined : hours,
@@ -120,7 +120,7 @@ export async function nearbySnow(
     const url = citationUrl(path, {
       q: query!,
       kind,
-      point: point === 'base' ? point : undefined,
+      point,
       ...settings,
       offset: offset || undefined,
     });

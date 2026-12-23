@@ -84,20 +84,27 @@ function periodObservation(q: QueryContext, row: PeriodRow, hours: SnowfallHours
   return { station: q.station(row), observation: observation(row, row.hour), snowfall };
 }
 
+export async function stationSnapshots(
+  q: QueryContext,
+  operation: 'compare' | 'nearbySnow',
+  stationIds: string[],
+  hours: SnowfallHours,
+) {
+  // Bind the list once so a full nearby page still has room for both time bounds.
+  const rows = await snapshot(q, operation, hours, {
+    sql: ' AND s.id IN (SELECT value FROM json_each(?3))',
+    params: [JSON.stringify(stationIds)],
+  });
+  return new Map(rows.map((row) => [row.id, periodObservation(q, row, hours)]));
+}
+
 export async function compare(q: QueryContext, stationIds: string[], hours: SnowfallHours = defaultSnowfallHours) {
   integer(stationIds.length, minCompareStations, maxCompareStations, 'station count');
   if (new Set(stationIds).size !== stationIds.length || stationIds.some((id) => !/^\d{5}$/.test(id))) {
     throw new RangeError('Station IDs must be distinct five-digit numbers');
   }
-  const rows = await snapshot(q, 'compare', hours, {
-    sql: ` AND s.id IN (${stationIds.map((_, index) => '?' + (index + 3)).join(',')})`,
-    params: stationIds,
-  });
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const ordered = stationIds.flatMap((id) => {
-    const row = byId.get(id);
-    return row ? [periodObservation(q, row, hours)] : [];
-  });
+  const byId = await stationSnapshots(q, 'compare', stationIds, hours);
+  const ordered = stationIds.flatMap((id) => byId.get(id) ?? []);
   const url = citationUrl(q.base + '/stations/compare', {
     station_ids: stationIds.join(','),
     period_hours: hours === defaultSnowfallHours ? undefined : hours,
@@ -105,7 +112,7 @@ export async function compare(q: QueryContext, stationIds: string[], hours: Snow
   return {
     rows: ordered,
     missingStationIds: stationIds.filter((id) => !byId.has(id)),
-    observedAt: stamp(rows[0]?.hour),
+    observedAt: ordered[0]?.observation.observedAt ?? null,
     hours,
     source,
     url,

@@ -1,3 +1,4 @@
+import { nearbySnowPath } from '@powdercrawl/snow-data/query';
 import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
 import { agentClients, type HomeContent, type Locale, linkedAgentClients, localPath, translator } from '../model';
 import { clientLink, clientLogo, renderPromptSnippet } from '../render/connect';
@@ -93,7 +94,12 @@ export function renderHome(home: HomeContent, lang: Locale) {
     <section class="station-finder" aria-labelledby="station-finder-heading">
       ${renderSectionHeading('station-finder-heading', home.stationSearch)}
       <p class="wrap-phrases">${renderPhrases(home.stationSearch.descriptionPhrases)}</p>
-      <form class="station-search" role="search" method="get" action="${path('/stations')}" data-query-limit="${maxStationQueryLength}">
+      <fieldset class="search-target">
+        <legend class="visually-hidden">${t('検索対象', 'Search for')}</legend>
+        <label><input type="radio" name="target" value="station" checked><span id="station-label">${t('観測所', 'Stations')}</span></label>
+        <label><input type="radio" name="target" value="place"><span id="place-label">${t('山・スキー場', 'Mountains &amp; resorts')}</span></label>
+      </fieldset>
+      <form class="station-search" role="search" aria-labelledby="station-label" method="get" action="${path('/stations')}" data-query-limit="${maxStationQueryLength}">
         ${icon('search')}
         <label class="visually-hidden" for="station-query">${t('観測所名・番号・所在地・地域', 'Station name, number, address or region')}</label>
         <span class="station-query-field">
@@ -103,6 +109,14 @@ export function renderHome(home: HomeContent, lang: Locale) {
         <button class="send-query" type="submit" aria-label="${t('検索', 'Search')}">${icon('forward')}</button>
         <div id="station-suggestions" class="station-dropdown" role="listbox" aria-label="${t('観測所の候補', 'Station suggestions')}" hidden></div>
         <p id="station-search-status" class="visually-hidden" role="status"></p>
+      </form>
+      <form class="place-search" role="search" aria-labelledby="place-label" method="get" action="${path(nearbySnowPath)}">
+        ${icon('search')}
+        <label class="visually-hidden" for="place-query">${t('山名・スキー場名', 'Mountain or ski resort name')}</label>
+        <span class="station-query-field">
+          <input type="search" id="place-query" name="q" autocomplete="off" required pattern=".*\\S.*" placeholder="${t('山名・スキー場名で検索', 'Mountain or ski resort name')}">
+        </span>
+        <button class="send-query" type="submit" aria-label="${t('検索', 'Search')}">${icon('forward')}</button>
       </form>
     </section>
     ${renderHomeFaq(home.faq)}

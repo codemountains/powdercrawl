@@ -1,6 +1,6 @@
 ---
 name: powdercrawl
-description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Compare regional snowfall and check upper-air temperature, height and wind from radiosondes. Compare hourly forecasts and daily snowfall totals from Open-Meteo for locations in Japan.
+description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check upper-air temperature, height and wind from radiosondes. Compare hourly forecasts and daily snowfall totals from Open-Meteo for locations in Japan.
 ---
 
 # Powdercrawl
@@ -22,8 +22,8 @@ To set up a new remote MCP connection, follow these steps.
 ## WebMCP
 
 1. Open the Powdercrawl home page in the browser. Use the same origin as this guide when reading it on a Powdercrawl site, or `https://powdercrawl.com` for a GitHub or local copy. Open `/` for Japanese or `/en` for English.
-2. Check whether the page offers `search_station_directory`. Use the station name, number, or place the user supplied. Ask what to search for only if they have not supplied a search term.
-3. If the tool is available, call it with the search term (for example, `{"q":"Hakuba"}`) and use the matching station links in the returned Markdown. If the tool is unavailable, tell the user and submit the same search term using the station search form on the home page.
+2. For a mountain or ski resort, choose the mountain and ski resort search on the home page. Enter the name and follow the candidate selection guidance below.
+3. For a station, check whether the page offers `search_station_directory`. Call it with the supplied station name, number, or location (for example, `{"q":"Hakuba"}`) and use the matching station links in the returned Markdown. Ask what to search for only if the user gave no search term. If the tool is unavailable, tell the user and submit the same term using the station search form on the home page.
 
 ## Choose a tool
 
@@ -39,7 +39,7 @@ Use only tools and arguments your connection exposes, even when following the ex
 | --- | --- |
 | What do the models forecast for tomorrow morning? | Call `get_weather_forecast` for one location, e.g. `{"latitude":36.7,"longitude":137.83,"elevation":1800,"forecast_days":2,"models":["jma_seamless","ecmwf_ifs"],"hourly":["snowfall","temperature_2m"],"lang":"en"}`. Use the instructions below to read and cite each model. |
 | Which station serves this area? | Call `search_stations` with a place name or station number. Use `region` to narrow the search. Check the station name and prefecture, then pass its `id` to the next tool. |
-| How much snow is there at a ski resort or mountain? | Resolve the resort's or mountain's coordinates, then call `find_nearby_stations` with `{"latitude":…,"longitude":…,"element":"snow_depth"}`. Give each station's `elevation` and `distanceKm`. Never present a station reading as a summit or slope reading. When `search_stations` returns a `hint`, follow it. |
+| How much snow is there near a ski resort or mountain? | Call `get_nearby_snow` with a registered name such as `{"query":"白馬岳","lang":"en"}`. For ski resorts, use the Japanese name. For mountains, readings, aliases and romanizations also work. If the result lists candidates, ask the user to choose a place, even if only one partial match appears. Then repeat with the selected `place_id` in place of `query`. |
 | How much precipitation fell? | Use `get_latest_observations` or `get_observation_history`. Choose a rolling period from `precipitationPeriods`, the total for `precipitationDate` from `precipitationToday`, or the completed daily total from `precipitationTotal`. Report precipitation in mm. For sites with both measurements, give snowfall in cm first. |
 | What temperature and wind accompanied the snowfall? | Use `get_latest_observations` or hourly `get_observation_history`. Read `weather.observedAt` for temperature, wind direction and 10-minute mean wind speed. Cite the separate `dayExtremes.asOf`, JST reporting date and occurrence time for highs, lows, maximum wind and gusts. Use `station.sensorSites` for separately located instruments. |
 | How cold was the air at 850 hPa across Japan? | Call `get_upper_air_observations` with `{"pressure_hpa":850,"lang":"en"}`. Compare stations at the same `referenceAt`. Check `latestScheduledAt` and report `receivedStations` out of `expectedStations`. For a particular sounding, pass `reference_at` as an ISO date and time at 09:00 or 21:00 JST with a time zone. |
@@ -55,7 +55,11 @@ Use only tools and arguments your connection exposes, even when following the ex
 | Where did the most snow fall between 16:00 yesterday and 06:00 today? | Call `get_snowfall_totals` with `from_jst` and `to_jst` for those hours, plus `region` and `limit` (omit `region` for all of Japan). Report each row's `rank`, `station` and `snowfall.value` in cm. Keep tied ranks, and if `omittedTiedStations` is above 0, say how many more stations share the last rank. Report `excluded` out of `total` as stations without a complete total. If `unpublishedHours` is not empty, say that those hours are not published yet. |
 | Where did snow fall early this morning? | Call `get_snowfall_totals` with `from_jst` at 03:00 JST that morning, such as `"2026-12-18T03:00"`, and omit `to_jst` to end at `latestPublishedAt`. Report the rows as in the previous question. For the latest 3 or 6 hours instead, call `get_rankings` with `period_hours`. |
 
-For surface observations, use `search_stations` for a place name or region and `find_nearby_stations` for coordinates. Both tools accept an `element` filter. Set it to `"snow_depth"` for snow depth, `"precipitation"` for precipitation, `"temperature"` for air temperature, or `"wind"` for wind direction and speed. For example, `search_stations({"region":"nagano","element":"wind"})` finds stations that measure wind in Nagano Prefecture.
+For `get_nearby_snow`, distinguish candidates by location, elevation and coordinates. Use `offset` to continue when `candidateTotal` exceeds the number seen. Keep `period_hours`, `radius_km` and `limit` when choosing a place. Resort searches start from the upper area unless the user requests `"point":"base"`. For `not_found`, check the name. For `no_stations`, offer `suggestedRadiusKm` when available and let the user choose whether to expand the search.
+
+Report each station's elevation and `distanceKm` from the selected point. Flag estimated search points. Give `rows[].snowfall` for the selected period and `rows[].observation.snowDepth` in cm with quality, common `observedAt` in JST and the result's `url`. Never present a station reading as a summit or slope reading.
+
+For surface observations, use `search_stations` for a station name or region and `find_nearby_stations` for coordinates. Both tools accept an `element` filter. Set it to `"snow_depth"` for snow depth, `"precipitation"` for precipitation, `"temperature"` for air temperature, or `"wind"` for wind direction and speed. For example, `search_stations({"region":"nagano","element":"wind"})` finds stations that measure wind in Nagano Prefecture.
 
 For `region` in `search_stations`, `search_observations`, `get_rankings` and `get_snowfall_totals`, pass the slug or name of a region, prefecture or multi-prefecture area. For example, `get_rankings({"region":"北陸","period_hours":24,"limit":3})` ranks stations across Niigata, Toyama, Ishikawa and Fukui in one call. Use `hokuriku-3` for Toyama, Ishikawa and Fukui. Call `list_regions` for each area's slug and member prefectures. Cite the result's `url` for the requested area. Each station's `regionId` identifies its own region.
 
@@ -83,5 +87,7 @@ Use `search_observations` to filter by criteria such as elevation and snow depth
 - Mark CSV readings with quality code 5 as *quasi-normal*. For 1-hour snowfall, air temperature, wind, relative humidity, sunshine duration, weather, and visibility, check each hourly reading’s AMeDAS quality flag (AQC). Mark AQC 1 as *quasi-normal* and AQC 4 as *insufficient data*, even when a value is present. A snowfall total needs a numeric reading with an AQC of 0 or 1 for every hour in the period. Mark a total whose `quasiNormalCount` is above 0 as *quasi-normal*.
 
 ## Read observations and forecasts without MCP
+
+To look up snow by mountain or ski resort name, request `/en/observations/nearby-snow.md?q=白馬岳` with the name in `q`. If the result lists candidates, follow the selected place's link. Keep the place ID, point, radius, station count and snowfall period when citing the result.
 
 Fetch the Markdown version from the same origin as the MCP endpoint. Append `.md` to the HTML path before the query string. Keep the language prefix, station or region, time window, and row limit. For Hakuba's three-hour history in English, use `/en/stations/48141/hourly.md?hours=3`; for 21:00–06:00 JST, use `?from_jst=2026-12-17T21:00&to_jst=2026-12-18T06:00`. For the top three stations in Nagano over 24 hours, use `/en/regions/nagano/rankings/snowfall/24h.md?limit=3`. For Nagano's totals since 21:00 JST, use `/en/observations/snowfall-totals.md?region=nagano`. Use `/en/upper-air.md` for the latest soundings and `/en/upper-air/47412.md` for Sapporo's upper-air history. For a forecast, use `/en/forecast.md?latitude=36.7&longitude=137.83&elevation=1800&forecast_days=2&models=jma_seamless,ecmwf_ifs&hourly=snowfall` with the requested location and models. Cite the matching HTML link at the top of the Markdown page and the sources for the readings you use.

@@ -4,6 +4,7 @@ import {
   dailyHistoryLimitDays,
   defaultHistoryHours,
   defaultNearbyRadiusKm,
+  defaultNearbySnowLimit,
   defaultResultLimit,
   defaultSnowfallHours,
   defaultStatisticsHours,
@@ -11,6 +12,7 @@ import {
   maxNearbyRadiusKm,
   maxResultLimit,
   maxSnowfallTotalHours,
+  nearbySnowPath,
   overnightStartHourJst,
 } from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
@@ -43,6 +45,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang));
   const rankings = l('過去24時間の降雪量ランキング', '24-hour snowfall ranking', rankingPath);
   const stations = l('観測所一覧', 'Station directory', '/stations');
+  const destinations = l('山・スキー場から探す', 'Search by mountain or ski resort', nearbySnowPath);
   const upperAir = l('全国の高層観測', 'Upper-air observations in Japan', '/upper-air');
   const regions = l('地域を選ぶ', 'Browse regions', '/regions');
   const mcp = l('MCPの接続手順', 'MCP connection guide', '/docs/mcp');
@@ -89,14 +92,12 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         guide: usage,
       };
       const stationSearch = {
-        label: 'STATION SEARCH',
-        headline: ['Look up snow data', 'for any', 'station.'] as const,
+        label: 'SNOW SEARCH',
+        headline: ['Find snow', 'by', 'location.'] as const,
         descriptionPhrases:
           lang === 'ja'
-            ? ['観測所名・地名で', '検索すると、', '積雪深と降雪量の', '最新値や推移を', '確認できます。']
-            : [
-                'Search by station name or place to see its latest snow depth and snowfall, plus hourly and daily history.',
-              ],
+            ? ['観測所の記録を調べたり、', '山やスキー場の周辺で', '降雪量と積雪深を', '比較したりできます。']
+            : ['Look up a station or compare snowfall and snow depth at stations near a mountain or ski resort.'],
         queryExamples: [
           t('白馬', 'Hakuba'),
           t('倶知安', 'Kutchan'),
@@ -123,7 +124,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
           {
             heading: stationSearch.label,
             paragraphs: [stationSearch.headline.join(' '), stationSearch.descriptionPhrases.join('')],
-            links: [stations],
+            links: [stations, destinations],
           },
           { heading: faq.heading },
           ...faq.groups.flatMap<Section>((group) => [
@@ -296,6 +297,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             bullets: [
               t('過去24時間で新雪が多かったのはどこ？', 'Where has the most fresh snow fallen in the past 24 hours?'),
               t(
+                '白馬岳に近い観測所の24時間降雪量と積雪深を教えて',
+                'How much snow fell in the past 24 hours at stations near 白馬岳, and how deep is the snow?',
+              ),
+              t(
                 '北海道で過去72時間の降雪量が多い観測所を3つ教えて',
                 'Which three stations in Hokkaido had the most snowfall in the past 72 hours?',
               ),
@@ -349,6 +354,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             heading: t('Web サイトで調べる', 'Browse the website'),
             paragraphs: [
               t(
+                'ホームで「山・スキー場」を選び、目的地の名前を入力してください。候補が出たら、所在地や標高を見て選びます。スキー場では上部と山麓を切り替えられます。表示する降雪量と積雪深は、周辺の気象庁観測所で測った値です。',
+                'On the home page, choose mountains and ski resorts and enter a name. If a list appears, use the locations and elevations to choose a place. For a resort, you can switch between the upper slope and the base. Snowfall and snow depth come from nearby JMA stations.',
+              ),
+              t(
                 'AI の回答に出てきた観測所の値は、この Web サイトで確かめられます。ホームの検索や観測所一覧から、観測所名や番号、地域名、所在地で探せます。',
                 'Check the station readings in your AI’s answer on this website. Search on the home page or in the station directory by station name, number, region or Japanese address.',
               ),
@@ -377,7 +386,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'To have an AI read a station page, give it the “Markdown version of this page” link at the end of the page.',
               ),
             ],
-            links: [stations, regions, rankings, upperAir],
+            links: [stations, destinations, regions, rankings, upperAir],
           },
           {
             heading: t('うまくいかないとき', 'If something goes wrong'),
@@ -452,6 +461,13 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                       ' km by default, up to ' +
                       maxNearbyRadiusKm +
                       ' km. Supply a JST hour or range to find stations that reported weather and see how many hours each station reported.',
+                  ),
+                ],
+                [
+                  'get_nearby_snow',
+                  t(
+                    `山名・スキー場名を query に指定する。候補が出たら選んだ地点の ID を place_id に指定して再検索する。既定では半径${defaultNearbyRadiusKm} km 内の気象庁観測所を近い順に最大${defaultNearbySnowLimit}か所選び、${defaultSnowfallHours}時間降雪量と積雪深を示す。スキー場は上部が起点。山麓から探すには point に base を指定する。期間は period_hours、半径は radius_km、観測所数は limit で変更できる`,
+                    `Pass a mountain or ski resort name as query. If candidates appear, pass the chosen ID as place_id. By default, see ${defaultSnowfallHours}-hour snowfall and snow depth at up to ${defaultNearbySnowLimit} nearest JMA stations within ${defaultNearbyRadiusKm} km. Resort searches start at the upper area. Set point to base to search from the base. Adjust period_hours, radius_km and limit for the period, radius and station count.`,
                   ),
                 ],
                 [

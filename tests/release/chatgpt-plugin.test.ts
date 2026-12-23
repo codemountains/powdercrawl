@@ -70,6 +70,12 @@ for (const [environment, origin, displayName] of [
       ),
     );
     const skill = strFromU8(files[skillPath]);
+    assert.ok(
+      openai.review.test_cases.positive.some(
+        (example: { tools_triggered: string }) => example.tools_triggered === 'get_nearby_snow',
+      ),
+    );
+    assert.match(skill, /get_nearby_snow/);
     assert.match(skill, /get_weather_forecast/);
     assert.ok(skill.includes('https://open-meteo.com/'));
     assert.ok(skill.includes('https://creativecommons.org/licenses/by/4.0/'));

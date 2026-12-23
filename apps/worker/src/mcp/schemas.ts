@@ -40,6 +40,28 @@ export const stationQuery = z
   .string()
   .refine((input) => normalizeStationQuery(input) !== null, queryLength)
   .describe(`Station name, number or Japanese address. ${queryLength}`);
+export const placeQuery = z
+  .string()
+  .refine((input) => !!normalizeStationQuery(input), `Enter a mountain or ski resort name. ${queryLength}`)
+  .describe(
+    `Registered mountain or ski resort name. Mountain readings, aliases and romanizations also match. ${queryLength}`,
+  );
+export const placeId = z
+  .string()
+  .regex(/^(mountain|ski)-\d{6}$/)
+  .describe('Powdercrawl place ID returned by get_nearby_snow.');
+export const snowPlace = z.object({
+  id: placeId,
+  kind: z.enum(['mountain', 'ski_resort']),
+  name: z.string(),
+  location: z.string(),
+  latitude: z.number(),
+  longitude: z.number(),
+  elevation: z.number().nullable().describe('Elevation of the search point in metres.'),
+  point: z.enum(['summit', 'representative', 'upper', 'base']),
+  estimated: z.boolean().describe('Whether the search point is estimated.'),
+  url: z.url().describe('Open this place with the current search settings.'),
+});
 export const limit = z.int().min(1).max(maxResultLimit).default(defaultResultLimit);
 export const jstHour = z.string().regex(jstHourInput);
 export const snowfallPeriod = z.literal(snowfallHours).describe('Number of hours in the JMA rolling snowfall total.');

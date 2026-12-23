@@ -225,6 +225,7 @@ try {
     'compare_stations',
     'find_nearby_stations',
     'get_latest_observations',
+    'get_nearby_snow',
     'get_observation_history',
     'get_rankings',
     'get_snowfall_totals',
@@ -292,7 +293,24 @@ try {
   assert.equal(stations[0].id, '48141');
   assert.ok(!('hint' in hakuba));
   for (const query of ['宗谷岬', '苗場スキー場']) {
-    assert.match((await call('search_stations', { query })).hint, /find_nearby_stations/, query);
+    const { hint } = await call('search_stations', { query });
+    assert.match(hint, /get_nearby_snow/, query);
+    assert.match(hint, /find_nearby_stations/, query);
+  }
+  for (const invalid of [
+    {},
+    { query: '　' },
+    { query: '白馬岳', place_id: 'mountain-000465' },
+    { place_id: 'mountain-000000' },
+    { query: '白馬岳', point: 'base' },
+    { query: '白馬岳', radius_km: 0 },
+    { query: '白馬岳', period_hours: 2 },
+  ]) {
+    assert.equal(
+      (await client.callTool({ name: 'get_nearby_snow', arguments: invalid })).isError,
+      true,
+      JSON.stringify(invalid),
+    );
   }
   assert.ok(!('hint' in (await call('search_stations', { query: '宗谷岬', element: 'precipitation' }))));
   const allIds = activeStations.map((station) => station.id);
@@ -719,7 +737,7 @@ try {
     return new Response(response.body, { status: response.status, headers });
   });
   const webSamples = probe.filter((row) => row.surface === 'web');
-  assert.equal(webSamples.length, 96);
+  assert.equal(webSamples.length, 104);
   assert.ok(webSamples.some((row) => row.cache === 'hit'));
   assert.ok(webSamples.filter((row) => row.operation === 'search').every((row) => row.cache === 'bypass'));
   const mcpOperations = probe
@@ -735,6 +753,7 @@ try {
     'dailyHistory',
     'rankings',
     'nearby',
+    'nearbySnow',
     'compare',
     'statistics',
     'searchObservations',
@@ -752,7 +771,7 @@ try {
     const { id } = JSON.parse(init.body);
     return Response.json({ jsonrpc: '2.0', id, error: { code: -32603, message: 'Unavailable' } });
   });
-  assert.equal(unavailable.length, 97);
+  assert.equal(unavailable.length, 105);
   assert.ok(unavailable.every((row) => !row.ok));
   assert.equal(unavailable.at(-1).operation, 'initialize');
   assert.equal(unavailable.at(-1).status, 200);
@@ -792,7 +811,7 @@ try {
   );
   assert.equal(await db.prepare('SELECT count(*) AS n FROM observations').first('n'), snowDepths.size * count);
   console.log(
-    'Passed: scheduled hourly, daily and season ingestion, upper-air ingestion, 13 MCP tools, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.',
+    `Passed: scheduled hourly, daily and season ingestion, upper-air ingestion, ${tools.length} MCP tools, nearby snow, daily maxima and corrections, season totals, hourly history, snow depth changes, Nagano ranking, JA/EN HTML and Markdown, release probe.`,
   );
 } finally {
   await client.close();

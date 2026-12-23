@@ -36,8 +36,11 @@ async function serveHome(page: Page, siteOrigin = origin) {
       assert.equal(response.status, 200);
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: await response.text() });
     }
-    if (route.request().isNavigationRequest() && /^\/(en\/)?stations(?:\/\d{5})?$/.test(url.pathname)) {
-      return route.fulfill({ contentType: 'text/html', body: '<title>Stations</title>' });
+    if (
+      route.request().isNavigationRequest() &&
+      /^\/(en\/)?(stations(?:\/\d{5})?|observations\/nearby-snow)$/.test(url.pathname)
+    ) {
+      return route.fulfill({ contentType: 'text/html', body: '<title>Search results</title>' });
     }
     return route.fulfill({ path: fileURLToPath(new URL(url.pathname.slice(1), assets)) });
   });
@@ -618,6 +621,43 @@ test('with reduced motion the search field shows only its placeholder', async (t
   assert.equal(await form.getAttribute('data-typing'), null);
   assert.ok(await page.locator('.station-query-typing').isHidden());
 });
+
+for (const javaScriptEnabled of [true, false]) {
+  test(`search for a destination from either home page (JavaScript ${javaScriptEnabled ? 'on' : 'off'})`, async (t) => {
+    const page = await browser.newPage({ javaScriptEnabled, viewport: { width: 320, height: 640 } });
+    t.after(() => page.close());
+    await serveHome(page);
+    for (const [prefix, label, term] of [
+      ['', '山・スキー場', '関山'],
+      ['/en', 'Mountains & resorts', 'Yoteizan'],
+    ]) {
+      await page.goto(origin + prefix);
+      const station = page.locator('#station-query');
+      const place = page.locator('#place-query');
+      assert.ok(await station.isVisible());
+      assert.ok(await place.isHidden());
+      if (javaScriptEnabled) {
+        await station.fill(term);
+        if (!prefix) {
+          await page.getByRole('option', { name: /関山/ }).waitFor();
+          await station.press('ArrowDown');
+        }
+      }
+      await page.getByRole('radio', { name: label }).check();
+      assert.ok(await station.isHidden());
+      assert.ok(await place.isVisible());
+      assert.ok(await page.locator('#station-suggestions').isHidden());
+      if (javaScriptEnabled) {
+        assert.equal(await place.inputValue(), term);
+        assert.equal(await station.getAttribute('aria-activedescendant'), null);
+      } else {
+        await place.fill(term);
+      }
+      await place.press('Enter');
+      await page.waitForURL(origin + prefix + '/observations/nearby-snow?' + new URLSearchParams({ q: term }));
+    }
+  });
+}
 
 test('the Japanese search finds a station by municipality and opens the selected option', async (t) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 667 } });

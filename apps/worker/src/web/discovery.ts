@@ -2,6 +2,7 @@ import { sha256Hex } from '@powdercrawl/snow-data/digest';
 import { jma } from '@powdercrawl/snow-data/jma/source';
 import {
   dailyHistoryLimitDays,
+  nearbySnowPath,
   overnightStartHourJst,
   type SnowData,
   snowfallHours,
@@ -86,6 +87,13 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '',
       '## Data',
       '',
+      '- [Snow near a mountain or ski resort](' +
+        origin +
+        '/en' +
+        nearbySnowPath +
+        '.md?q=' +
+        encodeURIComponent('白馬岳') +
+        ') — call get_nearby_snow with a name or place_id. Choose from the returned candidates when needed. Cite the JMA station, distance, elevation and time. The readings describe the station site.',
       '- [Stations](' +
         origin +
         '/en/stations.md) — find a station by number, name or region. Station pages show observations for the instruments at each site, including hourly air temperature, wind speed and direction, relative humidity, sunshine duration, weather and visibility where observed, reporting-day temperature and wind extremes, rolling precipitation in mm and snowfall in cm. Add from_jst and to_jst (YYYY-MM-DDTHH:00 JST) to an hourly page for a fixed period that excludes the start hour and includes the end hour.',

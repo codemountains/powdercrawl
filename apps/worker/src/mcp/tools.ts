@@ -5,6 +5,7 @@ import {
   dailyHistoryLimitDays,
   defaultHistoryHours,
   defaultNearbyRadiusKm,
+  defaultNearbySnowLimit,
   defaultResultLimit,
   defaultSnowfallHours,
   defaultStatisticsHours,
@@ -17,6 +18,7 @@ import {
   morningEndHourJst,
   morningStartHourJst,
   overnightStartHourJst,
+  placePageSize,
   type SnowData,
   upperAirHistoryDays,
 } from '@powdercrawl/snow-data/query';
@@ -35,12 +37,15 @@ import {
   limit,
   metric,
   observation,
+  placeId,
+  placeQuery,
   precipitationObservation,
   region,
   seasonSnowfall,
   selectedHourlyRow,
   snowfallPeriod,
   snowfallRow,
+  snowPlace,
   station,
   stationId,
   stationObservation,
@@ -96,7 +101,7 @@ const omittedTiedStations = z.int().min(0).describe("Eligible stations past limi
 const pad = (hour: number) => String(hour).padStart(2, '0');
 
 const resortHint =
-  'No matching station measures snow depth. For a ski resort or mountain, resolve its coordinates and call find_nearby_stations with element "snow_depth". Report each station\'s elevation and distance.';
+  'No matching station measures snow depth. For a mountain or ski resort name, use get_nearby_snow. For coordinates, use find_nearby_stations with element "snow_depth". Report each station\'s elevation and distance.';
 
 const historyElements = ['snowfall1h', 'precipitation1h', 'temperature', 'wind', 'presentWeather'] as const;
 type HistoryElement = (typeof historyElements)[number];
@@ -155,9 +160,15 @@ function selectElements(row: HistoryRow, elements: HistoryElement[]) {
 
 // Clients can retain an older tools/list and skill independently of the server version.
 export const toolUpdate = {
-  toolsRevision: '2026-12-22.3',
+  toolsRevision: '2026-12-23.1',
   addedOutputs: { get_weather_forecast: ['data.modelMetadata', 'data.daily', 'data.daily_units'] },
-  addedTools: ['get_snowfall_totals', 'get_upper_air_observations', 'get_upper_air_history', 'get_weather_forecast'],
+  addedTools: [
+    'get_snowfall_totals',
+    'get_upper_air_observations',
+    'get_upper_air_history',
+    'get_weather_forecast',
+    'get_nearby_snow',
+  ],
   addedInputs: { get_observation_history: ['from_jst', 'to_jst', 'elements'] },
   historyElements,
   note: 'If a needed tool or input is missing, the plugin or connector may have an older tool list.',
@@ -170,7 +181,7 @@ export function registerTools(registerTool: RegisterTool) {
       title: 'Search observation stations',
       description: [
         'Find a JMA station by name, number or Japanese address. Narrow by region and choose element="snow_depth" for depth or snowfall. For precipitation, temperature or wind, select the corresponding element.',
-        'Check the name and prefecture, then pass stations[].id to the observation tool. For conditions near a resort or mountain, resolve its coordinates and use find_nearby_stations.',
+        'Check the name and prefecture, then pass stations[].id to the observation tool. For snow near a mountain or ski resort, pass its name to get_nearby_snow.',
       ].join(' '),
       inputSchema: z.object({
         query: stationQuery.optional(),
@@ -235,7 +246,7 @@ export function registerTools(registerTool: RegisterTool) {
     {
       title: 'Find nearby observation stations',
       description: [
-        'Find stations within radius_km of coordinates, nearest first. Use element="snow_depth" for snow or choose precipitation, temperature or wind. Resolve a resort or mountain to coordinates first.',
+        'Find stations within radius_km of coordinates, nearest first. Use element="snow_depth" for snow or choose precipitation, temperature or wind. For snow near a named mountain or ski resort, use get_nearby_snow.',
         'To find nearby observed weather, pass weather_from_jst for one hour or add weather_to_jst for an inclusive range. A station qualifies if AMeDAS reports its weather code for any requested hour. Only JMA weather stations report one, not regional AMeDAS sites. Compare weatherMatch.reportedHours with weatherWindow.requestedHours. Cite weatherMatch.latest.sourceUrl with the reporting station, distance, latest code and label, quality and time. Use get_observation_history for earlier hours. A gap at the original site remains unknown. Zero matches means no weather code was found in this radius and period. A wider radius may find other stations.',
         'Use stations[].station.id for observations. Report distanceKm and elevation as context for the nearby site. For wind or temperature, distance is to station.sensorSites[element] when present, so use its elevation. Otherwise use station.elevation.',
       ].join(' '),
@@ -296,6 +307,56 @@ export function registerTools(registerTool: RegisterTool) {
         weatherToJst: weather_to_jst,
         limit,
       }),
+  );
+
+  registerTool(
+    'get_nearby_snow',
+    {
+      title: 'Get snow observations near a mountain or ski resort',
+      description: [
+        'Search the Powdercrawl mountain and ski resort catalogs with either query or place_id. A unique exact official name returns nearby JMA snow stations, nearest first. Identify the search point, flag estimates and report distanceKm and station elevation. Never attribute station readings to a summit or slope.',
+        'For candidates, ask the user to choose by name, location and elevation, even for one partial match. Repeat with the chosen id as place_id and keep the search settings. For not_found, check the name. For no_stations, offer suggestedRadiusKm when available.',
+        selectedSnowfall,
+        'Cite url and the common observedAt in JST. Report observation.snowDepth and snowfall in cm with quality and gaps.',
+      ].join(' '),
+      inputSchema: z
+        .object({
+          query: placeQuery.optional(),
+          place_id: placeId.optional(),
+          point: z.enum(['upper', 'base']).optional().describe('Ski resorts only. Defaults to the upper area.'),
+          period_hours: snowfallPeriod.default(defaultSnowfallHours),
+          radius_km: z.number().positive().max(maxNearbyRadiusKm).default(defaultNearbyRadiusKm),
+          limit: z.int().min(1).max(maxResultLimit).default(defaultNearbySnowLimit).describe('Maximum station count.'),
+          offset: z
+            .int()
+            .min(0)
+            .default(0)
+            .describe(`Skip this many place candidates. Each page holds up to ${placePageSize}.`),
+          lang: language,
+        })
+        .refine(
+          ({ query, place_id }) => (query === undefined) !== (place_id === undefined),
+          'Pass either query or place_id.',
+        ),
+      outputSchema: z.object({
+        status: z.enum(['not_found', 'candidates', 'no_stations', 'observations']),
+        query: z.string().nullable(),
+        place: snowPlace.nullable(),
+        candidates: z.array(snowPlace),
+        candidateTotal: z.int().nonnegative(),
+        offset: z.int().nonnegative(),
+        rows: z.array(snowfallRow.extend({ distanceKm: z.number().nonnegative() })),
+        total: z.int().nonnegative().describe('Snow stations in the requested radius before limiting.'),
+        observedAt: time,
+        hours: snowfallPeriod,
+        radiusKm: z.number().positive(),
+        limit: z.int().positive(),
+        suggestedRadiusKm: z.number().positive().nullable(),
+        ...citation,
+      }),
+    },
+    (data, { query, place_id, point, period_hours, radius_km, limit, offset }) =>
+      data.nearbySnow({ query, placeId: place_id, point, hours: period_hours, radiusKm: radius_km, limit, offset }),
   );
 
   registerTool(

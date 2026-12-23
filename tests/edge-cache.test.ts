@@ -288,6 +288,43 @@ test('MCP tool results are served from the edge cache until the next publication
   assert.deepEqual(rebuilt.content[1], first.content[1]);
 });
 
+test('nearby snow keeps search settings separate and refreshes station readings after publication', async (t) => {
+  const store = edgeCache(t);
+  const db = await database(t);
+  const { fetch, points } = serve(db);
+  let now = Date.parse('2026-12-08T12:30:00+09:00');
+  t.mock.method(Date, 'now', () => now);
+  const args = { query: '白馬岳' };
+  const snow = async (params: Record<string, unknown> = args) =>
+    (await structured(await fetch(callTool(1, params, 'get_nearby_snow')))).structuredContent;
+  const initial = await snow();
+  assert.equal(initial.rows[0].station.id, '48141');
+  assert.equal(initial.rows[0].snowfall.value, null);
+  assert.deepEqual(await snow({ ...args, period_hours: 24, limit: 5, radius_km: 50 }), initial);
+  assert.equal(points.at(-1)?.blobs?.[1], 'hit');
+  assert.equal((await snow({ ...args, radius_km: 1 })).status, 'no_stations');
+  assert.equal((await snow({ ...args, limit: 1 })).rows.length, 1);
+  assert.equal((await snow({ ...args, period_hours: 3 })).hours, 3);
+  const resort = { query: 'ニセコアンヌプリ国際スキー場' };
+  assert.equal((await snow(resort)).place.point, 'upper');
+  assert.equal((await snow({ ...resort, point: 'base' })).place.point, 'base');
+  assert.equal(results(store).length, 6);
+  for (const url of results(store)) assert.doesNotMatch(decodeURIComponent(url), /白馬岳|ニセコ/);
+  await db
+    .prepare(`INSERT INTO observations (station_id, observed_at, snow_depth, snow_depth_quality,
+      snow_depth_status, snowfall_24h, snowfall_24h_quality, snowfall_24h_status, extras, fetched_at, published_at)
+      VALUES ('48141', ?, 47, 8, 'observed', 23, 8, 'observed', '{}', ?, ?)`)
+    .bind(now - 1800000, now, now)
+    .run();
+  await db.prepare('UPDATE web_revision SET version=version+1').run();
+  assert.deepEqual(await snow(), initial);
+  now += revisionReuseMs;
+  const refreshed = await snow();
+  assert.equal(refreshed.rows[0].snowfall.value, 23);
+  assert.equal(refreshed.rows[0].observation.snowDepth.value, 47);
+  assert.equal(points.at(-1)?.blobs?.[1], 'miss');
+});
+
 test('isolates in one location share the revision they read until the reuse time from that read', async (t) => {
   edgeCache(t);
   let published = 1;

@@ -210,6 +210,9 @@ export interface Section {
   clients?: ClientCard[];
   links?: Link[];
   controls?: Link[];
+  nearbySnowForm?:
+    | { query: string }
+    | { placeId: string; point?: 'upper' | 'base'; hours: number; radiusKm: number; limit: number };
   table?: Table;
 }
 

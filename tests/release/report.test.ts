@@ -80,6 +80,25 @@ test('a ranking overview miss counts the snow area query with the ranking', asyn
   assert.equal(miss.maxRowsReadPerRequest, 677);
 });
 
+test('a nearby snow probe counts both station lookup and the observation snapshot', async () => {
+  const report = await releaseReport(
+    [
+      {
+        event: { request: { headers: { 'CF-Ray': 'cafe' } } },
+        outcome: 'ok',
+        logs: [
+          revision,
+          { operation: 'query.nearby', rowsRead: 41, rowsWritten: 0 },
+          { operation: 'query.nearbySnow', rowsRead: 5, rowsWritten: 0 },
+        ].map((value) => ({ message: [value] })),
+      },
+    ],
+    [{ ...probe('cafe'), surface: 'mcp', format: 'mcp', cache: null, operation: 'nearbySnow' }],
+  );
+  assert.equal(report.coverage.incompleteUsage, 0);
+  assert.equal(report.groups[0].usage.rowsRead, 47);
+});
+
 test('bucket Cron by operation and UTC date and retain partial and failed measurements', async () => {
   const ingest = {
     operation: 'backfill',

@@ -23,6 +23,12 @@ const cases = [
     args: { latitude: 36.7, longitude: 137.86 },
   },
   {
+    operation: 'nearbySnow',
+    path: '/observations/nearby-snow?q=白馬岳',
+    tool: 'get_nearby_snow',
+    args: { query: '白馬岳' },
+  },
+  {
     operation: 'compare',
     path: '/stations/compare?station_ids=48141,54816&period_hours=3',
     tool: 'compare_stations',

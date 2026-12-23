@@ -2,6 +2,7 @@ import { type Link, type Locale, type Section, type Table, translator } from '..
 import { renderClientCard, renderPromptSnippet } from './connect';
 import { renderHistoryTable } from './history-table';
 import { anchor, escapeHtml, renderCell } from './html';
+import { renderNearbySnowForm } from './nearby-snow';
 import { renderRankingTable } from './ranking-table';
 
 export function linkList(items: Link[], className = 'pills') {
@@ -76,7 +77,11 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
       body +
       '</tbody></table></div>';
   }
-  let controls = section.controls?.length ? linkList(section.controls, 'data-controls') : '';
+  let controls = section.nearbySnowForm
+    ? renderNearbySnowForm(section.nearbySnowForm, lang)
+    : section.controls?.length
+      ? linkList(section.controls, 'data-controls')
+      : '';
   if ((history || ranking) && controls) {
     const t = translator(lang);
     const label = ranking ? t('表示件数', 'Results') : t('期間', 'Period');

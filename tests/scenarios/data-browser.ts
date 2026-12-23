@@ -120,6 +120,7 @@ test('WebMCP returns the localized station directory Markdown without navigating
   ]) {
     const home = origin + (prefix || '/');
     await page.goto(home);
+    await page.getByRole('radio', { name: prefix ? 'Mountains & resorts' : '山・スキー場' }).check();
     const tool = (await page.webmcp.tools()).find(({ name }) => name === stationDirectoryTool);
     assert.equal(tool?.annotations?.readOnly, true);
     const url = origin + prefix + '/stations.md?' + new URLSearchParams({ q: query });
@@ -454,6 +455,7 @@ test('guides, legal pages and error pages share one layout on mobile and desktop
             'search_stations',
             'list_regions',
             'find_nearby_stations',
+            'get_nearby_snow',
             'get_latest_observations',
             'get_observation_history',
             'get_rankings',
@@ -502,6 +504,79 @@ async function checkDataTable(page: Page, expectedValue: string, name: string | 
   assert.ok(await main.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), page.url());
   return table;
 }
+
+test('nearby snow shows station readings and lets visitors switch origins and periods without JavaScript', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } });
+  t.after(() => page.close());
+  await serveData(page);
+  await page.goto(origin);
+  await page.getByRole('radio', { name: '山・スキー場' }).check();
+  await page.locator('#place-query').fill('白馬岳');
+  await page.locator('#place-query').press('Enter');
+  await page.waitForURL('**/observations/nearby-snow?*');
+  const readings = await checkDataTable(page, '24時間降雪量');
+  const rows = readings.locator('tbody tr');
+  assert.equal(await rows.count(), 5);
+  assert.equal(await page.locator('[name=point]').count(), 0);
+  assert.equal(await page.locator('[name=radius_km]').inputValue(), '50');
+  assert.equal(await page.locator('[name=period_hours]').inputValue(), '24');
+  assert.ok(await rows.first().locator('a[href$="/stations/48141"]').isVisible());
+  const first = await rows.first().innerText();
+  for (const text of ['白馬', '0 cm', '準正常値', '47 cm', hakubaElevation + ' m'])
+    assert.ok(first.includes(text), first);
+  assert.ok((await readings.innerText()).includes('欠測'));
+  await page.getByRole('searchbox').fill('八方尾根');
+  await page.getByRole('searchbox').press('Enter');
+  await page.waitForURL(origin + '/observations/nearby-snow?' + new URLSearchParams({ q: '八方尾根' }));
+  const matches = await checkDataTable(page, '白馬八方尾根スキー場');
+  await matches.getByRole('link', { name: '白馬八方尾根スキー場' }).click();
+  assert.equal(await page.locator('[name=point]').inputValue(), 'upper');
+  const facts = page.locator('.data-facts');
+  assert.ok((await facts.innerText()).includes('上部（推定）'));
+  const radius = page.locator('[name=radius_km]');
+  await radius.fill('0');
+  assert.ok(await radius.evaluate((input: HTMLInputElement) => input.validity.rangeUnderflow));
+  await radius.fill('30.5');
+  await page.locator('[name=limit]').fill('2');
+  await page.locator('[name=point]').selectOption('base');
+  await page.locator('[name=period_hours]').selectOption('6');
+  await page.getByRole('button', { name: '適用' }).click();
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {
+    place_id: 'ski-000360',
+    point: 'base',
+    period_hours: '6',
+    radius_km: '30.5',
+    limit: '2',
+  });
+  assert.ok((await facts.innerText()).includes('山麓（推定）'));
+  const updated = await checkDataTable(page, '6時間降雪量');
+  assert.equal(await updated.locator('tbody tr').count(), 2);
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /Markdown/ })
+    .first()
+    .click();
+  const markdown = await page.locator('body').innerText();
+  for (const text of ['山麓（推定）', '30.5 km', '6時間降雪量', '47 cm', sourceUrl('snc', hour), 'ski-resorts/LICENSE'])
+    assert.ok(markdown.includes(text), text);
+});
+
+test('nearby snow offers an explicit radius expansion when there are no stations in range', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } });
+  t.after(() => page.close());
+  await serveData(page);
+  await page.goto(origin + '/en/observations/nearby-snow?q=礼文岳');
+  assert.ok(await page.getByRole('heading', { name: 'No stations in range' }).isVisible());
+  assert.equal(await page.getByRole('table').count(), 0);
+  await page.getByRole('link', { name: 'Expand search to 100 km' }).click();
+  assert.equal(new URL(page.url()).pathname, '/en/observations/nearby-snow');
+  assert.equal(await page.locator('[name=radius_km]').inputValue(), '100');
+  const table = await checkDataTable(page, '24-hour snowfall');
+  assert.ok((await table.innerText()).includes('Snow depth'));
+  assert.ok(await table.locator('a[href*="/en/stations/"]').first().isVisible());
+  await table.getByRole('link').first().click();
+  assert.match(page.url(), /\/en\/stations\/\d{5}$/);
+});
 
 async function checkHistory(
   page: Page,

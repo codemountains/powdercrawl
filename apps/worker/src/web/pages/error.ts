@@ -1,3 +1,4 @@
+import { nearbySnowPath } from '@powdercrawl/snow-data/query';
 import {
   type Locale,
   link,
@@ -79,6 +80,19 @@ export function errorPage({ status, path, url, lang, detail, retryAfterSeconds }
       break;
     case 400: {
       title = t('検索条件を確認してください', 'Invalid query');
+      if (path === nearbySnowPath) {
+        description = t(
+          '山名・スキー場名か地点IDのどちらかを指定してください。上部・山麓の指定はスキー場でのみ使えます。',
+          'Enter either a name or a place ID. Only ski resorts accept an upper slope or base as the origin.',
+        );
+        next = {
+          paragraphs: [
+            t('集計期間、検索半径、表示件数もご確認ください。', 'Check the snowfall period, radius and station limit.'),
+          ],
+          links: [l('山・スキー場を再検索', 'Search mountains and ski resorts', path), mcpGuide, stations],
+        };
+        break;
+      }
       description = t(
         'URLの検索条件に、このページが受け付けない値があります。地域名、観測所番号、対象期間、検索条件の範囲をご確認ください。',
         'The URL has a query value this page does not accept. Check the area, station numbers, time window and filter bounds.',

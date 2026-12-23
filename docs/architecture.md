@@ -75,8 +75,9 @@ The code is the source of truth. Look here, not in prose:
 | Station suggestion index (Pagefind) | `scripts/build-station-search.mjs` |
 | Discovery documents: `llms.txt`, `robots.txt`, sitemaps, the API catalog, the MCP Server Card, and the ARD manifest | `apps/worker/src/web/discovery.ts`, with the server name, version, capabilities and protocol versions in `apps/worker/src/mcp/info.ts` |
 | Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/pages/` (`guide.ts`, `terms.ts`, `privacy.ts`) |
-| Agent onboarding skill (`/agent-onboarding/SKILL.md`) and the Agent Skills discovery index that lists it (`/.well-known/agent-skills/index.json`) | `plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md` (copied at build time), with the index written by `scripts/agent-skills-index.mjs` |
-| ChatGPT plugin listing and review test cases | `plugins/chatgpt/powdercrawl/plugin.json` |
+| Agent onboarding skill (`/agent-onboarding/SKILL.md`) and the Agent Skills discovery index that lists it (`/.well-known/agent-skills/index.json`) | `plugins/powdercrawl/skills/powdercrawl/SKILL.md` (copied at build time), with the index written by `scripts/agent-skills-index.mjs` |
+| ChatGPT plugin listing and review test cases | `plugins/powdercrawl/plugin.json` |
+| Claude plugin listing | [Manifest](../plugins/powdercrawl/.claude-plugin/plugin.json), [description](../plugins/powdercrawl/README.md) |
 | Grafana data sources, dashboards, and alerts | `infra/grafana/` |
 | Release verification, probes, and budget projection | `scripts/release/` |
 | Expected behavior | `tests/` (unit tests, `tests/scenarios/` for end-to-end and browser tests) |

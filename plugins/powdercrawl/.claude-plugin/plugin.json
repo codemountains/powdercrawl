@@ -1,0 +1,18 @@
+{
+  "name": "powdercrawl",
+  "displayName": "Powdercrawl",
+  "version": "0.0.7",
+  "description": "Look up snow near mountains and ski resorts in Japan, check station weather and compare Open-Meteo forecasts.",
+  "author": {
+    "name": "Kazuno Fukuda",
+    "url": "https://github.com/codemountains"
+  },
+  "homepage": "https://powdercrawl.com/en/docs/mcp",
+  "documentationUrl": "https://powdercrawl.com/en/docs/mcp",
+  "supportUrl": "https://powdercrawl.com/en/privacy#contact",
+  "privacyPolicyUrl": "https://powdercrawl.com/en/privacy",
+  "termsOfServiceUrl": "https://powdercrawl.com/en/terms",
+  "repository": "https://github.com/codemountains/powdercrawl",
+  "license": "Apache-2.0",
+  "keywords": ["snow", "weather", "ski", "japan", "forecast", "mcp"]
+}

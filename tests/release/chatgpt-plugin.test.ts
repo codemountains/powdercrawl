@@ -19,7 +19,7 @@ import { buildPluginArchive } from '../../scripts/package-chatgpt-plugin.mjs';
 const skillPath = 'skills/powdercrawl/SKILL.md';
 const composerIconPath = 'assets/powdercrawl-icon.png';
 const logoPath = 'assets/powdercrawl-logo.png';
-const pluginRoot = new URL('../../plugins/chatgpt/powdercrawl/', import.meta.url);
+const pluginRoot = new URL('../../plugins/powdercrawl/', import.meta.url);
 const production = 'https://powdercrawl.com';
 const staging = 'https://staging.example';
 const supportURL = production + '/en/privacy#contact';
@@ -116,7 +116,7 @@ test('the CLI writes each package to its own output path', (t) => {
   const script = join(root, 'scripts', 'package-chatgpt-plugin.mjs');
   copyFileSync(new URL('../../scripts/package-chatgpt-plugin.mjs', import.meta.url), script);
   mkdirSync(join(root, 'plugins'));
-  symlinkSync(new URL('../../plugins/chatgpt', import.meta.url), join(root, 'plugins', 'chatgpt'), 'dir');
+  symlinkSync(pluginRoot, join(root, 'plugins', 'powdercrawl'), 'dir');
 
   const appId = 'asdk_app_fixture';
   const env = { ...process.env };

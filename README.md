@@ -131,7 +131,7 @@ Powdercrawl runs on Cloudflare Workers with D1 and R2. The repository is an npm 
 | [`packages/snow-data`](packages/snow-data) | Surface data parsers, BUFR decoder, station directories, and query logic |
 | [`data`](data) | Mountain and ski resort catalogs, representative points, and source credits |
 | [`migrations`](migrations) | D1 schema and the station master seed |
-| [`plugins/chatgpt/powdercrawl`](plugins/chatgpt/powdercrawl) | ChatGPT plugin manifest and the agent skill |
+| [`plugins`](plugins) | ChatGPT and Claude plugins and the agent skill they share |
 | [`scripts`](scripts) | Build, backfill, station master update, packaging, pull request checks, and release measurement scripts |
 | [`tests`](tests) | Unit, end-to-end, and browser tests with JMA fixtures |
 | [`infra`](infra) | Terraform for the Cloudflare zone WAF and Grafana monitoring |
@@ -162,7 +162,7 @@ The code is the source of truth. The documents cover only what the code cannot e
 | [product.md](docs/product.md) | Goals, principles, non-goals, disclaimers, licensing |
 | [architecture.md](docs/architecture.md) | Data flow, technology choices, where each behavior is defined in code |
 | [data-sources.md](docs/data-sources.md) | Observation and forecast sources, distribution, upstream behavior and reasons behind the data rules |
-| [operations.md](docs/operations.md) | Local development, recovery, backfill, deployment, WAF, monitoring, ChatGPT plugin, release measurements |
+| [operations.md](docs/operations.md) | Local development, recovery, backfill, deployment, WAF, monitoring, ChatGPT and Claude plugins, release measurements |
 
 The public [Metrics and quality](https://powdercrawl.com/en/methodology) page explains metrics, quality codes, and reporting periods.
 

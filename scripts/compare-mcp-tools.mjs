@@ -3,10 +3,20 @@ import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 
+async function readSkill(root) {
+  try {
+    return await readFile(resolve(root, 'plugins/powdercrawl/skills/powdercrawl/SKILL.md'), 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    // Pull request base commits from before the plugin moved keep the skill here.
+    return readFile(resolve(root, 'plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md'), 'utf8');
+  }
+}
+
 export async function snapshot(root) {
   const { serverFor } = await import(resolve(root, 'apps/worker/src/mcp/server.ts'));
   const { toolUpdate } = await import(resolve(root, 'apps/worker/src/mcp/tools.ts'));
-  const skill = await readFile(resolve(root, 'plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md'), 'utf8');
+  const skill = await readSkill(root);
   const client = new Client({ name: 'tool-review', version: '1' });
   const config = JSON.parse(await readFile(resolve(root, 'wrangler.jsonc'), 'utf8'));
   const server = serverFor(config.vars, {}, 'https://powder.example');

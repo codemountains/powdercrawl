@@ -44,4 +44,4 @@ The [Check workflow](.github/workflows/check.yml) also runs the browser and end-
 
 ## License
 
-By contributing, you agree to license your contributions to the [ski resort data](data/ski-resorts/LICENSE) under CC BY 4.0. Cite your sources and describe any changes to third-party data. All other contributions, including the tools that process the data, follow section 5 of the [Apache License 2.0](LICENSE).
+By contributing, you agree to license your contributions to the [ski resort data](data/ski-resorts/LICENSE) and [mountain data](data/mountains/LICENSE) under CC BY 4.0. Cite your sources and describe any changes to third-party data. All other contributions, including the tools that process the data, follow section 5 of the [Apache License 2.0](LICENSE).

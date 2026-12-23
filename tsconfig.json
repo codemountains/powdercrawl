@@ -15,7 +15,9 @@
     "apps/worker/src/**/*.ts",
     "apps/heartbeat/src/**/*.ts",
     "packages/snow-data/src/**/*.ts",
+    "scripts/mountains/**/*.ts",
     "scripts/ski-resorts/**/*.ts",
+    "tests/mountain-*.test.ts",
     "tests/ski-*.test.ts"
   ]
 }

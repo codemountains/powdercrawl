@@ -2,6 +2,15 @@
 
 Procedures that people carry out: local development, recovery, deployment, ChatGPT plugin publishing, and release measurements. Schedules, retention, and limits are defined in the code; see [Architecture](architecture.md#where-things-are-defined).
 
+## Maintain the mountain master
+
+Run the [maintenance tool](../scripts/mountains/cli.ts) from the repository root. The [master](../data/mountains/master.csv) builds offline from the checked-in inputs. Only an explicit terrain survey can contact GSI.
+
+1. Edit [catalog.csv](../data/mountains/catalog.csv). Keep permanent IDs when correcting names or positions. Allocate a new unused ID for each additional point. Check the [source edition](../data/mountains/source-versions.json) and record the GSI CSV serial number or natural name tile in `source_ref`. Enter longitude before latitude in decimal degrees. Only enter a listed elevation with its corresponding summit. Use `|` for multiple readings, aliases, prefectures or ranges. Preserve the original spelling.
+2. Record additional names and readings with their evidence in [aliases.csv](../data/mountains/aliases.csv). Check the exact point, particularly for shared names, border peaks and massifs. Keep summit and representative points separate even when their names coincide.
+3. For new or moved representative points, preview the terrain samples with `npm run mountains -- sample --run winter`. Compare `.tmp/mountains/dem.csv` with [dem.csv](../data/mountains/dem.csv). Review missing heights and any lost samples. Repeat with `--write` to accept. The command reuses unchanged points. For a full refresh use `--all` with a fresh run name. Resume an interrupted run with the same name to reuse cached tiles. Update the source dates and credits when inputs change.
+4. Run `npm run mountains -- generate`. Review `.tmp/mountains/master.csv` against the current master, including changes to IDs, coordinates, prefectures and elevation sources. Run `npm run mountains -- generate --write` to accept, then `npm run mountains -- validate` and `npm test`. Commit the reviewed inputs and generated master together.
+
 ## Review ski resort locations
 
 Run the [maintenance tool](../scripts/ski-resorts/cli.ts) from the repository root. Both workflows use the [resort catalog](../data/ski-resorts) and run independently of the Workers. Keep snapshots, generated pages and answer files outside Git.

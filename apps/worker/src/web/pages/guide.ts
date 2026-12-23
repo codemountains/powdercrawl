@@ -71,10 +71,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       const descriptionLines =
         lang === 'ja'
           ? [['AI エージェントに聞けば、', '滑りたい場所が', 'すぐ見つかる。']]
-          : [
-              ['How many centimeters of fresh snow fell, and where?'],
-              ['Ask your AI agent to quickly find a spot you’ll want to ski or ride.'],
-            ];
+          : [['Ask your AI agent to quickly find a spot you’ll want to ski or ride.']];
       const gettingStarted = {
         label: 'GETTING STARTED',
         headline: ['Find fresh snow', 'with your', 'AI agent.'] as const,

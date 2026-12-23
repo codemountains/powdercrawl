@@ -4,12 +4,12 @@ Procedures that people carry out: local development, recovery, deployment, ChatG
 
 ## Maintain the mountain master
 
-Run the [maintenance tool](../scripts/mountains/cli.ts) from the repository root. The [master](../data/mountains/master.csv) builds offline from the checked-in inputs. Only an explicit terrain survey can contact GSI.
+Submit corrections to [MountainSet JP](https://github.com/codemountains/mountainset-jp/issues). Builds, tests and the Worker use the checked-in [master](../data/mountains/master.csv) without contacting GitHub. Run the [import tool](../scripts/mountains/cli.ts) from the repository root.
 
-1. Edit [catalog.csv](../data/mountains/catalog.csv). Keep permanent IDs when correcting names or positions. Allocate a new unused ID for each additional point. Check the [source edition](../data/mountains/source-versions.json) and record the GSI CSV serial number or natural name tile in `source_ref`. Enter longitude before latitude in decimal degrees. Only enter a listed elevation with its corresponding summit. Use `|` for multiple readings, aliases, prefectures or ranges. Preserve the original spelling.
-2. Record additional names and readings with their evidence in [aliases.csv](../data/mountains/aliases.csv). Check the exact point, particularly for shared names, border peaks and massifs. Keep summit and representative points separate even when their names coincide.
-3. For new or moved representative points, preview the terrain samples with `npm run mountains -- sample --run winter`. Compare `.tmp/mountains/dem.csv` with [dem.csv](../data/mountains/dem.csv). Review missing heights and any lost samples. Repeat with `--write` to accept. The command reuses unchanged points. For a full refresh use `--all` with a fresh run name. Resume an interrupted run with the same name to reuse cached tiles. Update the source dates and credits when inputs change.
-4. Run `npm run mountains -- generate`. Review `.tmp/mountains/master.csv` against the current master, including changes to IDs, coordinates, prefectures and elevation sources. Run `npm run mountains -- generate --write` to accept, then `npm run mountains -- validate` and `npm test`. Commit the reviewed inputs and generated master together.
+1. Review the [release](https://github.com/codemountains/mountainset-jp/releases), including `metadata.json`, `LICENSE` and `SHA256SUMS`. Update the tag, schema version and reviewed SHA-256 of `mountains.csv` in [source-versions.json](../data/mountains/source-versions.json).
+2. Run `npm run mountains -- update` to download and verify the pinned CSV and metadata. After a successful run, compare the result with `diff -u data/mountains/master.csv .tmp/mountains/master.csv`. Check changes to IDs, names, coordinates, prefectures, point types and elevation sources.
+3. Set `master_sha256` to the reviewed preview's digest from `shasum -a 256 .tmp/mountains/master.csv`. Run `npm run mountains -- update --write` to fetch and verify the release again and replace the master. Update the [credits](../data/mountains/LICENSE) to match the release.
+4. Run `npm run mountains -- validate` offline, then `npm run check` and `npm test`. Commit the master, release pin and credits together.
 
 ## Review ski resort locations
 

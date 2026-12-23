@@ -1,21 +1,21 @@
 # Powdercrawl plugins
 
-[`powdercrawl`](powdercrawl) is the source of two plugins, one for ChatGPT and one for Claude. Both connect to the read-only [Powdercrawl MCP server](https://powdercrawl.com/en/docs/mcp) and include the same onboarding skill, which explains which tool answers which question.
+This directory is the source of two plugins, one for ChatGPT and one for Claude. Both connect to the read-only [Powdercrawl MCP server](https://powdercrawl.com/en/docs/mcp) and include the same onboarding skill, which explains which tool answers which question.
 
-The plugins share one directory because Claude installs only the submitted folder and rejects symbolic links and paths outside it. OpenAI receives a ZIP of selected files.
+[`powdercrawl`](powdercrawl) is the Claude plugin and holds the shared skill. Claude installs only that folder, and its directory rejects symbolic links, paths outside the folder, and most configuration files for other tools. [`chatgpt`](chatgpt) holds the files that only ChatGPT needs. OpenAI receives a ZIP that combines them with the skill.
 
 ## Contents
 
-| Path in `powdercrawl/` | Used by | Contents |
+| Path | Used by | Contents |
 | --- | --- | --- |
-| [`skills/powdercrawl/SKILL.md`](powdercrawl/skills/powdercrawl/SKILL.md) | Both | Onboarding skill. The website also serves it at [`/agent-onboarding/SKILL.md`](https://powdercrawl.com/agent-onboarding/SKILL.md) |
-| [`README.md`](powdercrawl/README.md) | Claude | Public description. The Claude directory shows it on the listing |
-| [`plugin.json`](powdercrawl/plugin.json) | ChatGPT | Plugin manifest: the ChatGPT listing, default prompts, review test cases, release notes, and the Japanese listing translation |
-| [`mcp.json`](powdercrawl/mcp.json) | ChatGPT | MCP server connection in OpenAI's format |
-| [`assets/`](powdercrawl/assets/) | ChatGPT | Composer icon and listing logo. The website also serves the logo at [`/brand/powdercrawl-logo.png`](https://powdercrawl.com/brand/powdercrawl-logo.png) |
-| [`.claude-plugin/plugin.json`](powdercrawl/.claude-plugin/plugin.json) | Claude | Plugin manifest. It repeats the metadata it has in common with the ChatGPT manifest |
-| [`.claude-plugin/icon.png`](powdercrawl/.claude-plugin/icon.png) | Claude | Listing icon, rendered from [`powdercrawl-icon.svg`](../apps/worker/public/powdercrawl-icon.svg) |
-| [`.mcp.json`](powdercrawl/.mcp.json) | Claude | MCP server connection in Claude's format |
+| [`powdercrawl/skills/powdercrawl/SKILL.md`](powdercrawl/skills/powdercrawl/SKILL.md) | Both | Onboarding skill. The website also serves it at [`/agent-onboarding/SKILL.md`](https://powdercrawl.com/agent-onboarding/SKILL.md) |
+| [`powdercrawl/README.md`](powdercrawl/README.md) | Claude | Public description. The Claude directory shows it on the listing |
+| [`powdercrawl/.claude-plugin/plugin.json`](powdercrawl/.claude-plugin/plugin.json) | Claude | Plugin manifest. It repeats the metadata it has in common with the ChatGPT manifest |
+| [`powdercrawl/.claude-plugin/icon.png`](powdercrawl/.claude-plugin/icon.png) | Claude | Listing icon, rendered from [`powdercrawl-icon.svg`](../apps/worker/public/powdercrawl-icon.svg) |
+| [`powdercrawl/.mcp.json`](powdercrawl/.mcp.json) | Claude | MCP server connection in Claude's format |
+| [`chatgpt/plugin.json`](chatgpt/plugin.json) | ChatGPT | Plugin manifest: the ChatGPT listing, default prompts, review test cases, release notes, and the Japanese listing translation |
+| [`chatgpt/mcp.json`](chatgpt/mcp.json) | ChatGPT | MCP server connection in OpenAI's format |
+| [`chatgpt/assets/`](chatgpt/assets/) | ChatGPT | Composer icon and listing logo. The website also serves the logo at [`/brand/powdercrawl-logo.png`](https://powdercrawl.com/brand/powdercrawl-logo.png) |
 
 The two MCP files stay separate because OpenAI and Claude require different `type` values for the same server.
 

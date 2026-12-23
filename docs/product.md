@@ -116,7 +116,7 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 
 - The source code, including page text and design, is licensed under the [Apache License 2.0](../LICENSE). Copyright notices are in [NOTICE](../NOTICE).
 - The [ski resort data](../data/ski-resorts/LICENSE) and [mountain data adapted from MountainSet JP](../data/mountains/LICENSE) are available under CC BY 4.0. Third-party sources retain their own terms.
-- The Powdercrawl name and logo are not licensed, except for use in attribution. This covers `apps/worker/public/powdercrawl-*`, `apps/worker/public/apple-touch-icon.png`, `apps/worker/public/favicon.ico`, the logos in [the ChatGPT plugin assets directory](../plugins/powdercrawl/assets/), and the [Claude plugin icon](../plugins/powdercrawl/.claude-plugin/icon.png).
+- The Powdercrawl name and logo are not licensed, except for use in attribution. This covers `apps/worker/public/powdercrawl-*`, `apps/worker/public/apple-touch-icon.png`, `apps/worker/public/favicon.ico`, the logos in [the ChatGPT plugin assets directory](../plugins/chatgpt/assets/), and the [Claude plugin icon](../plugins/powdercrawl/.claude-plugin/icon.png).
 - Bundled third-party assets keep their own licenses:
 
 | Asset | License |

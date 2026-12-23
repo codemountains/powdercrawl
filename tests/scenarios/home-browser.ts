@@ -76,13 +76,13 @@ function expectedAgentPrompt(lang: 'ja' | 'en', siteOrigin: string) {
   return `${instruction}\n${siteOrigin}/agent-onboarding/SKILL.md`;
 }
 
-test('the Japanese hero wraps after 降雪量が when the first two phrases fit', async (t) => {
+test('the Japanese hero wraps after 滑りたい場所が when the first two phrases fit', async (t) => {
   const page = await browser.newPage();
   t.after(() => page.close());
   await serveHome(page);
   await page.goto(origin);
   const [openingTop, metricsTop, endingTop] = await page.locator('.hero-description').evaluate((copy) => {
-    const phrases = Array.from(copy.querySelectorAll('br ~ span'));
+    const phrases = Array.from(copy.querySelectorAll('span'));
     const [opening, metrics] = phrases;
     const firstLineWidth = opening.getBoundingClientRect().width + metrics.getBoundingClientRect().width;
     copy.style.inlineSize = Math.ceil(firstLineWidth) + 'px';

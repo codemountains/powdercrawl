@@ -1,3 +1,25 @@
+Powdercrawl adapted mountains.csv from MountainSet JP v2026.12.1 for
+master.csv by omitting the prefectures column (Japanese prefecture names).
+https://github.com/codemountains/mountainset-jp/releases/tag/v2026.12.1
+
+MountainSet JP
+Copyright 2026 codemountains and contributors
+https://github.com/codemountains/mountainset-jp
+
+MountainSet JP licenses its contributions to this dataset under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+
+MountainSet JP processed the GSI and MLIT sources listed below, following
+the Hinatopo mountain catalogue methodology. It adapted Powdercrawl's
+point IDs, reviewed aliases, prefecture assignments and DEM samples, and
+added Japanese prefecture names to the export and a GeoJSON representation.
+The source links for additional aliases are in data/aliases.csv in the
+repository and in metadata.json in each release.
+
+When sharing, credit MountainSet JP and Powdercrawl, retain the applicable
+source notices, link to the license and indicate any changes.
+
 Powdercrawl mountain data
 Copyright 2026 codemountains and contributors
 https://github.com/codemountains/powdercrawl/tree/main/data/mountains
@@ -47,7 +69,7 @@ Some range names and aliases come from Wikidata structured data (CC0).
 https://www.wikidata.org/wiki/Wikidata:Licensing
 
 Powdercrawl checked regional names and readings against Ministry of the
-Environment and Iwate Prefecture publications. See aliases.csv for additional
+Environment and Iwate Prefecture publications. See the alias evidence for additional
 sources used to verify local names and readings.
 https://kinki.env.go.jp/blog/page_00170.html
 https://www.pref.iwate.jp/kensei/kouchoukouhou/iwategraph/text/1070622.html

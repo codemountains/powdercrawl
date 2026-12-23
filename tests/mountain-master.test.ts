@@ -1,16 +1,28 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { fileURLToPath, URL } from 'node:url';
-import { generateMaster, readCatalog, readSamples, sampleCsv, validateMaster } from '../scripts/mountains/master.ts';
+import { updateMaster, validateMaster } from '../scripts/mountains/master.ts';
 
 const root = 'data/mountains';
 
-test('the offline build reproduces every checked-in mountain and retains the nationwide inventory', () => {
+const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
+
+test('the checked-in master validates offline and retains the nationwide inventory', (t) => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('offline'));
+  const { tag } = JSON.parse(readFileSync(join(root, 'source-versions.json'), 'utf8'));
   const rows = validateMaster(root);
+  if (tag === 'v2026.12.1') {
+    assert.equal(rows.length, 17055);
+    assert.equal(rows.filter((r) => r.point_type === 'representative').length, 15996);
+    // The first import must preserve every byte of Powdercrawl's previous master.
+    assert.equal(
+      sha256(readFileSync(join(root, 'master.csv'))),
+      '87180a2f8f87e60dc59fd14fe246493fbb71c99b948a6558525a82eac624671e',
+    );
+  }
   const points = new Map(rows.map((row) => [row.mountain_id, row]));
   // Additions must not displace any original ID, including low mountains and homonyms.
   for (let i = 1; i <= 17055; i++) {
@@ -55,163 +67,141 @@ test('the offline build reproduces every checked-in mountain and retains the nat
   }
 });
 
-const summit = 'mountain-000002,乗鞍岳,のりくらだけ,,新潟県|長野県,北アルプス,137.799157,36.788274,gsi-major/463,2469';
-const label = 'mountain-000001,乗鞍岳,のりくらだけ,,岐阜県,,137.550403,36.107018,gsi-natural/15/28904/12855,';
-const alias = 'mountain-000002,白馬乗鞍岳|はくばのりくらだけ,https://example.com/map';
-const dem = 'mountain-000001,137.550403,36.107018,';
+const header =
+  'mountain_id,name_ja,readings,aliases,romaji,prefecture_ids,prefecture_codes,region_ids,areas,point_type,longitude,latitude,elevation_m,elevation_source,source_ref';
+const summit =
+  'mountain-000396,富士山,ふじさん|けんがみね,剣ヶ峯|剣ヶ峰|富岳|芙蓉峰|霊峰富士,Fujisan|Kengamine,yamanashi|shizuoka,19|22,chubu,富士山とその周辺,summit,138.727373,35.360738,3776,gsi-major,gsi-major/396';
+const label =
+  'mountain-001060,久部良岳,くぶらだけ,,Kuburadake,okinawa,47,kyushu,,representative,122.957717,24.454138,192,gsi-dem10b,gsi-natural/15/27575/14087';
+const master = [header, summit, label, ''].join('\n');
+// Move the ID and add extra fields to exercise selection by name.
+function releaseRow(row: string, prefectures: string, extra: string) {
+  const [id, ...fields] = row.split(',');
+  return [prefectures, ...fields, extra, id].join(',');
+}
+const release = [
+  releaseRow(header, 'prefectures', 'extra'),
+  releaseRow(label, '沖縄県', ''),
+  releaseRow(summit, '山梨県|静岡県', '"ignored, even with commas"'),
+  '',
+].join('\n');
 
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'mountains-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const input = join(dir, root);
-  mkdirSync(input, { recursive: true });
-  const headers = {
-    'catalog.csv':
-      'mountain_id,name_ja,readings,aliases,prefectures,areas,longitude,latitude,source_ref,listed_elevation_m',
-    'aliases.csv': 'mountain_id,aliases,evidence_url',
-    'dem.csv': 'mountain_id,longitude,latitude,elevation_m',
+  const preview = join(dir, 'preview');
+  mkdirSync(preview);
+  for (const target of [dir, preview]) writeFileSync(join(target, 'master.csv'), 'previous\n');
+  const read = (target: string) => readFileSync(join(target, 'master.csv'), 'utf8');
+  const pin = {
+    repository: 'https://github.com/codemountains/mountainset-jp',
+    tag: 'v2026.12.1',
+    schema_version: 1,
+    sha256: sha256(release),
+    master_sha256: sha256(master),
   };
-  const set = (file: keyof typeof headers, ...lines: string[]) => {
-    writeFileSync(join(input, file), [headers[file], ...lines, ''].join('\n'));
+  const source = {
+    csv: release,
+    metadata: { version: pin.tag, schema_version: 1, points: 2, missing_elevations: 0 },
+    status: 200,
   };
-  set('catalog.csv', summit, label);
-  set('aliases.csv', alias);
-  set('dem.csv', dem);
-  const cli = fileURLToPath(new URL('../scripts/mountains/cli.ts', import.meta.url));
-  const run = (...args: string[]) =>
-    execFileSync(process.execPath, ['--import', import.meta.resolve('tsx'), cli, ...args], {
-      cwd: dir,
-      encoding: 'utf8',
-      stdio: 'pipe',
+  const requests: string[] = [];
+  const base = pin.repository + '/releases/download/' + pin.tag + '/';
+  t.mock.method(globalThis, 'fetch', async (url: string | URL) => {
+    requests.push(String(url));
+    if (String(url) === base + 'mountains.csv') return new Response(source.csv, { status: source.status });
+    assert.equal(String(url), base + 'metadata.json');
+    return Response.json({
+      name: 'MountainSet JP',
+      ...source.metadata,
+      summits: 1,
+      representatives: 1,
+      prefectures: 3,
+      csv: { columns: source.csv.split('\n')[0].split(','), encoding: 'UTF-8', list_separator: '|', missing: '' },
     });
-  return { dir, input, set, run, build: () => generateMaster(readCatalog(input), readSamples(input)) };
+  });
+  const update = (target: string) => {
+    writeFileSync(join(dir, 'source-versions.json'), JSON.stringify(pin));
+    return updateMaster(dir, target);
+  };
+  return { dir, preview, read, update, pin, source, requests };
 }
 
-test('IDs survive renaming and reordering, and missing DEM heights remain distinct from zero', (t) => {
-  const { set, build } = fixture(t);
-  const {
-    master,
-    records: [first, second],
-  } = build();
-  assert.equal(first.mountain_id, 'mountain-000001');
-  assert.equal(first.elevation_m, null);
-  assert.equal(first.elevation_source, '');
-  assert.equal(first.aliases, '');
-  assert.equal(second.elevation_m, 2469);
-  assert.equal(second.aliases, '白馬乗鞍岳|はくばのりくらだけ');
-  set('catalog.csv', label, summit);
-  assert.equal(build().master, master);
-  set('catalog.csv', label.replace('乗鞍岳', '乗鞍'), summit);
-  set('dem.csv', dem + '0');
-  const [renamed] = build().records;
-  assert.equal(renamed.mountain_id, first.mountain_id);
-  assert.equal(renamed.elevation_m, 0);
-  assert.equal(renamed.elevation_source, 'gsi-dem10b');
+test('preview and write fetch the pinned release independently and project the same 15 columns', async (t) => {
+  const { dir, preview, read, update, pin, requests } = fixture(t);
+  pin.master_sha256 = sha256('previous\n');
+  await update(preview);
+  assert.equal(read(preview), master);
+  assert.equal(read(dir), 'previous\n');
+  await assert.rejects(update(dir), /SHA-256.*master\.csv/);
+  assert.equal(read(dir), 'previous\n');
+  pin.master_sha256 = sha256(master);
+  await update(dir);
+  assert.equal(read(dir), master);
+  assert.equal(requests.filter((url) => url.endsWith('/mountains.csv')).length, 3);
+  assert.equal(requests.filter((url) => url.endsWith('/metadata.json')).length, 3);
+  assert.equal(validateMaster(dir).length, 2);
+  writeFileSync(join(dir, 'master.csv'), master.replace('久部良岳', '久部良山'));
+  assert.throws(() => validateMaster(dir), /SHA-256.*master\.csv/);
 });
 
-test('the catalog rejects ambiguous identities, broken source references and incomplete geography', (t) => {
-  const { input, set } = fixture(t);
-  for (const [other, reason] of [
-    [label.replace('000001', '000002'), /Duplicate mountain ID/],
-    [summit.replace('000002', '000003'), /Duplicate coordinates/],
-    [label.replace('gsi-natural/15/28904/12855,', 'gsi-major/463,2000'), /Duplicate GSI number/],
-    [label.replace('28904', '28905'), /Wrong natural name tile/],
-    [label + '1234', /Incomplete GSI/],
-    [label.replace('岐阜県', '岐阜県|岐阜県'), /Duplicate prefecture/],
-    [label.replace('のりくらだけ', 'のりくらだけ|のりくらだけ'), /Duplicate reading/],
-  ] as const) {
-    set('catalog.csv', summit, other);
-    assert.throws(() => readCatalog(input), reason);
+test('missing representative elevations stay distinct from zero metres', async (t) => {
+  const { preview, read, update, source, pin } = fixture(t);
+  for (const elevation of ['0,gsi-dem10b', ',']) {
+    source.csv = release.replace('192,gsi-dem10b', elevation);
+    source.metadata.missing_elevations = elevation === ',' ? 1 : 0;
+    pin.sha256 = sha256(source.csv);
+    await update(preview);
+    assert.equal(read(preview), master.replace('192,gsi-dem10b', elevation));
   }
-  for (const [before, after] of [
-    ['mountain-000002', 'ski-000002'],
-    ['乗鞍岳', '=cmd'],
-    ['乗鞍岳', ''],
-    ['乗鞍岳', '\uFFFD'],
-    ['のりくらだけ', ''],
-    ['のりくらだけ', 'のりくらだけ|'],
-    ['のりくらだけ', 'x'],
-    ['新潟県', '新潟'],
-    ['新潟県|長野県', ''],
-    ['137.799157', 'NaN'],
-    ['137.799157', '36.788274'],
-    ['36.788274', '47'],
-    ['2469', '4001'],
-    ['2469', '2469.5'],
-  ]) {
-    set('catalog.csv', summit.replace(before, after));
-    assert.throws(() => readCatalog(input), /catalog\.csv:2/);
-  }
-  writeFileSync(join(input, 'catalog.csv'), 'mountain_id,name\n');
-  assert.throws(() => readCatalog(input), /Invalid columns/);
-  set('catalog.csv');
-  assert.throws(() => readCatalog(input), /Empty mountain/);
 });
 
-test('supplemental aliases require evidence, a known ID and a distinct normalized spelling', (t) => {
-  const { set, input } = fixture(t);
+test('download failures, mismatched releases and unsupported schemas preserve reviewed files', async (t) => {
+  const { dir, preview, read, update, source, pin } = fixture(t);
+  async function rejects(reason: RegExp) {
+    for (const target of [preview, dir]) {
+      await assert.rejects(update(target), reason);
+      assert.equal(read(target), 'previous\n');
+    }
+  }
+  source.status = 404;
+  await rejects(/HTTP 404/);
+  source.status = 200;
+  source.csv = release.replace('久部良岳', '久部良山');
+  await rejects(/SHA-256.*mountains\.csv/);
+  source.csv = release;
+  source.metadata.points = 3;
+  await rejects(/counts/);
+  source.metadata.points = 2;
+  source.metadata.version = 'v2026.12.2';
+  await rejects(/version/);
+  source.metadata.version = pin.tag;
+  source.metadata.schema_version = 2;
+  await rejects(/schema/);
+  pin.schema_version = 2;
+  await rejects(/schema_version/);
+});
+
+test('a matching CSV digest cannot bypass validation of the columns, IDs, coordinates or elevations', async (t) => {
+  const { dir, preview, read, update, source, pin } = fixture(t);
   for (const [before, after, reason] of [
-    ['000002', '999999', /Unknown mountain/],
-    ['https://example.com/map', 'file:///map', /aliases.csv:2/],
-    ['白馬乗鞍岳', '＋test', /aliases.csv:2/],
-    ['白馬乗鞍岳', '山|=cmd', /aliases.csv:2/],
-    ['白馬乗鞍岳', 'ﾉﾘｸﾗﾀﾞｹ', /Duplicate alias/],
-    ['白馬乗鞍岳', '八ヶ岳|八ケ岳', /Duplicate alias/],
+    ['mountain_id', 'id', /columns/],
+    ['extra', 'mountain_id', /Duplicate column/],
+    ['mountain-001060', 'mountain-000396', /Duplicate mountain ID/],
+    ['mountain-001060', 'ski-001060', /mountain_id/],
+    ['久部良岳', '=cmd', /name_ja/],
+    ['138.727373', 'NaN', /longitude/],
+    ['35.360738', '47', /latitude/],
+    ['138.727373,35.360738', '122.957717,24.454138', /Duplicate coordinates/],
+    ['19|22', '19|23', /prefectures/],
+    ['3776', '4001', /elevation_m/],
+    ['gsi-dem10b', 'gsi-major', /representative/],
+    ['gsi-major/396', 'gsi-natural/15/27575/14087', /summit/],
   ] as const) {
-    set('aliases.csv', alias.replace(before, after));
-    assert.throws(() => readCatalog(input), reason);
+    source.csv = release.replace(before, after);
+    pin.sha256 = sha256(source.csv);
+    await assert.rejects(update(preview), reason);
+    assert.equal(read(preview), 'previous\n');
+    assert.equal(read(dir), 'previous\n');
   }
-});
-
-test('each representative point needs exactly one matching sample and listed summits accept none', (t) => {
-  const { set, build } = fixture(t);
-  set('dem.csv');
-  assert.throws(build, /Missing or stale/);
-  set('dem.csv', dem.replace('36.107018', '36.107019'));
-  assert.throws(build, /Missing or stale/);
-  set('dem.csv', dem, dem);
-  assert.throws(build, /Duplicate DEM/);
-  set('dem.csv', dem, dem.replace('000001', '000002'));
-  assert.throws(build, /Unexpected DEM/);
-  set('dem.csv', dem + '1e3');
-  assert.throws(build, /dem.csv:2/);
-  assert.throws(
-    () => sampleCsv([{ mountain_id: 'mountain-000001', longitude: 137.55, latitude: 36.107, elevation_m: 83886 }]),
-    /Invalid DEM elevation/,
-  );
-});
-
-test('CLI previews stay separate and stale or invalid inputs cannot overwrite a reviewed master', (t) => {
-  const { dir, input, set, run, build } = fixture(t);
-  const path = join(input, 'master.csv');
-  writeFileSync(path, 'previous\n');
-  assert.throws(() => validateMaster(input), /differs/);
-  run('generate');
-  assert.equal(readFileSync(path, 'utf8'), 'previous\n');
-  assert.equal(readFileSync(join(dir, '.tmp/mountains/master.csv'), 'utf8'), build().master);
-  run('generate', '--write');
-  const saved = readFileSync(path, 'utf8');
-  assert.equal(saved, build().master);
-  assert.equal(validateMaster(input).length, 2);
-  set('dem.csv', dem.replace('36.107018', '36.107019'));
-  assert.throws(() => run('generate', '--write'), /Missing or stale/);
-  assert.equal(readFileSync(path, 'utf8'), saved);
-});
-
-test('sampling keeps unchanged points and refreshes moved points only in the selected run', (t) => {
-  const { dir, input, set, run } = fixture(t);
-  set('dem.csv', dem + '2500');
-  const cache = join(dir, '.tmp/mountains/winter/tiles');
-  mkdirSync(cache, { recursive: true });
-  writeFileSync(join(cache, '14-14452-6427.png.404'), '');
-  assert.match(run('sample', '--run', 'winter'), /Sampling 0 of 1/);
-  const preview = join(dir, '.tmp/mountains/dem.csv');
-  assert.equal(readFileSync(preview, 'utf8'), readFileSync(join(input, 'dem.csv'), 'utf8'));
-  set('catalog.csv', summit, label.replace('36.107018', '36.107019'));
-  assert.match(run('sample', '--run', 'winter'), /Sampling 1 of 1/);
-  assert.match(readFileSync(preview, 'utf8'), /36.107019,\n$/);
-  assert.match(readFileSync(join(input, 'dem.csv'), 'utf8'), /36.107018,2500\n$/);
-  run('sample', '--run', 'winter', '--write');
-  assert.equal(readFileSync(preview, 'utf8'), readFileSync(join(input, 'dem.csv'), 'utf8'));
-  assert.throws(() => run('sample', '--run', '..'), /Usage/);
 });

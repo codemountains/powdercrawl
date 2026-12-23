@@ -1,26 +1,7 @@
 {
-  "gsi-major": {
-    "csv": "https://www.gsi.go.jp/KOKUJYOHO/MOUNTAIN/1003zan20260331.csv",
-    "sha256": "461f7c5fddc3d4a947a6acb3335e5f73e3dfb3e1f0d8a8acb285e1bcac2ca8fc",
-    "print": "https://www.gsi.go.jp/KOKUJYOHO/MOUNTAIN/1003zan20260331.pdf",
-    "areas": "https://maps.gsi.go.jp/3d/mountain/mountain.html",
-    "areas_sha256": "e791bd24b343efd7021e5b10c593f47ba445c777c8352a79660c3249998ccfc1"
-  },
-  "gsi-natural": {
-    "tiles": "https://cyberjapandata.gsi.go.jp/xyz/experimental_nnfpt/15/{x}/{y}.geojson",
-    "surveyed": "2026-12-18"
-  },
-  "gsi-dem10b": {
-    "tiles": "https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/{x}/{y}.png",
-    "fetched_from": "2026-12-22",
-    "fetched_through": "2026-12-23"
-  },
-  "mlit-n03": {
-    "file": "N03-20260101.geojson",
-    "sha256": "3095bfbbafa89d791e19bed3488cbe31d048d227b7fea9e185aa208444337751"
-  },
-  "wikidata": {
-    "surveyed": "2026-12-18",
-    "properties": ["P625", "P4552", "rdfs:label", "skos:altLabel"]
-  }
+  "repository": "https://github.com/codemountains/mountainset-jp",
+  "tag": "v2026.12.1",
+  "schema_version": 1,
+  "sha256": "2d455d826b5e272b5840fd128e08f3c189921b46e6afcc8534542a617e705f2e",
+  "master_sha256": "87180a2f8f87e60dc59fd14fe246493fbb71c99b948a6558525a82eac624671e"
 }

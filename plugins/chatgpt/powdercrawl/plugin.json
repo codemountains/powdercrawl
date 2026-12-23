@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.0.7",
+  "version": "0.0.6",
   "description": "Look up snow near mountains and ski resorts in Japan, check station weather and compare Open-Meteo forecasts.",
   "author": {
     "name": "Kazuno Fukuda",
@@ -31,6 +31,10 @@
         ]
       },
       "review": {
+        "prompts": [
+          "白馬岳の近くで、過去24時間にどれくらい雪が降った？ 観測所ごとの積雪深も教えて。",
+          "Compare daily snowfall forecasts by model for the next three days at 36.7° N, 137.83° E, elevation 1,800 m."
+        ],
         "test_cases": {
           "positive": [
             {
@@ -118,7 +122,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Search by mountain or ski resort name to compare snowfall and snow depth at nearby JMA stations. Switch between a resort’s upper area and base, or adjust the search radius, station count and snowfall period.",
+        "release_notes": "Search by mountain or ski resort name to compare snowfall and snow depth at nearby JMA stations. Switch between a resort’s upper area and base, or adjust the search radius, station count and snowfall period. Compare hourly forecasts and daily snowfall totals from Open-Meteo by model for a location in Japan.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",

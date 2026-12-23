@@ -1,6 +1,8 @@
 import {
   type NearbySnowResult,
   nearbySnowPath,
+  type PlaceKind,
+  placeKinds,
   placePageSize,
   placeSources,
   type SnowPlace,
@@ -103,11 +105,16 @@ function candidates(lang: Locale, result: NearbySnowResult): Section {
   };
 }
 
-function searchPage(lang: Locale, result?: NearbySnowResult): Page {
+function searchPage(lang: Locale, result?: NearbySnowResult, kind?: PlaceKind): Page {
   const { t, href } = dataFormat(lang);
   const query = result?.query ?? '';
   return {
-    title: t('山・スキー場から雪を探す', 'Snow near mountains and ski resorts'),
+    title:
+      kind === 'mountain'
+        ? t('山から雪を探す', 'Snow near mountains')
+        : kind === 'ski_resort'
+          ? t('スキー場から雪を探す', 'Snow near ski resorts')
+          : t('山・スキー場から雪を探す', 'Snow near mountains and ski resorts'),
     description:
       result?.status === 'not_found'
         ? t(
@@ -127,9 +134,14 @@ function searchPage(lang: Locale, result?: NearbySnowResult): Page {
     },
     sections: [
       {
-        nearbySnowForm: { query },
+        nearbySnowForm: { query, kind },
         links: result
-          ? undefined
+          ? kind && [
+              link(
+                t('山とスキー場の両方から探す', 'Search both mountains and ski resorts'),
+                href(nearbySnowPath) + '?' + new URLSearchParams({ q: query }),
+              ),
+            ]
           : [
               link(
                 t('白馬岳で検索', 'Search for 白馬岳'),
@@ -218,8 +230,12 @@ export async function nearbySnowPage({ data, url, lang }: PageContext): Promise<
   }
   const point = q.get('point') ?? undefined;
   if (point !== undefined && point !== 'upper' && point !== 'base') throw new RangeError('point');
+  const kindParam = q.get('kind');
+  const kind = placeKinds.find((value) => value === kindParam);
+  if (q.getAll('kind').length > 1 || (kindParam !== null && !kind)) throw new RangeError('kind');
   const result = await data.nearbySnow({
     query: q.get('q') ?? undefined,
+    kind,
     placeId: q.get('place_id') ?? undefined,
     point,
     hours: snowfallPeriodParam(q),
@@ -228,7 +244,7 @@ export async function nearbySnowPage({ data, url, lang }: PageContext): Promise<
     offset: numericParam(q, 'offset'),
   });
   const { place, observedAt, hours, rows, total, radiusKm } = result;
-  if (!place) return searchPage(lang, result);
+  if (!place) return searchPage(lang, result, kind);
   const { t, labels, href, name, timestamp } = dataFormat(lang);
   const origin = originLabel(place, lang);
   const location = place.location + ' · ' + origin + ' · ' + labels.elevation + ' ' + elevation(place);

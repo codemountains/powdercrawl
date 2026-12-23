@@ -445,10 +445,19 @@ test('both landing pages expose the headline, title, localized station search an
     assert.ok(form, 'station search on ' + home);
     assert.match(form, /method="get"/i);
     assert.match(form, /<input\b[^>]*\bname="q"/);
-    assert.match(form, /<button\b[^>]*\btype="submit"/);
-    const placeForm = html.match(/<form class="place-search"[^>]*>[\s\S]*?<\/form>/)?.[0];
-    assert.ok(placeForm?.includes('method="get" action="' + prefix + '/observations/nearby-snow"'));
-    assert.match(placeForm, /<input\b[^>]*\bid="place-query" name="q"/);
+    assert.match(html, /<button\b[^>]*\btype="submit" form="station-search"/);
+    const targets = [...html.matchAll(/<input type="radio" name="target" value="([^"]+)"/g)].map(([, value]) => value);
+    assert.deepEqual(targets, ['station', 'ski_resort', 'mountain']);
+    for (const [id, kind] of [
+      ['mountain', 'mountain'],
+      ['ski-resort', 'ski_resort'],
+    ]) {
+      const placeForm = html.match(new RegExp('<form id="' + id + '-search"[^>]*>[\\s\\S]*?</form>'))?.[0];
+      assert.ok(placeForm?.includes('method="get" action="' + prefix + '/observations/nearby-snow"'));
+      assert.match(placeForm, new RegExp('<input\\b[^>]*\\bid="' + id + '-query" name="q"'));
+      assert.ok(placeForm.includes('<input type="hidden" name="kind" value="' + kind + '">'));
+      assert.match(html, new RegExp('<button\\b[^>]*\\btype="submit" form="' + id + '-search"'));
+    }
     // Connecting an agent comes first: the search has its own section after GETTING STARTED, not in the hero.
     const sectionStart = (className: string) => html.search(new RegExp('<section\\b[^>]*class="' + className + '"'));
     const sections = ['chat-stage', 'getting-started', 'station-finder', 'home-faq'].map(sectionStart);

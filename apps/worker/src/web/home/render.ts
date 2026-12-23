@@ -60,6 +60,62 @@ export function renderHome(home: HomeContent, lang: Locale) {
     </div>`;
     })
     .join('');
+  const searches = [
+    {
+      target: 'station',
+      id: 'station',
+      name: t('観測所', 'Stations'),
+      label: t('観測所名・番号・所在地・地域', 'Station name, number, address or region'),
+      placeholder: t('観測所名・地名で検索', 'Search by station name or place'),
+      attributes: `action="${path('/stations')}" data-query-limit="${maxStationQueryLength}"`,
+      extra: `<div id="station-suggestions" class="station-dropdown" role="listbox" aria-label="${t('観測所の候補', 'Station suggestions')}" hidden></div>
+        <p id="station-search-status" class="visually-hidden" role="status"></p>`,
+    },
+    {
+      target: 'ski_resort',
+      id: 'ski-resort',
+      name: t('スキー場', 'Ski resorts'),
+      label: t('スキー場名', 'Ski resort name in Japanese'),
+      placeholder: t('スキー場名で検索', 'Ski resort name in Japanese'),
+      attributes: `action="${path(nearbySnowPath)}"`,
+      extra: '<input type="hidden" name="kind" value="ski_resort">',
+    },
+    {
+      target: 'mountain',
+      id: 'mountain',
+      name: t('山', 'Mountains'),
+      label: t('山名', 'Mountain name'),
+      placeholder: t('山名で検索', 'Search by mountain name'),
+      attributes: `action="${path(nearbySnowPath)}"`,
+      extra: '<input type="hidden" name="kind" value="mountain">',
+    },
+  ] as const;
+  const searchForms = searches
+    .map(
+      ({ target, id, label, placeholder, attributes, extra }) =>
+        `<form id="${id}-search" class="search-form" data-target="${target}" role="search" aria-labelledby="${id}-label" method="get" ${attributes}>
+          ${icon('search')}
+          <label class="visually-hidden" for="${id}-query">${label}</label>
+          <span class="query-field">
+            <input type="search" id="${id}-query" name="q" autocomplete="off" required pattern=".*\\S.*" placeholder="${placeholder}">
+            <span class="query-typing" data-examples="${escapeHtml(JSON.stringify(queryExamples[target]))}" aria-hidden="true" hidden></span>
+          </span>
+          ${extra}
+        </form>`,
+    )
+    .join('');
+  const searchOptions = searches
+    .map(
+      ({ target, id, name }, i) =>
+        `<label><input type="radio" name="target" value="${target}"${i ? '' : ' checked'}><span id="${id}-label">${name}</span></label>`,
+    )
+    .join('');
+  const searchButtons = searches
+    .map(
+      ({ target, id }) =>
+        `<button class="send-query" type="submit" form="${id}-search" data-target="${target}" aria-label="${t('検索', 'Search')}">${icon('forward')}</button>`,
+    )
+    .join('');
   return `<div class="home-frame">
     <div class="landing-hero">
       <div class="hero-scene" aria-hidden="true"></div>
@@ -94,30 +150,16 @@ export function renderHome(home: HomeContent, lang: Locale) {
     <section class="station-finder" aria-labelledby="station-finder-heading">
       ${renderSectionHeading('station-finder-heading', home.stationSearch)}
       <p class="wrap-phrases">${renderPhrases(home.stationSearch.descriptionPhrases)}</p>
-      <fieldset class="search-target">
-        <legend class="visually-hidden">${t('検索対象', 'Search for')}</legend>
-        <label><input type="radio" name="target" value="station" checked><span id="station-label">${t('観測所', 'Stations')}</span></label>
-        <label><input type="radio" name="target" value="place"><span id="place-label">${t('山・スキー場', 'Mountains &amp; ski resorts')}</span></label>
-      </fieldset>
-      <form class="station-search" role="search" aria-labelledby="station-label" method="get" action="${path('/stations')}" data-query-limit="${maxStationQueryLength}">
-        ${icon('search')}
-        <label class="visually-hidden" for="station-query">${t('観測所名・番号・所在地・地域', 'Station name, number, address or region')}</label>
-        <span class="station-query-field">
-          <input type="search" id="station-query" name="q" autocomplete="off" required pattern=".*\\S.*" placeholder="${t('観測所名・地名で検索', 'Search by station name or place')}">
-          <span class="station-query-typing" data-examples="${escapeHtml(JSON.stringify(queryExamples))}" aria-hidden="true" hidden></span>
-        </span>
-        <button class="send-query" type="submit" aria-label="${t('検索', 'Search')}">${icon('forward')}</button>
-        <div id="station-suggestions" class="station-dropdown" role="listbox" aria-label="${t('観測所の候補', 'Station suggestions')}" hidden></div>
-        <p id="station-search-status" class="visually-hidden" role="status"></p>
-      </form>
-      <form class="place-search" role="search" aria-labelledby="place-label" method="get" action="${path(nearbySnowPath)}">
-        ${icon('search')}
-        <label class="visually-hidden" for="place-query">${t('山名・スキー場名', 'Mountain or ski resort name')}</label>
-        <span class="station-query-field">
-          <input type="search" id="place-query" name="q" autocomplete="off" required pattern=".*\\S.*" placeholder="${t('山名・スキー場名で検索', 'Mountain or ski resort name')}">
-        </span>
-        <button class="send-query" type="submit" aria-label="${t('検索', 'Search')}">${icon('forward')}</button>
-      </form>
+      <div class="search-box">
+        ${searchForms}
+        <div class="search-controls">
+          <fieldset class="search-target">
+            <legend class="visually-hidden">${t('検索対象', 'Search for')}</legend>
+            ${searchOptions}
+          </fieldset>
+          ${searchButtons}
+        </div>
+      </div>
     </section>
     ${renderHomeFaq(home.faq)}
     <div class="home-snowflake"><canvas width="800" height="800" aria-hidden="true"></canvas></div>

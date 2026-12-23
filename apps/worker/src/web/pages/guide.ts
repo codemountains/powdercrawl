@@ -95,13 +95,23 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
           lang === 'ja'
             ? ['観測所の記録を調べたり、', '山やスキー場の周辺で', '降雪量と積雪深を', '比較したりできます。']
             : ['Look up a station or compare snowfall and snow depth at stations near a mountain or ski resort.'],
-        queryExamples: [
-          t('白馬', 'Hakuba'),
-          t('倶知安', 'Kutchan'),
-          t('関山', 'Sekiyama'),
-          t('菅平', 'Sugadaira'),
-          t('富良野', 'Furano'),
-        ],
+        queryExamples: {
+          station: [
+            t('白馬', 'Hakuba'),
+            t('倶知安', 'Kutchan'),
+            t('関山', 'Sekiyama'),
+            t('菅平', 'Sugadaira'),
+            t('富良野', 'Furano'),
+          ],
+          mountain: [
+            t('羊蹄山', 'Yoteizan'),
+            t('白馬岳', 'Shiromadake'),
+            t('八甲田山', 'Hakkodasan'),
+            t('蔵王山', 'Zaozan'),
+          ],
+          // The resort master only has Japanese names.
+          ski_resort: ['ニセコ', '野沢温泉', '苗場', '蔵王温泉'],
+        },
       };
       return {
         home: { titleLines, descriptionLines, agentUrls, webMcpPrompt, chat, gettingStarted, stationSearch, faq },

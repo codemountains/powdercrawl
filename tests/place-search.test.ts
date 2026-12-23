@@ -110,6 +110,18 @@ test('ambiguous official names preserve settings on each candidate URL', async (
   );
 });
 
+test('a kind limits a name search to mountains or ski resorts', async () => {
+  const query = '白馬';
+  const all = await search({ query });
+  const mountains = await search({ query, kind: 'mountain' });
+  const resorts = await search({ query, kind: 'ski_resort' });
+  assert.ok(mountains.candidates.length && mountains.candidates.every((p) => p.kind === 'mountain'));
+  assert.ok(resorts.candidates.length && resorts.candidates.every((p) => p.kind === 'ski_resort'));
+  assert.equal(mountains.candidateTotal + resorts.candidateTotal, all.candidateTotal);
+  assert.equal(new URL(resorts.url).searchParams.get('kind'), 'ski_resort');
+  assert.equal((await search({ query: '羊蹄山', kind: 'ski_resort' })).status, 'not_found');
+});
+
 test('candidate pages stay distinct from the station limit and from no matches', async () => {
   const query = '城山';
   const first = await search({ query, limit: 1 });
@@ -154,6 +166,8 @@ test('invalid names, IDs, conditions and mountain point overrides fail before st
     { query, limit: 101 },
     { query, offset: -1 },
     { placeId, offset: 1 },
+    { placeId, kind: 'mountain' },
+    { query, kind: 'resort' },
   ])
     await assert.rejects(search(input as NearbySnowOptions), RangeError);
 });

@@ -24,8 +24,13 @@ export const placeSources = {
   license: 'https://creativecommons.org/licenses/by/4.0/',
 } as const;
 
+export const placeKinds = ['mountain', 'ski_resort'] as const;
+export type PlaceKind = (typeof placeKinds)[number];
+
 export interface NearbySnowOptions {
   query?: string;
+  /** Limits a name search to one kind of place. */
+  kind?: PlaceKind;
   placeId?: string;
   point?: 'upper' | 'base';
   hours?: SnowfallHours;
@@ -36,7 +41,7 @@ export interface NearbySnowOptions {
 
 export interface SnowPlace {
   id: string;
-  kind: 'mountain' | 'ski_resort';
+  kind: PlaceKind;
   name: string;
   location: string;
   latitude: number;
@@ -70,6 +75,7 @@ export async function nearbySnow(
   q: QueryContext,
   {
     query: input,
+    kind,
     placeId,
     point,
     hours = defaultSnowfallHours,
@@ -83,6 +89,8 @@ export async function nearbySnow(
   const key = normalizeAreaInput(query ?? '');
   if (input !== undefined && !key)
     throw new RangeError(`Enter a place name of 1 to ${maxStationQueryLength} characters.`);
+  if (kind !== undefined && (placeId !== undefined || !placeKinds.includes(kind)))
+    throw new RangeError('Invalid place kind.');
   if (point !== undefined && point !== 'upper' && point !== 'base') throw new RangeError('Invalid ski resort point.');
   integer(offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
   if (placeId !== undefined && offset) throw new RangeError('Offset only applies to a name search.');
@@ -90,7 +98,7 @@ export async function nearbySnow(
   if (!within(radiusKm, 0, maxNearbyRadiusKm) || !radiusKm) throw new RangeError('Invalid radius');
   snowfallOffset(hours);
 
-  const matches = lookup(key, placeId, offset);
+  const matches = lookup(key, placeId, offset, kind);
   const path = q.base + nearbySnowPath;
   const settings = {
     period_hours: hours === defaultSnowfallHours ? undefined : hours,
@@ -111,6 +119,7 @@ export async function nearbySnow(
   if (matches.selected === undefined) {
     const url = citationUrl(path, {
       q: query!,
+      kind,
       point: point === 'base' ? point : undefined,
       ...settings,
       offset: offset || undefined,

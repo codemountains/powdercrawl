@@ -584,11 +584,14 @@ for (const [path, language, placeholder, first, second] of [
     t.after(() => page.close());
     await serveHome(page);
     await page.goto(origin + path);
-    const form = page.locator('.station-search');
+    const form = page.locator('#station-search');
     const query = page.locator('#station-query');
-    const typing = page.locator('.station-query-typing');
+    const typing = page.locator('#station-search .query-typing');
     const typed = (name: string) =>
-      page.waitForFunction((text) => document.querySelector('.station-query-typing')?.textContent === text, name);
+      page.waitForFunction(
+        (text) => document.querySelector('#station-search .query-typing')?.textContent === text,
+        name,
+      );
     assert.equal(await query.getAttribute('placeholder'), placeholder);
     await form.scrollIntoViewIfNeeded();
     await typed(first);
@@ -614,38 +617,48 @@ test('with reduced motion the search field shows only its placeholder', async (t
   t.after(() => page.close());
   await serveHome(page);
   await page.goto(origin);
-  const form = page.locator('.station-search');
+  const form = page.locator('#station-search');
   await form.scrollIntoViewIfNeeded();
   await page.locator('#station-query[role="combobox"]').waitFor();
   assert.equal(await page.locator('#station-query').getAttribute('placeholder'), '観測所名・地名で検索');
   assert.equal(await form.getAttribute('data-typing'), null);
-  assert.ok(await page.locator('.station-query-typing').isHidden());
+  assert.ok(await page.locator('#station-search .query-typing').isHidden());
 });
 
 for (const javaScriptEnabled of [true, false]) {
-  test(`search for a destination from either home page (JavaScript ${javaScriptEnabled ? 'on' : 'off'})`, async (t) => {
+  test(`switch between stations, mountains and ski resorts (JavaScript ${javaScriptEnabled ? 'on' : 'off'})`, async (t) => {
     const page = await browser.newPage({ javaScriptEnabled, viewport: { width: 320, height: 640 } });
     t.after(() => page.close());
     await serveHome(page);
-    for (const [prefix, label, term] of [
-      ['', '山・スキー場', '関山'],
-      ['/en', 'Mountains & ski resorts', 'Yoteizan'],
+    for (const [prefix, label, id, kind, placeholder, term] of [
+      ['', '山', 'mountain', 'mountain', '山名で検索', '関山'],
+      ['', 'スキー場', 'ski-resort', 'ski_resort', 'スキー場名で検索', '関温泉'],
+      ['/en', 'Mountains', 'mountain', 'mountain', 'Search by mountain name', 'Yoteizan'],
+      ['/en', 'Ski resorts', 'ski-resort', 'ski_resort', 'Ski resort name in Japanese', '苗場'],
     ]) {
       await page.goto(origin + prefix);
       const station = page.locator('#station-query');
-      const place = page.locator('#place-query');
+      const place = page.locator('#' + id + '-query');
+      const visible = page.locator('.search-box').getByRole('searchbox');
       assert.ok(await station.isVisible());
       assert.ok(await place.isHidden());
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const widths = await page
+        .locator('.search-target label')
+        .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().width));
+      assert.ok(Math.max(...widths) - Math.min(...widths) < 0.5, 'equal target widths: ' + widths);
       if (javaScriptEnabled) {
         await station.fill(term);
-        if (!prefix) {
+        if (term === '関山') {
           await page.getByRole('option', { name: /関山/ }).waitFor();
           await station.press('ArrowDown');
         }
       }
-      await page.getByRole('radio', { name: label }).check();
+      await page.getByRole('radio', { name: label, exact: true }).check();
       assert.ok(await station.isHidden());
-      assert.ok(await place.isVisible());
+      assert.equal(await visible.count(), 1);
+      assert.equal(await visible.getAttribute('id'), id + '-query');
+      assert.equal(await place.getAttribute('placeholder'), placeholder);
       assert.ok(await page.locator('#station-suggestions').isHidden());
       if (javaScriptEnabled) {
         assert.equal(await place.inputValue(), term);
@@ -653,11 +666,68 @@ for (const javaScriptEnabled of [true, false]) {
       } else {
         await place.fill(term);
       }
-      await place.press('Enter');
-      await page.waitForURL(origin + prefix + '/observations/nearby-snow?' + new URLSearchParams({ q: term }));
+      const submit = page.getByRole('button', { name: prefix ? 'Search' : '検索', exact: true });
+      if (kind === 'mountain') await place.press('Enter');
+      else await submit.click();
+      await page.waitForURL(origin + prefix + '/observations/nearby-snow?' + new URLSearchParams({ q: term, kind }));
     }
   });
 }
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`the selected background moves to the chosen search target (motion: ${reducedMotion})`, async (t) => {
+    const page = await browser.newPage({ reducedMotion, viewport: { width: 375, height: 667 } });
+    t.after(() => page.close());
+    await serveHome(page);
+    await page.goto(origin + '/en');
+    const animations = () =>
+      page.locator('.search-target').evaluate((element) => {
+        const moves = element
+          .getAnimations({ subtree: true })
+          .filter((animation) => (animation as CSSTransition).transitionProperty === 'transform');
+        const count = moves.length;
+        for (const move of moves) move.finish();
+        return count;
+      });
+    for (const target of ['mountain', 'station', 'ski_resort']) {
+      await page.evaluate((value) => {
+        document.querySelector<HTMLInputElement>(`[name="target"][value="${value}"]`)!.click();
+      }, target);
+      if (reducedMotion === 'reduce') assert.equal(await animations(), 0);
+      else await animations();
+      const offset = await page.locator('.search-target').evaluate((element, value) => {
+        const thumb = getComputedStyle(element, '::before');
+        const x = Number.parseFloat(thumb.left) + new DOMMatrix(thumb.transform).e;
+        const label = element.querySelector(`[value="${value}"]`)!.closest('label')!.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return [x - (label.left - box.left), Number.parseFloat(thumb.width) - label.width];
+      }, target);
+      for (const difference of offset) assert.ok(Math.abs(difference) < 0.5, target + ': ' + offset);
+    }
+    const duration = await page
+      .locator('.search-target')
+      .evaluate((element) => getComputedStyle(element, '::before').transitionDuration);
+    assert.equal(duration, reducedMotion === 'reduce' ? '0s' : '0.2s');
+  });
+}
+
+test('each search target types out its own examples', async (t) => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  for (const [label, id, example] of [
+    ['山', 'mountain', '羊蹄山'],
+    ['スキー場', 'ski-resort', 'ニセコ'],
+  ]) {
+    await page.getByRole('radio', { name: label, exact: true }).check();
+    await page.waitForFunction(
+      ([id, text]) => document.querySelector(`#${id}-search .query-typing`)?.textContent === text,
+      [id, example],
+    );
+    assert.ok(await page.locator(`#${id}-search .query-typing`).isVisible());
+  }
+});
 
 test('the Japanese search finds a station by municipality and opens the selected option', async (t) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 667 } });

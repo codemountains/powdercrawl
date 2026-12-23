@@ -15,6 +15,9 @@ export const dailyHistoryDayChoices = [dailyHistoryDefaultDays, 14, dailyHistory
 
 export const defaultNearbyRadiusKm = 50;
 export const maxNearbyRadiusKm = 200;
+export const defaultNearbySnowLimit = 5;
+export const placePageSize = 20;
+export const nearbySnowPath = '/observations/nearby-snow';
 
 export const minCompareStations = 2;
 export const maxCompareStations = 10;

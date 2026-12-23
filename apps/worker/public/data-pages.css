@@ -90,6 +90,49 @@ html {
 .data-page button:hover {
   background: light-dark(#e8ebeb, var(--ice));
 }
+.nearby-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.65rem 0.85rem;
+  max-width: none;
+  margin: 0.85rem 0 1.25rem;
+}
+.nearby-form label {
+  flex: 1 1 7rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.81rem;
+  font-weight: 400;
+}
+.nearby-form[role="search"] label {
+  flex-basis: 9rem;
+  max-width: 27rem;
+}
+.nearby-form label input,
+.nearby-form select {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0 0.55rem;
+  border: 1px solid light-dark(#849aa2, #647b87);
+  border-radius: 0.3rem;
+  font: 1rem var(--display);
+  color: var(--ink);
+  background: var(--surface);
+}
+.data-page .nearby-form button {
+  min-height: 2.75rem;
+  padding-inline: 1.15rem;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.data-page .nearby-form button:hover {
+  background: var(--deep);
+}
 .data-views {
   margin-top: 0.9rem;
   border-bottom: 1px solid var(--line);

@@ -108,6 +108,69 @@ test('tools/list advertises unchanged tool schemas on every protocol, request af
   }
 });
 
+test('get_nearby_snow validates a name or place ID and preserves search settings across selection', async () => {
+  const { env } = fixture();
+  const name = 'get_nearby_snow';
+  const { tools } = await rpc(env, modernVersion, 'tools/list');
+  const tool = tools.find((tool: { name: string }) => tool.name === name);
+  assert.ok(tool.annotations.readOnlyHint);
+  const inputs = tool.inputSchema.properties;
+  assert.deepEqual(Object.keys(inputs).sort(), [
+    'lang',
+    'limit',
+    'offset',
+    'period_hours',
+    'place_id',
+    'point',
+    'query',
+    'radius_km',
+  ]);
+  assert.deepEqual([inputs.period_hours.default, inputs.radius_km.default, inputs.limit.default], [24, 50, 5]);
+  assert.deepEqual(inputs.point.enum, ['upper', 'base']);
+  assert.deepEqual(tool.outputSchema.properties.status.enum, [
+    'not_found',
+    'candidates',
+    'no_stations',
+    'observations',
+  ]);
+
+  const call = (args: Record<string, unknown>) => rpc(env, modernVersion, 'tools/call', { name, arguments: args });
+  const query = '赤倉温泉スキー場';
+  const settings = { point: 'base', period_hours: 6, radius_km: 30, limit: 1, lang: 'en' };
+  const reply = await call({ query, ...settings });
+  assert.ok(JSON.parse(reply.content[1].text).addedTools.includes(name));
+  const choices = reply.structuredContent;
+  assert.equal(choices.status, 'candidates');
+  assert.equal(choices.candidates.length, 2, 'the station limit does not trim destination candidates');
+  const place = choices.candidates[0];
+  assert.equal(place.point, 'base');
+  const { structuredContent: result } = await call({ place_id: place.id, ...settings });
+  assert.equal(result.status, 'no_stations', 'this fixture has no stations');
+  assert.equal(result.url, place.url);
+  assert.deepEqual(
+    [result.place.id, result.place.point, result.hours, result.radiusKm, result.limit],
+    [place.id, 'base', 6, 30, 1],
+  );
+  assert.ok(result.suggestedRadiusKm > result.radiusKm);
+  assert.deepEqual(result.rows, []);
+  for (const args of [
+    {},
+    { query, place_id: place.id },
+    { query: '　' },
+    { query: '山'.repeat(101) },
+    { place_id: '48141' },
+    { query, point: 'summit' },
+    { query, period_hours: 1 },
+    { query, radius_km: 201 },
+    { query, limit: 0 },
+    { query, offset: -1 },
+  ]) {
+    const invalid = await call(args);
+    assert.equal(invalid.isError, true, JSON.stringify(args));
+    assert.match(invalid.content[0].text, /Input validation error/);
+  }
+});
+
 test('output schemas advertise every returned time as JST with its offset', () => {
   const times: string[] = [];
   const visit = (node: unknown, path: string) => {

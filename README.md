@@ -71,6 +71,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `search_stations` | Stations matching a name, reading, address, or station number |
 | `list_regions` | Regions, prefectures, and areas accepted by the `region` argument |
 | `find_nearby_stations` | Stations near a coordinate, sorted by distance |
+| `get_nearby_snow` | Snow depth and snowfall at nearby JMA stations for a mountain or ski resort, or matching places to choose from |
 | `get_latest_observations` | The latest snow, precipitation, temperature, wind, and weather at a station |
 | `get_observation_history` | Hourly or daily history for one station |
 | `get_upper_air_observations` | Temperature, humidity, and wind at 850, 700, and 500 hPa across Japan |
@@ -86,6 +87,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 
 - Where can I find fresh powder snow in Japan?
 - Which three stations in Nagano Prefecture recorded the most snowfall in the past 24 hours?
+- How much snow fell in the past 24 hours at the stations closest to Mount Yotei (`羊蹄山`)?
 - How much snow fell each hour at Hakuba over the last three hours?
 - Compare snowfall at Hakuba and Myoko over the past 12 hours.
 - How did the 850 hPa temperature change over Sapporo in the last three days?

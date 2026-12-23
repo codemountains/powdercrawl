@@ -35,6 +35,7 @@ const inputs = {
     'limit',
     'lang',
   ],
+  get_nearby_snow: ['query', 'place_id', 'point', 'period_hours', 'radius_km', 'limit', 'offset', 'lang'],
   get_statistics: ['station_id', 'hours', 'lang'],
   get_rankings: Object.keys(rankArgs),
   compare_stations: ['station_ids', 'period_hours', 'lang'],
@@ -206,6 +207,34 @@ export async function verifyMcp(ctx) {
   ctx.check('Station URL from search', englishUrl(ctx, stationPath), station.url);
   ctx.shared.station = station;
   ctx.shared.onboardingSearch = { args: searchArgs, result: search };
+
+  const snow = await callTool(ctx, 'get_nearby_snow', { query: '白馬岳', lang });
+  ctx.check(
+    'Mount Shirouma resolves to snow readings around the summit, nearest station first',
+    ['observations', 'mountain-000465', 'summit', 24, 50, 5, station.id],
+    [
+      snow.status,
+      snow.place?.id,
+      snow.place?.point,
+      snow.hours,
+      snow.radiusKm,
+      snow.rows.length,
+      snow.rows[0]?.station.id,
+    ],
+  );
+  ctx.check(
+    'Nearby snow readings share one observation hour and stay in distance order',
+    true,
+    stamp(snow.observedAt) &&
+      snow.rows.every(
+        ({ station, distanceKm, observation }, i) =>
+          station.elements.includes('snow_depth') &&
+          distanceKm <= snow.radiusKm &&
+          (i === 0 || distanceKm >= snow.rows[i - 1].distanceKm) &&
+          observation.observedAt === snow.observedAt,
+      ),
+  );
+  await citation(ctx, snow, '/observations/nearby-snow', { place_id: snow.place.id }, [snow.place.name, station.url]);
 
   const { areas, url: areasUrl } = await callTool(ctx, 'list_regions', { lang });
   ctx.check(

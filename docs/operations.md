@@ -412,7 +412,7 @@ node scripts/release/traces.mjs "$POWDERCRAWL_WORKER" "$FROM" "$TO" > .tmp/relea
 node scripts/release/report.mjs .tmp/release/traces.jsonl .tmp/release/probes.jsonl > .tmp/release/report.json
 ```
 
-- The [probe](../scripts/release/probe.mjs) fetches each web URL twice in both languages as HTML and Markdown. It lists the MCP tools and calls each tool that reads station or observation data, which excludes `list_regions` and its fixed list of areas. It writes one line per HTTP request and exits with 1 on any failure.
+- The [probe](../scripts/release/probe.mjs) fetches each web URL in both languages as HTML and Markdown. It repeats cacheable pages to measure cache hits. It lists the MCP tools and calls each tool that reads station or observation data, which excludes `list_regions` and its fixed list of areas. It writes one line per HTTP request and exits with 1 on any failure.
 - The report matches probes to traces by Ray ID. In `groups`, `cpuMs` and `wallMs` are Worker time and `probeElapsedMs` is time to response headers. If a `miss` sample is missing, measure again after the next publication.
 - For soundings, review `upperAir.cycles`, backlog and failures. Check `cacheLagMs` p95 from the selected cache's LastModified to publication against the initial targets of 10 minutes during peak collection and 35 minutes outside it. Use `detectionLagMs` and `processingLagMs` to locate delays. Review recovery separately. Record upstream delay from the reference time to LastModified separately from Powdercrawl latency.
 - Check `coverage` for failures, unmatched probes, and missing CPU data. A group whose `usageSamples` is lower than `samples` is partial.

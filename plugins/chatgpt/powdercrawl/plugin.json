@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
   "version": "0.0.7",
-  "description": "Look up snow and weather observations across Japan and compare hourly forecasts and daily snowfall totals from Open-Meteo.",
+  "description": "Look up snow near mountains and ski resorts in Japan, check station weather and compare Open-Meteo forecasts.",
   "author": {
     "name": "Kazuno Fukuda",
     "url": "https://github.com/codemountains"
@@ -15,7 +15,7 @@
         "displayName": "Powdercrawl",
         "developerName": "codemountains",
         "shortDescription": "Explore powder snow in Japan",
-        "longDescription": "Find where fresh snow has fallen across Japan. Compare snow depth, hourly snowfall and overnight totals at stations. Check temperature, wind, precipitation, humidity and visibility. Explore balloon observations at 850, 700 and 500 hPa. Compare hourly forecasts and daily snowfall totals from Open-Meteo by model. Powdercrawl sends the coordinates and optional elevation to Open-Meteo. Check the times, units and sources for each result.",
+        "longDescription": "Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations in Japan. Check hourly and overnight snow, temperature, wind, precipitation, humidity and visibility. Explore balloon observations at 850, 700 and 500 hPa. Compare hourly forecasts and daily snowfall totals by model. For forecasts, Powdercrawl sends the coordinates and optional elevation to Open-Meteo. Check the times, units and sources for each result.",
         "category": "Data & Analytics",
         "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",
@@ -26,13 +26,19 @@
         "composerIcon": "./assets/powdercrawl-icon.png",
         "defaultPrompt": [
           "過去24時間で雪が最も多く降ったのはどこ？ 全国の上位3観測所と、それぞれの降雪量を教えて。",
-          "白馬と飯山では、過去24時間にそれぞれ何cmの雪が降った？",
+          "白馬八方尾根スキー場に近い観測所の24時間降雪量と積雪深を教えて。",
           "Compare tomorrow morning’s hourly snowfall forecasts from JMA and ECMWF at 36.7° N, 137.83° E, elevation 1,800 m."
         ]
       },
       "review": {
         "test_cases": {
           "positive": [
+            {
+              "description": "Compare station observations near the base of a ski resort.",
+              "prompt": "白馬八方尾根スキー場の山麓に近い観測所を3か所選び、直近6時間の降雪量と積雪深を教えて。",
+              "tools_triggered": "get_nearby_snow",
+              "expected_behavior": "Pass query 白馬八方尾根スキー場, point base, period_hours 6 and limit 3. Identify the search point and list stations nearest first with distance and elevation. Report each station’s snowfall.value and observation.snowDepth.value in cm, common observedAt in JST and the returned URL. Flag missing or quasi-normal readings. These measurements describe the stations and may differ from conditions on the slopes."
+            },
             {
               "description": "Look up Hakuba by name and check its three-day change in snow depth against the station page at the same observation time.",
               "prompt": "白馬の積雪深は3日前から何cm変わった？",
@@ -112,11 +118,11 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Compare daily snowfall totals from Open-Meteo alongside hourly forecasts for JMA, ECMWF, GFS and ICON. Each total covers one calendar day in Japan. Powdercrawl preserves negative values and marks missing data separately.",
+        "release_notes": "Search by mountain or ski resort name to compare snowfall and snow depth at nearby JMA stations. Switch between a resort’s upper area and base, or adjust the search radius, station count and snowfall period.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",
-            "description": "日本のどこに、どれだけ新雪が降ったかを調べられます。観測所の積雪深や毎時の降雪量、夜間の降雪量ランキング、上空の気温や風も確認できます。Open-Meteo の毎時予報と日別降雪量をモデル別に比較できます。予報の取得時に、指定した緯度・経度と任意の標高を Open-Meteo に送ります。各結果の時刻や単位、出典も確認できます。"
+            "description": "日本の山名・スキー場名から、周辺の気象庁観測所の降雪量と積雪深を比較できます。毎時や夜間の降雪量、気温、風、降水量、湿度、視程や上空の観測値も調べられます。Open-Meteo の毎時予報と日別降雪量をモデル別に比較できます。予報の取得時に、指定した緯度・経度と任意の標高を Open-Meteo に送ります。各結果の時刻や単位、出典も確認できます。"
           }
         }
       }

@@ -1,7 +1,14 @@
-import { dailyHistoryLimitDays, maxResultLimit, type SnowfallHours, snowfallHours } from '@powdercrawl/snow-data/query';
+import {
+  dailyHistoryLimitDays,
+  maxResultLimit,
+  nearbySnowPath,
+  type SnowfallHours,
+  snowfallHours,
+} from '@powdercrawl/snow-data/query';
 import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import { forecastPath, type Locale, localPath, type Page, type PageContext } from './model';
 import { rankingPage, regionPage, regionsPage } from './pages/area';
+import { nearbySnowPage } from './pages/nearby-snow';
 import {
   areaSlugSpelling,
   integerSpelling,
@@ -97,6 +104,12 @@ const routes: Route[] = [
   { name: '/stations/nearby', pattern: /^\/stations\/nearby$/, page: nearbyPage, queryDefinesView: true },
   { name: '/stations/compare', pattern: /^\/stations\/compare$/, page: comparePage, queryDefinesView: true },
   { name: '/observations/search', pattern: /^\/observations\/search$/, page: searchPage, queryDefinesView: true },
+  {
+    name: nearbySnowPath,
+    pattern: new RegExp('^' + nearbySnowPath + '$'),
+    page: nearbySnowPage,
+    queryDefinesView: true,
+  },
   {
     name: '/observations/snowfall-totals',
     pattern: /^\/observations\/snowfall-totals$/,

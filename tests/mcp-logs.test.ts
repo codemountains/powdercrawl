@@ -77,6 +77,7 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
   const calls: Array<[string, Record<string, unknown>]> = [
     ['find_nearby_stations', { latitude: 36.123457, longitude: 137.654321 }],
     ['search_stations', { query: 'ZZQUERY' }],
+    ['get_nearby_snow', { query: 'ZZDESTINATION' }],
     ['get_rankings', { region: 'ZZREGION' }],
     ['get_latest_observations', { station_id: '00000' }],
     ['get_latest_observations', { station_id: 'ZZBADID' }],
@@ -117,6 +118,7 @@ test('MCP tool calls keep tool inputs and client metadata out of logs and usage 
     [
       [['find_nearby_stations'], ['ok', 'bypass']],
       [['search_stations'], ['ok', 'bypass']],
+      [['get_nearby_snow'], ['ok', 'bypass']],
       [['get_rankings'], ['error', 'bypass']],
       [['get_latest_observations'], ['error', 'bypass']],
       [['get_weather_forecast'], ['ok', 'miss']],

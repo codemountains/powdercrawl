@@ -125,6 +125,7 @@ locals {
       forecast = "${stream} |= `\"operation\":\"forecast.request\"` | json | __error__=\"\" | operation=\"forecast.request\""
       cron     = "${stream} |= `\"elapsedMs\":` | json | __error__=\"\" | outcome!=\"\""
       d1       = "${stream} |~ `\"operation\":\"(query\\.|web\\.cache_revision|mcp\\.cache_hit)` | json | __error__=\"\""
+      view     = "${stream} |= `\"operation\":\"request\"` |= `\"navigation\":true` | json | __error__=\"\" | operation=\"request\" | client=\"browser\" | format=\"html\" | status=~\"200|304\""
       problems = "${stream} |~ `\"operation\":\"(error|heartbeat)\"|\"outcome\":\"failed\"`"
     }
   }
@@ -137,6 +138,8 @@ locals {
 
   traffic_log_queries = {
     for name, q in local.log_lines : name => {
+      views         = [{ instant = true, expr = "sum(count_over_time(${q.view} [$__range])) or vector(0)" }]
+      view_pages    = [{ expr = "sum by (page) (count_over_time(${q.view} | label_format page=`{{ regexReplaceAll \"^(/[^/]*).*\" .route \"$1\" }}` [$__auto]))", legend = "{{page}}" }]
       requests      = [{ expr = "sum by (surface, status) (count_over_time(${q.request} [$__auto]))", legend = "{{surface}} {{status}}" }]
       clients       = [{ expr = "sum by (client) (count_over_time(${q.request} [$__auto]))", legend = "{{client}}" }]
       server_errors = [{ instant = true, expr = "(sum(count_over_time(${q.request} | status >= 500 [$__range])) or vector(0)) / sum(count_over_time(${q.request} [$__range])) * 100" }]

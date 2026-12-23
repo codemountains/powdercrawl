@@ -40,6 +40,18 @@ export function clientFamily(userAgent: string | null): ClientFamily {
   return 'other';
 }
 
+/**
+ * Whether a browser says it is opening this page. Browsers set these headers themselves, and most
+ * clients that only copy a browser's User-Agent leave them out. Prefetched pages do not count.
+ */
+export function isNavigation(headers: Headers) {
+  return (
+    headers.get('Sec-Fetch-Mode') === 'navigate' &&
+    headers.get('Sec-Fetch-Dest') === 'document' &&
+    !headers.has('Sec-Purpose')
+  );
+}
+
 export interface RequestRecord {
   format?: string;
   lang?: string;
@@ -110,6 +122,7 @@ export function logRequest(summary: RequestSummary, ctx?: TracingContext) {
       rpc: record.rpc,
       tool: record.tool,
       client: clientFamily(summary.request.headers.get('User-Agent')),
+      navigation: isNavigation(summary.request.headers) || undefined,
       rowsRead: rowsReadBy(summary.request),
       durationMs: Date.now() - summary.startedAt,
       isolateFirst: summary.isolateFirst,

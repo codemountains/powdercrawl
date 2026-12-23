@@ -4,7 +4,7 @@ import { SnowData } from '@powdercrawl/snow-data/query';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 import { measureCron } from '../apps/worker/src/ingest/shared/usage';
-import { clientFamily, describeRpc, errorFields } from '../apps/worker/src/observability';
+import { clientFamily, describeRpc, errorFields, isNavigation } from '../apps/worker/src/observability';
 import { routeName } from '../apps/worker/src/web/route-name';
 import { database, fakeD1 } from './support/database';
 
@@ -159,6 +159,38 @@ test('each request writes one summary line and span attributes without its query
   assert.equal(attributes['powdercrawl.route'], '/stations/nearby');
   assert.equal(attributes['powdercrawl.client'], 'other-bot');
   assert.equal(attributes['powdercrawl.rows_read'], summary.rowsRead);
+});
+
+test('only pages a browser opens are navigations', () => {
+  const open = { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
+  const cases: [Record<string, string>, boolean][] = [
+    [open, true],
+    [{ ...open, 'Sec-Purpose': 'prefetch;prerender' }, false],
+    [{ ...open, 'Sec-Fetch-Dest': 'iframe' }, false],
+    [{ 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty' }, false],
+    [{}, false],
+  ];
+  for (const [headers, expected] of cases) {
+    assert.equal(isNavigation(new Headers(headers)), expected, JSON.stringify(headers));
+  }
+});
+
+test('the summary line marks a page a browser opens and leaves other requests unmarked', async (t) => {
+  const logs = captureLogs(t);
+  const env = { DB: await database(t), REQUEST_LIMIT: allow, READ_LIMIT: allow } as unknown as Env;
+  const { ctx } = tracedContext();
+  const agent = { 'User-Agent': 'Mozilla/5.0 (Macintosh) Safari/605.1.15', Accept: 'text/html' };
+  const open = { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
+  for (const headers of [{ ...agent, ...open }, agent]) {
+    await worker.fetch(new Request('https://powder.example/stations', { headers }), env, ctx);
+  }
+  assert.deepEqual(
+    logs.of('request').map(({ client, format, status, navigation }) => ({ client, format, status, navigation })),
+    [
+      { client: 'browser', format: 'html', status: 200, navigation: true },
+      { client: 'browser', format: 'html', status: 200, navigation: undefined },
+    ],
+  );
 });
 
 test('requests over a budget are summarized with the budget they used up', async (t) => {

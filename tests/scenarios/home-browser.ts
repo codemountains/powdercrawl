@@ -643,6 +643,10 @@ for (const javaScriptEnabled of [true, false]) {
       assert.ok(await station.isVisible());
       assert.ok(await place.isHidden());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const widths = await page
+        .locator('.search-target label')
+        .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().width));
+      assert.ok(Math.max(...widths) - Math.min(...widths) < 0.5, 'equal target widths: ' + widths);
       if (javaScriptEnabled) {
         await station.fill(term);
         if (term === '関山') {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Look up snow near mountains and ski resorts in Japan, check station weather and compare Open-Meteo forecasts.",
   "author": {
     "name": "Kazuno Fukuda",

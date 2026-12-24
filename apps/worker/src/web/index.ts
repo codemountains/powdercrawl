@@ -85,10 +85,11 @@ export function createWebApp() {
     const forecastEnabled = c.env.FORECAST_ENABLED === 'true';
     if (path === forecastPath || path === '/ja' + forecastPath) {
       if (!forecastEnabled) return errorResponse(c.req.raw, 404);
-      if (path !== forecastPath) {
-        url.pathname = forecastPath + (explicitMd ? '.md' : '');
-        return c.redirect(url.href, 308);
-      }
+      // Sites that link here, such as ChatGPT, append utm_* parameters, which the strict forecast query rejects.
+      const tracking = [...url.searchParams.keys()].filter((name) => name.startsWith('utm_'));
+      for (const name of tracking) url.searchParams.delete(name);
+      if (path !== forecastPath) url.pathname = forecastPath + (explicitMd ? '.md' : '');
+      if (path !== forecastPath || tracking.length) return c.redirect(url.href, 308);
       // Forecasts have their own expiry, independent of observation revisions.
       const { forecastPage } = await import('./pages/forecast');
       const page = await forecastPage(c.env, c.req.raw, url, lang, c.executionCtx);

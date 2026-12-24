@@ -15,7 +15,7 @@
         "displayName": "Powdercrawl",
         "developerName": "codemountains",
         "shortDescription": "Explore powder snow in Japan",
-        "longDescription": "Find your next powder day. Explore fresh snowfall across Japan. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check hourly or overnight snowfall, plus temperature, wind, precipitation, humidity and visibility. You can also view weather balloon observations at 850, 700 and 500 hPa, and compare hourly forecasts and daily snowfall totals by model. For forecasts, Powdercrawl sends the coordinates you specify and any elevation to Open-Meteo.",
+        "longDescription": "Find your next powder day in Japan. Ask where the most snow fell overnight, how deep the snow is near your ski resort, or how much is forecast this week. Snowfall and snow depth come from Japan Meteorological Agency stations, and you can compare forecasts from several weather models. No account needed.",
         "category": "Data & Analytics",
         "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",
@@ -122,11 +122,11 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Search by mountain or ski resort name to compare snowfall and snow depth at nearby JMA stations. Switch between a resort’s upper area and base, or adjust the search radius, station count and snowfall period. Compare hourly forecasts and daily snowfall totals from Open-Meteo by model for a location in Japan. The listing description is shorter and now opens with what Powdercrawl is for: finding your next powder day.",
+        "release_notes": "Search by mountain or ski resort name to compare snowfall and snow depth at nearby JMA stations. Switch between a resort’s upper area and base, or adjust the search radius, station count and snowfall period. Compare hourly forecasts and daily snowfall totals from Open-Meteo by model for a location in Japan. The listing description is shorter and now shows what you can ask to find your next powder day.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",
-            "description": "次のパウダーデイを見つけよう。日本全国の新雪を調べられます。山名・スキー場名から、周辺の気象庁観測所の降雪量と積雪深を比較できます。毎時や夜間の降雪量、気温、風、降水量、湿度、視程や上空の観測値も調べられます。Open-Meteo の毎時予報と日別降雪量をモデル別に比較できます。予報の取得時に、指定した緯度・経度と任意の標高を Open-Meteo に送ります。"
+            "description": "次のパウダーデイを見つけよう。昨夜いちばん雪が降った場所、行きたいスキー場周辺の積雪、今週の降雪予報を、聞くだけで調べられます。降雪量と積雪深は気象庁の観測値です。予報は複数の気象モデルを比較できます。登録は不要です。"
           }
         }
       }

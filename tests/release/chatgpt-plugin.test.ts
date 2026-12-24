@@ -73,6 +73,12 @@ for (const [environment, origin, displayName] of [
     );
     assert.match(skill, /get_nearby_snow/);
     assert.match(skill, /get_weather_forecast/);
+    assert.match(skill, /compare_places/);
+    assert.ok(
+      openai.review.test_cases.positive.some((example: { tools_triggered: string }) =>
+        example.tools_triggered.includes('compare_places'),
+      ),
+    );
     assert.ok(skill.includes('https://open-meteo.com/'));
     assert.ok(skill.includes('https://creativecommons.org/licenses/by/4.0/'));
     assert.ok(openai.review.test_cases.negative.length > 0);

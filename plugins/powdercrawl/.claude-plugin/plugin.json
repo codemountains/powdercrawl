@@ -1,8 +1,8 @@
 {
   "name": "powdercrawl",
   "displayName": "Powdercrawl",
-  "version": "0.0.8",
-  "description": "Find your next powder day in Japan. Ask where the most snow fell overnight, how deep the snow is near your ski resort, or how much is forecast this week. Snowfall and snow depth come from Japan Meteorological Agency stations, and you can compare forecasts from several weather models. No account needed.",
+  "version": "0.0.9",
+  "description": "Find your next powder day in Japan. Compare nearby snowfall and forecasts across mountains and ski resorts, or check the upper area and base of one resort. See how much snow fell overnight at Japan Meteorological Agency stations and what each weather model predicts for tomorrow. No account needed.",
   "author": {
     "name": "Kazuno Fukuda",
     "url": "https://github.com/codemountains"

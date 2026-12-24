@@ -1,7 +1,7 @@
 import { areaByName, type Language } from '../stations/regions.ts';
 import { placePageSize } from './defaults.ts';
 import index from './place-index.json' with { type: 'json' };
-import type { NearbySnowOptions, PlaceKind, SnowPlace } from './places.ts';
+import type { NearbySnowOptions, Place, PlaceKind } from './places.ts';
 
 type Position = [latitude: number, longitude: number, elevation: number | null];
 type Detail = [
@@ -45,7 +45,7 @@ function match(
   return candidates([...official, ...alternate, ...partial], offset);
 }
 
-function describe(id: string, detail: Detail, lang: Language, point?: 'upper' | 'base'): Omit<SnowPlace, 'url'> {
+function describe(id: string, detail: Detail, lang: Language, point?: 'upper' | 'base'): Place {
   const [name, regions, area, origin, primary, base] = detail;
   const [latitude, longitude, elevation] = point === 'base' && base ? base : primary;
   const prefectures = regions.map((id) => areaByName(id)![lang]);
@@ -76,7 +76,14 @@ export function openPlaceIndex(data: typeof index) {
     const column = (ids ??= data.ids.split('\n'));
     return (i: number) => column[i].startsWith(idPrefixes[kind]);
   }
+  function indexForId(placeId: string) {
+    ids ??= data.ids.split('\n');
+    const selected = ids.indexOf(placeId);
+    if (selected === -1) throw new RangeError('Unknown place_id. Search by name to find a current place ID.');
+    return selected;
+  }
   return {
+    indexForId,
     lookup(
       query: string,
       placeId: string | undefined,
@@ -89,10 +96,7 @@ export function openPlaceIndex(data: typeof index) {
         const preferResort = point && !kind ? ofKind('ski_resort') : undefined;
         return match(names, query, offset, accepts, preferResort);
       }
-      ids ??= data.ids.split('\n');
-      const selected = ids.indexOf(placeId);
-      if (selected === -1) throw new RangeError('Unknown place_id. Search by name to find a current place ID.');
-      return { selected, candidates: [], total: 0 };
+      return { selected: indexForId(placeId), candidates: [], total: 0 };
     },
     placeAt(i: number, lang: Language, point?: 'upper' | 'base') {
       ids ??= data.ids.split('\n');
@@ -102,4 +106,4 @@ export function openPlaceIndex(data: typeof index) {
   };
 }
 
-export const { lookup, placeAt } = openPlaceIndex(index);
+export const { indexForId, lookup, placeAt } = openPlaceIndex(index);

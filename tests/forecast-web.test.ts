@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resolvePlace } from '@powdercrawl/snow-data/query';
+import { forecastAtPlace } from '../apps/worker/src/forecast/location';
 import { parseInput } from '../apps/worker/src/forecast/provider';
 import { createWebApp } from '../apps/worker/src/web';
 import { forecastPath, forecastUrl } from '../apps/worker/src/web/model';
@@ -23,8 +25,50 @@ test('a forecast citation keeps the exact coordinates and selections across lang
       const url = new URL(forecastUrl(origin, lang, request));
       assert.equal(url.pathname, lang === 'en' ? '/en/forecast' : '/forecast');
       assert.equal(routeName(url.pathname + '.md'), forecastPath);
-      assert.deepEqual(forecastQuery(url.searchParams), request);
+      assert.deepEqual(forecastQuery(url.searchParams, lang), { input: request });
     }
+  }
+});
+
+test('place forecasts resolve only the selected catalog point and cite the same selection', () => {
+  for (const [id, point, latitude, longitude, elevation, label] of [
+    ['ski-000008', undefined, 36.857047, 138.714361, 1837, 'upper'],
+    ['ski-000008', 'upper', 36.857047, 138.714361, 1837, 'upper'],
+    ['ski-000008', 'base', 36.893111, 138.77504, 627, 'base'],
+    ['mountain-000465', undefined, 36.75851, 137.758555, 2932, 'summit'],
+    ['mountain-009308', undefined, 36.696231, 137.789956, 2003, 'representative'],
+  ] as const) {
+    for (const lang of ['ja', 'en'] as const) {
+      const query = new URLSearchParams({ place_id: id, hourly: 'snowfall,temperature_2m', forecast_days: '2' });
+      if (point) query.set('point', point);
+      const { input, place } = forecastQuery(query, lang);
+      assert.equal(place?.point, label);
+      assert.equal(place?.estimated, label === 'representative');
+      assert.deepEqual(
+        input,
+        parseInput({ latitude, longitude, elevation, forecast_days: 2, hourly: ['snowfall', 'temperature_2m'] }),
+      );
+      const url = new URL(forecastUrl(origin, lang, input, place));
+      assert.equal(url.searchParams.get('point'), id.startsWith('ski-') ? label : null);
+      assert.equal(url.searchParams.get('place_id'), id);
+      assert.deepEqual(forecastQuery(url.searchParams, lang), { input, place });
+    }
+  }
+});
+
+test('a missing catalog elevation selects provider terrain while sea level is explicit', () => {
+  for (const elevation of [null, 0]) {
+    const place = { ...resolvePlace('mountain-009308', 'en'), elevation };
+    const request = forecastAtPlace(place, { models: ['ecmwf_ifs'] });
+    assert.equal(Object.hasOwn(request, 'elevation'), elevation !== null);
+    assert.equal(request.elevation, elevation ?? undefined);
+    const data = { ...forecastFixture(request, Date.parse(fetchedAt)), modelMetadata: {} };
+    const page = forecastView({ request, data, source: 'https://open-meteo.com/', fetchedAt }, 'en', place);
+    const md = renderPage(page, forecastPath, new URL(forecastUrl(origin, 'en', request, place)), 'en', true);
+    assert.ok(md.includes('Representative point (estimated)'));
+    assert.ok(
+      md.includes('Requested elevation: ' + (elevation === null ? 'Using Open-Meteo terrain elevation' : '0 m')),
+    );
   }
 });
 
@@ -137,7 +181,7 @@ test('a forecast link with campaign parameters redirects to the same forecast wi
     assert.equal(response.status, 308);
     const location = new URL(response.headers.get('location')!);
     assert.equal(location.pathname, target);
-    assert.deepEqual(forecastQuery(location.searchParams), request);
+    assert.deepEqual(forecastQuery(location.searchParams, 'ja'), { input: request });
   }
 });
 
@@ -154,6 +198,18 @@ test('disabled or invalid forecast requests never need an upstream request or an
     'latitude=36&longitude=137&latitude=36',
     'latitude=36&longitude=137&apikey=secret',
     'latitude=36&longitude=137&hourly=invalid',
+    'latitude=36',
+    'latitude=36&longitude=137&point=base',
+    'place_id=',
+    'place_id=ski-999999',
+    'place_id=ski-000008&latitude=36',
+    'place_id=ski-000008&longitude=137',
+    'place_id=ski-000008&elevation=0',
+    'place_id=ski-000008&place_id=ski-000008',
+    'place_id=ski-000008&point=base&point=upper',
+    'place_id=ski-000008&point=summit',
+    'place_id=mountain-000465&point=base',
+    'point=upper',
   ]) {
     const response = await app.request(origin + '/en/forecast.md?' + query, {}, env, ctx);
     assert.equal(response.status, 400);

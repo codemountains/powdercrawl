@@ -1,6 +1,7 @@
 import type { SnowfallHours } from '../jma/snowfall-periods.ts';
 import type { StationRecord } from '../stations/master.ts';
 import { areaByName, areaDirectory, type Language } from '../stations/regions.ts';
+import { type ComparePlacesOptions, comparePlaces } from './compare-places.ts';
 import type { QueryContext } from './context.ts';
 import type { ObservationFilters } from './discovery.ts';
 import { dailyHistory, type HistoryRange, history, statistics } from './history.ts';
@@ -30,9 +31,11 @@ export { snowDepthChangeHours } from './latest.ts';
 export {
   type NearbySnowOptions,
   type NearbySnowResult,
+  type Place,
   type PlaceKind,
   placeKinds,
   placeSources,
+  resolvePlace,
   type SnowPlace,
 } from './places.ts';
 export { type PrecipitationMetric, precipitationHours } from './precipitation.ts';
@@ -149,6 +152,9 @@ export class SnowData implements QueryContext {
   }
   nearbySnow(options: NearbySnowOptions) {
     return nearbySnow(this, options);
+  }
+  comparePlaces(places: Parameters<typeof comparePlaces>[1], options?: ComparePlacesOptions) {
+    return comparePlaces(this, places, options);
   }
   latest(id: string) {
     return latest(this, id);

@@ -3,6 +3,7 @@ import { SnowData } from '@powdercrawl/snow-data/query';
 import type { Env } from '../env';
 import { type CacheStatus, logError, type RequestRecord, type TracingContext } from '../observability';
 import { cacheKey, edgeCacheControl } from '../web/cache';
+import { comparePlacesTool, registerComparePlaces } from './compare-places';
 import { forecastTool, registerForecast } from './forecast';
 import { serverInfo } from './info';
 import { cacheJsonSchema } from './schema-cache';
@@ -16,7 +17,8 @@ const observationUpdateBlock = {
   text: JSON.stringify({
     ...toolUpdate,
     addedOutputs: {},
-    addedTools: toolUpdate.addedTools.filter((name) => name !== forecastTool),
+    addedInputs: { get_observation_history: toolUpdate.addedInputs.get_observation_history },
+    addedTools: toolUpdate.addedTools.filter((name) => name !== forecastTool && name !== comparePlacesTool),
   }),
 };
 
@@ -57,7 +59,7 @@ let names: ReadonlySet<string> | undefined;
 let namesWithForecast: ReadonlySet<string> | undefined;
 export function toolNames(forecastEnabled = false) {
   names ??= new Set(definedTools().map(([name]) => name));
-  if (forecastEnabled) return (namesWithForecast ??= new Set([...names, forecastTool]));
+  if (forecastEnabled) return (namesWithForecast ??= new Set([...names, forecastTool, comparePlacesTool]));
   return names;
 }
 
@@ -134,7 +136,9 @@ export function serverFor(
 
   for (const tool of definedTools()) registerTool(...tool);
   if (env.FORECAST_ENABLED === 'true') {
-    registerForecast(server, env, origin, request ?? new Request(new URL('/mcp', origin)), ctx, updateBlock);
+    const req = request ?? new Request(new URL('/mcp', origin));
+    registerForecast(server, env, origin, req, ctx, updateBlock);
+    registerComparePlaces(server, env, origin, req, ctx, updateBlock);
   }
   return server;
 }

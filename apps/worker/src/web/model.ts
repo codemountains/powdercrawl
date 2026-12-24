@@ -1,4 +1,4 @@
-import { type PlaceKind, type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
+import { type Place, type PlaceKind, type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
 import type { ForecastInput } from '../forecast/provider';
 
 export type Locale = 'ja' | 'en';
@@ -32,21 +32,27 @@ export function localPath(path: string, lang: Locale) {
 }
 
 export const forecastPath = '/forecast';
+export const forecastLicenseUrl = 'https://creativecommons.org/licenses/by/4.0/';
 
 export function forecastPointUrl(
   origin: string,
   lang: Locale,
-  input: Pick<ForecastInput, 'latitude' | 'longitude' | 'elevation'>,
+  input: Pick<ForecastInput, 'latitude' | 'longitude' | 'elevation'> | Place,
 ) {
   const url = new URL(localPath(forecastPath, lang), origin);
+  if ('point' in input) {
+    url.searchParams.set('place_id', input.id);
+    if (input.kind === 'ski_resort') url.searchParams.set('point', input.point);
+    return url;
+  }
   url.searchParams.set('latitude', String(input.latitude));
   url.searchParams.set('longitude', String(input.longitude));
   if (input.elevation !== undefined) url.searchParams.set('elevation', String(input.elevation));
   return url;
 }
 
-export function forecastUrl(origin: string, lang: Locale, input: ForecastInput) {
-  const url = forecastPointUrl(origin, lang, input);
+export function forecastUrl(origin: string, lang: Locale, input: ForecastInput, place?: Place) {
+  const url = forecastPointUrl(origin, lang, place ?? input);
   url.searchParams.set('forecast_days', String(input.forecast_days));
   url.searchParams.set('models', input.models.join(','));
   url.searchParams.set('hourly', input.hourly.join(','));

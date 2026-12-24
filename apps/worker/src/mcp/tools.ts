@@ -37,6 +37,7 @@ import {
   limit,
   metric,
   observation,
+  placeCredits,
   placeId,
   placeQuery,
   precipitationObservation,
@@ -97,6 +98,33 @@ const selectedSnowfall =
 
 const tiedRanking = `Keep tied ranks: equal values share a rank, so never call one station the highest while another shares rank 1. omittedTiedStations counts stations past limit that share the last row's rank: when it is above 0, say how many more share it, or raise limit (up to ${maxResultLimit}) to list them. These stations are eligible, not excluded.`;
 const omittedTiedStations = z.int().min(0).describe("Eligible stations past limit that share the last row's rank.");
+
+export const snowfallTotalsSchema = z.object({
+  start: jstTime.describe('Start of the period, not included. Pass as from_jst to read the same hours.'),
+  end: jstTime.describe('Last hour included in every total. Pass as to_jst.'),
+  hours: z.int().min(1).max(maxSnowfallTotalHours),
+  latestPublishedAt: time.describe('Latest hour of 1-hour snowfall published for every station.'),
+  unpublishedHours: z.array(jstTime),
+  unit: z.literal('cm'),
+  rows: z.array(
+    z.object({
+      rank: z.int().nullable().describe('Null when the station has no total.'),
+      station,
+      snowfall: z.object({
+        value: z.number().nullable().describe('Total in cm. Null unless every hour has a usable reading.'),
+        validCount: z.int(),
+        expectedCount: z.int(),
+        quasiNormalCount: z.int().describe('Hours with AMeDAS quality 1 (quasi-normal).'),
+      }),
+    }),
+  ),
+  total: z.int(),
+  eligible: z.int(),
+  excluded: z.int(),
+  omittedTiedStations,
+  missingStationIds: z.array(stationId).optional().describe('Requested IDs outside the active snow network.'),
+  ...citation,
+});
 
 const pad = (hour: number) => String(hour).padStart(2, '0');
 
@@ -160,16 +188,22 @@ function selectElements(row: HistoryRow, elements: HistoryElement[]) {
 
 // Clients can retain an older tools/list and skill independently of the server version.
 export const toolUpdate = {
-  toolsRevision: '2026-12-23.2',
-  addedOutputs: { get_weather_forecast: ['data.modelMetadata', 'data.daily', 'data.daily_units'] },
+  toolsRevision: '2026-12-25.1',
+  addedOutputs: {
+    get_weather_forecast: ['data.modelMetadata', 'data.daily', 'data.daily_units', 'place', 'placeSources'],
+  },
   addedTools: [
     'get_snowfall_totals',
     'get_upper_air_observations',
     'get_upper_air_history',
     'get_weather_forecast',
+    'compare_places',
     'get_nearby_snow',
   ],
-  addedInputs: { get_observation_history: ['from_jst', 'to_jst', 'elements'] },
+  addedInputs: {
+    get_weather_forecast: ['place_id', 'point'],
+    get_observation_history: ['from_jst', 'to_jst', 'elements'],
+  },
   historyElements,
   note: 'If a needed tool or input is missing, the plugin or connector may have an older tool list.',
 };
@@ -357,9 +391,7 @@ export function registerTools(registerTool: RegisterTool) {
         radiusKm: z.number().positive(),
         limit: z.int().positive(),
         suggestedRadiusKm: z.number().positive().nullable(),
-        placeSources: z
-          .object({ mountain: z.url(), ski_resort: z.url(), license: z.url() })
-          .describe('Powdercrawl place data credits by kind and CC BY 4.0 license. The observation source is JMA.'),
+        placeSources: placeCredits,
         ...citation,
       }),
     },
@@ -621,32 +653,7 @@ export function registerTools(registerTool: RegisterTool) {
           (input) => input.station_ids === undefined || (input.region === undefined && input.limit === undefined),
           'Use station_ids without region or limit.',
         ),
-      outputSchema: z.object({
-        start: jstTime.describe('Start of the period, not included. Pass as from_jst to read the same hours.'),
-        end: jstTime.describe('Last hour included in every total. Pass as to_jst.'),
-        hours: z.int().min(1).max(maxSnowfallTotalHours),
-        latestPublishedAt: time.describe('Latest hour of 1-hour snowfall published for every station.'),
-        unpublishedHours: z.array(jstTime),
-        unit: z.literal('cm'),
-        rows: z.array(
-          z.object({
-            rank: z.int().nullable().describe('Null when the station has no total.'),
-            station,
-            snowfall: z.object({
-              value: z.number().nullable().describe('Total in cm. Null unless every hour has a usable reading.'),
-              validCount: z.int(),
-              expectedCount: z.int(),
-              quasiNormalCount: z.int().describe('Hours with AMeDAS quality 1 (quasi-normal).'),
-            }),
-          }),
-        ),
-        total: z.int(),
-        eligible: z.int(),
-        excluded: z.int(),
-        omittedTiedStations,
-        missingStationIds: z.array(stationId).optional().describe('Requested IDs outside the active snow network.'),
-        ...citation,
-      }),
+      outputSchema: snowfallTotalsSchema,
     },
     (data, { from_jst, to_jst, station_ids, region, limit }) =>
       data.snowfallTotals({ from: from_jst, to: to_jst, stationIds: station_ids, region, limit }),

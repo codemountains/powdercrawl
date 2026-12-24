@@ -8,7 +8,7 @@ With it, your assistant can:
 - rank stations by snowfall, nationwide or by region
 - check temperature, wind, precipitation, humidity, and visibility at a station
 - read weather balloon observations at 850, 700, and 500 hPa
-- compare hourly forecasts and daily snowfall totals by model
+- compare nearby snow observations and model forecasts across mountains and ski resorts, including the upper area and base of the same resort
 
 Answers can cite the observation time, unit, source, and matching Powdercrawl page.
 
@@ -40,7 +40,7 @@ The [terms of use](https://powdercrawl.com/en/terms#reuse) explain how to credit
 ## What is sent where
 
 - **To Powdercrawl.** Your AI client sends the tool inputs, such as a station name, region, period, or coordinates. The tools do not request your conversation history. Some clients also send your language setting, approximate location, and anonymized user or conversation identifiers, which Powdercrawl does not use.
-- **To Open-Meteo.** For a forecast, Powdercrawl sends the coordinates, any elevation you give, the forecast period, models, and weather variables. Links to forecast pages contain the coordinates and elevation, so use a destination and not a private location such as your home.
+- **To Open-Meteo.** For a forecast, Powdercrawl sends the coordinates, any selected elevation, the forecast period, models, and weather variables. When you select a mountain or resort, Powdercrawl uses its registered coordinates and elevation. Forecast links contain the place ID and any upper or base selection, or your explicit coordinates and elevation. Avoid private locations such as your home.
 - **In logs.** Cloudflare hosts the server. Execution logs include the connecting IP address, an approximate location inferred from it, the request time, the client type, and the name of the tool, but not the tool inputs. Copies of the logs go to Grafana Cloud for monitoring.
 
 The [privacy policy](https://powdercrawl.com/en/privacy) has the full details.

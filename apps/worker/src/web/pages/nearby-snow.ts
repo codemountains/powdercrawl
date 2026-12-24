@@ -4,48 +4,13 @@ import {
   type PlaceKind,
   placeKinds,
   placePageSize,
-  placeSources,
   type SnowPlace,
   snowfallHours,
 } from '@powdercrawl/snow-data/query';
 import { dataFormat, schema } from '../data-format';
-import {
-  type Cell,
-  type Link,
-  type Locale,
-  link,
-  type Page,
-  type PageContext,
-  type Section,
-  translator,
-} from '../model';
+import { forecastPointUrl, type Link, type Locale, link, type Page, type PageContext, type Section } from '../model';
+import { originLabel, placeSource } from '../place-format';
 import { numericParam, snowfallPeriodParam } from './params';
-
-function placeSource(lang: Locale, place?: SnowPlace): Cell {
-  const t = translator(lang);
-  const mountains = link(t('山岳', 'Mountains'), placeSources.mountain);
-  const resorts = link(t('スキー場', 'Ski resorts'), placeSources.ski_resort);
-  return {
-    kind: 'parts',
-    parts: [
-      'Powdercrawl · ',
-      ...(place ? [place.kind === 'mountain' ? mountains : resorts] : [mountains, ' / ', resorts]),
-      ' · ',
-      link('CC BY 4.0', placeSources.license),
-    ],
-  };
-}
-
-function originLabel(place: SnowPlace, lang: Locale) {
-  const t = translator(lang);
-  const label = {
-    summit: t('山頂', 'Summit'),
-    representative: t('代表点', 'Representative point'),
-    upper: t('上部', 'Upper slope'),
-    base: t('山麓', 'Base'),
-  }[place.point];
-  return label + (place.estimated ? t('（推定）', ' (estimated)') : '');
-}
 
 function elevation(place: SnowPlace) {
   return place.elevation === null ? '—' : place.elevation + ' m';
@@ -222,7 +187,7 @@ function readings(lang: Locale, result: NearbySnowResult, place: SnowPlace): Sec
   };
 }
 
-export async function nearbySnowPage({ data, url, lang }: PageContext): Promise<Page> {
+export async function nearbySnowPage({ data, url, lang, forecastEnabled }: PageContext): Promise<Page> {
   const q = url.searchParams;
   if (!q.size) return searchPage(lang);
   if (q.getAll('q').length > 1 || q.getAll('place_id').length > 1) {
@@ -268,6 +233,15 @@ export async function nearbySnowPage({ data, url, lang }: PageContext): Promise<
         { label: labels.source, value: link(t('気象庁', 'JMA'), result.source) },
         { label: t('地点情報', 'Place data'), value: placeSource(lang, place) },
       ],
+      navigation: forecastEnabled
+        ? [
+            {
+              label: t('この地点の予報を見る', 'View forecast for this location'),
+              href: forecastPointUrl(url.origin, lang, place).href,
+              nofollow: true,
+            },
+          ]
+        : undefined,
     },
     sections: [
       readings(lang, result, place),

@@ -591,8 +591,15 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 [
                   'get_weather_forecast',
                   t(
-                    '緯度・経度と任意の標高（m）を指定して、Open-Meteo の毎時予報と日別降雪量を取得する。forecast_days は日本時間の今日から1〜7日間（既定3日）。models でモデル、hourly で毎時の項目を選ぶ',
-                    'Get hourly forecasts and daily snowfall totals from Open-Meteo for a latitude, longitude and optional elevation in metres. Set forecast_days to 1–7 days starting today in JST (default 3). Use models to pick forecast models and hourly to select hourly variables.',
+                    '山やスキー場の place_id、または緯度・経度と任意の標高（m）で、Open-Meteo の毎時予報と日別降雪量を取得する。スキー場の point は上部（upper、既定）か麓（base）を指定する。forecast_days は日本時間の今日から1〜7日間（既定3日）。models でモデル、hourly で毎時の項目を選ぶ',
+                    'Get hourly forecasts and daily snowfall totals from Open-Meteo by mountain or ski resort place_id, or by coordinates and optional elevation in metres. For resorts choose upper (default) or base. Set forecast_days to 1–7 days starting today in JST (default 3). Use models to pick forecast models and hourly to select hourly variables.',
+                  ),
+                ],
+                [
+                  'compare_places',
+                  t(
+                    '山やスキー場の上部・麓を2〜5地点指定し、最寄りの観測所の積雪深・降雪量と地点別のモデル予報を比較する。観測所が共通なら観測値は1件。観測だけなら include_forecast を false にする',
+                    'Compare 2–5 mountains, resort upper areas or bases. Each point has its own model forecasts. Shared stations report snow depth and snowfall once. Set include_forecast to false for observations only.',
                   ),
                 ],
               ],
@@ -601,6 +608,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
           {
             heading: t('質問の例', 'Example questions'),
             paragraphs: [
+              t(
+                '白馬岳と白馬八方尾根スキー場の上部・麓で、昨晩の周辺の降雪量と明朝8時の気温・風速予報を比較して。',
+                'Compare last night’s nearby snowfall and tomorrow’s 08:00 temperature and wind forecasts for Mount Shirouma and the upper area and base of Hakuba Happo-One.',
+              ),
               t(
                 '倶知安の直近3時間の降雪量を1時間ごとに教えて。',
                 'How much snow fell in each of the last three hours at Kutchan?',

@@ -78,6 +78,10 @@ export async function cachedForecast(
       return entry;
     }),
   );
+  // A different model's failure must not hide a quota refusal from the next place.
+  for (const result of results) {
+    if (result.status === 'rejected' && result.reason?.status === 429) throw result.reason;
+  }
   return combineForecasts(
     input,
     results.map((result) => {

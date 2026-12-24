@@ -50,6 +50,9 @@ export const placeId = z
   .string()
   .regex(/^(mountain|ski)-\d{6}$/)
   .describe('Powdercrawl place ID returned by get_nearby_snow.');
+export const placeCredits = z
+  .object({ mountain: z.url(), ski_resort: z.url(), license: z.url() })
+  .describe('Powdercrawl place data credits by kind and CC BY 4.0 license.');
 export const snowPlace = z.object({
   id: placeId,
   kind: z.enum(['mountain', 'ski_resort']),

@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resolvePlace } from '@powdercrawl/snow-data/query';
+import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { relayForecast } from '../apps/heartbeat/src/forecast';
 import type { Env } from '../apps/worker/src/env';
+import { comparisonForecasts } from '../apps/worker/src/forecast/comparison';
 import { parseInput } from '../apps/worker/src/forecast/provider';
 import { getForecast } from '../apps/worker/src/forecast/service';
+import { requestRecord } from '../apps/worker/src/observability';
 import { fakeD1 } from './support/database';
 import { forecastFixture } from './support/forecast';
 
@@ -134,4 +138,100 @@ test('an internal failure logs the failed step and error name without its messag
     ],
   );
   assert.doesNotMatch(JSON.stringify(logs.mock.calls.map((c) => c.arguments)), /sensitive|36\.70003/);
+});
+
+const origin = 'https://powder.example';
+const summit = resolvePlace('mountain-000465', 'ja');
+const upper = resolvePlace('ski-000360', 'ja', 'upper');
+const base = resolvePlace('ski-000360', 'ja', 'base');
+const kagura = resolvePlace('ski-000008', 'ja');
+const naeba = resolvePlace('ski-000299', 'ja');
+
+test('comparison size and all locations are validated before the first forecast reservation', async (t) => {
+  const { env, allow, forecast } = setup(t);
+  const run = (places: (typeof summit)[], forecast_days: number) =>
+    comparisonForecasts(env, places, { forecast_days }, request(), ctx, origin, 'ja');
+  const places = [summit, upper, base, kagura, naeba];
+  await assert.rejects(run(places, 5), /product must not exceed 120/);
+  await assert.rejects(run([summit, { ...base, latitude: 123 }], 1), /latitude/);
+  assert.equal(allow.mock.callCount(), 0);
+  allow.mock.mockImplementationOnce(async () => ({ success: false }));
+  const rows = await run(places, 4);
+  assert.equal(rows[0].status, 'rate_limited');
+  assert.equal(allow.mock.callCount(), 1);
+  assert.equal(forecast.mock.callCount(), 0);
+});
+
+test('comparisons reuse identical requests while keeping separate citations and model values', async (t) => {
+  const { env, forecast, reserve } = setup(t);
+  const now = Date.parse('2026-12-22T19:00:00+09:00');
+  t.mock.method(Date, 'now', () => now);
+  forecast.mock.mockImplementation(async (single) => ({
+    data: forecastFixture(single, now),
+    source: 'https://open-meteo.com/',
+    fetchedAt: jstTimestamp(now),
+  }));
+  const colocated = { ...summit, id: 'mountain-000466' };
+  const places = [summit, upper, base, colocated];
+  const rows = await comparisonForecasts(env, places, {}, request(), ctx, origin, 'ja');
+  assert.equal(forecast.mock.callCount(), 6);
+  assert.equal(reserve.mock.callCount(), 3);
+  for (const [i, row] of rows.entries()) {
+    assert.equal(row.status, 'ok');
+    const params = new URL(row.url).searchParams;
+    assert.equal(params.get('place_id'), places[i].id);
+    assert.equal(params.get('point'), places[i].kind === 'mountain' ? null : places[i].point);
+    assert.equal(row.request.elevation, places[i].elevation);
+    assert.equal(row.request.forecast_days, 2);
+    assert.deepEqual(row.request.models, ['jma_seamless', 'ecmwf_ifs']);
+    assert.deepEqual(row.request.hourly, ['snowfall', 'temperature_2m', 'wind_speed_10m']);
+    assert.equal(row.data.daily.snowfall_sum_jma_seamless[0], -0.02);
+    assert.equal(row.data.daily.snowfall_sum_ecmwf_ifs[0], 0);
+    assert.equal(row.data.hourly.snowfall_ecmwf_ifs[1], null);
+  }
+  const again = await comparisonForecasts(env, places, {}, request(), ctx, origin, 'en');
+  assert.equal(forecast.mock.callCount(), 6);
+  assert.equal(reserve.mock.callCount(), 3);
+  assert.equal(again[0].status, 'ok');
+  assert.equal(new URL(again[0].url).pathname, '/en/forecast');
+  const mixed = request();
+  await comparisonForecasts(env, [kagura, upper], {}, mixed, ctx, origin, 'ja');
+  assert.equal(forecast.mock.callCount(), 8);
+  assert.equal(requestRecord(mixed).cache, 'miss');
+});
+
+test('a place failure preserves other places, but any model reporting 429 stops new lookups', async (t) => {
+  const { env, forecast, reserve } = setup(t);
+  const now = Date.parse('2026-12-23T08:00:00+09:00');
+  t.mock.method(Date, 'now', () => now);
+  forecast.mock.mockImplementation(async (single) => {
+    if (single.latitude === upper.latitude) return { status: 502 };
+    if (single.latitude === kagura.latitude) return { status: single.models[0] === 'jma_seamless' ? 502 : 429 };
+    return { data: forecastFixture(single, now), source: 'https://open-meteo.com/', fetchedAt: jstTimestamp(now) };
+  });
+  const places = [summit, upper, base, kagura, naeba];
+  const rows = await comparisonForecasts(env, places, {}, request(), ctx, origin, 'ja');
+  assert.deepEqual(
+    rows.map((row) => row.status),
+    ['ok', 'unavailable', 'ok', 'rate_limited', 'skipped'],
+  );
+  assert.equal(reserve.mock.callCount(), 4);
+  assert.equal(forecast.mock.callCount(), 8);
+});
+
+test('comparison forecasts never put a different JST day at the same array index', async (t) => {
+  const { env, forecast } = setup(t);
+  let now = Date.parse('2026-12-22T23:59:59+09:00');
+  t.mock.method(Date, 'now', () => now);
+  forecast.mock.mockImplementation(async (single) => {
+    if (single.latitude === upper.latitude) now += 1000;
+    return { data: forecastFixture(single, now), source: 'https://open-meteo.com/', fetchedAt: jstTimestamp(now) };
+  });
+  const places = [summit, upper, base];
+  const rows = await comparisonForecasts(env, places, { models: ['ecmwf_ifs'] }, request(), ctx, origin, 'ja');
+  assert.deepEqual(
+    rows.map((row) => row.status),
+    ['ok', 'date_changed', 'date_changed'],
+  );
+  assert.equal(forecast.mock.callCount(), 2);
 });

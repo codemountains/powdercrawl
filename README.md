@@ -81,7 +81,8 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `get_rankings` | Snowfall rankings over 3, 6, 12, 24, 48, or 72 hours, nationwide or by region |
 | `get_snowfall_totals` | Snowfall added up between chosen JST hours, ranked or compared |
 | `compare_stations` | Snow depth and snowfall for 2–10 stations at the same time |
-| `get_weather_forecast` | Hourly forecasts and daily snowfall totals from Open-Meteo by model for one latitude, longitude and optional elevation |
+| `get_weather_forecast` | Open-Meteo hourly forecasts and daily snowfall totals by model for a mountain, a ski resort point or coordinates with optional elevation |
+| `compare_places` | Nearby station snow and model forecasts for 2–5 mountains or ski resort points, including the upper area and base of one resort |
 
 ### Example questions
 

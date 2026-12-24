@@ -154,6 +154,13 @@ export async function verifyForecast(origin) {
       { ...input, models: ['ecmwf_ifs', 'ecmwf_ifs'] },
       { ...input, latitude: 88 },
       { ...input, apikey: 'unsupported' },
+      { ...input, place_id: 'ski-000008' },
+      { place_id: 'ski-000008', elevation: 0 },
+      { place_id: 'ski-999999' },
+      { place_id: 'mountain-000465', point: 'upper' },
+      { ...input, point: 'base' },
+      { latitude: point.latitude },
+      {},
     ]) {
       assert.ok((await call(args)).isError);
     }
@@ -181,14 +188,65 @@ export async function verifyForecast(origin) {
     assert.ok((await comparison.text()).includes('<td>-0.02</td><td>0</td><td>—</td><td>3.89</td>'));
     assert.deepEqual(modelsSince(7), ['icon_seamless']);
     assert.equal(await calls(), 8);
+
+    // One selected place, even with no nearby station, can still link to a forecast.
+    const base = 'place_id=ski-000008&point=base';
+    const nearby = await runtime.dispatchFetch(origin + '/en/observations/nearby-snow.md?' + base + '&radius_km=1');
+    const markdown = await nearby.text();
+    assert.ok(markdown.includes('No stations in range'));
+    assert.ok(markdown.includes('](' + origin + '/en/forecast?' + base + ')'));
+    const mountain = await runtime.dispatchFetch(origin + '/observations/nearby-snow?place_id=mountain-000465');
+    assert.ok((await mountain.text()).includes('href="' + origin + '/forecast?place_id=mountain-000465"'));
+    const candidates = await runtime.dispatchFetch(origin + '/observations/nearby-snow.md?q=八方尾根');
+    assert.ok(!(await candidates.text()).includes('/forecast?'));
+    assert.equal(requests.length, 8);
+
+    const args = {
+      place_id: 'ski-000008',
+      point: 'base',
+      models: input.models,
+      hourly: input.hourly,
+      forecast_days: 1,
+    };
+    const named = (await call({ ...args, lang: 'en' })).structuredContent;
+    const coordinates = { ...input, latitude: 36.893111, longitude: 138.77504, elevation: 627 };
+    assert.deepEqual(named.request, coordinates);
+    assert.equal(named.place.name, 'かぐらスキー場');
+    assert.equal(named.place.point, 'base');
+    assert.ok(named.placeSources.ski_resort.endsWith('data/ski-resorts/LICENSE'));
+    assert.ok(named.url.startsWith(origin + '/en/forecast?' + base + '&'));
+    for (const { searchParams } of requests.slice(8)) {
+      for (const key of ['latitude', 'longitude', 'elevation'])
+        assert.equal(searchParams.get(key), String(coordinates[key]));
+      for (const key of ['place_id', 'point', 'lang', 'name']) assert.ok(!searchParams.has(key));
+    }
+    const byCoordinates = (await call(coordinates)).structuredContent;
+    assert.deepEqual(byCoordinates.data, named.data);
+    assert.ok(!byCoordinates.place && !byCoordinates.placeSources && !byCoordinates.url.includes('place_id'));
+    const japanese = (await call(args)).structuredContent;
+    assert.deepEqual(japanese.data, named.data);
+    assert.notEqual(japanese.place.location, named.place.location);
+    for (const [href, expected] of [
+      [named.url, 'Base'],
+      [japanese.url.replace('/forecast?', '/forecast.md?'), '山麓'],
+    ]) {
+      const page = await runtime.dispatchFetch(href);
+      assert.equal(page.status, 200);
+      const body = await page.text();
+      for (const value of ['かぐらスキー場', expected, '627 m', named.placeSources.ski_resort, '3.25'])
+        assert.ok(body.includes(value), value);
+    }
+    assert.equal(requests.length, 10);
+    assert.equal(await calls(), 10);
+
     await db.prepare('UPDATE forecast_budget SET month_calls=24800').run();
     url.searchParams.set('elevation', '2000');
     const limited = await runtime.dispatchFetch(url.href);
     assert.equal(limited.status, 429);
     assert.equal(limited.headers.get('retry-after'), '60');
     assert.deepEqual((await call(input)).structuredContent.data, forecast.data);
-    assert.equal(requests.length, 8);
-    assert.equal(await calls(), 8);
+    assert.equal(requests.length, 10);
+    assert.equal(await calls(), 10);
   } finally {
     await client.close();
     await runtime.dispose();

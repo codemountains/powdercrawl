@@ -105,7 +105,7 @@ export async function discovery(path: string, origin: string, data: SnowData) {
         '/en/upper-air.md) — compare JMA radiosonde temperatures, dew points and Powdercrawl-calculated relative humidity at 850, 700 and 500 hPa for one sounding time. Follow a WMO station link for launch times, height and wind. Distributed via WIS 2.0 Core.',
       '- [Hourly forecasts and daily snowfall by model](' +
         origin +
-        '/en/methodology#forecast) — call get_weather_forecast or request /en/forecast.md with latitude, longitude and optional elevation in metres. Coordinates and any specified elevation go to Open-Meteo. Cite [Open-Meteo](https://open-meteo.com/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), the model, forecast date or hour in JST, unit, retrieval time and forecast page. Keep each model separate from observations. A missing value is unknown.',
+        '/en/methodology#forecast) — call get_weather_forecast or request /en/forecast.md with a mountain or resort place_id (point=upper or base for resorts), or with latitude, longitude and optional elevation in metres. For 2–5 points use compare_places to compare nearby station snow and forecasts. Coordinates and any selected elevation go to Open-Meteo. Cite [Open-Meteo](https://open-meteo.com/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), the model, forecast date or hour in JST, unit, retrieval time and forecast page. Keep each model separate from observations. A missing value is unknown.',
       '- [National 24-hour snowfall ranking](' + origin + '/en' + rankingPath + '.md)',
       '- [Time-window snowfall ranking](' +
         origin +

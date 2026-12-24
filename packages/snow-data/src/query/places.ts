@@ -1,6 +1,6 @@
 import { type SnowfallHours, snowfallOffset } from '../jma/snowfall-periods.ts';
 import { jma as source } from '../jma/source.ts';
-import { normalizeAreaInput } from '../stations/regions.ts';
+import { type Language, normalizeAreaInput } from '../stations/regions.ts';
 import { integer, type QueryContext } from './context.ts';
 import {
   defaultNearbyRadiusKm,
@@ -12,7 +12,7 @@ import {
 } from './defaults.ts';
 import { citationUrl, within } from './discovery.ts';
 import { maxStationQueryLength, normalizeStationQuery } from './filters.ts';
-import { lookup, placeAt } from './place-index.ts';
+import { indexForId, lookup, placeAt } from './place-index.ts';
 import type { Metric, Observation, Station } from './readings.ts';
 import { stationSnapshots } from './snapshots.ts';
 import { nearby } from './stations.ts';
@@ -39,7 +39,7 @@ export interface NearbySnowOptions {
   offset?: number;
 }
 
-export interface SnowPlace {
+export interface Place {
   id: string;
   kind: PlaceKind;
   name: string;
@@ -49,7 +49,42 @@ export interface SnowPlace {
   elevation: number | null;
   point: 'summit' | 'representative' | 'upper' | 'base';
   estimated: boolean;
+}
+
+export interface SnowPlace extends Place {
   url: string;
+}
+
+function nearbySettings(hours: SnowfallHours, radiusKm: number, limit: number) {
+  return {
+    period_hours: hours === defaultSnowfallHours ? undefined : hours,
+    radius_km: radiusKm === defaultNearbyRadiusKm ? undefined : radiusKm,
+    limit: limit === defaultNearbySnowLimit ? undefined : limit,
+  };
+}
+
+export function nearbySnowUrl(base: string, place: Place, hours: SnowfallHours, radiusKm: number, limit: number) {
+  return citationUrl(base + nearbySnowPath, {
+    place_id: place.id,
+    point: place.point === 'base' ? 'base' : undefined,
+    ...nearbySettings(hours, radiusKm, limit),
+  });
+}
+
+function validatePoint(point?: string): asserts point is 'upper' | 'base' | undefined {
+  if (point !== undefined && point !== 'upper' && point !== 'base') throw new RangeError('Invalid ski resort point.');
+}
+
+function selectedPlace(index: number, lang: Language, point?: 'upper' | 'base'): Place {
+  const place = placeAt(index, lang, point);
+  if (point && place.kind === 'mountain') throw new RangeError('Omit point for a mountain.');
+  return place;
+}
+
+/** Resolve a catalog ID without reading observations or looking up nearby stations. */
+export function resolvePlace(placeId: string, lang: Language, point?: string): Place {
+  validatePoint(point);
+  return selectedPlace(indexForId(placeId), lang, point);
 }
 
 export interface NearbySnowResult {
@@ -91,7 +126,7 @@ export async function nearbySnow(
     throw new RangeError(`Enter a place name of 1 to ${maxStationQueryLength} characters.`);
   if (kind !== undefined && (placeId !== undefined || !placeKinds.includes(kind)))
     throw new RangeError('Invalid place kind.');
-  if (point !== undefined && point !== 'upper' && point !== 'base') throw new RangeError('Invalid ski resort point.');
+  validatePoint(point);
   integer(offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
   if (placeId !== undefined && offset) throw new RangeError('Offset only applies to a name search.');
   integer(limit, 1, maxResultLimit, 'limit');
@@ -99,36 +134,24 @@ export async function nearbySnow(
   snowfallOffset(hours);
 
   const matches = lookup(key, placeId, offset, { kind, point });
-  const path = q.base + nearbySnowPath;
-  const settings = {
-    period_hours: hours === defaultSnowfallHours ? undefined : hours,
-    radius_km: radiusKm === defaultNearbyRadiusKm ? undefined : radiusKm,
-    limit: limit === defaultNearbySnowLimit ? undefined : limit,
-  };
-  function destination(index: number): SnowPlace {
-    const place = placeAt(index, q.lang, point);
-    const url = citationUrl(path, {
-      place_id: place.id,
-      point: place.point === 'base' ? 'base' : undefined,
-      ...settings,
-    });
-    return { ...place, url };
+  function destination(place: Place): SnowPlace {
+    return { ...place, url: nearbySnowUrl(q.base, place, hours, radiusKm, limit) };
   }
 
   const common = { query, radiusKm, limit, hours, placeSources, source };
   if (matches.selected === undefined) {
-    const url = citationUrl(path, {
+    const url = citationUrl(q.base + nearbySnowPath, {
       q: query!,
       kind,
       point,
-      ...settings,
+      ...nearbySettings(hours, radiusKm, limit),
       offset: offset || undefined,
     });
     return {
       ...common,
       status: matches.total ? 'candidates' : 'not_found',
       place: null,
-      candidates: matches.candidates.map(destination),
+      candidates: matches.candidates.map((i) => destination(placeAt(i, q.lang, point))),
       candidateTotal: matches.total,
       offset,
       rows: [],
@@ -139,8 +162,7 @@ export async function nearbySnow(
     };
   }
 
-  const place = destination(matches.selected);
-  if (point && place.kind === 'mountain') throw new RangeError('Omit point for a mountain.');
+  const place = destination(selectedPlace(matches.selected, q.lang, point));
   const { stations, total } = await nearby(q, {
     latitude: place.latitude,
     longitude: place.longitude,

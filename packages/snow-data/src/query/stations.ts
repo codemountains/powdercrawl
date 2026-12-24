@@ -7,6 +7,7 @@ import { citationUrl, distanceKm, within } from './discovery.ts';
 import { normalizeStationQuery } from './filters.ts';
 import { formatJstHour, jstTimestamp } from './hourly-time.ts';
 import { nearbyWeatherMatches, nearbyWeatherWindow } from './nearby-weather.ts';
+import type { Station } from './readings.ts';
 
 const minKmPerLatitudeDegree = 110;
 
@@ -106,6 +107,33 @@ export async function snowAreas(q: QueryContext) {
   return new Set(rows.flatMap((row) => [...stationAreaIds(row.region_id, row.prefecture_id)]));
 }
 
+type Position = Pick<Station, 'latitude' | 'longitude'>;
+
+function byDistance<T extends Position & Pick<Station, 'id' | 'sensorSites'>>(
+  stations: T[],
+  { latitude, longitude }: Position,
+  radiusKm: number,
+  sensor?: 'temperature' | 'wind',
+) {
+  return stations
+    .map((station) => {
+      const site = sensor ? (station.sensorSites?.[sensor] ?? station) : station;
+      return { station, distanceKm: distanceKm(latitude, longitude, site.latitude, site.longitude) };
+    })
+    .filter((item) => item.distanceKm <= radiusKm)
+    .sort((a, b) => a.distanceKm - b.distanceKm || a.station.id.localeCompare(b.station.id))
+    .map((item) => ({ station: item.station, distanceKm: Math.round(item.distanceKm * 1000) / 1000 }));
+}
+
+export async function nearestSnowStations(q: QueryContext, points: readonly Position[], radiusKm: number) {
+  // One read of the active snow index for all destinations, followed by one snapshot of the chosen stations.
+  const sites = await q.read<Position & { id: string }>(
+    'nearby',
+    'SELECT id, latitude, longitude FROM stations WHERE is_active=1 AND snow_id IS NOT NULL ORDER BY id',
+  );
+  return points.map((point) => byDistance(sites, point, radiusKm)[0]);
+}
+
 export async function nearby(
   q: QueryContext,
   {
@@ -141,14 +169,12 @@ export async function nearby(
       elementCondition(element),
     [latitude - latitudeSpan, latitude + latitudeSpan],
   );
-  const nearby = rows
-    .map((row) => {
-      const station = q.station(row);
-      const site = sensor ? (station.sensorSites?.[sensor] ?? station) : station;
-      return { station, distanceKm: distanceKm(latitude, longitude, site.latitude, site.longitude) };
-    })
-    .filter((item) => item.distanceKm <= radiusKm)
-    .sort((a, b) => a.distanceKm - b.distanceKm || a.station.id.localeCompare(b.station.id));
+  const nearby = byDistance(
+    rows.map((row) => q.station(row)),
+    { latitude, longitude },
+    radiusKm,
+    sensor,
+  );
   const weather =
     window &&
     (await nearbyWeatherMatches(
@@ -168,8 +194,7 @@ export async function nearby(
   });
   return {
     stations: matched.slice(0, limit).map((item) => ({
-      station: item.station,
-      distanceKm: Math.round(item.distanceKm * 1000) / 1000,
+      ...item,
       ...(weather && { weatherMatch: weather.get(item.station.id)! }),
     })),
     total: matched.length,

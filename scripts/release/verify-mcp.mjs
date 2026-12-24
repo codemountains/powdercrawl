@@ -43,7 +43,29 @@ const inputs = {
   search_observations: Object.keys(filterArgs),
   get_upper_air_observations: ['lang', 'reference_at', 'pressure_hpa'],
   get_upper_air_history: ['lang', 'wmo_station_id', 'days', 'pressure_hpa'],
-  get_weather_forecast: ['latitude', 'longitude', 'elevation', 'forecast_days', 'models', 'hourly', 'lang'],
+  compare_places: [
+    'places',
+    'period_hours',
+    'radius_km',
+    'from_jst',
+    'to_jst',
+    'include_forecast',
+    'forecast_days',
+    'models',
+    'hourly',
+    'lang',
+  ],
+  get_weather_forecast: [
+    'place_id',
+    'point',
+    'latitude',
+    'longitude',
+    'elevation',
+    'forecast_days',
+    'models',
+    'hourly',
+    'lang',
+  ],
 };
 
 function englishUrl(ctx, path, query = {}) {
@@ -170,7 +192,9 @@ export async function verifyMcp(ctx) {
     ctx.check(
       tool.name + ' output schema describes a citation URL',
       true,
-      Object.hasOwn(tool.outputSchema.properties ?? {}, 'url'),
+      tool.name === 'compare_places'
+        ? Object.hasOwn(tool.outputSchema.properties?.places?.items?.properties ?? {}, 'url')
+        : Object.hasOwn(tool.outputSchema.properties ?? {}, 'url'),
     );
   }
   Object.assign(ctx.shared, {
@@ -220,6 +244,21 @@ export async function verifyMcp(ctx) {
       snow.radiusKm,
       snow.rows.length,
       snow.rows[0]?.station.id,
+    ],
+  );
+  const places = await callTool(ctx, 'compare_places', {
+    places: [{ place_id: snow.place.id }, { place_id: 'ski-000360', point: 'base' }],
+    include_forecast: false,
+    lang,
+  });
+  ctx.check(
+    'Mountain and resort base share the Hakuba station without requesting forecasts',
+    [['summit', 'base'], [station.id, station.id], [station.id], true],
+    [
+      places.places.map((place) => place.point),
+      places.places.map((place) => place.stationId),
+      places.rows.map((row) => row.station.id),
+      places.places.every((place) => place.url && !place.forecast),
     ],
   );
   ctx.check(

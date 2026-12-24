@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "Look up snow near mountains and ski resorts in Japan, check station weather and compare Open-Meteo forecasts.",
   "author": {
     "name": "Kazuno Fukuda",
@@ -15,7 +15,7 @@
         "displayName": "Powdercrawl",
         "developerName": "codemountains",
         "shortDescription": "Explore powder snow in Japan",
-        "longDescription": "Find your next powder day in Japan. Ask where the most snow fell overnight, how deep the snow is near your ski resort, or how much is forecast this week. Snowfall and snow depth come from Japan Meteorological Agency stations, and you can compare forecasts from several weather models. No account needed.",
+        "longDescription": "Find your next powder day in Japan. Compare nearby snowfall and forecasts across mountains and ski resorts, or check the upper area and base of one resort. See how much snow fell overnight at Japan Meteorological Agency stations and what each weather model predicts for tomorrow. No account needed.",
         "category": "Data & Analytics",
         "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",
@@ -37,6 +37,18 @@
         ],
         "test_cases": {
           "positive": [
+            {
+              "description": "Compare a mountain with both ends of a ski resort.",
+              "prompt": "白馬岳と白馬八方尾根スキー場の上部・麓で直近24時間の周辺降雪量と明日8時の気温・風速予報を比べて。",
+              "tools_triggered": "get_nearby_snow, compare_places",
+              "expected_behavior": "Resolve the named places. Call compare_places with the mountain ID without point, and both upper and base for the resort ID. Match by station ID and report the shared Hakuba station once, with observation time, quality, distance to each point and citations. Flag estimated points. Compare tomorrow at 08:00 JST separately by model. Credit Open-Meteo, CC BY 4.0 and the forecast links with grid locations and retrieval times."
+            },
+            {
+              "description": "Request the forecast for one resort by place ID.",
+              "prompt": "What wind speed does JMA forecast for the base of かぐらスキー場 tomorrow at 08:00 JST?",
+              "tools_triggered": "get_nearby_snow, get_weather_forecast",
+              "expected_behavior": "Resolve the resort name, then pass its place_id with point base, forecast_days 2, model jma_seamless and hourly wind_speed_10m. Report the requested and returned locations and elevations, model, forecast time, wind speed with units or a missing reading, retrieval time, forecast link, Open-Meteo and CC BY 4.0."
+            },
             {
               "description": "Compare station observations near the base of a ski resort.",
               "prompt": "白馬八方尾根スキー場の山麓に近い観測所を3か所選び、直近6時間の降雪量と積雪深を教えて。",
@@ -122,11 +134,11 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Search by mountain or ski resort name to compare snowfall and snow depth at nearby JMA stations. Switch between a resort’s upper area and base, or adjust the search radius, station count and snowfall period. Compare hourly forecasts and daily snowfall totals from Open-Meteo by model for a location in Japan. The listing description is shorter and now shows what you can ask to find your next powder day.",
+        "release_notes": "Get forecasts for a mountain or a ski resort’s upper area or base by name. Compare nearby station snow and forecasts for up to five points in one question.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",
-            "description": "次のパウダーデイを見つけよう。昨夜いちばん雪が降った場所、行きたいスキー場周辺の積雪、今週の降雪予報を、聞くだけで調べられます。降雪量と積雪深は気象庁の観測値です。予報は複数の気象モデルを比較できます。登録は不要です。"
+            "description": "次のパウダーデイを見つけよう。山やスキー場を選んで、周辺の降雪量と地点ごとの予報を比較できます。同じスキー場の上部と麓の比較にも対応。昨晩の降雪量は気象庁の観測所ごとに、明日の予報は気象モデルごとに確認できます。登録は不要です。"
           }
         }
       }

@@ -466,6 +466,7 @@ test('guides, legal pages and error pages share one layout on mobile and desktop
             'get_upper_air_observations',
             'get_upper_air_history',
             'get_weather_forecast',
+            'compare_places',
           ]);
         }
         if (status >= 400) {

@@ -44,8 +44,8 @@ export function privacyPage(lang: Locale): Page {
             'To fetch a forecast, Powdercrawl sends the coordinates, optional elevation, forecast period, models and weather variables to Open-Meteo, operated by OpenMeteo GmbH in Switzerland. For repeat queries, Powdercrawl temporarily stores the forecast, including the grid coordinates and elevation returned by Open-Meteo. This elevation may be the value you supplied.',
           ),
           t(
-            '予報ページのURLやMCPの引用リンクには指定した座標と標高が含まれ、共有した相手にも伝わります。自宅などの個人的な位置情報は避け、目的地の座標を使ってください。',
-            'Forecast page URLs and MCP citation links include the coordinates and any elevation you provide. Anyone you share a link with can see these details. Use destination coordinates and avoid private locations such as your home.',
+            '山やスキー場を選んだ場合は、登録された座標と標高を使い、地点名やIDは Open-Meteo に送りません。予報ページのURLやMCPの引用リンクには、地点IDと上部・麓の選択、または直接入力した座標と標高が含まれます。自宅などの個人的な位置情報は避け、目的地の座標を使ってください。',
+            'When you select a mountain or ski resort, Powdercrawl sends its registered coordinates and elevation to Open-Meteo and keeps its name and ID local. Forecast links include the place ID and any upper or base selection, or the coordinates and elevation you entered. Anyone you share a link with can see these details. Use destination coordinates and avoid private locations such as your home.',
           ),
         ],
         links: [

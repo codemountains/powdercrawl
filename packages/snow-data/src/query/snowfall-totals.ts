@@ -32,6 +32,28 @@ export interface SnowfallTotalsOptions {
   limit?: number;
 }
 
+/** A valid request cannot be answered yet. A place comparison can still show other data. */
+export class UnpublishedSnowfallError extends RangeError {}
+
+function validatePeriod(start: number, end: number | null, retained: number) {
+  if (end !== null && start >= end) throw new RangeError('Use a from_jst before to_jst.');
+  if (end !== null && end - start > maxSnowfallTotalHours * HOUR) {
+    throw new RangeError(`Use a period of at most ${maxSnowfallTotalHours} hours.`);
+  }
+  if (start + HOUR <= retained) throw new RangeError(`Use a period within the last ${historyLimitHours} hours.`);
+}
+
+export function snowfallWindow(now: number, from?: string, to?: string) {
+  const start = from === undefined ? null : parseJstHour(from);
+  const end = to === undefined ? null : parseJstHour(to);
+  const retained = retainedAfter(now);
+  // Check fixed bounds even if the requested end has not been published yet.
+  const first = start ?? (end === null ? null : latestJstHourBefore(end, overnightStartHourJst));
+  if (start !== null && start > now) throw new RangeError('Use a start hour no later than the current JST hour.');
+  if (first !== null) validatePeriod(first, end, retained);
+  return { start, end, retained };
+}
+
 type HourReadings = Record<string, [value: number | null, quality: number | null, state: string]>;
 
 interface PeriodRow {
@@ -54,13 +76,11 @@ export async function snowfallTotals(q: QueryContext, options: SnowfallTotalsOpt
       throw new RangeError('Station IDs must be distinct five-digit numbers');
     }
   } else integer(limit ?? defaultResultLimit, 1, maxResultLimit, 'limit');
-  const start = from === undefined ? null : parseJstHour(from);
-  const end = to === undefined ? null : parseJstHour(to);
+  const { start, end, retained } = snowfallWindow(q.now, from, to);
   const area = stationIds ? undefined : areaId(region);
   const filter = stationIds
     ? { sql: ` AND s.id IN (${stationIds.map((_, index) => '?' + (index + 1)).join(',')})`, params: stationIds }
     : areaFilter(area, 1);
-  const retained = retainedAfter(q.now);
   const result = await q.db.batch([
     q.db
       .prepare(`WITH latest(at) AS (SELECT ${latestSnowfallHour}),
@@ -83,23 +103,20 @@ export async function snowfallTotals(q: QueryContext, options: SnowfallTotalsOpt
   const { latest, end_at: endAt } = hours[0];
   const startAt = start ?? latestJstHourBefore(endAt, overnightStartHourJst);
   if (end !== null && (latest === null || end > latest)) {
-    throw new RangeError(
+    throw new UnpublishedSnowfallError(
       latest === null
         ? `No hourly snowfall was published in the last ${historyLimitHours} hours.`
         : `Hourly snowfall is published through ${formatJstHour(latest)} JST. Use that hour or earlier for to_jst, or omit to_jst.`,
     );
   }
-  if (startAt >= endAt) {
-    throw new RangeError(
-      to === undefined
-        ? `Use a from_jst before the latest published hour, ${formatJstHour(endAt)} JST.`
-        : 'Use a from_jst before to_jst.',
-    );
+  if (end === null) {
+    if (startAt >= endAt) {
+      throw new UnpublishedSnowfallError(
+        `Use a from_jst before the latest published hour, ${formatJstHour(endAt)} JST.`,
+      );
+    }
+    validatePeriod(startAt, endAt, retained);
   }
-  if (endAt - startAt > maxSnowfallTotalHours * HOUR) {
-    throw new RangeError(`Use a period of at most ${maxSnowfallTotalHours} hours.`);
-  }
-  if (startAt + HOUR <= retained) throw new RangeError(`Use a period within the last ${historyLimitHours} hours.`);
 
   const published = new Map<number, HourReadings>();
   for (const row of hours) {

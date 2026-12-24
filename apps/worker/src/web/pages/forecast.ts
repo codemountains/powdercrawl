@@ -1,16 +1,11 @@
+import type { Place } from '@powdercrawl/snow-data/query';
 import type { Env } from '../../env';
-import {
-  dailyVariable,
-  type Forecast,
-  type ForecastInput,
-  type Model,
-  parseInput,
-  seriesKey,
-  type Variable,
-} from '../../forecast/provider';
+import { resolveForecast } from '../../forecast/location';
+import { dailyVariable, type Forecast, type Model, seriesKey, type Variable } from '../../forecast/provider';
 import { ForecastError, getForecast } from '../../forecast/service';
 import { jstTime } from '../data-format';
-import { type Locale, link, type Page, type Section, translator } from '../model';
+import { forecastLicenseUrl, type Locale, link, type Page, type Section, translator } from '../model';
+import { originLabel, placeSource } from '../place-format';
 import { numericParam } from './params';
 
 const modelNames: Record<Model, string> = {
@@ -33,22 +28,27 @@ const labels: Record<Variable, [string, string]> = {
   freezing_level_height: ['0℃高度', 'Freezing level'],
 };
 
-export function forecastQuery(query: URLSearchParams) {
-  const parameters = ['latitude', 'longitude', 'elevation', 'forecast_days', 'models', 'hourly'];
+export function forecastQuery(query: URLSearchParams, lang: Locale) {
+  const parameters = ['latitude', 'longitude', 'elevation', 'place_id', 'point', 'forecast_days', 'models', 'hourly'];
   for (const key of query.keys()) {
     if (!parameters.includes(key) || query.getAll(key).length > 1) throw new RangeError('Invalid forecast query');
   }
-  return parseInput({
-    latitude: numericParam(query, 'latitude'),
-    longitude: numericParam(query, 'longitude'),
-    elevation: numericParam(query, 'elevation'),
-    forecast_days: numericParam(query, 'forecast_days'),
-    models: query.get('models')?.split(','),
-    hourly: query.get('hourly')?.split(','),
-  });
+  return resolveForecast(
+    {
+      place_id: query.get('place_id') ?? undefined,
+      point: query.get('point') ?? undefined,
+      latitude: numericParam(query, 'latitude'),
+      longitude: numericParam(query, 'longitude'),
+      elevation: numericParam(query, 'elevation'),
+      forecast_days: numericParam(query, 'forecast_days'),
+      models: query.get('models')?.split(','),
+      hourly: query.get('hourly')?.split(','),
+    },
+    lang,
+  );
 }
 
-export function forecastView({ data, request, fetchedAt, source }: Forecast, lang: Locale): Page {
+export function forecastView({ data, request, fetchedAt, source }: Forecast, lang: Locale, place?: Place): Page {
   const t = translator(lang);
   const multiple = request.models.length > 1;
   const grid = t('応答の格子中心（緯度・経度）', 'Returned grid center (latitude, longitude)');
@@ -76,21 +76,34 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
       ]),
     },
   };
+  const title = t('モデル別の気象予報', 'Weather forecasts by model');
   return {
-    title: t('モデル別の気象予報', 'Weather forecasts by model'),
+    title: place ? place.name + ' · ' + originLabel(place, lang) + ' · ' + title : title,
     description: t(
       'Open-Meteo の予報値をモデル別に掲載しています。予報格子の中心は指定地点から離れている場合があり、山頂や斜面の実際の状況とは大きく異なることがあります。表の「—」は値がないことを示します。',
       'Open-Meteo forecasts by model. Grid centers can lie away from the requested point. Conditions on a summit or slope can differ considerably. A dash (—) marks an unavailable value.',
     ),
     dataView: {
       facts: [
+        ...(place
+          ? [
+              { label: t('所在地', 'Location'), value: place.location },
+              { label: t('地点ID', 'Place ID'), value: place.id },
+              { label: t('地点情報', 'Place data'), value: placeSource(lang, place) },
+            ]
+          : []),
         {
           label: t('指定した緯度・経度', 'Requested latitude, longitude'),
           value: request.latitude + ', ' + request.longitude,
         },
         {
           label: t('指定標高', 'Requested elevation'),
-          value: request.elevation === undefined ? t('指定なし', 'Unspecified') : request.elevation + ' m',
+          value:
+            request.elevation !== undefined
+              ? request.elevation + ' m'
+              : place
+                ? t('Open-Meteo の地形標高を使用', 'Using Open-Meteo terrain elevation')
+                : t('指定なし', 'Unspecified'),
         },
         ...(multiple
           ? []
@@ -103,7 +116,7 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
               },
             ]),
         { label: t('出典', 'Source'), value: link('Open-Meteo', source) },
-        { label: t('ライセンス', 'License'), value: link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/') },
+        { label: t('ライセンス', 'License'), value: link('CC BY 4.0', forecastLicenseUrl) },
       ],
       navigation: [link(dailyTitle, '#daily'), ...request.models.map((model) => link(modelNames[model], '#' + model))],
     },
@@ -147,9 +160,9 @@ export async function forecastPage(
   ctx: Pick<ExecutionContext, 'waitUntil'>,
 ): Promise<Page> {
   const t = translator(lang);
-  let input: ForecastInput;
+  let selection: ReturnType<typeof forecastQuery>;
   try {
-    input = forecastQuery(url.searchParams);
+    selection = forecastQuery(url.searchParams, lang);
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     url.search = '';
@@ -157,15 +170,15 @@ export async function forecastPage(
       status: 400,
       title: t('予報の検索条件を確認してください', 'Invalid forecast query'),
       description: t(
-        '日本周辺の緯度と経度が必要です。標高、予報日数、モデル名、予報項目もご確認ください。',
-        'Enter a latitude and longitude in or around Japan. Check the elevation, forecast days, model names and hourly variables.',
+        '地点IDまたは日本周辺の緯度・経度を指定してください。地点IDが不明な場合は名前から再検索してください。標高、予報日数、モデル名、予報項目もご確認ください。',
+        'Enter a place ID or coordinates in or around Japan. Search by name for a current place ID. Check the elevation, forecast days, model names and hourly variables.',
       ),
       sections: [],
     };
   }
 
   try {
-    return forecastView(await getForecast(env, input, request, ctx), lang);
+    return forecastView(await getForecast(env, selection.input, request, ctx), lang, selection.place);
   } catch (error) {
     if (!(error instanceof ForecastError)) throw error;
     return {

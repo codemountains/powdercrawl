@@ -21,6 +21,8 @@ export const nearbySnowPath = '/observations/nearby-snow';
 
 export const minCompareStations = 2;
 export const maxCompareStations = 10;
+export const minComparePlaces = 2;
+export const maxComparePlaces = 5;
 
 export const maxSnowfallTotalHours = 24;
 /** Without from_jst, a snowfall total starts at the latest 21:00 JST before its end. */

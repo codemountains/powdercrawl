@@ -112,6 +112,35 @@ test('one model uses unsuffixed fields and keeps a specified elevation of zero',
   assert.ok(md.includes('| 2026-12-22 02:00 | -12.5 |'));
 });
 
+test('a forecast link with campaign parameters redirects to the same forecast without them', async () => {
+  const env = { FORECAST_ENABLED: 'true' };
+  const request = parseInput({
+    ...point,
+    elevation: 1829,
+    models: ['jma_seamless', 'ecmwf_ifs'],
+    hourly: ['snowfall'],
+  });
+  const query =
+    'latitude=36.7&longitude=137.83&elevation=1829&forecast_days=3&models=jma_seamless,ecmwf_ifs&hourly=snowfall';
+  for (const [path, target] of [
+    ['/forecast', '/forecast'],
+    ['/ja/forecast', '/forecast'],
+    ['/en/forecast', '/en/forecast'],
+    ['/en/forecast.md', '/en/forecast.md'],
+  ]) {
+    const response = await app.request(
+      origin + path + '?' + query + '&utm_source=chatgpt.com&utm_medium=referral',
+      { headers: { Accept: 'text/html' } },
+      env,
+      ctx,
+    );
+    assert.equal(response.status, 308);
+    const location = new URL(response.headers.get('location')!);
+    assert.equal(location.pathname, target);
+    assert.deepEqual(forecastQuery(location.searchParams), request);
+  }
+});
+
 test('disabled or invalid forecast requests never need an upstream request or an observation cache', async () => {
   const url = forecastUrl(origin, 'en', parseInput(point));
   assert.equal((await app.request(url, {}, { FORECAST_ENABLED: 'false' })).status, 404);

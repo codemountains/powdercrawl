@@ -10,7 +10,7 @@ This directory is the source of two plugins, one for ChatGPT and one for Claude.
 | --- | --- | --- |
 | [`powdercrawl/skills/powdercrawl/SKILL.md`](powdercrawl/skills/powdercrawl/SKILL.md) | Both | Onboarding skill. The website also serves it at [`/agent-onboarding/SKILL.md`](https://powdercrawl.com/agent-onboarding/SKILL.md) |
 | [`powdercrawl/README.md`](powdercrawl/README.md) | Claude | Public description. The Claude directory shows it on the listing |
-| [`powdercrawl/.claude-plugin/plugin.json`](powdercrawl/.claude-plugin/plugin.json) | Claude | Plugin manifest. It repeats the metadata it has in common with the ChatGPT manifest |
+| [`powdercrawl/.claude-plugin/plugin.json`](powdercrawl/.claude-plugin/plugin.json) | Claude | Plugin manifest. It repeats the metadata it has in common with the ChatGPT manifest. Its `description` is the ChatGPT `longDescription`, which must fit the Claude directory's 500 characters |
 | [`powdercrawl/.claude-plugin/icon.png`](powdercrawl/.claude-plugin/icon.png) | Claude | Listing icon, rendered from [`powdercrawl-icon.svg`](../apps/worker/public/powdercrawl-icon.svg) |
 | [`powdercrawl/.mcp.json`](powdercrawl/.mcp.json) | Claude | MCP server connection in Claude's format |
 | [`chatgpt/plugin.json`](chatgpt/plugin.json) | ChatGPT | Plugin manifest: the ChatGPT listing, default prompts, review test cases, release notes, and the Japanese listing translation |

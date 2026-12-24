@@ -349,6 +349,12 @@ function createBokeh() {
   };
 }
 
+// The visitor's own date decides, so the sleigh also leaves an open page at midnight.
+function isChristmas() {
+  const today = new Date();
+  return today.getMonth() === 11 && [24, 25].includes(today.getDate());
+}
+
 function upload(gl, { vertex, fragment, attributes, indices }) {
   const program = gl.createProgram();
   const shaders = [
@@ -419,7 +425,13 @@ async function start() {
     update();
   });
 
+  // The scene works without the sleigh, so a failed load only leaves it out.
+  const loadingSanta = isChristmas() ? import('/home-santa.js').catch(() => null) : null;
   const layers = { land: await createTerrain(), snow: createSnowfall(), bokeh: createBokeh() };
+  const santa = await loadingSanta;
+  if (santa) layers.santa = santa.createSanta(lightTextShader);
+  let santaImage;
+  let lane;
   const theme = document.documentElement.dataset.theme;
   let night = Number(theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
 
@@ -435,6 +447,10 @@ async function start() {
     use = Object.fromEntries(Object.entries(layers).map(([name, layer]) => [name, upload(gl, layer)]));
     land = { framebuffer: gl.createFramebuffer(), image: gl.createRenderbuffer(), width: 0, height: 0 };
     drawnFor = '';
+    if (santa) {
+      santaImage = gl.createTexture();
+      santa.paintSanta(gl, santaImage, night);
+    }
     gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);
     // Straight alpha in, premultiplied alpha out, as the page composites the canvas.
@@ -518,6 +534,7 @@ async function start() {
     pixels = canvas.height / (2 * tanY);
     flakeCount = Math.round(Math.min(Math.max((width * height) / 700, 200), flakes.max));
     measureLightText(height);
+    if (santa) lane = santa.findLane(container);
     const key = [canvas.width, canvas.height, ...copy].join();
     clearTimeout(pending);
     if (key === drawnFor) return;
@@ -548,7 +565,13 @@ async function start() {
     gl.blitFramebuffer(0, 0, land.width, land.height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, filter);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, width, height);
-    const time = reducedMotion.matches ? 40 : 40 + (performance.now() - startedAt) / 1000;
+    const seconds = reducedMotion.matches ? null : (performance.now() - startedAt) / 1000;
+    const time = 40 + (seconds ?? 0);
+    const sleigh = santa && isChristmas() && santa.santaAt(seconds, canvas, ratio, lane);
+    if (sleigh) {
+      use.santa({ ...sleigh, copy, soft, night });
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
     use.snow({ view, time, pixels, copy, soft, night });
     gl.drawArrays(gl.POINTS, 0, flakeCount);
     use.bokeh({ time, ratio, aspect, copy, soft, night });
@@ -580,6 +603,7 @@ async function start() {
   reducedMotion.addEventListener('change', update);
   window.addEventListener('themechange', ({ detail }) => {
     night = Number(detail === 'dark');
+    if (santa && !gl.isContextLost()) santa.paintSanta(gl, santaImage, night);
     drawnFor = '';
     refresh();
   });

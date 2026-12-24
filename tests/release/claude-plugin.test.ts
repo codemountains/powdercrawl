@@ -19,6 +19,7 @@ test('the Claude manifest matches the ChatGPT listing', () => {
   }
   for (const [field, expected] of [
     ['displayName', listing.displayName],
+    ['description', listing.longDescription],
     ['homepage', listing.websiteURL],
     ['documentationUrl', listing.websiteURL],
     ['supportUrl', listing.supportURL],
@@ -28,9 +29,8 @@ test('the Claude manifest matches the ChatGPT listing', () => {
     assert.ok(expected, field);
     assert.equal(claude[field], expected, field);
   }
-  // The Claude directory lists at most 500 characters, so the end of the ChatGPT text may be left out.
-  assert.ok(claude.description.length > 0 && claude.description.length <= 500);
-  assert.ok(listing.longDescription.startsWith(claude.description));
+  // The Claude directory cuts off longer descriptions.
+  assert.ok(claude.description.length <= 500, `${claude.description.length} characters`);
 });
 
 test('both plugins connect to the same MCP server', () => {

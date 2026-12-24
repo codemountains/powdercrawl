@@ -2,7 +2,7 @@
   "name": "powdercrawl",
   "displayName": "Powdercrawl",
   "version": "0.0.8",
-  "description": "Find your next powder day. Explore fresh snowfall across Japan. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check hourly or overnight snowfall, plus temperature, wind, precipitation, humidity and visibility. You can also view weather balloon observations at 850, 700 and 500 hPa, and compare hourly forecasts and daily snowfall totals by model. For forecasts, Powdercrawl sends the coordinates you specify and any elevation to Open-Meteo.",
+  "description": "Find your next powder day in Japan. Ask where the most snow fell overnight, how deep the snow is near your ski resort, or how much is forecast this week. Snowfall and snow depth come from Japan Meteorological Agency stations, and you can compare forecasts from several weather models. No account needed.",
   "author": {
     "name": "Kazuno Fukuda",
     "url": "https://github.com/codemountains"

@@ -71,7 +71,7 @@ The code is the source of truth. Look here, not in prose:
 | MCP tools: names, inputs, outputs, descriptions | [Observations](../apps/worker/src/mcp/tools.ts), [schemas](../apps/worker/src/mcp/schemas.ts), [forecasts](../apps/worker/src/mcp/forecast.ts) |
 | MCP transport, CORS, and the Host check | `apps/worker/src/mcp/index.ts` |
 | Web URLs, HTML, Markdown, JSON-LD, caching | `apps/worker/src/web/` |
-| Home hero scene (snow falling on mountains) | `apps/worker/public/home-scene.js` |
+| Home hero scene (snow falling on mountains, and Santa's sleigh at Christmas) | `apps/worker/public/home-scene.js`, `apps/worker/public/home-santa.js` |
 | Station suggestion index (Pagefind) | `scripts/build-station-search.mjs` |
 | Discovery documents: `llms.txt`, `robots.txt`, sitemaps, the API catalog, the MCP Server Card, and the ARD manifest | `apps/worker/src/web/discovery.ts`, with the server name, version, capabilities and protocol versions in `apps/worker/src/mcp/info.ts` |
 | Public guides, Metrics and quality page, terms, privacy | `apps/worker/src/web/pages/` (`guide.ts`, `terms.ts`, `privacy.ts`) |

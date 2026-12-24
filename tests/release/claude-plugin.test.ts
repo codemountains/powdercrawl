@@ -13,7 +13,7 @@ test('the Claude manifest matches the ChatGPT listing', () => {
   const claude = json('.claude-plugin/plugin.json');
   const chatgpt = chatgptJson('plugin.json');
   const listing = chatgpt.extensions['com.openai'].interface;
-  for (const field of ['name', 'version', 'description', 'author', 'repository']) {
+  for (const field of ['name', 'version', 'author', 'repository']) {
     assert.ok(chatgpt[field], field);
     assert.deepEqual(claude[field], chatgpt[field], field);
   }
@@ -28,6 +28,9 @@ test('the Claude manifest matches the ChatGPT listing', () => {
     assert.ok(expected, field);
     assert.equal(claude[field], expected, field);
   }
+  // The Claude directory lists at most 500 characters, so the end of the ChatGPT text may be left out.
+  assert.ok(claude.description.length > 0 && claude.description.length <= 500);
+  assert.ok(listing.longDescription.startsWith(claude.description));
 });
 
 test('both plugins connect to the same MCP server', () => {

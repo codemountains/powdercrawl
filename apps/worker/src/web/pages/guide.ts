@@ -66,10 +66,6 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
     t('次の手順書を読み、記載の手順に従ってください。', 'Read the guide below and follow its instructions.') +
     '\n' +
     agentSkillUrl;
-  const webMcpPrompt =
-    t('次の手順書を読み、WebMCP の手順に従ってください。', 'Read the guide below and follow the WebMCP instructions.') +
-    '\n' +
-    agentSkillUrl;
   switch (path) {
     case '/': {
       const chat = homeChatContent(lang);
@@ -119,7 +115,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         },
       };
       return {
-        home: { titleLines, descriptionLines, agentUrls, webMcpPrompt, chat, gettingStarted, stationSearch, faq },
+        home: { titleLines, descriptionLines, agentUrls, chat, gettingStarted, stationSearch, faq },
         title: titleLines.join(''),
         description: descriptionLines.map((line) => line.join('')).join(t('', ' ')),
         sections: [
@@ -272,26 +268,6 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               ),
             ],
             prompt: agentPrompt,
-          },
-          {
-            heading: t('WebMCP 対応のブラウザエージェント', 'Browser agents with WebMCP'),
-            headingLevel: 3,
-            paragraphs: [
-              t(
-                '次のプロンプトをコピーして、WebMCP 対応のブラウザエージェントに貼り付けてください。エージェントが手順書を読み、ホームで観測所を探します。続けて「白馬の観測所を探して」と頼むと、候補と観測所ページへのリンクが返ります。',
-                'Copy the text below and paste it into a browser agent that supports WebMCP. The agent reads the guide and searches for stations on the home page. Then ask “Find stations in Hakuba” for a list of matches and links to their pages.',
-              ),
-            ],
-            prompt: webMcpPrompt,
-            links: [
-              link(
-                t(
-                  'ChatGPT デスクトップで Site tools を使う（OpenAI）',
-                  'Use site tools in the ChatGPT desktop app (OpenAI)',
-                ),
-                'https://learn.chatgpt.com/docs/webmcp',
-              ),
-            ],
           },
           {
             heading: t('MCP クライアント', 'MCP clients'),

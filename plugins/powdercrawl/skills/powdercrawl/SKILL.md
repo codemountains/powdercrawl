@@ -19,11 +19,13 @@ To set up a new remote MCP connection, follow these steps.
    {"query":"Hakuba","region":"nagano","lang":"en"}
    ```
 
-## WebMCP
+## Search on the website
 
-1. Open the Powdercrawl home page in the browser. Use the same origin as this guide when reading it on a Powdercrawl site, or `https://powdercrawl.com` for a GitHub or local copy. Open `/` for Japanese or `/en` for English.
-2. For a mountain or ski resort, choose the mountain and ski resort search on the home page. Enter the name and follow the candidate selection guidance below.
-3. For a station, check whether the page offers `search_station_directory`. Call it with the supplied station name, number, or location (for example, `{"q":"Hakuba"}`) and use the matching station links in the returned Markdown. Ask what to search for only if the user gave no search term. If the tool is unavailable, tell the user and submit the same term using the station search form on the home page.
+If you are working in a browser without a Powdercrawl connection, search from the home page.
+
+1. Open the Powdercrawl home page. Use the same origin as this guide when reading it on a Powdercrawl site, or `https://powdercrawl.com` for a GitHub or local copy. Open `/` for Japanese or `/en` for English.
+2. For a mountain or ski resort, choose the mountain and ski resort search. Enter the name and follow the candidate selection guidance below.
+3. For a station, submit the supplied station name, number, or location in the station search form and use the matching station links. Ask what to search for only if the user gave no search term.
 
 ## Choose a tool
 

@@ -58,19 +58,6 @@ const setupLabels = {
   en: 'Connect with your AI agent',
 };
 
-const webmcpLabels = {
-  ja: 'WebMCP で接続',
-  en: 'Connect with WebMCP',
-};
-
-function expectedWebMcpPrompt(lang: 'ja' | 'en', siteOrigin: string) {
-  const instruction =
-    lang === 'ja'
-      ? '次の手順書を読み、WebMCP の手順に従ってください。'
-      : 'Read the guide below and follow the WebMCP instructions.';
-  return `${instruction}\n${siteOrigin}/agent-onboarding/SKILL.md`;
-}
-
 function expectedAgentPrompt(lang: 'ja' | 'en', siteOrigin: string) {
   const instruction =
     lang === 'ja'
@@ -150,12 +137,9 @@ test('GETTING STARTED copies the displayed prompt for the AI agent', async (t) =
   await page.waitForFunction(async (prompt) => (await navigator.clipboard.readText()) === prompt, expected);
 });
 
-test('the usage guide copies the home page prompts and opens each AI client from a card', async (t) => {
+test('the usage guide copies the home page prompt and opens each AI client from a card', async (t) => {
   const siteOrigin = 'https://powdercrawl.com';
-  const expected = [
-    expectedAgentPrompt('ja', siteOrigin),
-    `次の手順書を読み、WebMCP の手順に従ってください。\n${siteOrigin}/agent-onboarding/SKILL.md`,
-  ];
+  const expected = expectedAgentPrompt('ja', siteOrigin);
   const page = await browser.newPage({
     viewport: { width: 320, height: 568 },
     permissions: ['clipboard-read', 'clipboard-write'],
@@ -163,15 +147,13 @@ test('the usage guide copies the home page prompts and opens each AI client from
   t.after(() => page.close());
   await serveHome(page, siteOrigin);
   await page.goto(siteOrigin + '/docs');
-  const snippets = page.locator('.prompt-snippet');
-  assert.deepEqual(await snippets.locator('code').allInnerTexts(), expected);
-  for (const [index, prompt] of expected.entries()) {
-    const button = snippets.nth(index).getByRole('button', { name: 'コピー', exact: true });
-    await button.waitFor();
-    await page.evaluate(() => navigator.clipboard.writeText(''));
-    await button.click();
-    await page.waitForFunction(async (text) => (await navigator.clipboard.readText()) === text, prompt);
-  }
+  const snippet = page.locator('.prompt-snippet');
+  assert.deepEqual(await snippet.locator('code').allInnerTexts(), [expected]);
+  const button = snippet.getByRole('button', { name: 'コピー', exact: true });
+  await button.waitFor();
+  await page.evaluate(() => navigator.clipboard.writeText(''));
+  await button.click();
+  await page.waitForFunction(async (text) => (await navigator.clipboard.readText()) === text, expected);
 
   const cards = page.locator('.client-cards a');
   assert.deepEqual(
@@ -191,7 +173,7 @@ test('the usage guide copies the home page prompts and opens each AI client from
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scroll');
 });
 
-test('the usage guide prompt cards span their column with the same copy button as GETTING STARTED', async (t) => {
+test('the usage guide prompt card spans its column with the same copy button as GETTING STARTED', async (t) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   t.after(() => page.close());
   await serveHome(page);
@@ -223,7 +205,7 @@ test('the usage guide prompt cards span their column with the same copy button a
     .evaluateAll((cards) =>
       cards.map((card) => card.getBoundingClientRect().width - card.parentElement!.getBoundingClientRect().width),
     );
-  assert.deepEqual(widths, [0, 0], 'each prompt card fills its section');
+  assert.deepEqual(widths, [0], 'the prompt card fills its section');
   // An underline set on the link draws under all of its text, so check the link itself while hovered.
   const card = page.locator('.client-card').first();
   await card.hover();
@@ -450,7 +432,7 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
   },
 ] as const) {
   const setupLabel = setupLabels[lang];
-  test(`the connection menu copies separate AI agent and WebMCP prompts for ${siteOrigin}${path}`, async (t) => {
+  test(`the connection menu copies the AI agent prompt for ${siteOrigin}${path}`, async (t) => {
     const page = await browser.newPage({ viewport, permissions: ['clipboard-read', 'clipboard-write'] });
     t.after(() => page.close());
     await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
@@ -477,12 +459,10 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     ]);
     const museHref = await menu.getByRole('link', { name: 'Muse', exact: true }).getAttribute('href');
     assert.equal(new URL(museHref!).searchParams.get('prompt'), musePrompts[lang]);
-    assert.deepEqual(await menu.getByRole('button').allInnerTexts(), [setupLabel, webmcpLabels[lang]]);
-    const setup = menu.getByRole('button', { name: setupLabel, exact: true });
-    const lastItem = menu.locator(':scope > li:last-child');
-    const webmcp = lastItem.getByRole('button', { name: webmcpLabels[lang], exact: true });
+    assert.deepEqual(await menu.getByRole('button').allInnerTexts(), [setupLabel]);
+    const setup = menu.locator(':scope > li:last-child').getByRole('button', { name: setupLabel, exact: true });
     assert.equal(await setup.getAttribute('lang'), lang);
-    const visibleFraction = await webmcp.evaluate(
+    const visibleFraction = await setup.evaluate(
       (button) =>
         new Promise<number>((resolve) => {
           const observer = new IntersectionObserver(([entry]) => {
@@ -514,13 +494,6 @@ for (const { siteOrigin, path, viewport, connectLabel, lang } of [
     assert.ok(await copied.isVisible());
     await page.clock.fastForward(1);
     assert.ok(await setup.isVisible());
-    const webmcpPrompt = await page.locator('#webmcp-prompt').inputValue();
-    assert.equal(webmcpPrompt, expectedWebMcpPrompt(lang, siteOrigin));
-    await webmcp.click();
-    await lastItem.getByRole('button', { name: copiedLabel, exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), webmcpPrompt);
-    assert.ok(await page.locator('#webmcp-instructions').isHidden());
-    assert.ok(await setup.isVisible());
   });
 }
 
@@ -540,7 +513,7 @@ test('without JavaScript a keyboard user can open Muse in a new tab', async (t) 
 });
 
 for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
-  test(`the connection menu shows each prompt for manual copying with ${mode}`, async (t) => {
+  test(`the connection menu shows the prompt for manual copying with ${mode}`, async (t) => {
     const page = await browser.newPage({ javaScriptEnabled: mode !== 'JavaScript disabled' });
     t.after(() => page.close());
     if (mode === 'clipboard write rejected') {
@@ -551,26 +524,18 @@ for (const mode of ['clipboard write rejected', 'JavaScript disabled']) {
       });
     }
     await serveHome(page);
-    for (const [lang, path, connect, agentName, webmcpName] of [
-      ['ja', '/', 'Powdercrawl に接続', 'AI エージェント接続用のプロンプト', 'WebMCP 観測所検索用のプロンプト'],
-      ['en', '/en', 'Connect Powdercrawl', 'AI agent connection prompt', 'WebMCP station search prompt'],
+    for (const [lang, path, connect, promptName] of [
+      ['ja', '/', 'Powdercrawl に接続', 'AI エージェント接続用のプロンプト'],
+      ['en', '/en', 'Connect Powdercrawl', 'AI agent connection prompt'],
     ] as const) {
-      const home = origin + path;
-      for (const [label, name] of [
-        [setupLabels[lang], agentName],
-        [webmcpLabels[lang], webmcpName],
-      ]) {
-        await page.goto(home);
-        await page.getByRole('button', { name: connect, exact: true }).click();
-        const setup = page.getByRole('button', { name: label, exact: true });
-        await setup.click();
-        const prompt = page.getByRole('textbox', { name, exact: true });
-        await prompt.waitFor();
-        assert.ok(await setup.isVisible());
-        const text = await prompt.inputValue();
-        if (name === agentName) assert.equal(text, expectedAgentPrompt(lang, origin));
-        else assert.equal(text, expectedWebMcpPrompt(lang, origin));
-      }
+      await page.goto(origin + path);
+      await page.getByRole('button', { name: connect, exact: true }).click();
+      const setup = page.getByRole('button', { name: setupLabels[lang], exact: true });
+      await setup.click();
+      const prompt = page.getByRole('textbox', { name: promptName, exact: true });
+      await prompt.waitFor();
+      assert.ok(await setup.isVisible());
+      assert.equal(await prompt.inputValue(), expectedAgentPrompt(lang, origin));
     }
   });
 }

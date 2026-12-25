@@ -231,7 +231,6 @@ export interface HomeContent {
   titleLines: [string, string];
   descriptionLines: string[][];
   agentUrls: AgentUrls;
-  webMcpPrompt: string;
   gettingStarted: HomeSectionHeading & {
     instructionSteps: string[][];
     prompt: string;

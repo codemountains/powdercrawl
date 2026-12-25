@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 import { createMcpApp } from '../../apps/worker/src/mcp';
@@ -10,6 +11,9 @@ const now = Date.parse('2026-12-25T21:59:00+09:00');
 const env = avalancheEnv(now);
 const web = createWebApp();
 const mcp = createMcpApp();
+// Fix the time only inside the apps. Playwright runs in this process and advances the page clock by the
+// gap between Node's clock and the browser's, so a fixed Date.now() here would move the page to real time.
+const appTime = new AsyncLocalStorage<number>();
 
 async function rpc(method: string, params: Record<string, unknown>) {
   const version = '2026-07-28';
@@ -20,21 +24,23 @@ async function rpc(method: string, params: Record<string, unknown>) {
       extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } },
     },
   };
-  const response = await mcp.request(
-    origin + '/mcp',
-    {
-      method: 'POST',
-      headers: {
-        accept: 'application/json, text/event-stream',
-        'content-type': 'application/json',
-        'mcp-protocol-version': version,
-        'mcp-method': method,
-        'mcp-name': String(params.name ?? params.uri),
+  const response = await appTime.run(now, () =>
+    mcp.request(
+      origin + '/mcp',
+      {
+        method: 'POST',
+        headers: {
+          accept: 'application/json, text/event-stream',
+          'content-type': 'application/json',
+          'mcp-protocol-version': version,
+          'mcp-method': method,
+          'mcp-name': String(params.name ?? params.uri),
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: meta } }),
       },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: meta } }),
-    },
-    env,
-    { waitUntil() {} } as ExecutionContext,
+      env,
+      { waitUntil() {} } as ExecutionContext,
+    ),
   );
   const body = await response.json();
   assert.equal(response.status, 200);
@@ -43,7 +49,8 @@ async function rpc(method: string, params: Record<string, unknown>) {
 }
 
 test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now });
+  const realNow = Date.now;
+  t.mock.method(Date, 'now', () => appTime.getStore() ?? realNow());
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const resource = await rpc('resources/read', { uri: 'ui://powdercrawl/avalanche-v1.html' });
@@ -101,7 +108,7 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
           return route.abort();
         return route.fulfill({ path: 'apps/worker/public' + url.pathname });
       }
-      const response = await web.request(url.href, {}, env);
+      const response = await appTime.run(now, () => web.request(url.href, {}, env));
       return route.fulfill({
         contentType: 'text/html; charset=utf-8',
         body: await response.text(),

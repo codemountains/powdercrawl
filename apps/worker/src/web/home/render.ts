@@ -36,13 +36,6 @@ export function renderHome(home: HomeContent, lang: Locale) {
       instructions,
       prompt,
     },
-    {
-      id: 'webmcp',
-      label: t('WebMCP で接続', 'Connect with WebMCP'),
-      promptLabel: t('WebMCP 観測所検索用のプロンプト', 'WebMCP station search prompt'),
-      instructions: `<p>${t('次のプロンプトをコピーして、WebMCP 対応のブラウザエージェントに貼り付けてください。', 'Copy this prompt and paste it into a browser agent that supports WebMCP.')}</p>`,
-      prompt: home.webMcpPrompt,
-    },
   ];
   const promptButtons = connectionPrompts
     .map(({ id, label }) => {

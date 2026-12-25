@@ -18,7 +18,9 @@ export async function snapshot(root) {
   const skill = await readSkill(root);
   const client = new Client({ name: 'tool-review', version: '1' });
   const config = JSON.parse(await readFile(resolve(root, 'wrangler.jsonc'), 'utf8'));
-  const server = serverFor(config.vars, {}, 'https://powder.example');
+  // Deployments turn the avalanche tools on through GitHub variables. Always review them.
+  const vars = { ...config.vars, AVALANCHE_WEB_ENABLED: 'true', AVALANCHE_APP_ENABLED: 'true' };
+  const server = serverFor(vars, {}, 'https://powder.example');
   const [local, remote] = InMemoryTransport.createLinkedPair();
   const tools = [];
   let toolUpdate;

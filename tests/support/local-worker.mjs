@@ -49,7 +49,11 @@ export async function localWorker(
           bindings: {
             ...config.vars,
             ...(forecastEnabled !== undefined && { FORECAST_ENABLED: String(forecastEnabled) }),
-            ...(avalanche && { AVALANCHE_REGION_CODES: avalanche.regionCodes }),
+            ...(avalanche && {
+              AVALANCHE_WEB_ENABLED: 'true',
+              AVALANCHE_APP_ENABLED: 'true',
+              AVALANCHE_REGION_CODES: avalanche.regionCodes,
+            }),
           },
           d1Databases: ['DB'],
           r2Buckets: ['RAW'],

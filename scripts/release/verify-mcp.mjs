@@ -1,5 +1,4 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { readFileSync } from 'node:fs';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { amedas, hourlySnowfallSourceUrl } from '@powdercrawl/snow-data/jma/hourly-snowfall';
 import { HOUR, jma, sourceUrl } from '@powdercrawl/snow-data/jma/source';
@@ -70,10 +69,8 @@ const baseInputs = {
   ],
 };
 
-// Staging uses the top-level configuration. A missing tool must still fail the release check.
-export function releaseToolInputs(
-  vars = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8')).vars,
-) {
+// The deployment sets the avalanche switches from GitHub variables. A missing tool must still fail the release check.
+export function releaseToolInputs(vars = {}) {
   if (!appEnabled(vars)) return baseInputs;
   const selection = ['region', 'query', 'place_id', 'point', 'offset', 'latitude', 'longitude', 'lang'];
   return {
@@ -188,7 +185,7 @@ export async function verifyMcp(ctx) {
         response.headers.get('content-type')?.split(';')[0],
       );
   }
-  const inputs = releaseToolInputs();
+  const inputs = releaseToolInputs(ctx.env);
   ctx.check(
     'Every advertised tool has a release case',
     Object.keys(inputs).sort(),

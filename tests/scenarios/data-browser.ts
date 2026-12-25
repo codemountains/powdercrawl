@@ -172,6 +172,24 @@ test('the header leads to the ski resort and mountain lists without JavaScript',
   }
 });
 
+test('station directory links and long search terms fit on a narrow screen without JavaScript', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 800 } });
+  t.after(() => page.close());
+  await serveData(page);
+  const path = origin + '/en/stations';
+  await page.goto(path);
+  await page.getByRole('link', { name: /^Tohoku \(\d+\)$/ }).click();
+  assert.equal(page.url(), path + '?region=tohoku');
+  const query = 'a'.repeat(100);
+  await page.getByRole('searchbox').fill(query);
+  await page.getByRole('searchbox').press('Enter');
+  await page.waitForURL(path + '?q=' + query + '&region=tohoku');
+  const title = 'Station directory · Tohoku · Results for “' + query + '”';
+  assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), title);
+  assert.ok((await page.locator('.data-format a').innerText()).includes(title));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+});
+
 test('the station list suggests stations, and clearing its search lists every station again', async (t) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
   t.after(() => page.close());

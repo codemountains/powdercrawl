@@ -77,7 +77,8 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
     if (section.controls) lines.push(inlineLinks(section.controls), '');
     const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |';
     if (section.markdownTable) {
-      const { headers, rows } = section.markdownTable;
+      const { legend, headers, rows } = section.markdownTable;
+      if (legend) lines.push(mdText(legend), '');
       listed += rows.length;
       // The ID column has the name of the MCP argument, which escaping would change.
       lines.push(row(headers), row(headers.map(() => '---')), ...rows.map((cells) => row(cells.map(mdText))), '');

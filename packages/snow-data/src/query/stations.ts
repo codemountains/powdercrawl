@@ -17,6 +17,7 @@ function queryKana(input: string) {
 
 export type StationElement = 'snow_depth' | 'precipitation' | 'temperature' | 'wind';
 export type StationFilters = { query?: string; region?: string; element?: StationElement };
+const activeStations = ' FROM stations s WHERE s.is_active=1';
 
 function elementCondition(element?: StationElement) {
   if (element === 'snow_depth') return ' AND s.snow_id IS NOT NULL';
@@ -32,7 +33,7 @@ function stationFilter({ query = '', region, element }: StationFilters) {
   if (text === null) throw new RangeError('Search text is too long');
   const regionId = areaId(region);
   const params: string[] = [];
-  let where = ' FROM stations s WHERE s.is_active=1' + elementCondition(element);
+  let where = activeStations + elementCondition(element);
   if (text) {
     params.push(text, queryKana(text), areaByName(text)?.id ?? '');
     where += ` AND (instr(s.id,?1)>0 OR instr(s.name,?1)>0 OR instr(s.kana,?2)>0
@@ -44,9 +45,18 @@ function stationFilter({ query = '', region, element }: StationFilters) {
 }
 
 export async function listStations(q: QueryContext, filters: StationFilters = {}) {
-  const { where, params } = stationFilter(filters);
-  const rows = await q.read<StationRecord>('search', 'SELECT s.*' + where + ' ORDER BY s.id', params);
-  return rows.map((row) => q.station(row));
+  const { where, params, text, regionId } = stationFilter(filters);
+  const sql = 'SELECT s.*' + where + ' ORDER BY s.id';
+  if (!text && !regionId && !filters.element) {
+    const rows = await q.read<StationRecord>('search', sql, params);
+    return { stations: rows.map((row) => q.station(row)), nationwideTotal: rows.length };
+  }
+  // Read both counts from the same snapshot, even when the filter matches no stations.
+  const [matches, nationwide] = await q.batch<StationRecord & { total: number }>('search', (db) => [
+    db.prepare(sql).bind(...params),
+    db.prepare('SELECT COUNT(*) AS total' + activeStations),
+  ]);
+  return { stations: matches.results.map((row) => q.station(row)), nationwideTotal: nationwide.results[0].total };
 }
 
 export async function searchStations(

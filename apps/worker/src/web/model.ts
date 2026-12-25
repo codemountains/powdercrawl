@@ -124,16 +124,19 @@ export function linkedAgentClients(urls: AgentUrls) {
   });
 }
 
-export function elementControls(path: string, query: URLSearchParams, lang: Locale): Link[] {
+export function stationElements(lang: Locale) {
   const t = translator(lang);
-  const elements = [
-    ['', t('すべて', 'All')],
-    ['snow_depth', t('積雪深・降雪量', 'Snow depth and snowfall')],
-    ['precipitation', t('降水量', 'Precipitation')],
-    ['temperature', t('気温', 'Temperature')],
-    ['wind', t('風', 'Wind')],
+  return [
+    { id: 'snow_depth', label: t('積雪深・降雪量', 'Snow depth and snowfall'), short: t('雪', 'Snow') },
+    { id: 'precipitation', label: t('降水量', 'Precipitation'), short: t('降水', 'Precip') },
+    { id: 'temperature', label: t('気温', 'Temperature'), short: t('気温', 'Temp') },
+    { id: 'wind', label: t('風', 'Wind'), short: t('風', 'Wind') },
   ];
-  return elements.map(([value, label]) => {
+}
+
+export function elementControls(path: string, query: URLSearchParams, lang: Locale): Link[] {
+  const elements = [{ id: '', label: translator(lang)('すべて', 'All') }, ...stationElements(lang)];
+  return elements.map(({ id: value, label }) => {
     const search = new URLSearchParams(query);
     if (value) search.set('element', value);
     else search.delete('element');
@@ -228,7 +231,7 @@ export interface Section {
    * What Markdown shows in place of `table` for a long list: an ID on each row, and no links.
    * A URL on every row would make the list too long for an AI client to read in one fetch.
    */
-  markdownTable?: { headers: string[]; rows: string[][] };
+  markdownTable?: { legend?: string; headers: string[]; rows: string[][] };
 }
 
 export interface HomeSectionHeading {

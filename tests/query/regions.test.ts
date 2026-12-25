@@ -227,7 +227,7 @@ test('rankings and searches use the combined prefectures at one reference hour',
     ],
   );
 
-  const tokai = await data.listStations({ region: '東海' });
+  const { stations: tokai } = await data.listStations({ region: '東海' });
   assert.deepEqual(
     new Set(tokai.map((station) => station.prefectureId)),
     new Set(['gifu', 'shizuoka', 'aichi', 'mie']),

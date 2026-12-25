@@ -513,7 +513,8 @@ test('the ski resort and mountain lists never read D1 and are cached by build', 
 });
 
 test('station directory searches bypass the edge cache, with or without other parameters', async (t) => {
-  const { fetch, store, queries, revisionReads } = fixture(t);
+  const { fetch, store, revisionReads } = fixture(t);
+  const queries = t.mock.method(SnowData.prototype, 'listStations', async () => ({ stations: [], nationwideTotal: 1 }));
   for (const path of ['/stations?q=長野', '/stations?q=長野&utm_source=share']) {
     const response = await fetch(new Request(origin + path));
     assert.equal(response.status, 200);

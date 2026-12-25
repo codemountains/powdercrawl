@@ -13,6 +13,7 @@ import {
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { comparisonCutoff, comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import { masterSource } from '@powdercrawl/snow-data/stations/master';
+import { areaByName, regionIds } from '@powdercrawl/snow-data/stations/regions';
 import { coverage, type DisplayMetric, dataFormat, type MetricKind, qualityLabels, schema } from '../data-format';
 import {
   type Cell,
@@ -151,21 +152,42 @@ function stationKit({ path, url, lang }: PageContext, id: string) {
 }
 
 export async function stationDirectoryPage({ data, url, lang }: PageContext): Promise<Page> {
-  const { t, labels, href, stationCell, prefectureLink, observationElements } = dataFormat(lang);
+  const { t, labels, href, stationCell, prefectureLink, elements, observationElements } = dataFormat(lang);
   const query = url.searchParams;
   const term = (query.get('q') ?? '').trim();
-  const region = query.get('region') || undefined;
-  const area = resolveRegionFilter(region);
+  const area = resolveRegionFilter(query.get('region') || undefined);
   if (!area) throw new RangeError('Unknown region');
+  const region = area.id;
   const element = elementParam(query);
-  const stations = await data.listStations({ query: term, region, element });
+  const { stations, nationwideTotal } = await data.listStations({ query: term, region, element });
+  const path = href('/stations');
+  const scope: string[] = [];
   const filters: Array<[string, string]> = [];
-  if (region) filters.push(['region', region]);
-  if (element) filters.push(['element', element]);
+  if (region) {
+    scope.push(area[lang]);
+    filters.push(['region', region]);
+  }
+  if (element) {
+    scope.push(elements.find(({ id }) => id === element)!.label);
+    filters.push(['element', element]);
+  }
+  if (term) scope.push(t('「' + term + '」の検索結果', 'Results for “' + term + '”'));
+  const filtered = scope.length > 0;
+  const navigation = filtered
+    ? undefined
+    : regionIds.map((id) => {
+        const count = stations.filter((s) => s.regionId === id).length;
+        const label = areaByName(id)![lang] + t(' ' + count + '件', ' (' + count + ')');
+        const search = '?region=' + id;
+        return { ...link(label, path + search), markdownHref: path + '.md' + search };
+      });
   const detailHeaders = [labels.prefecture, labels.elevation, t('観測項目', 'Observations')];
-  const details = (s: Station) => [s.elevation + ' m', observationElements(s)];
+  const legend = elements
+    .filter(({ label, short }) => label !== short)
+    .map(({ label, short }) => short + ' = ' + label)
+    .join(t('、', ', '));
   return {
-    title: t('観測所一覧', 'Station directory'),
+    title: [t('観測所一覧', 'Station directory'), ...scope].join(' · '),
     description: t(
       '気象庁の観測所を名前や地域、観測項目で検索できます。',
       'Find JMA stations by name, area and observation element.',
@@ -174,13 +196,15 @@ export async function stationDirectoryPage({ data, url, lang }: PageContext): Pr
     dataView: {
       schemaType: 'CollectionPage',
       facts: [
+        { label: t('この表の観測所数', 'Stations in this table'), value: String(stations.length) },
+        { label: t('全国の観測所数', 'Nationwide total'), value: String(nationwideTotal) },
         { label: labels.area, value: area[lang] },
         ...(term ? [{ label: t('検索語', 'Search term'), value: term }] : []),
-        { label: t('観測所数', 'Station count'), value: String(stations.length) },
         { label: labels.source, value: link(labels.stationDirectory, masterSource) },
       ],
+      navigation,
       markdownList: {
-        filtered: Boolean(term || region || element),
+        filtered,
         label: t('観測所のページ', 'Station page'),
         href: href('/stations/'),
         id: 'station_id',
@@ -191,20 +215,29 @@ export async function stationDirectoryPage({ data, url, lang }: PageContext): Pr
         search: { target: 'station', query: term, filters },
         // For Markdown, which has no search box and no links to the prefectures in its rows.
         controls: [link(t('都道府県別の観測値', 'Observations by prefecture'), href('/regions'))],
-        links: term || region ? [link(t('すべての観測所を表示', 'Show all stations'), href('/stations'))] : undefined,
+        links: filtered
+          ? [{ ...link(t('すべての観測所を表示', 'Show all stations'), path), markdownHref: path + '.md' }]
+          : undefined,
       },
       {
         heading: t('該当する観測所', 'Matching stations'),
-        controls: elementControls(href('/stations'), query, lang),
+        controls: elementControls(path, query, lang),
         paragraphs:
           stations.length === 0 ? [t('この条件に該当する観測所はありません。', 'No stations match this query.')] : [],
         table: {
           headers: [labels.station, ...detailHeaders],
-          rows: stations.map((s) => [stationCell(s), prefectureLink(s), ...details(s)]),
+          rows: stations.map((s) => [stationCell(s), prefectureLink(s), s.elevation + ' m', observationElements(s)]),
         },
         markdownTable: {
+          legend,
           headers: [t('観測所', 'Station'), 'station_id', ...detailHeaders],
-          rows: stations.map((s) => [stationCell(s).name, s.id, prefectureLink(s).label, ...details(s)]),
+          rows: stations.map((s) => [
+            stationCell(s).name,
+            s.id,
+            prefectureLink(s).label,
+            s.elevation + ' m',
+            observationElements(s, true),
+          ]),
         },
       },
     ],

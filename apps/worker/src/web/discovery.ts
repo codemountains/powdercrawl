@@ -69,7 +69,7 @@ const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
       [
         '/sitemap-stations' + view.replace('/', '-') + '.xml',
         async (data: SnowData) =>
-          (await data.listStations())
+          (await data.listStations()).stations
             .filter((s) => viewsForStation(s.elements).includes(view))
             .map((s) => stationPath(s.id, view)),
       ] as const,

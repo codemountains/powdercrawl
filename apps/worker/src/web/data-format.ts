@@ -7,6 +7,7 @@ import {
   type Quantity,
   type Reading,
   type StationCell,
+  stationElements,
   type TimeCell,
   translator,
 } from './model';
@@ -176,13 +177,12 @@ export function dataFormat(lang: Locale) {
     const meaning = qualityMeaning(m);
     return { ...reading, notice: meaning ? tr(meaning) : quality(m) };
   };
-  const observationElements = (s: Station) =>
-    [
-      ...(s.elements.includes('snow_depth') ? [t('積雪深・降雪量', 'Snow depth and snowfall')] : []),
-      ...(s.elements.includes('precipitation') ? [t('降水量', 'Precipitation')] : []),
-      ...(s.elements.includes('temperature') ? [t('気温', 'Temperature')] : []),
-      ...(s.elements.includes('wind') ? [t('風', 'Wind')] : []),
-    ].join(t('、', ', '));
+  const elements = stationElements(lang);
+  const observationElements = (s: Station, compact = false) =>
+    elements
+      .filter(({ id }) => s.elements.includes(id))
+      .map(({ label, short }) => (compact ? short : label))
+      .join(t('、', ', '));
   const periodPrecipitation = (hours: number) => t(hours + '時間降水量', hours + '-hour precipitation');
   const rankingCounts = ({ total, eligible, excluded, omittedTiedStations: omitted, rows }: RankingCounts) => {
     const counts = t(
@@ -213,6 +213,7 @@ export function dataFormat(lang: Locale) {
     name,
     stationTitleName,
     stationLocation,
+    elements,
     observationElements,
     periodPrecipitation,
     rankingCounts,

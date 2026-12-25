@@ -111,10 +111,10 @@ test('a mountain on a border appears in both prefectures with its elevation, kin
 });
 
 test('Markdown lists give an ID on every row, and say once how to turn it into a URL', async (t) => {
-  t.mock.method(SnowData.prototype, 'listStations', async () => [hakuba]);
+  t.mock.method(SnowData.prototype, 'listStations', async () => ({ stations: [hakuba], nationwideTotal: 1 }));
   for (const [prefix, station] of [
-    ['', '| 白馬 | 48141 | 長野県 | 703 m | 積雪深・降雪量、気温 |'],
-    ['/en', '| Hakuba | 48141 | Nagano | 703 m | Snow depth and snowfall, Temperature |'],
+    ['', '| 白馬 | 48141 | 長野県 | 703 m | 雪、気温 |'],
+    ['/en', '| Hakuba | 48141 | Nagano | 703 m | Snow, Temp |'],
   ] as const) {
     for (const [path, id, url] of [
       ['/stations', 'station_id', '/stations/'],
@@ -236,7 +236,7 @@ test('each prefecture links to short, disjoint elevation lists covering the full
 });
 
 test('Markdown directories identify complete and filtered lists and end with the actual row count', async (t) => {
-  t.mock.method(SnowData.prototype, 'listStations', async () => [hakuba]);
+  t.mock.method(SnowData.prototype, 'listStations', async () => ({ stations: [hakuba], nationwideTotal: 1 }));
   for (const prefix of ['', '/en']) {
     for (const [path, count, filtered] of [
       ['/ski-resorts.md', placeDirectory('ski_resort').total, false],

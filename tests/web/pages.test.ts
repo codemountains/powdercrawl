@@ -800,7 +800,10 @@ test('each cached page query has one canonical URL, read as the page reads it', 
 
 test('the sitemap index lists each fixed localized URL once, in the sitemap for its kind of page', async () => {
   const data = {
-    listStations: async () => [station, { id: '11001', elements: ['precipitation'] }],
+    listStations: async () => ({
+      stations: [station, { id: '11001', elements: ['precipitation'] }],
+      nationwideTotal: 2,
+    }),
     regions: async () => [
       { id: 'nagano', snowCount: 1 },
       { id: 'koshin', snowCount: 1 },
@@ -866,7 +869,7 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
 
 test('indexes describe collections and reproduce station search conditions in both formats', async (t) => {
   const { SnowData } = await import('@powdercrawl/snow-data/query');
-  t.mock.method(SnowData.prototype, 'listStations', async () => []);
+  t.mock.method(SnowData.prototype, 'listStations', async () => ({ stations: [], nationwideTotal: 1 }));
   t.mock.method(SnowData.prototype, 'regions', async () => [
     { id: 'chubu', name: '中部地方', count: 1, snowCount: 1 },
     { id: 'koshin', name: '甲信', count: 1, snowCount: 1 },
@@ -951,15 +954,19 @@ test('indexes describe collections and reproduce station search conditions in bo
     );
     const visible = main.replace(/<[^>]+>/g, '');
     const md = await (await get(path + '.md' + query)).text();
-    assert.ok(md.includes(`[${all}](${origin + path})`));
+    assert.ok(md.includes(`[${all}](${origin + path}.md)`));
     for (const text of [visible, md]) {
       assert.ok(text.includes(term), 'visible search term');
       assert.ok(text.includes(prefix ? 'Chubu' : '中部地方'), 'selected area');
       assert.ok(text.includes(prefix ? 'No stations match' : '該当する観測所はありません'));
     }
     const [beforeTable, ...rest] = md.split('\n|');
-    const htmlLink =
-      (prefix ? 'Page URL: [Station directory](' : 'このページのURL：[観測所一覧](') + origin + path + query + ')';
+    const title = prefix
+      ? 'Station directory · Chubu · Results for “小谷村”'
+      : '観測所一覧 · 中部地方 · 「小谷村」の検索結果';
+    assert.equal(schema.name, title);
+    assert.ok(md.startsWith('# ' + title + '\n'));
+    const htmlLink = (prefix ? 'Page URL: ' : 'このページのURL：') + `[${title}](${origin + path + query})`;
     assert.ok(beforeTable.includes('](' + origin + prefix + '/methodology)'));
     assert.ok(!beforeTable.includes(htmlLink));
     const end = prefix ? 'End of list (0 entries)' : '一覧の終わり（0件）';

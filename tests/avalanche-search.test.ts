@@ -108,6 +108,31 @@ test('overlaps require an explicit choice and a missing area does not become out
   assert.equal((await lookup({ latitude: 0, longitude: 0 }, env)).status, 'unavailable');
 });
 
+test('invalid ratings and links only block searches when their region is approved', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const data = avalancheData(now);
+  const env = avalancheEnv(now);
+  t.mock.method(env.HEARTBEAT, 'avalanche', async (kind: keyof typeof data) => data[kind]);
+  const demo = data.ratings[0];
+  for (const invalid of [{ alpine: { level: 7, color: '#f7941e' } }, { url_ja: 'invalid' }]) {
+    data.ratings[1] = {
+      ...demo,
+      code: 'second',
+      avalanche_information: { ...demo.avalanche_information, ...invalid },
+    };
+    env.AVALANCHE_REGION_CODES = 'demo';
+    assert.deepEqual(
+      (await lookup({}, env)).regions.map((region) => region.code),
+      ['demo'],
+    );
+    assert.equal((await lookup({ region: 'demo' }, env)).status, 'ok');
+    assert.equal((await lookup({ query: '白馬岳' }, env)).status, 'ok');
+    env.AVALANCHE_REGION_CODES = 'demo,second';
+    assert.equal((await lookup({ region: 'demo' }, env)).status, 'unavailable');
+    assert.equal((await lookup({ region: 'second' }, env)).status, 'unavailable');
+  }
+});
+
 test('disabled or unapproved lookups and invalid selections do not fetch bulletins', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now });
   const env = avalancheEnv(now);

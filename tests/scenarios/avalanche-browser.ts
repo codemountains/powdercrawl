@@ -11,7 +11,15 @@ const env = avalancheEnv(now);
 const web = createWebApp();
 const mcp = createMcpApp();
 
-async function rpc(method: string, params: unknown) {
+async function rpc(method: string, params: Record<string, unknown>) {
+  const version = '2026-07-28';
+  const meta = {
+    'io.modelcontextprotocol/protocolVersion': version,
+    'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
+    'io.modelcontextprotocol/clientCapabilities': {
+      extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } },
+    },
+  };
   const response = await mcp.request(
     origin + '/mcp',
     {
@@ -19,9 +27,11 @@ async function rpc(method: string, params: unknown) {
       headers: {
         accept: 'application/json, text/event-stream',
         'content-type': 'application/json',
-        'mcp-protocol-version': '2025-11-25',
+        'mcp-protocol-version': version,
+        'mcp-method': method,
+        'mcp-name': String(params.name ?? params.uri),
       },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: meta } }),
     },
     env,
     { waitUntil() {} } as ExecutionContext,
@@ -37,10 +47,24 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const resource = await rpc('resources/read', { uri: 'ui://powdercrawl/avalanche-v1.html' });
-  for (const lang of ['ja', 'en']) {
+  for (const [lang, expiry] of [
+    ['ja', 'timer'],
+    ['en', 'timer'],
+    ['ja', 'focus'],
+    ['en', 'poll'],
+  ] as const) {
     const page = await browser.newPage({ viewport: { width: 1140, height: 900 } });
     page.setDefaultTimeout(5000);
     await page.clock.install({ time: now });
+    const preview = process.env.AVALANCHE_PREVIEW && expiry === 'timer';
+    async function reachExpiry(inFrame: boolean) {
+      if (expiry === 'timer') return page.clock.fastForward(60_000);
+      // Sleep advances wall time without running the original timeout or firing visibilitychange.
+      await page.clock.setSystemTime(now + 60_000);
+      if (expiry === 'poll') return page.clock.fastForward(15_000);
+      const view = inFrame ? page.frameLocator('iframe') : page;
+      await view.locator('body').evaluate(() => window.dispatchEvent(new Event('focus')));
+    }
     const sampleLabel =
       '<div style="background:#193450;color:white;padding:8px;text-align:center;font-weight:bold">架空データによる表示例 · Sample data only</div>';
     await page.route('**/*', async (route) => {
@@ -99,14 +123,14 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
         .evaluate((el) => getComputedStyle(el).backgroundColor),
       'rgb(247, 148, 30)',
     );
-    if (process.env.AVALANCHE_PREVIEW) {
+    if (preview) {
       await page.evaluate((label) => document.body.insertAdjacentHTML('afterbegin', label), sampleLabel);
       await page.screenshot({ path: '.tmp/avalanche-web-' + lang + '.png', fullPage: true });
     }
     await page.setViewportSize({ width: 375, height: 815 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
     await page.setViewportSize({ width: 1140, height: 900 });
-    await page.clock.fastForward(60000);
+    await reachExpiry(false);
     assert.equal(await page.locator('.jan table').count(), 0);
     assert.ok(await page.locator('#jan-expired').isVisible());
 
@@ -118,7 +142,7 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
     assert.equal(await frame.locator('html').getAttribute('lang'), lang);
     assert.equal(await frame.locator('footer a').getAttribute('href'), origin + path + '?region=demo');
     const body = frame.locator('body');
-    if (process.env.AVALANCHE_PREVIEW) {
+    if (preview) {
       await body.evaluate((el, label) => el.insertAdjacentHTML('afterbegin', label), sampleLabel);
       const height = await body.evaluate((el) => el.offsetHeight);
       await iframe.evaluate((el, height) => {
@@ -133,7 +157,7 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
     await frame.locator('.jan-more').click();
     await page.locator('output:not(:empty)').waitFor();
     assert.equal(await page.locator('output').textContent(), 'https://nadare.jp/example/' + lang);
-    await page.clock.fastForward(60000);
+    await reachExpiry(true);
     assert.equal(await frame.locator('.jan table').count(), 0);
     assert.ok(await frame.locator('footer a').isVisible());
     await page.close();

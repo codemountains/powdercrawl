@@ -1,4 +1,5 @@
 import { cardCss } from '../avalanche/card';
+import { expiryWatcher } from '../avalanche/expiry';
 import { avalanchePath } from '../avalanche/service';
 import { escapeHtml } from '../web/render/html';
 
@@ -28,13 +29,14 @@ ${cardCss}
 <footer><a href="${escapeHtml(origin + avalanchePath)}" target="_blank" rel="noopener noreferrer">Powdercrawl で雪崩情報を確認する · Open on Powdercrawl</a>
 <output></output></footer>
 <script>
+${expiryWatcher}
 const main = document.querySelector('main');
 const link = document.querySelector('footer a');
 const address = document.querySelector('output');
 const site = new URL(link.href).origin;
 const protocolVersion = '2026-01-26';
 let nextId = 1;
-let capabilities, input, pending, timer, openId;
+let capabilities, input, pending, timer, stopWatching, openId;
 let target = '*';
 
 function send(message) {
@@ -50,6 +52,8 @@ function safeLink(value) {
 
 function clearView() {
   clearTimeout(timer);
+  stopWatching?.();
+  stopWatching = undefined;
   pending = undefined;
   main.replaceChildren();
   address.textContent = '';
@@ -74,7 +78,7 @@ function display(result) {
     const end = Date.parse(expiresAt);
     const remaining = Math.min(end - Date.now(), end - serverTime - elapsed);
     if (!Number.isFinite(remaining) || remaining <= 0) return;
-    timer = setTimeout(clearView, remaining);
+    stopWatching = watchExpiry(end, remaining, clearView);
   }
   // Only accept the server-rendered view in a reply to this frame's latest live request.
   main.innerHTML = html;

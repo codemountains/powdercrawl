@@ -1,4 +1,5 @@
 import { cardCss, cardHtml } from '../../avalanche/card';
+import { expiryWatcher } from '../../avalanche/expiry';
 import { avalanchePath, parseSelection, type SearchResult, type Selection, search } from '../../avalanche/service';
 import type { Env } from '../../env';
 import { type Locale, localPath, type Page, translator } from '../model';
@@ -51,17 +52,20 @@ function controls(input: Selection, result: SearchResult | undefined, lang: Loca
 // by the remaining lifetime at the server, less time since the navigation started.
 const expiryScript = `<script>
 (()=>{
+  ${expiryWatcher}
   const box=document.getElementById('jan-current');
   const expired=document.getElementById('jan-expired');
   const end=Number(box.dataset.end);
   const left=Math.min(end-Date.now(),end-Number(box.dataset.served)-performance.now());
+  let stopWatching;
   function clear(){
+    stopWatching?.();
     box.hidden=true;
     box.replaceChildren();
     expired.hidden=false;
   }
   if(!(left>0))return clear();
-  setTimeout(clear,left);
+  stopWatching=watchExpiry(end,left,clear);
   box.hidden=false;
   addEventListener('pagehide',clear);
   addEventListener('pageshow',event=>{if(event.persisted)location.reload()});

@@ -6,6 +6,7 @@ import { avalanchePath, type SearchResult, search } from '../avalanche/service';
 import type { Env } from '../env';
 import { type Locale, localPath, translator } from '../web/model';
 import { avalancheApp, refreshAvalancheTool } from './avalanche-app';
+import { protocolVersions } from './info';
 import { cacheJsonSchema } from './schema-cache';
 import { language, placeId, placeQuery, snowPlace } from './schemas';
 
@@ -28,6 +29,7 @@ const selectionSchema = z.strictObject({
 const inputSchema = cacheJsonSchema(selectionSchema);
 const refreshSchema = cacheJsonSchema(selectionSchema.extend({ view_request_id: z.uuid().optional() }));
 const uiEnvelope = z.object({
+  'io.modelcontextprotocol/protocolVersion': z.literal(protocolVersions[0]),
   'io.modelcontextprotocol/clientCapabilities': z.object({
     extensions: z.object({
       'io.modelcontextprotocol/ui': z.object({
@@ -51,7 +53,7 @@ const outputSchema = cacheJsonSchema(
 );
 
 // Explicitly project the public result. New bulletin fields must never appear in a transcript.
-function navigation(result: SearchResult, lang: Locale) {
+function navigation(result: SearchResult, lang: Locale, supportsView: boolean) {
   const t = translator(lang);
   const { status, url, region, regions, nextUrl } = result;
   const guidance = {
@@ -68,10 +70,15 @@ function navigation(result: SearchResult, lang: Locale) {
     outside: t('この地点は発表区域外です。', 'This point is outside the bulletin regions.'),
     unavailable: t('雪崩情報を取得できませんでした。', 'Avalanche information is unavailable.'),
     no_bulletin: t('現在、有効な発表はありません。', 'No current bulletin.'),
-    ok: t(
-      'アプリかリンク先で最新の雪崩情報と詳細を確認してください。',
-      'Check the app or open the link for the current avalanche bulletin and its details.',
-    ),
+    ok: supportsView
+      ? t(
+          'アプリかリンク先で最新の雪崩情報と詳細を確認してください。',
+          'Check the app or open the link for the current avalanche bulletin and its details.',
+        )
+      : t(
+          'リンク先で最新の雪崩情報と詳細を確認してください。',
+          'Open the link for the current avalanche bulletin and its details.',
+        ),
   }[status];
   return {
     status,
@@ -116,16 +123,15 @@ export function registerAvalanche(server: McpServer, env: Env, origin: string, n
         _meta: { ui: refresh ? { visibility: ['app'] } : { resourceUri } },
       },
       async ({ lang = 'ja', ...selection }, { mcpReq }) => {
-        // Stateless legacy calls carry no initialize capabilities. A view ID binds a reply to a live frame,
-        // not to a user identity. For modern requests also require the host's UI declaration.
+        // A UUID correlates the response with a view. Legacy metadata cannot establish UI support.
         const viewId = refresh && 'view_request_id' in selection && selection.view_request_id;
-        const showView =
-          typeof viewId === 'string' && (!mcpReq.envelope || uiEnvelope.safeParse(mcpReq.envelope).success);
+        const supportsView = uiEnvelope.safeParse(mcpReq.envelope).success;
+        const showView = supportsView && typeof viewId === 'string';
         const start = Date.now();
         let outcome = 'error';
         try {
           const result = await search(env, origin, lang, selection);
-          const visible = navigation(result, lang);
+          const visible = navigation(result, lang, refresh ? showView : supportsView);
           outcome = result.status === 'unavailable' ? 'error' : 'ok';
           // The host may replay the initial result from history. Only a fresh app call gets the view.
           return {

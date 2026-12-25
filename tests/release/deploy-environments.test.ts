@@ -45,6 +45,7 @@ for (const [env, worker, requests, reads] of [
     assert.deepEqual(config.kv_namespaces, [{ binding: 'FORECAST_CACHE' }]);
     const heartbeat = readConfig({ config: 'apps/heartbeat/wrangler.jsonc', env });
     assert.equal(heartbeat.name, worker.replace('powdercrawl-', 'powdercrawl-heartbeat-'));
+    assert.deepEqual(heartbeat.kv_namespaces, [{ binding: 'AVALANCHE_CACHE' }]);
     assert.deepEqual(config.services, [{ binding: 'HEARTBEAT', service: heartbeat.name }]);
     assert.equal(heartbeat.observability?.traces?.enabled, false);
     assert.equal(heartbeat.workers_dev, false);

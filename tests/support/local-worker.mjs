@@ -16,6 +16,7 @@ export async function localWorker(outboundService, assetsDirectory, { now, upstr
       modules: true,
       compatibilityDate: manifest.compatibility_date,
       compatibilityFlags: manifest.compatibility_flags,
+      kvNamespaces: manifest.kv_namespaces.map(({ binding }) => binding),
       outboundService: outboundService ?? (() => new Response(null, { status: 502 })),
     };
     if (now === undefined) return options;
@@ -47,7 +48,6 @@ export async function localWorker(outboundService, assetsDirectory, { now, upstr
           },
           d1Databases: ['DB'],
           r2Buckets: ['RAW'],
-          kvNamespaces: config.kv_namespaces.map(({ binding }) => binding),
           serviceBindings: Object.fromEntries(config.services.map(({ service, binding }) => [binding, service])),
           analyticsEngineDatasets: Object.fromEntries(
             config.analytics_engine_datasets.map(({ binding, dataset }) => [binding, { dataset }]),

@@ -15,15 +15,14 @@ const search = 'get_avalanche_danger';
 const refresh = 'refresh_avalanche_danger';
 const modern = '2026-07-28';
 const legacy = '2025-11-25';
+const uiCapabilities = { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } } };
 
 async function rpc(env: Env, method: string, params: Record<string, unknown> = {}, version = modern, ui = true) {
   const name = params.name ?? params.uri;
   const meta = {
     'io.modelcontextprotocol/protocolVersion': version,
     'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
-    'io.modelcontextprotocol/clientCapabilities': ui
-      ? { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } } }
-      : {},
+    'io.modelcontextprotocol/clientCapabilities': ui ? uiCapabilities : {},
   };
   const response = await mcp.request(
     origin + '/mcp',
@@ -128,14 +127,10 @@ test('only an enabled avalanche app advertises tools, a static view and matching
   assert.equal(upstream.mock.callCount(), 0);
 });
 
-test('the model only sees navigation, while an app refresh reads the current bulletin and drops expired ratings', async (t) => {
+test('the model only sees navigation across both protocol versions', async (t) => {
   const env = avalancheEnv(now);
-  const upstream = t.mock.method(env.HEARTBEAT, 'avalanche');
-  const { expires_at } = avalancheData(now).ratings[0].avalanche_information;
-  let clock = now;
-  t.mock.method(Date, 'now', () => clock);
+  t.mock.method(Date, 'now', () => now);
   for (const version of [legacy, modern]) {
-    clock = now;
     const location = { latitude: 36.777, longitude: 137.666, lang: 'en' };
     const initial = (await call(env, search, location, version)).result;
     assert.equal(initial.structuredContent.status, 'ok');
@@ -148,22 +143,32 @@ test('the model only sees navigation, while an app refresh reads the current bul
     const notice = JSON.parse(initial.content[1].text);
     assert.ok(notice.addedTools.includes(search));
     assert.ok(!notice.addedTools.includes(refresh));
-    const args = { ...location, view_request_id: crypto.randomUUID() };
-    const view = (await call(env, refresh, args, version)).result;
-    assert.equal(view._meta.viewRequestId, args.view_request_id);
-    assert.deepEqual(view.structuredContent, initial.structuredContent);
-    assert.deepEqual(view.content, initial.content);
-    assert.equal(view._meta.expiresAt, expires_at);
-    assert.equal(view._meta.serverTime, clock);
-    assert.match(view._meta.html, /Considerable/);
-    assert.match(view._meta.html, /Read the full JAN bulletin/);
-    clock = Date.parse(expires_at);
-    const expired = (await call(env, refresh, args, version)).result;
-    assert.equal(expired.structuredContent.status, 'no_bulletin');
-    assert.equal(expired._meta.expiresAt, null);
-    assert.doesNotMatch(JSON.stringify(expired), /#f7941e|Considerable|<table/);
   }
-  assert.equal(upstream.mock.calls.filter((c) => c.arguments[0] === 'ratings').length, 6);
+});
+
+test('a modern app refresh reads the current bulletin and drops expired ratings', async (t) => {
+  const env = avalancheEnv(now);
+  const upstream = t.mock.method(env.HEARTBEAT, 'avalanche');
+  const { expires_at } = avalancheData(now).ratings[0].avalanche_information;
+  let clock = now;
+  t.mock.method(Date, 'now', () => clock);
+  const location = { latitude: 36.777, longitude: 137.666, lang: 'en' };
+  const initial = (await call(env, search, location)).result;
+  const args = { ...location, view_request_id: crypto.randomUUID() };
+  const view = (await call(env, refresh, args)).result;
+  assert.equal(view._meta.viewRequestId, args.view_request_id);
+  assert.deepEqual(view.structuredContent, initial.structuredContent);
+  assert.deepEqual(view.content, initial.content);
+  assert.equal(view._meta.expiresAt, expires_at);
+  assert.equal(view._meta.serverTime, clock);
+  assert.match(view._meta.html, /Considerable/);
+  assert.match(view._meta.html, /Read the full JAN bulletin/);
+  clock = Date.parse(expires_at);
+  const expired = (await call(env, refresh, args)).result;
+  assert.equal(expired.structuredContent.status, 'no_bulletin');
+  assert.equal(expired._meta.expiresAt, null);
+  assert.doesNotMatch(JSON.stringify(expired), /#f7941e|Considerable|<table/);
+  assert.equal(upstream.mock.calls.filter((c) => c.arguments[0] === 'ratings').length, 3);
 });
 
 test('avalanche tools support region and place selection and safely handle invalid requests and outages', async (t) => {
@@ -197,17 +202,31 @@ test('avalanche tools support region and place selection and safely handle inval
   assert.doesNotMatch(JSON.stringify(unavailable), /confidential|警戒|#f7941e|<table/);
 });
 
-test('direct refresh without a view ID or with a non-UI modern host returns only navigation', async (t) => {
+test('refresh requires a modern UI declaration and a view UUID to include the card', async (t) => {
   t.mock.method(Date, 'now', () => now);
   const env = avalancheEnv(now);
   const location = { region: 'demo' };
   const args = { ...location, view_request_id: crypto.randomUUID() };
+  const params = { name: refresh, arguments: args };
+  const claimedUi = { 'io.modelcontextprotocol/clientCapabilities': uiCapabilities };
   for (const reply of [
     await call(env, refresh, location, legacy),
+    await call(env, refresh, args, legacy),
+    await rpc(env, 'tools/call', { ...params, _meta: claimedUi }, legacy),
     await call(env, refresh, location, modern),
-    await rpc(env, 'tools/call', { name: refresh, arguments: args }, modern, false),
+    await rpc(env, 'tools/call', params, modern, false),
   ]) {
     assert.equal(reply.result.structuredContent.url, origin + '/avalanche?region=demo');
-    assert.doesNotMatch(JSON.stringify(reply), /viewRequestId|警戒|#f7941e|<table/);
+    assert.doesNotMatch(reply.result.structuredContent.guidance, /アプリ/);
+    assert.equal(reply.result._meta?.html, undefined);
+    assert.doesNotMatch(JSON.stringify(reply), /viewRequestId|expiresAt|serverTime|警戒|#f7941e|<table|nadare\.jp/);
   }
+  const invalid = await call(env, refresh, { ...location, view_request_id: 'not-a-uuid' });
+  assert.ok(invalid.error || invalid.result?.isError);
+  assert.equal(invalid.result?._meta?.html, undefined);
+  // The SDK rejects attempts to send a modern envelope with a legacy protocol header.
+  const _meta = { ...claimedUi, 'io.modelcontextprotocol/protocolVersion': modern };
+  const conflicting = await rpc(env, 'tools/call', { ...params, _meta }, legacy);
+  assert.ok(conflicting.error);
+  assert.equal(conflicting.result, undefined);
 });

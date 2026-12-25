@@ -144,10 +144,8 @@ export async function search(env: Env, origin: string, lang: Locale, input: Sele
   if (latitude !== undefined && longitude !== undefined) result.coordinates = { latitude, longitude };
   const location = result.place ?? result.coordinates;
   // A new resort or bulletin region must not go live merely because a catalog changed.
-  const [allReports, shapes] = await Promise.all([ratings(env, Date.now()), location ? areas(env) : null]);
-  if (!allReports?.length) return result;
-  const reports = allReports.filter((report) => regionCodes.has(report.code));
-  if (!reports.length) return result;
+  const [reports, shapes] = await Promise.all([ratings(env, Date.now(), regionCodes), location ? areas(env) : null]);
+  if (!reports?.length) return result;
   function link(report: Region): RegionLink {
     return {
       code: report.code,

@@ -104,9 +104,8 @@ function bulletin(value: unknown, now: number): Bulletin | null {
   };
 }
 
-export async function ratings(env: Env, now: number): Promise<Region[] | null> {
+export function parseRatings(payload: unknown, now: number, approved?: ReadonlySet<string>): Region[] | null {
   try {
-    const payload: unknown = await env.HEARTBEAT.avalanche('ratings');
     // Accept a bare array or an envelope containing a single list of regions.
     const list = record(payload) && Object.keys(payload).length === 1 ? Object.values(payload)[0] : payload;
     if (!Array.isArray(list) || !list.length || !Number.isFinite(now)) return null;
@@ -114,8 +113,9 @@ export async function ratings(env: Env, now: number): Promise<Region[] | null> {
     const seen = new Set<string>();
     for (const row of list) {
       if (!record(row)) return null;
-      const { name_ja, name_en } = row;
       const id = code(row.code);
+      if (approved && !approved.has(id)) continue;
+      const { name_ja, name_en } = row;
       if (
         seen.has(id) ||
         typeof name_ja !== 'string' ||
@@ -128,6 +128,14 @@ export async function ratings(env: Env, now: number): Promise<Region[] | null> {
       regions.push({ code: id, name_ja, name_en, avalanche_information: bulletin(row.avalanche_information, now) });
     }
     return regions;
+  } catch {
+    return null;
+  }
+}
+
+export async function ratings(env: Env, now: number, approved?: ReadonlySet<string>): Promise<Region[] | null> {
+  try {
+    return parseRatings(await env.HEARTBEAT.avalanche('ratings'), now, approved);
   } catch {
     return null;
   }
@@ -157,9 +165,8 @@ function polygon(value: unknown): value is number[][][] {
   return Array.isArray(value) && value.length > 0 && value.every(ring);
 }
 
-export async function areas(env: Env): Promise<Area[] | null> {
+export function parseAreas(payload: unknown): Area[] | null {
   try {
-    const payload: unknown = await env.HEARTBEAT.avalanche('areas');
     if (
       !record(payload) ||
       payload.type !== 'FeatureCollection' ||
@@ -185,6 +192,14 @@ export async function areas(env: Env): Promise<Area[] | null> {
       } else return null;
     }
     return result;
+  } catch {
+    return null;
+  }
+}
+
+export async function areas(env: Env): Promise<Area[] | null> {
+  try {
+    return parseAreas(await env.HEARTBEAT.avalanche('areas'));
   } catch {
     return null;
   }

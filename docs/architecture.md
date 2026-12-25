@@ -19,6 +19,7 @@ flowchart LR
   Forecast --> Web
   Forecast --> MCP
   JAN[Japan Avalanche Network] -->|on demand via private Worker| Avalanche[Regional avalanche display]
+  Avalanche <--> JANCache[Dedicated Workers KV via private Worker]
   Avalanche --> HTML[Web page]
   Avalanche --> App[MCP App]
 ```

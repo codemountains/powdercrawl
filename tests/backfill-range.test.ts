@@ -35,6 +35,7 @@ test('date-based backfills use completed JST dates within the dataset retention 
   const midnight = at('2028-03-01T00:00');
   const ranges = [
     { dataset: 'daily', first: '2028-01-31', previous: '2028-01-30', days: 30 },
+    { dataset: 'predaily', first: '2028-02-23', previous: '2028-02-22', days: 7 },
     { dataset: 'season', first: '2028-02-23', previous: '2028-02-22', days: 7 },
   ];
   for (const { dataset, first, previous, days } of ranges) {
@@ -58,7 +59,7 @@ test('rejects missing, malformed and non-calendar input before planning any down
   }
   assert.throws(
     () => planRange('weekly', '', '', now),
-    /Unknown dataset "weekly".*hourly, daily, season, amedas or upper-air/,
+    /Unknown dataset "weekly".*hourly, daily, predaily, season, amedas or upper-air/,
   );
 });
 

@@ -1,3 +1,4 @@
+import { csvDirections, validCsv } from '../jma/csv.ts';
 import { hourlySnowfallSourceUrl } from '../jma/hourly-snowfall.ts';
 import { HOUR, JST, jstDayStart, sourceUrl } from '../jma/source.ts';
 import { noWeatherCodes, weatherLabel } from '../jma/weather-codes.ts';
@@ -78,25 +79,6 @@ const directions = [
   'NNW',
   'N',
 ];
-const csvDirections = [
-  '静穏',
-  '北北東',
-  '北東',
-  '東北東',
-  '東',
-  '東南東',
-  '南東',
-  '南南東',
-  '南',
-  '南南西',
-  '南西',
-  '西南西',
-  '西',
-  '西北西',
-  '北西',
-  '北北西',
-  '北',
-];
 
 function aqcReading<T, U extends string>(value: T | null, quality: number | null, unit: U): WeatherReading<T, U> {
   const observed = value !== null && (quality === 0 || quality === 1 || quality === 4);
@@ -126,7 +108,9 @@ export function hourlyWeather(
     value != null || quality != null;
   const presentWeather = (): PresentWeatherReading => {
     const reading = aqcReading(
-      code == null || (noWeatherCodes as readonly number[]).includes(code) ? null : code,
+      code == null || !Number.isSafeInteger(code) || code < 0 || (noWeatherCodes as readonly number[]).includes(code)
+        ? null
+        : code,
       cq ?? null,
       'code',
     );
@@ -152,7 +136,6 @@ export function hourlyWeather(
 
 type ExtremeKind = 'mxtemsadext' | 'mntemsadext' | 'mxwsp' | 'gust';
 type Cells = (string | number | null)[];
-const validCsv = (quality: unknown) => quality === 8 || quality === 5 || quality === 4;
 
 export function dayExtremes(
   station: Station,

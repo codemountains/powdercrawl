@@ -20,6 +20,10 @@ const labels: Readonly<Record<number, readonly [string, string]>> = {
 
 export const noWeatherCodes = [30, 31] as const;
 
+export function knownWeatherCode(code: number) {
+  return Object.hasOwn(labels, code) || noWeatherCodes.some((missing) => code === missing);
+}
+
 export function weatherLabel(code: number, lang: 'ja' | 'en'): string | null {
   return labels[code]?.[lang === 'ja' ? 0 : 1] ?? null;
 }

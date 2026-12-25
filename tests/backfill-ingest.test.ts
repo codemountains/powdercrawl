@@ -329,3 +329,120 @@ test('upper-air repair replays processed revisions after losing just the publica
   assert.equal(await selected(), correctedId);
   assert.equal((await run('upper-air', [ref])).totals.skipped, 1);
 });
+
+test('a partial hourly CSV is published, retried from JMA and protected against a late competing repair', async (t) => {
+  const now = midnight + HOUR;
+  let depth = '///';
+  let pause: (() => Promise<void>) | undefined;
+  const { db, requests, run, raw } = await setup(t, async (url) => {
+    const [, kind] = /\/(\w+)00_202611300000\.csv$/.exec(url.pathname)!;
+    const file = await fixture('202611300000-' + kind + '.csv');
+    if (kind !== 'snc') return new Response(file);
+    const lines = file.toString('latin1').split('\r\n');
+    const index = lines.findIndex((line) => line.startsWith('48141,'));
+    const cells = lines[index].split(',');
+    cells[9] = depth;
+    lines[index] = cells.join(',');
+    if (pause) {
+      const wait = pause;
+      pause = undefined;
+      await wait();
+    }
+    return new Response(Buffer.from(lines.join('\r\n'), 'latin1'));
+  });
+  t.mock.method(Date, 'now', () => now);
+  const read = (id: string) =>
+    db
+      .prepare(
+        'SELECT snow_depth, snow_depth_quality, snowfall_24h FROM observations WHERE station_id=? AND observed_at=?',
+      )
+      .bind(id, midnight)
+      .first();
+  const retry = () => run('hourly', [midnight]);
+  const pending = () =>
+    db
+      .prepare("SELECT count(*) FROM jma_issues WHERE dataset='hourly' AND partial=1 AND resolved_at IS NULL")
+      .first('count(*)');
+  assert.equal((await retry()).totals.failed, 1);
+  assert.deepEqual(await read('11016'), { snow_depth: 2, snow_depth_quality: 8, snowfall_24h: 3 });
+  assert.deepEqual(await read('48141'), { snow_depth: null, snow_depth_quality: 8, snowfall_24h: 1 });
+  assert.equal(await pending(), 1);
+  assert.match(await (await raw.get('raw/' + midnight + '/snc.csv'))!.text(), /\/\/\//);
+  assert.equal((await retry()).totals.failed, 1);
+  assert.equal(requests.length, 16);
+
+  const waiting = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  pause = () => {
+    waiting.resolve();
+    return resume.promise;
+  };
+  depth = 'bad';
+  const late = retry();
+  await waiting.promise;
+  depth = '7';
+  try {
+    assert.equal((await retry()).totals.completed, 1);
+  } finally {
+    resume.resolve();
+  }
+  assert.equal((await late).totals.failed, 0);
+  assert.equal(await pending(), 0);
+  assert.deepEqual(await read('48141'), { snow_depth: 7, snow_depth_quality: 8, snowfall_24h: 1 });
+  assert.equal((await retry()).totals.skipped, 1);
+});
+
+test('manual predaily backfill repairs an incomplete precipitation report and skips a complete day', async (t) => {
+  const day = Date.parse('2026-12-05T00:00:00+09:00');
+  let corrected = false;
+  const { db, requests, run } = await setup(t, async (url) => {
+    assert.match(url.pathname, /predaily1205\.csv$/);
+    const file = await fixture('20261205-predaily.csv');
+    return new Response(
+      corrected
+        ? file
+        : Buffer.from(file.toString('latin1').replace(/^(48141,(?:[^,]*,){8})[^,]*/m, '$1invalid'), 'latin1'),
+    );
+  });
+  await db.prepare('UPDATE precipitation_start SET day=?').bind(day).run();
+  t.mock.method(Date, 'now', () => day + DAY);
+  assert.equal((await run('predaily', [day])).totals.failed, 1);
+  corrected = true;
+  assert.equal((await run('predaily', [day])).totals.completed, 1);
+  assert.equal((await run('predaily', [day])).totals.skipped, 1);
+  assert.equal(requests.length, 2);
+});
+
+test('nationwide CSV warnings span D1 rows without blocking publication', async (t) => {
+  const template = (await fixture('202611300000-preall.csv')).toString('latin1').split('\r\n');
+  const cells = template[1].split(',');
+  for (let i = 25; i <= 53; i += 4) {
+    cells[i] = '-1';
+    cells[i + 1] = '9';
+  }
+  let rain: Buffer;
+  const { db, run } = await setup(t, async (url) => {
+    const [, kind] = /\/(\w+)00_202611300000\.csv$/.exec(url.pathname)!;
+    return new Response(kind === 'preall' ? rain : await fixture('202611300000-' + kind + '.csv'));
+  });
+  t.mock.method(Date, 'now', () => midnight + HOUR);
+  await db.prepare('UPDATE precipitation_start SET first_hour=?').bind(midnight).run();
+  const { results } = await db.prepare('SELECT id FROM stations WHERE is_active=1').all<{ id: string }>();
+  rain = Buffer.from(
+    [template[0], ...results.map(({ id }) => [id, ...cells.slice(1)].join(','))].join('\r\n'),
+    'latin1',
+  );
+  assert.equal((await run('hourly', [midnight])).totals.completed, 1);
+  const report = await db
+    .prepare(`SELECT count(*) as parts, sum(json_array_length(details)) as warnings,
+    max(length(CAST(details AS BLOB))) AS largest FROM jma_issues WHERE dataset='hourly' AND resolved_at IS NULL`)
+    .first<{ parts: number; warnings: number; largest: number }>();
+  assert.ok(report && report.parts > 1 && report.largest < 2_000_000);
+  assert.equal(report.warnings, results.length * 16);
+  const row = await db
+    .prepare("SELECT snow_depth, extras FROM observations WHERE station_id='11016' AND observed_at=?")
+    .bind(midnight)
+    .first<{ snow_depth: number; extras: string }>();
+  assert.equal(row?.snow_depth, 2);
+  assert.deepEqual(JSON.parse(row!.extras).preall.slice(0, 2), [-1, 9]);
+});

@@ -7,6 +7,7 @@ const limits = new Map([
   ['upper-air', 14],
   ['upper-air-wis2', 14],
   ['daily', dailyHistoryLimitDays],
+  ['predaily', 7],
   ['season', 7],
   // JMA removes each AMeDAS map about eight days after its last update.
   ['amedas', (7 * DAY) / HOUR],
@@ -16,7 +17,7 @@ export function planRange(dataset: string, start: string, end: string, now = Dat
   const limit = limits.get(dataset);
   if (limit === undefined) {
     throw new RangeError(
-      `Unknown dataset ${JSON.stringify(dataset)}. Choose hourly, daily, season, amedas or upper-air / upper-air-wis2.`,
+      `Unknown dataset ${JSON.stringify(dataset)}. Choose hourly, daily, predaily, season, amedas or upper-air / upper-air-wis2.`,
     );
   }
   const sounding = dataset === 'upper-air' || dataset === 'upper-air-wis2';

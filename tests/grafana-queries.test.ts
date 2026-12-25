@@ -145,3 +145,29 @@ test('the AI budget alert watches client families the Worker assigns and leaves 
     assert.deepEqual(await sentFamilies(run), [excluded], script);
   }
 });
+
+test('JMA alerts group affected stations, keep partial imports visible and clear on repair', async (t) => {
+  const db = await database(t, (name) => name.startsWith('0026'));
+  const statement = db.prepare(
+    readFileSync(new URL('../infra/grafana/queries/jma-issues.sql', import.meta.url), 'utf8'),
+  );
+  const read = async () => (await statement.all()).results;
+  const normal = [{ dataset: 'none', reason: 'none', example_station: 'none', stations: 0 }];
+  assert.deepEqual(await read(), normal);
+  const insert = db.prepare('INSERT INTO jma_issues(dataset,target,detected_at,partial,details) VALUES (?,?,?,?,?)');
+  const now = Date.now();
+  const ago = now - 3600000;
+  const affected = (reason: string) =>
+    JSON.stringify(['50066', '48141', '48141'].map((stationId) => ({ stationId, reason })));
+  await db.batch([
+    insert.bind('weather', now, now, 0, affected('range')),
+    insert.bind('weather', ago, ago, 0, affected('quality')),
+    insert.bind('daily', ago, ago, 1, affected('format')),
+  ]);
+  assert.deepEqual(await read(), [
+    { dataset: 'daily', reason: 'format', example_station: '48141', stations: 2 },
+    { dataset: 'weather', reason: 'range', example_station: '48141', stations: 2 },
+  ]);
+  await db.prepare('UPDATE jma_issues SET resolved_at=?').bind(now).run();
+  assert.deepEqual(await read(), normal);
+});

@@ -13,6 +13,7 @@ export interface Usage {
   files: number;
   stations: number;
   published?: true;
+  quarantined?: true;
 }
 
 export const emptyUsage = (): Usage => ({

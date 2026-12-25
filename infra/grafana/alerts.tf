@@ -48,6 +48,20 @@ locals {
     })
   }
 
+  jma_issue_targets = {
+    for env, target in local.freshness_targets : env => merge(target, {
+      url_options = merge(local.json_post, {
+        data = jsonencode({ sql = file("${path.module}/queries/jma-issues.sql") })
+      })
+      columns = [
+        { selector = "dataset", text = "dataset", type = "string" },
+        { selector = "reason", text = "reason", type = "string" },
+        { selector = "example_station", text = "example_station", type = "string" },
+        { selector = "stations", text = "stations", type = "number" }
+      ]
+    })
+  }
+
   d1_budget_targets = {
     for env, config in local.environments : env => merge(local.alert_target, {
       datasource = local.datasources[env]
@@ -157,6 +171,14 @@ resource "grafana_rule_group" "operations" {
         expression = "$A > 2"
         no_data    = "Alerting"
         pending    = "10m"
+      } },
+      { for env, target in local.jma_issue_targets : "jma-issues-${env}" => {
+        title      = "JMA station data warnings (${env})"
+        summary    = "JMA {{ $labels.dataset }} in ${env} reported {{ $labels.reason }} at {{ $values.A.Value }} station(s), including {{ $labels.example_station }}. Check jma_issues in D1 for affected fields and pending repairs."
+        labels     = { environment = env }
+        target     = target
+        expression = "$A > 0"
+        no_data    = "NoData"
       } },
       { for env, target in local.d1_budget_targets : (env == "production" ? "d1-budget" : "d1-budget-${env}") => {
         title      = "D1 daily allowance (${env})"

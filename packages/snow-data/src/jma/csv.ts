@@ -1,3 +1,4 @@
+import type { JmaIssue } from './issues.ts';
 import { snowfallHours, snowfallOffset } from './snowfall-periods.ts';
 import { DAY, type DailyCsvKind, JST, type Kind } from './source.ts';
 
@@ -62,18 +63,79 @@ const common = [
   ...['年', '月', '日', '時', '分'].map((unit) => `現在時刻(${unit})`),
 ];
 
-export function parseCsv(kind: Kind, bytes: ArrayBuffer, hour: number, stations: Set<string>): FileRows {
+export const validCsv = (quality: unknown) => quality === 8 || quality === 5 || quality === 4;
+
+export const csvDirections = [
+  '静穏',
+  '北北東',
+  '北東',
+  '東北東',
+  '東',
+  '東南東',
+  '南東',
+  '南南東',
+  '南',
+  '南南西',
+  '南西',
+  '西南西',
+  '西',
+  '西北西',
+  '北西',
+  '北北西',
+  '北',
+];
+
+export function csvNumber(
+  kind: Kind | 'predaily' | 'smsnd',
+  stationId: string,
+  label: string,
+  raw: string,
+  issues: JmaIssue[],
+  previous?: string,
+) {
+  if (raw === '') return null;
+  const value = Number(raw);
+  const quality = label.endsWith('品質情報');
+  if (!/^[+-]?\d+(\.\d+)?$/.test(raw) || !Number.isFinite(value) || (quality && !Number.isSafeInteger(value))) {
+    issues.push({ stationId, element: kind + '.' + label, reason: 'format', raw });
+    return null;
+  }
+  let outside = false;
+  if (quality) outside = !validCsv(value) && ![0, 1, 2, 3].includes(value);
+  else if (label.endsWith('起時(時)')) outside = !Number.isInteger(value) || value < 0 || value > 24;
+  else if (label.endsWith('起時(分)'))
+    outside = !Number.isInteger(value) || value < 0 || value > 59 || (Number(previous) === 24 && value !== 0);
+  else if (kind === 'snc' || kind === 'mxsnc' || kind === 'sndall' || kind === 'smsnd')
+    outside = !Number.isSafeInteger(value) || value < 0;
+  else if (kind !== 'mxtemsadext' && kind !== 'mntemsadext') outside = value < 0;
+  if (outside) issues.push({ stationId, element: kind + '.' + label, reason: quality ? 'quality' : 'range', raw });
+  return value;
+}
+
+export function parseCsv(
+  kind: Kind,
+  bytes: ArrayBuffer,
+  hour: number,
+  stations: Set<string>,
+  issues: JmaIssue[] = [],
+): FileRows {
   const date = new Date(hour + JST).toISOString();
   const previous = new Date(hour + JST - DAY).toISOString();
   const hourOfDay = date.slice(11, 13);
-  const stamps = [date.slice(0, 10).replaceAll('-', ',') + ',' + hourOfDay + ',00,'];
-  if (hourOfDay === '00') stamps.push(previous.slice(0, 10).replaceAll('-', ',') + ',24,00,');
-  return parseRows(kind, bytes, stations, stamps, kind === 'snc');
+  const stamps = [date.slice(0, 10).replaceAll('-', ',') + ',' + hourOfDay + ',00'];
+  if (hourOfDay === '00') stamps.push(previous.slice(0, 10).replaceAll('-', ',') + ',24,00');
+  return parseRows(kind, bytes, stations, stamps, kind === 'snc', issues);
 }
 
-export function parseDailyCsv(kind: DailyCsvKind, bytes: ArrayBuffer, day: number, stations: Set<string>): FileRows {
+export function parseDailyCsv(
+  kind: DailyCsvKind,
+  bytes: ArrayBuffer,
+  day: number,
+  stations: Set<string>,
+  issues: JmaIssue[] = [],
+): FileRows {
   const date = new Date(day + JST).toISOString().slice(0, 10).replaceAll('-', ',');
-  return parseRows(kind, bytes, stations, [date + ',,,', date + ',24,00,'], kind === 'mxsnc');
+  return parseRows(kind, bytes, stations, [date + ',,', date + ',24,00'], kind === 'mxsnc', issues);
 }
 
 function parseRows(
@@ -82,6 +144,7 @@ function parseRows(
   stations: Set<string>,
   stamps: string[],
   keepWmo: boolean,
+  issues: JmaIssue[],
 ): FileRows {
   const lines = decoder.decode(bytes).trimEnd().split(/\r?\n/);
   const header = lines[0]
@@ -96,29 +159,41 @@ function parseRows(
   }
   if (lines.length < 2) throw new Error(`${kind}: empty CSV`);
   const rows: FileRows = new Map();
+  const columns = fields[kind].at(-1)!.index + 1;
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
-    let timeOffset = 0;
-    for (let field = 0; field < 4; field++) timeOffset = line.indexOf(',', timeOffset) + 1;
-    if (!stamps.some((stamp) => line.startsWith(stamp, timeOffset))) {
+    const cells = line.split(',', columns);
+    const id = cells[0];
+    if (cells.length < columns || !/^\d{5}$/.test(id) || rows.has(id)) {
+      issues.push({ stationId: /^\d{5}$/.test(id) ? id : '', element: kind + '.row', reason: 'format', raw: line });
+      continue;
+    }
+    if (!stamps.includes(cells.slice(4, 9).join(','))) {
       throw new Error(`${kind}: wrong observation time in row ${i}`);
     }
-    const id = line.slice(0, 5);
     if (!stations.has(id)) continue;
-    if (line[5] !== ',') throw new Error(`${kind}: invalid station ID`);
-    const cells = line.split(',', fields[kind].at(-1)!.index + 1);
-    if (rows.has(id)) throw new Error(`${kind}: duplicate station ${id}`);
     const values = fields[kind].map(({ index, label }) => {
       const value = cells[index];
-      if (value === undefined) throw new Error(`${kind}: truncated row for ${id}`);
-      if (value === '') return null;
-      if (label.endsWith('の風向')) return value;
-      if (!/^-?\d+(\.\d+)?$/.test(value)) throw new Error(`${kind}: invalid ${label} for ${id}`);
-      return Number(value);
+      if (label.endsWith('の風向')) {
+        if (!value) return null;
+        if (value !== '風向不定' && !csvDirections.includes(value)) {
+          // Keep unfamiliar labels. Quarantine runaway text before it can overflow a station group in D1.
+          const oversized = value.length > 64;
+          issues.push({
+            stationId: id,
+            element: kind + '.' + label,
+            reason: oversized ? 'format' : 'range',
+            raw: value,
+          });
+          if (oversized) return null;
+        }
+        return value;
+      }
+      return csvNumber(kind, id, label, value, issues, cells[index - 1]);
     });
     // A JMA surface station may report an observed absence of snow with a blank
     // depth and a valid quality flag. Keep its international number for that distinction.
-    if (keepWmo) values.push(cells[3] || null);
+    if (keepWmo) values.push(values[0] === null && cells[9] !== '' ? null : cells[3] || null);
     rows.set(id, values);
   }
   if (!rows.size) throw new Error(`${kind}: no matching stations in national CSV`);
@@ -134,15 +209,9 @@ function measure(file: ParsedFile, id: string, offset: number): SnowMeasurement 
   let state: MetricState = 'observed';
   if (file.rows === null) state = 'out_of_season';
   else if (quality === 0) state = 'not_observed';
-  else if (
-    (file.kind === 'snc' || file.kind === 'mxsnc') &&
-    value === null &&
-    cells?.at(-1) &&
-    quality !== null &&
-    [4, 5, 8].includes(quality)
-  ) {
+  else if ((file.kind === 'snc' || file.kind === 'mxsnc') && value === null && cells?.at(-1) && validCsv(quality)) {
     state = 'no_phenomenon';
-  } else if (value === null) state = 'missing';
+  } else if (value === null || !validCsv(quality)) state = 'missing';
   return { value, quality, state };
 }
 

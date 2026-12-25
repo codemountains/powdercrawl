@@ -1,4 +1,4 @@
-import type { MetricState } from '../jma/csv.ts';
+import { type MetricState, validCsv } from '../jma/csv.ts';
 import { type HourlySnowfallReading, hourlySnowfallSourceUrl } from '../jma/hourly-snowfall.ts';
 import type { SnowfallHours } from '../jma/snowfall-periods.ts';
 import { sourceUrl } from '../jma/source.ts';
@@ -76,7 +76,7 @@ type HourlySnowfall = Metric & {
 
 export function hourlySnowfall(row: SnowfallRow | undefined, hour: number | null): HourlySnowfall {
   return {
-    value: row?.value ?? null,
+    value: row?.state === 'observed' ? row.value : null,
     quality: row?.quality ?? null,
     unit: 'cm',
     state: row?.state ?? 'missing',
@@ -88,6 +88,13 @@ export function hourlySnowfall(row: SnowfallRow | undefined, hour: number | null
   };
 }
 
+// Stored readings retain JMA's original number even when the quality flag rules out reporting it.
+export function csvReading(value: number | null, quality: number | null, status?: Status) {
+  let state: MetricState = status ?? (quality === 0 ? 'not_observed' : 'observed');
+  if (state === 'observed' && (value === null || !validCsv(quality))) state = 'missing';
+  return { value: state === 'observed' ? value : null, quality, state };
+}
+
 function metric(
   kind: 'snc' | 'sndall',
   value: number | null,
@@ -96,13 +103,10 @@ function metric(
   hour: number | null,
   hasRow: boolean,
 ): Metric {
-  const state = status ?? (value === null ? 'missing' : 'observed');
   return {
-    value,
-    quality,
+    ...csvReading(value, quality, status),
     unit: 'cm',
-    state,
-    sourceUrl: hasRow && hour !== null && state !== 'out_of_season' ? sourceUrl(kind, hour) : null,
+    sourceUrl: hasRow && hour !== null && status !== 'out_of_season' ? sourceUrl(kind, hour) : null,
   };
 }
 

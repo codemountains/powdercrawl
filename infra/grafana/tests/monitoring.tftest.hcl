@@ -61,6 +61,7 @@ run "monitor_both_environments" {
       toset([
         "powdercrawl-freshness-production", "powdercrawl-freshness-staging",
         "powdercrawl-weather-freshness-production", "powdercrawl-weather-freshness-staging",
+        "powdercrawl-jma-issues-production", "powdercrawl-jma-issues-staging",
         "powdercrawl-d1-budget", "powdercrawl-d1-budget-staging",
         "powdercrawl-worker-errors-production", "powdercrawl-worker-errors-staging",
         "powdercrawl-log-export-production", "powdercrawl-log-export-staging",

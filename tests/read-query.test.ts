@@ -7,6 +7,65 @@ import { masterSource } from '@powdercrawl/snow-data/stations/master';
 import { distanceKm } from '../packages/snow-data/src/query/discovery.ts';
 import { database } from './support/database.ts';
 
+test('retained numbers with unreportable quality stay out of readings and snow depth changes', async (t) => {
+  const db = await database(t);
+  const hour = Date.parse('2026-12-25T17:00:00+09:00');
+  const day = Date.parse('2026-12-24T00:00:00+09:00');
+  const data = new SnowData(db, 'https://snow.example', 'en', hour);
+  const id = '48141';
+  await db.batch([
+    db
+      .prepare("INSERT INTO observations VALUES (?, ?, 6, 8, 0, 8, 'observed', 'observed', '{}', ?, ?)")
+      .bind(id, hour - 72 * HOUR, hour, hour),
+    db
+      .prepare("INSERT INTO observations VALUES (?, ?, 9, 99, 3, 99, 'missing', 'missing', ?, ?, ?)")
+      .bind(id, hour, JSON.stringify({ sndall: [1, 99], preall: [2, 99, 2.5, 5] }), hour, hour),
+    db.prepare("INSERT INTO hourly_snowfall VALUES (?, ?, 5, 99, 'missing', ?, ?)").bind(id, hour, hour, hour),
+    db
+      .prepare("INSERT INTO hourly_snowfall VALUES (?, ?, 0, 7, 'not_observed', ?, ?)")
+      .bind(id, hour - HOUR, hour, hour),
+    db
+      .prepare("INSERT INTO daily_observations VALUES (?, ?, 5, 99, 'missing', 9, 99, 'missing', ?, ?, 'daily')")
+      .bind(id, day, hour, hour),
+    db
+      .prepare(`INSERT INTO season_publication (id, end_date, digest, raw_key, fetched_at, published_at)
+        VALUES (1, '2026-12-24', 'hash', 'raw', ?, ?)`)
+      .bind(hour, hour),
+    db.prepare("INSERT INTO season_readings VALUES (?, '2026-11-01', 50, 99, 'missing')").bind(id),
+    db
+      .prepare("INSERT INTO hourly_weather VALUES ('48', ?, ?, ?, ?)")
+      .bind(hour, JSON.stringify({ [id]: [1, 99, 1.5, 0, 2, 0, 102, 0, 1.1, 0, 10.5, 0] }), hour, hour),
+  ]);
+  const latest = (await data.latest(id))!;
+  const current = latest.observation;
+  const [daily] = (await data.dailyHistory(id, 1))!.observations;
+  const [earlier] = (await data.history(id, 2))!.observations;
+  for (const reading of [
+    current.snowDepth,
+    current.snowfall24h,
+    current.snowfallPeriods[0],
+    current.precipitationPeriods[0],
+    current.snowfall1h,
+    current.weather!.temperature!,
+    daily.snowDepthMax,
+    daily.snowfall24hMax,
+    latest.seasonSnowfall!,
+  ]) {
+    assert.deepEqual([reading.value, reading.quality, reading.state], [null, 99, 'missing']);
+  }
+  assert.equal(earlier.snowfall1h.state, 'not_observed');
+  assert.equal(earlier.snowfall1h.value, null);
+  assert.equal(latest.snowDepthChanges[0].zeroAssumedAt, null);
+  assert.equal(latest.snowDepthChanges[0].value, null);
+  assert.equal(current.precipitationPeriods[1].value, 2.5);
+  assert.equal(current.weather!.windDirection?.value, null);
+  assert.equal(current.weather!.presentWeather?.value, null);
+  assert.equal(current.weather!.relativeHumidity?.value, 102);
+  assert.equal(current.weather!.sunshineDuration?.value, 1.1);
+  await db.prepare('UPDATE hourly_weather SET readings=json_set(readings,\'$."48141"[10]\',-1)').run();
+  assert.equal((await data.latest(id))!.observation.weather!.presentWeather?.state, 'missing');
+});
+
 test('official snowfall periods and station read queries', async (t) => {
   const db = await database(t);
   const hour = Date.parse('2026-12-01T10:00:00+09:00');

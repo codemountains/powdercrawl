@@ -8,4 +8,4 @@ The remaining reports have the nominal time 2026-12-17 00 UTC.
 - IUKC65 from Tateno includes two samples at 850 hPa. Only one is flagged as a standard level.
 - IUKC69 from Fukuoka has no standard 500 hPa sample.
 
-Reference values in the [decoder tests](../../../upper-air-bufr.test.ts) were read with ECMWF ecCodes 2.43.0. The correction and corruption cases are generated in memory.
+Reference values in the [decoder tests](../../../upper-air/bufr.test.ts) were read with ECMWF ecCodes 2.43.0. The correction and corruption cases are generated in memory.

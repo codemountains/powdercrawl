@@ -39,7 +39,7 @@ The Claude plugin needs no build. The Claude directory reads `plugins/powdercraw
 
 - [`tests/release/chatgpt-plugin.test.ts`](../tests/release/chatgpt-plugin.test.ts) checks the contents of each ChatGPT package.
 - [`tests/release/claude-plugin.test.ts`](../tests/release/claude-plugin.test.ts) checks that the two manifests agree and that Claude can install the folder.
-- [`tests/agent-skills-index.test.ts`](../tests/agent-skills-index.test.ts) checks the discovery index for the skill.
+- [`tests/repository/agent-skills-index.test.ts`](../tests/repository/agent-skills-index.test.ts) checks the discovery index for the skill.
 
 ## License
 

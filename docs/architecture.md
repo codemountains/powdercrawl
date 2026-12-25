@@ -85,4 +85,4 @@ The code is the source of truth. Look here, not in prose:
 | Claude plugin listing | [Manifest](../plugins/powdercrawl/.claude-plugin/plugin.json), [description](../plugins/powdercrawl/README.md) |
 | Grafana data sources, dashboards, and alerts | `infra/grafana/` |
 | Release verification, probes, and budget projection | `scripts/release/` |
-| Expected behavior | `tests/` (unit tests, `tests/scenarios/` for end-to-end and browser tests) |
+| Expected behavior | `tests/` (unit tests in one directory per area, `tests/repository/` for documentation, dashboards and scripts, `tests/scenarios/` for end-to-end and browser tests) |

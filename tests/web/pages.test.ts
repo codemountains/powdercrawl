@@ -255,16 +255,6 @@ test('the footer opens the policies and contact section in both languages and fo
   }
 });
 
-test('both usage guides link to the WebMCP instructions in HTML and Markdown', async () => {
-  const instructions = 'https://learn.chatgpt.com/docs/webmcp';
-  for (const path of ['/docs', '/en/docs']) {
-    const html = await (await get(path)).text();
-    const markdown = await (await get(path + '.md')).text();
-    assert.ok(html.includes('href="' + instructions + '"'));
-    assert.ok(markdown.includes('](' + instructions + ')'));
-  }
-});
-
 test('llms.txt and both MCP guides link to the same agent skill', async () => {
   const path = '/agent-onboarding/SKILL.md';
   const markdownTarget = '](' + origin + path + ')';
@@ -434,7 +424,7 @@ test('both landing pages expose the headline, title, localized station search an
     const buttons = options.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
     assert.deepEqual(
       buttons.map((button) => button.match(/\bid="([^"]+)"/)?.[1]),
-      ['agent-setup', 'webmcp-setup'],
+      ['agent-setup'],
     );
     for (const button of buttons) {
       assert.match(button, /<svg\b[^>]*aria-hidden="true"/);
@@ -550,31 +540,21 @@ test('connection menus and usage guides omit invalid URLs and only use the Muse 
   }
 });
 
-test('the usage guide shows the home page prompts as copyable cards in HTML and code blocks in Markdown', async () => {
+test('the usage guide shows the home page prompt as a copyable card in HTML and a code block in Markdown', async () => {
   const skill = origin + '/agent-onboarding/SKILL.md';
-  for (const [prefix, title, agent, webmcp] of [
-    [
-      '',
-      'Powdercrawl の使い方',
-      '次の手順書を読み、記載の手順に従ってください。',
-      '次の手順書を読み、WebMCP の手順に従ってください。',
-    ],
-    [
-      '/en',
-      'Using Powdercrawl',
-      'Read the guide below and follow its instructions.',
-      'Read the guide below and follow the WebMCP instructions.',
-    ],
+  for (const [prefix, title, instruction] of [
+    ['', 'Powdercrawl の使い方', '次の手順書を読み、記載の手順に従ってください。'],
+    ['/en', 'Using Powdercrawl', 'Read the guide below and follow its instructions.'],
   ] as const) {
-    const prompts = [agent, webmcp].map((instruction) => instruction + '\n' + skill);
+    const prompt = instruction + '\n' + skill;
     const docs = await (await get(prefix + '/docs')).text();
     assert.ok(docs.includes('<h1>' + title + '</h1>'));
-    // The same prompts the home page copies, in the same order: any AI agent, then a WebMCP browser agent.
+    // The same prompt the home page copies.
     const cards = [...docs.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)].map((match) => match[1]);
-    assert.deepEqual(cards, prompts.map(escapeHtml));
+    assert.deepEqual(cards, [escapeHtml(prompt)]);
     const home = await (await get(prefix || '/')).text();
-    for (const prompt of prompts) assert.ok(home.includes(escapeHtml(prompt)));
-    assert.equal(docs.match(/<button class="prompt-copy" type="button"[^>]*hidden>/g)?.length, prompts.length);
+    assert.ok(home.includes(escapeHtml(prompt)));
+    assert.equal(docs.match(/<button class="prompt-copy" type="button"[^>]*hidden>/g)?.length, 1);
     for (const asset of ['<link rel="stylesheet" href="/connect.css">', '<script defer src="/connect.js"></script>']) {
       assert.ok(docs.includes(asset), asset);
     }
@@ -587,7 +567,7 @@ test('the usage guide shows the home page prompts as copyable cards in HTML and 
     assert.ok(questions.some((question) => question.includes('白馬岳')));
     assert.ok(questions.some((question) => question.includes(prefix ? 'forecast' : '予報')));
     assert.ok(markdown.includes(questions.map((question) => '- ' + question).join('\n')));
-    for (const prompt of prompts) assert.ok(markdown.includes('\n```text\n' + prompt + '\n```\n'));
+    assert.ok(markdown.includes('\n```text\n' + prompt + '\n```\n'));
   }
   // Data pages have nothing to copy, so they skip the shared assets.
   assert.doesNotMatch(await (await get('/methodology')).text(), /connect\.(css|js)/);

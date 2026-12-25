@@ -81,8 +81,8 @@ export async function snowfallTotals(q: QueryContext, options: SnowfallTotalsOpt
   const filter = stationIds
     ? { sql: ` AND s.id IN (${stationIds.map((_, index) => '?' + (index + 1)).join(',')})`, params: stationIds }
     : areaFilter(area, 1);
-  const result = await q.db.batch([
-    q.db
+  const result = await q.batch('snowfallTotals', (db) => [
+    db
       .prepare(`WITH latest(at) AS (SELECT ${latestSnowfallHour}),
       period AS (SELECT at AS latest, coalesce(?3, at, ?4) AS end_at FROM latest),
       checked AS (SELECT *, iif(end_at <= latest AND (?5 IS NULL OR end_at - ?5 BETWEEN ${HOUR}
@@ -92,13 +92,12 @@ export async function snowfallTotals(q: QueryContext, options: SnowfallTotalsOpt
       LEFT JOIN hourly_snowfall_ingests i ON i.observed_at > c.read_after AND i.observed_at <= c.end_at
         AND i.digest IS NOT NULL`)
       .bind(retained, q.now, end, expectedObservationHour(q.now), start),
-    q.db
+    db
       .prepare(`SELECT s.id,s.elements,s.name,s.name_en,s.kana,s.address,s.sensor_sites,s.latitude,s.longitude,
       s.elevation,s.prefecture_id,s.region_id FROM stations s
       WHERE s.is_active=1 AND s.snow_id IS NOT NULL${filter.sql} ORDER BY s.id`)
       .bind(...filter.params),
   ]);
-  q.record('snowfallTotals', result);
   const hours = result[0].results as PeriodRow[];
   const { latest, end_at: endAt } = hours[0];
   const startAt = start ?? latestJstHourBefore(endAt, overnightStartHourJst);

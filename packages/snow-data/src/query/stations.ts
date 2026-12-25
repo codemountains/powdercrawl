@@ -63,11 +63,10 @@ export async function searchStations(
     total = matches.length;
     page = matches.slice(offset, offset + limit);
   } else {
-    const result = await q.db.batch<StationRecord & { total: number }>([
-      q.db.prepare('SELECT COUNT(*) AS total' + where).bind(...params),
-      q.db.prepare('SELECT s.*' + where + ' ORDER BY s.id LIMIT ? OFFSET ?').bind(...params, limit, offset),
+    const result = await q.batch<StationRecord & { total: number }>('search', (db) => [
+      db.prepare('SELECT COUNT(*) AS total' + where).bind(...params),
+      db.prepare('SELECT s.*' + where + ' ORDER BY s.id LIMIT ? OFFSET ?').bind(...params, limit, offset),
     ]);
-    q.record('search', result);
     total = result[0].results[0].total;
     page = result[1].results;
   }

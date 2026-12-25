@@ -3,13 +3,19 @@ import { type Language, multiPrefectureArea } from '../stations/regions.ts';
 import { RequestInputError, resolveRegionFilter, unknownRegionMessage } from './filters.ts';
 import type { Station } from './readings.ts';
 
+/** What a read runs on: the request's session, or the primary itself. */
+export type QueryDatabase = Pick<D1DatabaseSession, 'prepare' | 'batch'>;
+
 export interface QueryContext {
-  readonly db: Pick<D1DatabaseSession, 'prepare' | 'batch'>;
   readonly base: string;
   readonly lang: Language;
   readonly now: number;
-  record(operation: string, results: D1Result<unknown>[]): void;
   read<T>(operation: string, sql: string, params?: unknown[]): Promise<T[]>;
+  /** Builds the statements again for each database the batch is sent to. */
+  batch<T = unknown>(
+    operation: string,
+    statements: (db: QueryDatabase) => D1PreparedStatement[],
+  ): Promise<D1Result<T>[]>;
   station(row: StationRecord): Station;
 }
 

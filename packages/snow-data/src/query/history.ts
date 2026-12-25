@@ -1,6 +1,6 @@
 import { DAY, HOUR, jstDayStart, jma as source } from '../jma/source.ts';
 import type { StationRecord } from '../stations/master.ts';
-import { historySpan, integer, type QueryContext } from './context.ts';
+import { historySpan, integer, type QueryContext, type QueryDatabase } from './context.ts';
 import { type DailyRow, dailyHistoryDefaultDays, dailyHistoryLimitDays, dailyObservation, jstDate } from './daily.ts';
 import { defaultHistoryHours, defaultStatisticsHours } from './defaults.ts';
 import { citationUrl } from './discovery.ts';
@@ -50,32 +50,31 @@ export async function history(q: QueryContext, id: string, hours?: number, range
   const observesWeather = `(instr(elements,'"temperature"')>0 OR instr(elements,'"wind"')>0)`;
   const group = (condition: string) => `(SELECT substr(id,1,2) FROM stations WHERE id=?1 AND ${condition})`;
   const stationCells = `json_extract(readings,'$."' || ?1 || '"')`;
-  const groupedRows = (table: string, condition: string) =>
-    q.db
+  const groupedRows = (db: QueryDatabase, table: string, condition: string) =>
+    db
       .prepare(`SELECT observed_at,${stationCells} AS cells,fetched_at,published_at
     FROM ${table} WHERE station_group=${group(condition)} AND observed_at BETWEEN ?2 AND ?3 AND cells IS NOT NULL`)
       .bind(id, earliest, latest);
-  const result = await q.db.batch([
-    q.db
+  const result = await q.batch('history', (db) => [
+    db
       .prepare(`WITH ${historySpan} SELECT s.*, (SELECT first_hour FROM weather_start WHERE id=1) AS weather_start_hour,
       max(span.end_hour, CASE WHEN ${observesWeather}
       THEN coalesce(${latestWeatherHour},span.end_hour) ELSE span.end_hour END) AS end_hour
       FROM stations s CROSS JOIN span WHERE s.id=?4 AND s.is_active=1`)
       .bind(cutoff, q.now, expected, id),
-    q.db
+    db
       .prepare(`SELECT ${observedColumns},json_extract(o.extras,'$.preall') AS cells,
       ${snowExtremeCells} AS extrema FROM observations o
       WHERE o.station_id=? AND o.observed_at BETWEEN ? AND ?`)
       .bind(id, earliest, latest),
-    q.db
+    db
       .prepare(`SELECT f.observed_at, ${snowfallColumns} FROM hourly_snowfall f
       WHERE f.station_id=? AND f.observed_at BETWEEN ? AND ?`)
       .bind(id, earliest, latest),
-    groupedRows('hourly_precipitation', `snow_id IS NULL AND instr(elements,'"precipitation"')>0`),
-    groupedRows('hourly_weather', observesWeather),
-    groupedRows('hourly_weather_extremes', 'snow_id IS NULL AND ' + observesWeather),
+    groupedRows(db, 'hourly_precipitation', `snow_id IS NULL AND instr(elements,'"precipitation"')>0`),
+    groupedRows(db, 'hourly_weather', observesWeather),
+    groupedRows(db, 'hourly_weather_extremes', 'snow_id IS NULL AND ' + observesWeather),
   ]);
-  q.record('history', result);
   const [header] = result[0].results as (StationRecord & { end_hour: number; weather_start_hour: number })[];
   if (!header) return null;
   const endAt = end ?? header.end_hour;
@@ -164,18 +163,17 @@ export async function dailyHistory(q: QueryContext, id: string, days = dailyHist
   integer(days, 1, dailyHistoryLimitDays, 'days');
   const end = jstDayStart(q.now) - DAY;
   const start = end - (days - 1) * DAY;
-  const result = await q.db.batch([
-    q.db
+  const result = await q.batch('dailyHistory', (db) => [
+    db
       .prepare(`SELECT s.*,d.* FROM stations s LEFT JOIN daily_observations d
       ON d.station_id=s.id AND d.day BETWEEN ?2 AND ?3 WHERE s.id=?1 AND s.is_active=1`)
       .bind(id, start, end),
-    q.db
+    db
       .prepare(`SELECT day,json_extract(readings,'$."' || ?1 || '"') AS cells,fetched_at,published_at
       FROM daily_precipitation WHERE station_group=substr(?1,1,2) AND day BETWEEN ?2 AND ?3
       AND cells IS NOT NULL`)
       .bind(id, start, end),
   ]);
-  q.record('dailyHistory', result);
   const rows = result[0].results as (StationRecord & DailyRow)[];
   if (!rows.length) return null;
   const station = q.station(rows[0]);

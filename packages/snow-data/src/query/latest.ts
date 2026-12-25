@@ -1,6 +1,6 @@
 import { snowfallHours, snowfallOffset } from '../jma/snowfall-periods.ts';
 import { HOUR, jma as source } from '../jma/source.ts';
-import { latestSnowfallHour, type QueryContext, reference } from './context.ts';
+import { latestSnowfallHour, type QueryContext, type QueryDatabase, reference } from './context.ts';
 import { jstTimestamp, retainedAfter } from './hourly-time.ts';
 import { hourlyPrecipitation } from './precipitation.ts';
 import {
@@ -72,25 +72,26 @@ async function latestSnapshot(q: QueryContext, id: string, span: boolean) {
   const rainJoin = `LEFT JOIN hourly_precipitation p ON p.station_group=substr(s.id,1,2)
     AND p.observed_at=ref.hour AND (o.observed_at IS NULL OR o.observed_at=ref.hour)`;
   const station = 'WHERE s.is_active=1 AND s.id=?3';
-  const rows = span
-    ? q.db
-        .prepare(`${reference}
+  const rows = (db: QueryDatabase) =>
+    span
+      ? db
+          .prepare(`${reference}
     SELECT s.*, ${latestColumns} FROM stations s CROSS JOIN ref
     LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at BETWEEN ref.hour-?4 AND ref.hour
       AND o.observed_at>?1
     ${rainJoin}
     ${station} ORDER BY o.observed_at`)
-        .bind(cutoff, q.now, id, Math.max(...snowDepthChangeHours) * HOUR)
-    : q.db
-        .prepare(`${reference}, offsets(ms) AS (VALUES (0),(?4),(?5))
+          .bind(cutoff, q.now, id, Math.max(...snowDepthChangeHours) * HOUR)
+      : db
+          .prepare(`${reference}, offsets(ms) AS (VALUES (0),(?4),(?5))
     SELECT s.*, ${latestColumns} FROM stations s CROSS JOIN ref CROSS JOIN offsets
     LEFT JOIN observations o ON o.station_id=s.id AND o.observed_at=ref.hour-offsets.ms AND o.observed_at>?1
     ${rainJoin}
     ${station}`)
-        .bind(cutoff, q.now, id, ...snowDepthChangeHours.map((hours) => hours * HOUR));
-  const result = await q.db.batch([
-    rows,
-    q.db
+          .bind(cutoff, q.now, id, ...snowDepthChangeHours.map((hours) => hours * HOUR));
+  const result = await q.batch('latest', (db) => [
+    rows(db),
+    db
       .prepare(`${reference}, target AS (SELECT ${latestWeatherHour} AS hour)
       SELECT target.hour AS observed_at, json_extract(w.readings,'$."' || ?3 || '"') AS cells,
         w.fetched_at, w.published_at, json_extract(e.readings,'$."' || ?3 || '"') AS extrema
@@ -98,15 +99,14 @@ async function latestSnapshot(q: QueryContext, id: string, span: boolean) {
       LEFT JOIN hourly_weather_extremes e ON (SELECT snow_id IS NULL FROM stations WHERE id=?3)
         AND e.station_group=substr(?3,1,2) AND e.observed_at=(SELECT hour FROM ref)`)
       .bind(cutoff, q.now, id),
-    q.db
+    db
       .prepare(`${reference},
       target AS (SELECT max(hour) AS hour FROM (SELECT ${latestSnowfallHour} AS hour UNION ALL SELECT hour FROM ref))
       SELECT target.hour, ${snowfallColumns} FROM target LEFT JOIN hourly_snowfall f
       ON f.station_id=?3 AND f.observed_at=target.hour`)
       .bind(cutoff, q.now, id),
-    q.db.prepare(seasonSnowfallSql).bind(id),
+    db.prepare(seasonSnowfallSql).bind(id),
   ]);
-  q.record('latest', result);
   return {
     rows: result[0].results as LatestStationRow[],
     weather: result[1].results[0] as (WeatherRow & { extrema: string | null }) | undefined,

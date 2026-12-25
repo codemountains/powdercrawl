@@ -96,8 +96,8 @@ const routes: Route[] = [
   { name: '/mountains', pattern: /^\/mountains$/, page: mountainsPage, cache: true, catalogOnly: true },
   {
     name: '/mountains/:prefecture',
-    pattern: new RegExp('^\\/mountains\\/(' + area + ')$'),
-    page: (c, [, prefecture]) => prefectureMountainsPage(c, prefecture),
+    pattern: new RegExp('^/mountains/(' + area + ')(?:/([a-z0-9-]+))?$'),
+    page: (c, [, prefecture, band]) => prefectureMountainsPage(c, prefecture, band),
     cache: true,
     catalogOnly: true,
   },

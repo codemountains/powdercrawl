@@ -3,6 +3,7 @@ import test from 'node:test';
 import { listPlaces, placeDirectory, resolvePlace, SnowData, type Station } from '@powdercrawl/snow-data/query';
 import { areaByName } from '@powdercrawl/snow-data/stations/regions';
 import { createWebApp } from '../../apps/worker/src/web';
+import { elevationBand } from '../../apps/worker/src/web/pages/places';
 
 const origin = 'https://powder.example';
 const app = createWebApp();
@@ -157,5 +158,116 @@ test('both lists offer the name search for their kind of place', async () => {
     assert.ok(html.includes('<link rel="stylesheet" href="/search.css">'));
     assert.ok((await body(path + '.md')).includes('](' + origin + '/observations/nearby-snow)'));
     assert.ok((await body('/observations/nearby-snow')).includes('<a href="' + path + '">'));
+  }
+});
+
+test('elevation bands include their lower bound and keep unknown elevations separate', () => {
+  assert.deepEqual([1000, 999.9, 500, 499.9, null].map(elevationBand), [
+    'at-least-1000',
+    '500-to-under-1000',
+    '500-to-under-1000',
+    'below-500',
+    'unknown',
+  ]);
+  assert.equal(elevationBand(0), 'below-500');
+});
+
+test('each prefecture links to short, disjoint elevation lists covering the full directory', async () => {
+  const { prefectures } = placeDirectory('mountain');
+  assert.equal(prefectures.length, 47);
+  for (const prefix of ['', '/en']) {
+    for (const { id, count } of prefectures) {
+      const path = prefix + '/mountains/' + id;
+      const full = await body(path + '.md');
+      const header = full.split('##')[0]!;
+      const places = listPlaces('ja', 'mountain', id);
+      const bands = [
+        [
+          'at-least-1000',
+          prefix ? '1,000 m and above' : '1,000 m 以上',
+          places.filter((p) => p.elevation !== null && p.elevation >= 1000),
+        ],
+        [
+          '500-to-under-1000',
+          prefix ? '500 m to under 1,000 m' : '500 m 以上 1,000 m 未満',
+          places.filter((p) => p.elevation !== null && p.elevation >= 500 && p.elevation < 1000),
+        ],
+        [
+          'below-500',
+          prefix ? 'Below 500 m' : '500 m 未満',
+          places.filter((p) => p.elevation !== null && p.elevation < 500),
+        ],
+        ['unknown', prefix ? 'Unknown elevation' : '標高不明', places.filter((p) => p.elevation === null)],
+      ] as const;
+      const combined: string[] = [];
+      const rows = (md: string) => md.match(/^\| .*? \| mountain-\d+ \| .*$/gm) ?? [];
+      for (const [slug, label, members] of bands) {
+        const target = path + '/' + slug + '.md';
+        const size = members.length + (prefix ? '' : '件');
+        if (!members.length) {
+          if (slug !== 'unknown') assert.ok(header.includes(label + ': ' + size), target);
+          assert.ok(!header.includes(target), target);
+          continue;
+        }
+        assert.ok(header.includes(label + ': [' + size + '](' + origin + target + ')'), target);
+        const page = await body(target);
+        assert.ok(page.length < 48000, target + ' ' + page.length);
+        assert.ok(page.split('\n')[0]!.includes(label), target);
+        const [top, bottom] = page.split('\n| ---');
+        assert.match(top!, prefix ? /filtered subset/ : /一部/);
+        assert.ok(top!.includes('[' + count + '](' + origin + path + '.md)'), target);
+        for (const [other, , items] of bands) {
+          if (other === slug || !items.length) continue;
+          const url = origin + path + '/' + other + '.md';
+          assert.ok(top!.includes(url) && bottom!.includes(url), url);
+        }
+        const entries = rows(page);
+        assert.deepEqual(
+          entries.map((line) => line.split(' | ')[1]),
+          members.map((p) => p.id),
+          target,
+        );
+        combined.push(...entries);
+      }
+      assert.deepEqual(combined, rows(full), path);
+    }
+  }
+  assert.equal((await get('/mountains/chiba/invalid.md')).status, 404);
+});
+
+test('Markdown directories identify complete and filtered lists and end with the actual row count', async (t) => {
+  t.mock.method(SnowData.prototype, 'listStations', async () => [hakuba]);
+  for (const prefix of ['', '/en']) {
+    for (const [path, count, filtered] of [
+      ['/ski-resorts.md', placeDirectory('ski_resort').total, false],
+      ['/mountains/hokkaido.md', listPlaces('ja', 'mountain', 'hokkaido').length, false],
+      [
+        '/mountains/hokkaido/below-500.md',
+        listPlaces('ja', 'mountain', 'hokkaido').filter((p) => p.elevation !== null && p.elevation < 500).length,
+        true,
+      ],
+      ['/stations.md', 1, false],
+      ['/stations.md?q=Hakuba', 1, true],
+      ['/stations.md?region=nagano', 1, true],
+      ['/stations.md?element=temperature', 1, true],
+    ] as const) {
+      const md = await body(prefix + path);
+      assert.ok(
+        md
+          .split('|')[0]!
+          .includes(filtered ? (prefix ? 'filtered subset' : '一部') : prefix ? 'complete list' : '全件'),
+        path,
+      );
+      assert.ok(
+        md
+          .trimEnd()
+          .endsWith(
+            prefix
+              ? 'End of list (' + count + (count === 1 ? ' entry)' : ' entries)')
+              : '一覧の終わり（' + count + '件）',
+          ),
+        path,
+      );
+    }
   }
 });

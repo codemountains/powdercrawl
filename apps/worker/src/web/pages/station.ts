@@ -179,7 +179,12 @@ export async function stationDirectoryPage({ data, url, lang }: PageContext): Pr
         { label: t('観測所数', 'Station count'), value: String(stations.length) },
         { label: labels.source, value: link(labels.stationDirectory, masterSource) },
       ],
-      entryUrl: { label: t('観測所のページ', 'Station page'), href: href('/stations/'), id: 'station_id' },
+      markdownList: {
+        filtered: Boolean(term || region || element),
+        label: t('観測所のページ', 'Station page'),
+        href: href('/stations/'),
+        id: 'station_id',
+      },
     },
     sections: [
       {

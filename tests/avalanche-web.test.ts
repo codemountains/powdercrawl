@@ -33,6 +33,11 @@ test('only enabled pages advertise avalanche information in the home search and 
         }
         const disabled = await (await query(url, { ...env, AVALANCHE_WEB_ENABLED: 'false' })).text();
         assert.ok(!disabled.includes('/avalanche'), url);
+        if (path === '/docs') {
+          const bulletin = prefix ? 'backcountry avalanche bulletins from' : '山岳域の雪崩情報も確認できます';
+          assert.ok(content.includes(bulletin), url);
+          assert.ok(!disabled.includes(bulletin), url);
+        }
       }
     }
   }

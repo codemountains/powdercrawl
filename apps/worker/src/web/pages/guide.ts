@@ -181,8 +181,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         action: t(client.name + ' で開く', 'Open in ' + client.name),
       }));
       const lead = t(
-        'Powdercrawl は、雪と気象の観測値や Open-Meteo の予報を AI エージェントに届けます。',
-        'Powdercrawl gives AI agents snow and weather observations and forecasts from Open-Meteo.',
+        'Powdercrawl は、次に滑りに行く場所を選ぶための情報を AI エージェントが取得できるサービスです。',
+        'Powdercrawl lets AI agents retrieve information to help you choose where to ski or snowboard next.',
       );
       return {
         title: t('Powdercrawl の使い方', 'Using Powdercrawl'),
@@ -190,9 +190,15 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         description:
           lead +
           t(
-            'AI エージェントにつなぐと、どこにどれだけ新雪が降ったかを聞くだけで調べられます。',
-            ' Connect it to your AI agent, then ask where fresh snow has fallen and how much.',
-          ),
+            'Powdercrawl を使えば、気象庁が発表する雪と気象の観測値や Open-Meteo の天気予報を調べたり、高層観測のデータから上空の気温や風を確認したりできます。',
+            ' With Powdercrawl, you can look up snow and weather observations from the Japan Meteorological Agency and weather forecasts from Open-Meteo. Upper-air observations show temperatures and winds aloft.',
+          ) +
+          (avalanche
+            ? t(
+                '日本雪崩ネットワーク（JAN）が発表する山岳域の雪崩情報も確認できます。',
+                ' You can also check backcountry avalanche bulletins from the Japan Avalanche Network (JAN).',
+              )
+            : ''),
         sections: [
           {
             id: 'roles',

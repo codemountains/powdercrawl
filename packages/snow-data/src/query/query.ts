@@ -62,7 +62,7 @@ const replicaPatienceMs = 2000;
 
 /**
  * Read-only queries for one request: each method's SQL lives in the module it delegates to.
- * rowsRead totals the D1 rows read by every query this instance ran.
+ * rowsRead totals the D1 rows behind the answers it used, which the client's read budget pays for.
  *
  * The queries share one D1 session, which may read from a replica. A bookmark starts it at that
  * position or later; without one, any replica will do.
@@ -70,6 +70,7 @@ const replicaPatienceMs = 2000;
  * A replica can stop answering for minutes while the primary stays healthy. A read that waits too
  * long is therefore also sent to the primary, outside the session, and the first success wins. Once
  * the primary has answered, the later reads go straight there, so they never see older data.
+ * The client does not pay for the duplicate read, which only our own delay caused.
  */
 export class SnowData implements QueryContext {
   readonly #database: D1Database;

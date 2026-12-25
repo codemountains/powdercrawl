@@ -78,6 +78,18 @@ test('a slow session still wins when the primary is slower or fails', async (t) 
   }
 });
 
+test('the client pays for one read when both databases answer', async (t) => {
+  const session = Promise.withResolvers<string>();
+  const { read, data, sent } = setup(t, () => session.promise);
+  const pending = read();
+  t.mock.timers.tick(2000);
+  assert.equal(await pending, 'primary');
+  session.resolve('session');
+  await flush();
+  assert.deepEqual(sent, ['session', 'primary']);
+  assert.equal(data.rowsRead, 1);
+});
+
 test('an early session error is reported without asking the primary', async (t) => {
   const { read, sent } = setup(t, () => Promise.reject(new Error('no such table')));
   await assert.rejects(read(), { message: 'no such table' });

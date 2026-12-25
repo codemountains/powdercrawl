@@ -5,7 +5,7 @@
   "type": "module",
   "dependencies": {
     "@modelcontextprotocol/hono": "2.0.2",
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@powdercrawl/snow-data": "0.1.0",
     "hono": "4.13.27",
     "zod": "4.6.7"

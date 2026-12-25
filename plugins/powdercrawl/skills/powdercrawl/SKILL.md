@@ -30,7 +30,7 @@ To set up a new remote MCP connection, follow these steps.
 Use Powdercrawl for observations, Open-Meteo forecasts and available regional avalanche bulletins in Japan. If a request is entirely outside its scope, leave its tools unused.
 
 - For one forecast location, use `get_weather_forecast`. For several mountains or ski resort points, use `compare_places`. Never extrapolate observations or fill gaps in forecasts.
-- For backcountry avalanche information, use `get_avalanche_danger` if available. Leave refreshes to the MCP App.
+- For backcountry avalanche information, use `show_avalanche_danger` if available. Leave refreshes to the MCP App.
   - Pass one of `region` (bulletin region name or code), `query` (mountain or ski resort name), `place_id` or a `latitude` and `longitude` pair. Omit the location to list regions. Ask the user to choose among candidates or overlapping regions.
   - Share the returned `url` so the user can check the Japan Avalanche Network (JAN) bulletin even if the MCP App does not appear. If the tool is missing, link to `/avalanche` for Japanese or `/en/avalanche` for English on the Powdercrawl site. Report unavailable or missing bulletins as such.
   - The model receives only search results and links. Keep ratings out of chat and never summarize JAN details, infer danger from snow or weather, or assess slope safety. Regional ratings do not cover ski resort terrain.

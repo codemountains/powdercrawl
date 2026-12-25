@@ -11,7 +11,7 @@ import { cacheJsonSchema } from './schema-cache';
 import { language, placeId, placeQuery, snowPlace } from './schemas';
 
 export { refreshAvalancheTool };
-export const avalancheTool = 'get_avalanche_danger';
+export const avalancheTool = 'show_avalanche_danger';
 const resourceUri = 'ui://powdercrawl/avalanche-v1.html';
 const mimeType = 'text/html;profile=mcp-app';
 const resourceMeta = { ui: { csp: { connectDomains: [], resourceDomains: [] } } };

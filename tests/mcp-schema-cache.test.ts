@@ -118,7 +118,7 @@ test('cached capability notices only announce enabled tools that the model can c
       const result = await rpc(env, modernVersion, 'tools/call', { name: 'list_regions', arguments: {} });
       const notice = JSON.parse(result.content[1].text);
       assert.equal(notice.toolsRevision, toolUpdate.toolsRevision);
-      assert.equal(notice.addedTools.includes('get_avalanche_danger'), app);
+      assert.equal(notice.addedTools.includes('show_avalanche_danger'), app);
       assert.ok(!notice.addedTools.includes('refresh_avalanche_danger'));
       assert.equal(notice.addedTools.includes('get_weather_forecast'), forecast);
       assert.equal(notice.addedTools.includes('compare_places'), forecast);

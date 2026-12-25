@@ -183,11 +183,11 @@ test('discovery and terms separate the current display from reusable observation
   const robots = await (await query('/robots.txt', env)).text();
   for (const prefix of ['', '/ja', '/en']) assert.ok(robots.includes('Disallow: ' + prefix + '/avalanche'));
   assert.match(await (await query('/en/terms', env)).text(), /ratings are for viewing only/);
-  assert.match(await (await query('/llms.txt', env)).text(), /get_avalanche_danger/);
+  assert.match(await (await query('/llms.txt', env)).text(), /show_avalanche_danger/);
   env.AVALANCHE_APP_ENABLED = 'false';
   const webOnly = await (await query('/llms.txt', env)).text();
   assert.ok(webOnly.includes('/en/avalanche'));
-  assert.doesNotMatch(webOnly, /get_avalanche_danger/);
+  assert.doesNotMatch(webOnly, /show_avalanche_danger/);
   env.AVALANCHE_WEB_ENABLED = 'false';
   for (const path of ['/llms.txt', '/robots.txt', '/en/terms']) {
     assert.doesNotMatch(await (await query(path, env)).text(), /\/avalanche|ratings are for viewing only/);

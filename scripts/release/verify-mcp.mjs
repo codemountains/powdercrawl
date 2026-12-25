@@ -78,7 +78,7 @@ export function releaseToolInputs(
   const selection = ['region', 'query', 'place_id', 'point', 'offset', 'latitude', 'longitude', 'lang'];
   return {
     ...baseInputs,
-    get_avalanche_danger: selection,
+    show_avalanche_danger: selection,
     refresh_avalanche_danger: [...selection, 'view_request_id'],
   };
 }
@@ -195,13 +195,13 @@ export async function verifyMcp(ctx) {
     tools.map((tool) => tool.name).sort(),
   );
   for (const tool of tools) {
-    if (tool.name === 'get_avalanche_danger') {
+    if (tool.name === 'show_avalanche_danger') {
       ctx.check('The JAN app advertises resources', true, !!client.getServerCapabilities()?.resources);
       ctx.check('The JAN app has a UI resource', true, tool._meta?.ui?.resourceUri?.startsWith('ui://'));
     }
     if (tool.name === 'refresh_avalanche_danger')
       ctx.check('The JAN refresh tool is app-only', ['app'], tool._meta?.ui?.visibility);
-    if (tool.name === 'get_avalanche_danger' || tool.name === 'refresh_avalanche_danger') {
+    if (tool.name === 'show_avalanche_danger' || tool.name === 'refresh_avalanche_danger') {
       // Inspect the public contract without requesting any live avalanche data.
       ctx.check(
         tool.name + ' returns only navigation and guidance',

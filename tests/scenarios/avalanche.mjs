@@ -30,7 +30,7 @@ export async function verifyAvalanche(origin) {
       }),
     );
     const { tools } = await client.listTools();
-    const name = 'get_avalanche_danger';
+    const name = 'show_avalanche_danger';
     const toolDefinition = tools.find((tool) => tool.name === name);
     const refresh = tools.find((tool) => tool.name === 'refresh_avalanche_danger');
     assert.deepEqual(refresh._meta.ui.visibility, ['app']);

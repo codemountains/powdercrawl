@@ -84,7 +84,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `compare_stations` | Snow depth and snowfall for 2–10 stations at the same time |
 | `get_weather_forecast` | Open-Meteo hourly forecasts and daily snowfall totals by model for a mountain, a ski resort point or coordinates with optional elevation |
 | `compare_places` | Nearby station snow and model forecasts for 2–5 mountains or ski resort points, including the upper area and base of one resort |
-| `get_avalanche_danger` | Matching regions or places, bulletin availability and a web link to open if the MCP App does not appear |
+| `show_avalanche_danger` | Matching regions or places, bulletin availability and a web link to open if the MCP App does not appear |
 | `refresh_avalanche_danger` | **MCP App only.** Refreshes the view with current JAN ratings when available |
 
 ### Example questions

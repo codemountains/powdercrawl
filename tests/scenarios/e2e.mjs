@@ -165,7 +165,7 @@ async function jma(request) {
 
 const expectedTools = releaseToolInputs();
 await verifyOpenAIAppsChallenge();
-if (expectedTools.get_avalanche_danger) await verifyAvalanche(origin);
+if (expectedTools.show_avalanche_danger) await verifyAvalanche(origin);
 await verifyForecast(origin);
 await verifyPlaceComparison(origin);
 await verifyUpperAir(origin);

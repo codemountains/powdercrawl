@@ -76,7 +76,7 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
         return route.fulfill({ json: await rpc('tools/call', route.request().postDataJSON()) });
       if (url.pathname === '/host') {
         const args = { region: 'demo', lang: url.searchParams.get('lang') };
-        const hostResult = await rpc('tools/call', { name: 'get_avalanche_danger', arguments: args });
+        const hostResult = await rpc('tools/call', { name: 'show_avalanche_danger', arguments: args });
         return route.fulfill({
           contentType: 'text/html; charset=utf-8',
           body: `<script>

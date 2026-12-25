@@ -27,8 +27,8 @@ export default class Heartbeat extends WorkerEntrypoint<HeartbeatEnv> {
     return relayForecast(input);
   }
 
-  avalanche(source: 'ratings' | 'areas') {
-    return relayAvalanche(this.env, source);
+  avalanche(source: 'ratings' | 'areas', approvedCodes?: string[]) {
+    return relayAvalanche(this.env, source, approvedCodes);
   }
 
   ping() {

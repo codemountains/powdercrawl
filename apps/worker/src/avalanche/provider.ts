@@ -135,7 +135,8 @@ export function parseRatings(payload: unknown, now: number, approved?: ReadonlyS
 
 export async function ratings(env: Env, now: number, approved?: ReadonlySet<string>): Promise<Region[] | null> {
   try {
-    return parseRatings(await env.HEARTBEAT.avalanche('ratings'), now, approved);
+    const payload = await env.HEARTBEAT.avalanche('ratings', approved && [...approved]);
+    return parseRatings(payload, now, approved);
   } catch {
     return null;
   }

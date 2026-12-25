@@ -31,6 +31,7 @@ test('only the private Worker receives the configured JAN endpoints', () => {
 });
 
 test('the private Worker selects a configured HTTPS source without accepting caller URLs or following redirects', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now });
   const env = {
     JAN_RATINGS_URL: 'https://example.nadare.jp/first/',
     JAN_AREAS_URL: 'https://example.nadare.jp/second/',
@@ -46,12 +47,14 @@ test('the private Worker selects a configured HTTPS source without accepting cal
     'https://example.invalid',
     'https://user@example.nadare.jp',
   ]) {
-    assert.equal(await relayAvalanche({ JAN_RATINGS_URL: value }, 'ratings'), null);
+    assert.equal(await relayAvalanche({ JAN_RATINGS_URL: value }, 'ratings', ['demo']), null);
   }
   assert.equal(await relayAvalanche(env, 'other' as 'areas'), null);
+  assert.equal(await relayAvalanche(env, 'ratings'), null);
+  assert.equal(await relayAvalanche(env, 'ratings', []), null);
   assert.equal(fetch.mock.callCount(), 0);
   for (const source of ['ratings', 'areas'] as const) {
-    assert.deepEqual(await relayAvalanche(env, source), sample[source]);
+    assert.deepEqual(await relayAvalanche(env, source, source === 'ratings' ? ['demo'] : undefined), sample[source]);
     const [, init] = fetch.mock.calls.at(-1)!.arguments;
     assert.equal(init.redirect, 'manual');
     assert.ok(init.signal instanceof AbortSignal);
@@ -67,7 +70,7 @@ test('the private Worker discards errors and oversized data without propagating 
   const fetch = t.mock.method(globalThis, 'fetch', async () => {
     throw new Error(env.JAN_RATINGS_URL);
   });
-  assert.equal(await relayAvalanche(env, 'ratings'), null);
+  assert.equal(await relayAvalanche(env, 'ratings', ['demo']), null);
   for (const response of [
     Response.redirect(env.JAN_AREAS_URL),
     Response.json(sample.ratings, { status: 503 }),
@@ -76,7 +79,7 @@ test('the private Worker discards errors and oversized data without propagating 
     Response.json({ value: 'x'.repeat(128 * 1024) }),
   ]) {
     fetch.mock.mockImplementationOnce(async () => response);
-    assert.equal(await relayAvalanche(env, 'ratings'), null);
+    assert.equal(await relayAvalanche(env, 'ratings', ['demo']), null);
   }
   fetch.mock.mockImplementationOnce(async () => Response.json({ value: 'x'.repeat(2 * 1024 * 1024) }));
   assert.equal(await relayAvalanche(env, 'areas'), null);

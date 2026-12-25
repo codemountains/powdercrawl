@@ -30,7 +30,7 @@ test('the four search modes find the same area without sending a location upstre
   }
   const calls = requests.mock.calls.map((c) => c.arguments);
   assert.equal(calls.filter(([source]) => source === 'areas').length, 3);
-  assert.ok(calls.every((args) => args.length === 1 && ['ratings', 'areas'].includes(args[0])));
+  for (const args of calls) assert.deepEqual(args, args[0] === 'areas' ? ['areas'] : ['ratings', ['demo']]);
   assert.equal((await lookup({ region: 'テスト' })).status, 'regions');
   assert.equal((await lookup({ region: 'unknown' })).status, 'not_found');
   assert.equal((await lookup({ query: 'しろうまだけ' })).status, 'candidates');

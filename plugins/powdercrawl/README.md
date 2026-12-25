@@ -35,7 +35,7 @@ The plugin contains the skill and the address of the MCP server, `https://powder
 - **Observations.** The [Japan Meteorological Agency](https://www.jma.go.jp/) (JMA) supplies station and weather balloon observations. Powdercrawl calculates some figures from them, such as rankings and changes in snow depth.
 - **Forecasts.** [Open-Meteo](https://open-meteo.com/) supplies forecasts under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Powdercrawl passes on each model's values unchanged.
 
-The [terms of use](https://powdercrawl.com/en/terms#reuse) explain how to credit both. Stations are often far below the upper slopes, and Powdercrawl does not report avalanche risk, lift operations, or whether a slope is safe to ride. Check local conditions before you go.
+The [terms of use](https://powdercrawl.com/en/terms#reuse) explain how to credit both. Stations are often far below the upper slopes, and Powdercrawl does not assess avalanche risk or slope safety, or report lift operations. Check local conditions before you go.
 
 ## What is sent where
 

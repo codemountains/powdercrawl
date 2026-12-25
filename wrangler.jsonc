@@ -37,6 +37,10 @@
   ],
   "vars": {
     "FORECAST_ENABLED": "true",
+    "AVALANCHE_WEB_ENABLED": "false",
+    "AVALANCHE_APP_ENABLED": "false",
+    "AVALANCHE_REGION_CODES": "",
+    "AVALANCHE_RESORT_IDS": "",
     "FORECAST_BUDGET": "staging",
     "RAW_WRITES_ENABLED": "true",
     "READ_LIMIT_MODE": "shadow",
@@ -78,6 +82,10 @@
       ],
       "vars": {
         "FORECAST_ENABLED": "true",
+        "AVALANCHE_WEB_ENABLED": "false",
+        "AVALANCHE_APP_ENABLED": "false",
+        "AVALANCHE_REGION_CODES": "",
+        "AVALANCHE_RESORT_IDS": "",
         "FORECAST_BUDGET": "production",
         "RAW_WRITES_ENABLED": "true",
         "READ_LIMIT_MODE": "shadow",

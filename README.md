@@ -117,7 +117,7 @@ Omit `/en` for Japanese. An overview for AI crawlers is at [`/llms.txt`](https:/
 - **Scope.** Powdercrawl does not produce its own forecasts, score powder, or rate snow quality. It leaves interpretation to the AI client and the final decision to you.
 
 > [!WARNING]
-> Stations are often far below the summit or the upper slopes. Balloons drift, and pressure levels vary in height. Neither reading describes conditions on a specific slope. Powdercrawl says nothing about avalanche risk, snow quality, lift operations, or whether a slope is safe to ride. Always check local conditions and avalanche forecasts before heading out.
+> Stations are often far below the summit or the upper slopes. Balloons drift, and pressure levels vary in height. Neither reading describes conditions on a specific slope. Powdercrawl does not assess avalanche risk, snow quality or slope safety, or report lift operations. Always check local conditions and avalanche forecasts before heading out.
 
 See [Metrics and quality](https://powdercrawl.com/en/methodology) for how to interpret observation times and quality codes.
 

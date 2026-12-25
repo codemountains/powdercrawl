@@ -134,6 +134,13 @@ The run **Summary** lists, for each point, the rows fetched, seasonal suspension
 
 Wrangler deploys to staging by default. For production, the workflow sets `CLOUDFLARE_ENV=production`. The [Wrangler configuration](../wrangler.jsonc) defines each environment's resources and Cron schedules.
 
+### JAN avalanche display
+
+1. Prepare marked examples with synthetic data using `AVALANCHE_PREVIEW=1 node --import tsx --test tests/scenarios/avalanche-browser.ts`. Review the screenshots in `.tmp/`. Give JAN the service description, territories, resort list and actual Web and MCP Apps views, including the fallback for unsupported clients. Confirm that delivery via the host is permitted. Obtain [JAN approval](https://nadare.jp/snow/avalanche_information.html#api) before going live or changing the scope or presentation.
+2. Set the GitHub Actions repository variables `JAN_RATINGS_URL` and `JAN_AREAS_URL` to the respective GET endpoints supplied by JAN. Keep the addresses out of source, issues, change descriptions and logs. The [release workflow](../.github/workflows/deploy.yml) passes them to the [private Worker deployment](../.github/workflows/deploy-workers.yml). GitHub variables are readable by repository workflows. Never put credentials in them.
+3. In the [target environment](../wrangler.jsonc), list only approved region codes and ski resort IDs, separated by commas, in `AVALANCHE_REGION_CODES` and `AVALANCHE_RESORT_IDS`. Enable `AVALANCHE_WEB_ENABLED` for the Web display and `AVALANCHE_APP_ENABLED` for the additional chat view. The Web page also serves clients without the chat view.
+4. If JAN asks to stop, immediately disable both switches in the affected Workers and keep them disabled in the deployment configuration. Verify that the Web page is unavailable and that the tools and UI resource are absent.
+
 ### First-time setup
 
 1. In the target Cloudflare account (`powdercrawl-dev` for staging), register a `workers.dev` subdomain. Create the D1 database and a private R2 Standard bucket named in [the Wrangler configuration](../wrangler.jsonc) for that environment. Turn on read replication for the database with `cf d1 edit <DATABASE_ID> --read-replication-mode auto`. The Worker reads through D1 sessions, so it also runs while replication is off. Staging can start with an empty database and bucket. Create the log and trace destinations that the configuration names, as in [Log and trace export](#log-and-trace-export).

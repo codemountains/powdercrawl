@@ -1,8 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { SnowData } from '@powdercrawl/snow-data/query';
+import { appEnabled } from '../avalanche/service';
 import type { Env } from '../env';
 import { type CacheStatus, logError, type RequestRecord, type TracingContext } from '../observability';
 import { cacheKey, edgeCacheControl } from '../web/cache';
+import { avalancheTool, refreshAvalancheTool, registerAvalanche } from './avalanche';
 import { comparePlacesTool, registerComparePlaces } from './compare-places';
 import { forecastTool, registerForecast } from './forecast';
 import { serverInfo } from './info';
@@ -10,19 +12,23 @@ import { cacheJsonSchema } from './schema-cache';
 import { type RegisterTool, registerTools, type ToolConfig, toolUpdate } from './tools';
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-const updateBlock = { type: 'text' as const, text: JSON.stringify(toolUpdate) };
-
-const observationUpdateBlock = {
-  type: 'text' as const,
-  text: JSON.stringify({
-    ...toolUpdate,
-    addedOutputs: {},
-    addedInputs: { get_observation_history: toolUpdate.addedInputs.get_observation_history },
-    addedTools: toolUpdate.addedTools.filter((name) => name !== forecastTool && name !== comparePlacesTool),
-  }),
+const observationUpdate = {
+  ...toolUpdate,
+  addedOutputs: {},
+  addedInputs: { get_observation_history: toolUpdate.addedInputs.get_observation_history },
+  addedTools: toolUpdate.addedTools.filter((name) => name !== forecastTool && name !== comparePlacesTool),
 };
 
-function result<T extends object>(data: T | null, upperAir: boolean, notice: typeof updateBlock) {
+function updates(withForecast: boolean, withApp: boolean) {
+  const base = withForecast ? toolUpdate : observationUpdate;
+  // Only advertise the tool a model may use. The refresh tool belongs to the app.
+  const notice = withApp
+    ? { ...base, toolsRevision: '2026-12-25.2', addedTools: [...base.addedTools, avalancheTool] }
+    : base;
+  return { type: 'text' as const, text: JSON.stringify(notice) };
+}
+
+function result<T extends object>(data: T | null, upperAir: boolean, notice: ReturnType<typeof updates>) {
   if (data === null) {
     return {
       isError: true,
@@ -55,12 +61,22 @@ function definedTools() {
   return tools;
 }
 
-let names: ReadonlySet<string> | undefined;
-let namesWithForecast: ReadonlySet<string> | undefined;
-export function toolNames(forecastEnabled = false) {
-  names ??= new Set(definedTools().map(([name]) => name));
-  if (forecastEnabled) return (namesWithForecast ??= new Set([...names, forecastTool, comparePlacesTool]));
-  return names;
+const features = new Map<string, { names: ReadonlySet<string>; notice: ReturnType<typeof updates> }>();
+function enabledTools(forecast: boolean, app: boolean) {
+  const key = String(forecast) + '-' + app;
+  let enabled = features.get(key);
+  if (!enabled) {
+    const names = new Set(definedTools().map(([name]) => name));
+    if (forecast) names.add(forecastTool).add(comparePlacesTool);
+    if (app) names.add(avalancheTool).add(refreshAvalancheTool);
+    enabled = { names, notice: updates(forecast, app) };
+    features.set(key, enabled);
+  }
+  return enabled;
+}
+
+export function toolNames(forecast = false, app = false) {
+  return enabledTools(forecast, app).names;
 }
 
 export function serverFor(
@@ -71,6 +87,8 @@ export function serverFor(
   request?: Request,
 ) {
   const server = new McpServer(serverInfo);
+  const app = appEnabled(env);
+  const { notice } = enabledTools(env.FORECAST_ENABLED === 'true', app);
   function registerTool<Input extends { lang?: 'ja' | 'en' }>(
     name: string,
     config: ToolConfig<Input>,
@@ -101,11 +119,7 @@ export function serverFor(
         }
         const data = new SnowData(env.DB, origin, args.lang, now, key?.bookmark);
         record?.readers.push(data);
-        const response = result(
-          await read(data, args),
-          upperAir,
-          env.FORECAST_ENABLED === 'true' ? updateBlock : observationUpdateBlock,
-        );
+        const response = result(await read(data, args), upperAir, notice);
         if (!response.isError) {
           outcome = 'ok';
           if (edge && key) {
@@ -137,8 +151,9 @@ export function serverFor(
   for (const tool of definedTools()) registerTool(...tool);
   if (env.FORECAST_ENABLED === 'true') {
     const req = request ?? new Request(new URL('/mcp', origin));
-    registerForecast(server, env, origin, req, ctx, updateBlock);
-    registerComparePlaces(server, env, origin, req, ctx, updateBlock);
+    registerForecast(server, env, origin, req, ctx, notice);
+    registerComparePlaces(server, env, origin, req, ctx, notice);
   }
+  if (app) registerAvalanche(server, env, origin, notice);
   return server;
 }

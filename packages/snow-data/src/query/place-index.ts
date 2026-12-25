@@ -15,17 +15,19 @@ type Detail = [
 
 const idPrefixes: Record<PlaceKind, string> = { mountain: 'mountain-', ski_resort: 'ski-' };
 
-function candidates(matches: number[], offset: number) {
-  return { selected: undefined, candidates: matches.slice(offset, offset + placePageSize), total: matches.length };
-}
-
 function match(
   names: string[],
   query: string,
   offset: number,
   accepts: (index: number) => boolean,
   preferResort?: (index: number) => boolean,
+  includeCandidate?: (index: number) => boolean,
 ) {
+  // Keep ambiguous names ambiguous even when only one match can be displayed.
+  function candidates(matches: number[]) {
+    const visible = includeCandidate ? matches.filter(includeCandidate) : matches;
+    return { selected: undefined, candidates: visible.slice(offset, offset + placePageSize), total: visible.length };
+  }
   const official: number[] = [];
   const alternate: number[] = [];
   const partial: number[] = [];
@@ -39,10 +41,10 @@ function match(
   // A slope request can name a mountain that forms only part of a resort's name.
   if (preferResort && official.length && !official.some(preferResort)) {
     const resorts = [...alternate, ...partial].filter(preferResort);
-    if (resorts.length) return candidates(resorts, offset);
+    if (resorts.length) return candidates(resorts);
   }
   if (official.length === 1 && !alternate.length) return { selected: official[0], candidates: [], total: 0 };
-  return candidates([...official, ...alternate, ...partial], offset);
+  return candidates([...official, ...alternate, ...partial]);
 }
 
 function describe(id: string, detail: Detail, lang: Language, point?: 'upper' | 'base'): Place {
@@ -89,12 +91,17 @@ export function openPlaceIndex(data: typeof index) {
       placeId: string | undefined,
       offset: number,
       { kind, point }: Pick<NearbySnowOptions, 'kind' | 'point'> = {},
+      includeCandidate?: (id: string, kind: PlaceKind) => boolean,
     ) {
       if (placeId === undefined) {
         names ??= data.names.split('\n');
         const accepts = kind ? ofKind(kind) : () => true;
         const preferResort = point && !kind ? ofKind('ski_resort') : undefined;
-        return match(names, query, offset, accepts, preferResort);
+        if (!includeCandidate) return match(names, query, offset, accepts, preferResort);
+        const isResort = ofKind('ski_resort');
+        return match(names, query, offset, accepts, preferResort, (i) =>
+          includeCandidate(ids![i], isResort(i) ? 'ski_resort' : 'mountain'),
+        );
       }
       return { selected: indexForId(placeId), candidates: [], total: 0 };
     },

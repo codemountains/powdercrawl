@@ -27,9 +27,10 @@ To set up a new remote MCP connection, follow these steps.
 
 ## Choose a tool
 
-Use Powdercrawl for observations and Open-Meteo forecasts in Japan. If a request is entirely outside its scope, leave its tools unused.
+Use Powdercrawl for observations, Open-Meteo forecasts and available regional avalanche bulletins in Japan. If a request is entirely outside its scope, leave its tools unused.
 
 - For one forecast location, use `get_weather_forecast`. For several mountains or ski resort points, use `compare_places`. Never extrapolate observations or fill gaps in forecasts.
+- For backcountry avalanche information, use `get_avalanche_danger` if available. Ask the user to choose between ambiguous locations or regions. Direct them to the MCP App or share the returned Web link for the current Japan Avalanche Network (JAN) bulletin. Keep ratings out of chat and never summarize JAN details, infer danger from snow or weather, or assess slope safety. Regional ratings do not cover ski resort terrain.
 - For lift operations, direct the user to the resort's current operating information.
 - For dates outside the available history, explain the limits: 14 days for hourly surface observations, 30 days for daily surface observations and 7 days for upper-air observations. Do not substitute another date or estimate missing values.
 

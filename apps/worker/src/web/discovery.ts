@@ -67,10 +67,18 @@ const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
   ),
 ]);
 
-export async function discovery(path: string, origin: string, data: SnowData) {
+export async function discovery(
+  path: string,
+  origin: string,
+  data: SnowData,
+  avalancheWeb = false,
+  avalancheApp = false,
+) {
   if (path === '/robots.txt') {
     return new Response(
-      'User-agent: SemrushBot\nUser-agent: DataForSeoBot\nUser-agent: MJ12bot\nDisallow: /\n\nUser-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n\nSitemap: ' +
+      'User-agent: SemrushBot\nUser-agent: DataForSeoBot\nUser-agent: MJ12bot\nDisallow: /\n\nUser-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n' +
+        (avalancheWeb ? 'Disallow: /avalanche\nDisallow: /ja/avalanche\nDisallow: /en/avalanche\n' : '') +
+        '\nSitemap: ' +
         origin +
         sitemapIndexPath +
         '\n',
@@ -87,6 +95,11 @@ export async function discovery(path: string, origin: string, data: SnowData) {
       '',
       '## Data',
       '',
+      ...(avalancheWeb
+        ? [
+            `- [Backcountry avalanche information](${origin}/en/avalanche) — ${avalancheApp ? 'Use get_avalanche_danger and share the returned link. ' : ''}Direct readers to the current display. Do not copy ratings, summarize JAN bulletins or assess slope safety.`,
+          ]
+        : []),
       '- [Snow near a mountain or ski resort](' +
         origin +
         '/en' +
@@ -225,7 +238,7 @@ export function ardManifest(request: Request) {
 
 // MCP Server Card. The top-level fields follow the SEP-2127 v1 schema, which allows other
 // members. serverInfo, transport and capabilities follow the SEP-1649 draft that checkers read.
-export async function serverCard(request: Request) {
+export async function serverCard(request: Request, avalancheApp = false) {
   const { origin } = new URL(request.url);
   const endpoint = origin + '/mcp';
   const card = {
@@ -233,14 +246,16 @@ export async function serverCard(request: Request) {
     name: 'com.powdercrawl/powdercrawl',
     version: serverInfo.version,
     title: serverInfo.name,
-    description: 'Compare snow, weather and upper-air observations in Japan with hourly and daily forecasts.',
+    description:
+      'Compare snow, weather and upper-air observations in Japan with hourly and daily forecasts.' +
+      (avalancheApp ? ' Find Japan Avalanche Network bulletins for backcountry regions.' : ''),
     websiteUrl: origin + localPath('/docs/mcp', 'en'),
     repository: { url: 'https://github.com/codemountains/powdercrawl', source: 'github' },
     icons: [{ src: origin + '/powdercrawl-icon.png', mimeType: 'image/png', sizes: ['256x256'] }],
     remotes: [{ type: 'streamable-http', url: endpoint, supportedProtocolVersions: protocolVersions }],
     serverInfo,
     transport: { type: 'streamable-http', endpoint },
-    capabilities,
+    capabilities: capabilities(avalancheApp),
   };
   const body = JSON.stringify(card);
   const type = request.headers.get('Accept')?.toLowerCase().includes(serverCardType)

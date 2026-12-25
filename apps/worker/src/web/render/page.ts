@@ -44,6 +44,7 @@ function renderMain(page: Page, lang: Locale, closing: Closing) {
     (rest ? '<p class="data-description">' + escapeHtml(rest) + '</p>' : '') +
     context +
     views +
+    (page.avalanche?.html ?? '') +
     '<div class="data-sections">' +
     sections +
     '</div>' +
@@ -175,6 +176,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     escapeHtml(mdPath) +
     '"><style>' +
     css +
+    (page.avalanche?.css ?? '') +
     '</style><link rel="stylesheet" href="/site-header.css">' +
     (connect ? '<link rel="stylesheet" href="/connect.css">' : '') +
     (page.home

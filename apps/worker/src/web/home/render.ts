@@ -160,6 +160,7 @@ export function renderHome(home: HomeContent, lang: Locale) {
           ${searchButtons}
         </div>
       </div>
+      ${home.stationSearch.avalanche ? '<p>' + anchor(home.stationSearch.avalanche) + '</p>' : ''}
     </section>
     ${renderHomeFaq(home.faq)}
     <div class="home-snowflake"><canvas width="800" height="800" aria-hidden="true"></canvas></div>

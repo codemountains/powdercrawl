@@ -1,18 +1,18 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import type { ModelInput } from '../../worker/src/forecast/provider';
+import { type AvalancheEnv, relayAvalanche } from './avalanche';
 import { relayForecast } from './forecast';
 import { ping } from './ping';
 
-interface HeartbeatEnv {
+interface HeartbeatEnv extends AvalancheEnv {
   /** Optional Worker secret: the external monitor's URL, a credential. */
   INGEST_HEARTBEAT_URL?: string;
 }
 
 /**
- * Sends requests with sensitive URLs for the main Worker, which calls these methods through a
- * service binding: the ingestion heartbeat, whose URL is a credential that only this Worker holds,
- * and forecasts, whose URLs contain the requested coordinates. It is a separate Worker with tracing
- * and logs off, because Workers Traces record the full URL of every outbound fetch.
+ * The main Worker uses a service binding for the ingestion heartbeat, JAN data and forecasts.
+ * This Worker keeps tracing and logs off because Workers Traces would record the monitor
+ * credential, JAN endpoints and forecast coordinates in the outbound URLs.
  */
 export default class Heartbeat extends WorkerEntrypoint<HeartbeatEnv> {
   /**
@@ -25,6 +25,10 @@ export default class Heartbeat extends WorkerEntrypoint<HeartbeatEnv> {
 
   forecast(input: ModelInput) {
     return relayForecast(input);
+  }
+
+  avalanche(source: 'ratings' | 'areas') {
+    return relayAvalanche(this.env, source);
   }
 
   ping() {

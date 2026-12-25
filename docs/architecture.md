@@ -18,6 +18,9 @@ flowchart LR
   D1 -->|usage reservations| Forecast
   Forecast --> Web
   Forecast --> MCP
+  JAN[Japan Avalanche Network] -->|on demand via private Worker| Avalanche[Regional avalanche display]
+  Avalanche --> HTML[Web page]
+  Avalanche --> App[MCP App]
 ```
 
 1. **Collect.** Cron triggers in `wrangler.jsonc` call `scheduled()` in `apps/worker/src/index.ts`, which hands them to `apps/worker/src/ingest/index.ts` to dispatch to the jobs. Each CSV and BUFR job stores the original file in R2, validates it, and publishes the normalized rows to D1 in one batch. The AMeDAS map job keeps no copy and compares each map's digest with the stored one before writing.
@@ -67,6 +70,7 @@ The code is the source of truth. Look here, not in prose:
 | Mountain names, locations and elevations | [Pinned MountainSet JP release](../data/mountains/source-versions.json), [import and validation](../scripts/mountains/master.ts), [maintenance procedure](operations.md#maintain-the-mountain-master) |
 | Representative points inside ski areas | [Master and boundary decisions](../scripts/ski-resorts/master.ts), [terminal selection](../scripts/ski-resorts/endpoints.ts), [map features](../scripts/ski-resorts/terrain-map.ts), [boundary review page](../scripts/ski-resorts/boundaries/client.js), [master workflow](operations.md#build-the-resort-master) |
 | Resort catalog and lift terminals | [Input schema](../scripts/ski-resorts/catalog.ts), [route identity](../scripts/ski-resorts/match.ts), [snapshot reconciliation](../scripts/ski-resorts/survey.ts), [endpoint selection](../scripts/ski-resorts/generate.ts), [review tool](../scripts/ski-resorts/review.ts), [lift review procedure](operations.md#review-lift-terminals) |
+| Avalanche display and area lookup | [Private fetch](../apps/heartbeat/src/avalanche.ts), [regional selection](../apps/worker/src/avalanche/service.ts), [shared view](../apps/worker/src/avalanche/card.ts), [Web page](../apps/worker/src/web/pages/avalanche.ts), [MCP App](../apps/worker/src/mcp/avalanche.ts) |
 | Forecast requests and model output | [Provider](../apps/worker/src/forecast/provider.ts), [shared service](../apps/worker/src/forecast/service.ts), [citation pages](../apps/worker/src/web/pages/forecast.ts) |
 | MCP tools: names, inputs, outputs, descriptions | [Observations](../apps/worker/src/mcp/tools.ts), [schemas](../apps/worker/src/mcp/schemas.ts), [forecasts](../apps/worker/src/mcp/forecast.ts) |
 | MCP transport, CORS, and the Host check | `apps/worker/src/mcp/index.ts` |

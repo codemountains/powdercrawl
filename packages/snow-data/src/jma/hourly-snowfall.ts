@@ -71,13 +71,12 @@ function validWeatherValue(key: (typeof weatherKeys)[number], value: unknown) {
       return true;
     case 'windDirection':
       return Number.isInteger(value) && value >= 0 && value <= 16;
-    case 'humidity':
-      return value >= 0 && value <= 100;
     case 'sun1h':
       return value >= 0 && value <= 1;
     case 'weather':
       return Number.isInteger(value) && value >= 0;
     default:
+      // JMA can report relative humidity above 100% (e.g. 102% at Fujisan).
       return value >= 0;
   }
 }

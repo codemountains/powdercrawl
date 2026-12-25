@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { agentSkillsIndex } from '../../scripts/agent-skills-index.mjs';
+import { agentSkillsIndex } from '../../scripts/build/agent-skills-index.mjs';
 
 test('the Agent Skills index lists the onboarding skill with its frontmatter and digest', async () => {
   const bytes = await readFile(new URL('../../plugins/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url));

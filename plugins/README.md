@@ -19,7 +19,7 @@ This directory is the source of two plugins, one for ChatGPT and one for Claude.
 
 The two MCP files stay separate because OpenAI and Claude require different `type` values for the same server.
 
-These files always point to production. [`scripts/package-chatgpt-plugin.mjs`](../scripts/package-chatgpt-plugin.mjs) rewrites the origin for ChatGPT staging packages, and [`scripts/build-worker-assets.mjs`](../scripts/build-worker-assets.mjs) copies the skill and the logo into the website.
+These files always point to production. [`scripts/release/package-chatgpt-plugin.mjs`](../scripts/release/package-chatgpt-plugin.mjs) rewrites the origin for ChatGPT staging packages, and [`scripts/build/worker-assets.mjs`](../scripts/build/worker-assets.mjs) copies the skill and the logo into the website.
 
 ## Build the ChatGPT package
 

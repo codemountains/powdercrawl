@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { syncOpenAIAppsChallenge } from '../../scripts/openai-apps-challenge.mjs';
+import { syncOpenAIAppsChallenge } from '../../scripts/build/openai-apps-challenge.mjs';
 import { localWorker } from '../support/local-worker.mjs';
 
 export async function verifyOpenAIAppsChallenge() {

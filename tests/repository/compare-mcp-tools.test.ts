@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { review, snapshot } from '../../scripts/compare-mcp-tools.mjs';
+import { review, snapshot } from '../../scripts/pull-requests/compare-mcp-tools.mjs';
 
 const tool = {
   name: 'weather',

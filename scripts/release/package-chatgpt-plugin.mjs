@@ -16,8 +16,8 @@ export function buildPluginArchive(
   if (appId && environment === 'production') {
     throw new Error('The production plugin must declare its own MCP server.');
   }
-  const source = new URL('../plugins/chatgpt/', import.meta.url);
-  const shared = new URL('../plugins/powdercrawl/', import.meta.url);
+  const source = new URL('../../plugins/chatgpt/', import.meta.url);
+  const shared = new URL('../../plugins/powdercrawl/', import.meta.url);
   const icon = 'assets/powdercrawl-icon.png';
   const logo = 'assets/powdercrawl-logo.png';
   const skill = 'skills/powdercrawl/SKILL.md';
@@ -69,11 +69,11 @@ if (import.meta.main) {
     }
   } catch (error) {
     console.error(error.message);
-    console.error('Usage: node scripts/package-chatgpt-plugin.mjs [--staging] [--app-id <verified-app-id>]');
+    console.error('Usage: node scripts/release/package-chatgpt-plugin.mjs [--staging] [--app-id <verified-app-id>]');
     process.exit(1);
   }
 
-  const directory = new URL('../plugins/dist/chatgpt/', import.meta.url);
+  const directory = new URL('../../plugins/dist/chatgpt/', import.meta.url);
   const appId = options['app-id'];
   const environment = options.staging || appId ? 'staging' : 'production';
   const name = environment === 'staging' ? 'powdercrawl-staging' : 'powdercrawl';

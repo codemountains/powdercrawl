@@ -27,4 +27,4 @@ jobs:
         run: |
           CHANGED_FILES=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename')
           export CHANGED_FILES
-          node scripts/check-pr-body.mjs
+          node scripts/pull-requests/check-body.mjs

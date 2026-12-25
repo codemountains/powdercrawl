@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as z from 'zod';
-import { table } from '../catalog-csv.ts';
+import { table } from '../shared/catalog-csv.ts';
 import type { Bounds } from './gsi.ts';
 
-export { csv } from '../catalog-csv.ts';
+export { csv } from '../shared/catalog-csv.ts';
 
 const resortId = z.string().regex(/^ski-\d{6,}$/);
 const areaId = z

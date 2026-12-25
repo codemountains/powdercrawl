@@ -5,8 +5,8 @@ import { normalizeAreaInput, prefectures } from '@powdercrawl/snow-data/stations
 import { parse } from 'csv-parse/sync';
 import * as z from 'zod';
 import { readBounded } from '../../apps/worker/src/ingest/shared/fetch.ts';
-import { csv } from '../catalog-csv.ts';
-import { prefectures as jis } from '../prefectures.ts';
+import { csv } from '../shared/catalog-csv.ts';
+import { prefectures as jis } from '../shared/prefectures.ts';
 import { checksum, project } from '../ski-resorts/gsi.ts';
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);

@@ -46,6 +46,10 @@ When the vector map omits a lift, Powdercrawl compares the operator's trail map 
 
 The [GSI terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) require source credit and disclosure of edits. Japan's [Public Data License 1.0](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0) allows reuse under CC BY 4.0. See the [ski resort data license and credits](../data/ski-resorts/LICENSE).
 
+## Avalanche information
+
+The [Japan Avalanche Network (JAN) publication rules](https://nadare.jp/snow/avalanche_information.html#api) cover the free display of regional backcountry danger ratings. JAN assesses conditions at the time of publication. Its ratings do not describe ski runs or predict future avalanches. JAN requires advance approval of the presentation and locations and prohibits redistribution. See the [display procedure](operations.md#jan-avalanche-display).
+
 ## External forecasts
 
 The [Open-Meteo Forecast API](https://open-meteo.com/en/docs) provides weather model output for coordinates. The returned coordinates describe the forecast grid and may differ from the request. Open-Meteo selects grid cells, applies statistical downscaling for elevation and can interpolate model time steps to hourly values. A model may lack a variable or cover only part of the requested period.

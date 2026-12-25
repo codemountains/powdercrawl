@@ -106,6 +106,37 @@ export interface NearbySnowResult {
   source: string;
 }
 
+/** Shared by nearby observations and avalanche area lookup. Resolves only catalog data. */
+export function searchPlaces(
+  lang: Language,
+  {
+    query: input,
+    kind,
+    placeId,
+    point,
+    offset = 0,
+  }: Pick<NearbySnowOptions, 'query' | 'kind' | 'placeId' | 'point' | 'offset'>,
+  includeCandidate?: (id: string, kind: PlaceKind) => boolean,
+) {
+  if ((input === undefined) === (placeId === undefined)) throw new RangeError('Pass either query or place_id.');
+  const query = input === undefined ? null : normalizeStationQuery(input);
+  const key = normalizeAreaInput(query ?? '');
+  if (input !== undefined && !key)
+    throw new RangeError(`Enter a place name of 1 to ${maxStationQueryLength} characters.`);
+  if (kind !== undefined && (placeId !== undefined || !placeKinds.includes(kind)))
+    throw new RangeError('Invalid place kind.');
+  validatePoint(point);
+  integer(offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
+  if (placeId !== undefined && offset) throw new RangeError('Offset only applies to a name search.');
+  const matches = lookup(key, placeId, offset, { kind, point }, includeCandidate);
+  return {
+    query,
+    place: matches.selected === undefined ? null : selectedPlace(matches.selected, lang, point),
+    candidates: matches.candidates.map((i) => placeAt(i, lang, point)),
+    total: matches.total,
+  };
+}
+
 export async function nearbySnow(
   q: QueryContext,
   {
@@ -119,27 +150,22 @@ export async function nearbySnow(
     offset = 0,
   }: NearbySnowOptions,
 ): Promise<NearbySnowResult> {
-  if ((input === undefined) === (placeId === undefined)) throw new RangeError('Pass either query or place_id.');
-  const query = input === undefined ? null : normalizeStationQuery(input);
-  const key = normalizeAreaInput(query ?? '');
-  if (input !== undefined && !key)
-    throw new RangeError(`Enter a place name of 1 to ${maxStationQueryLength} characters.`);
-  if (kind !== undefined && (placeId !== undefined || !placeKinds.includes(kind)))
-    throw new RangeError('Invalid place kind.');
-  validatePoint(point);
-  integer(offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
-  if (placeId !== undefined && offset) throw new RangeError('Offset only applies to a name search.');
+  const {
+    query,
+    place,
+    candidates,
+    total: candidateTotal,
+  } = searchPlaces(q.lang, { query: input, kind, placeId, point, offset });
   integer(limit, 1, maxResultLimit, 'limit');
   if (!within(radiusKm, 0, maxNearbyRadiusKm) || !radiusKm) throw new RangeError('Invalid radius');
   snowfallOffset(hours);
 
-  const matches = lookup(key, placeId, offset, { kind, point });
   function destination(place: Place): SnowPlace {
     return { ...place, url: nearbySnowUrl(q.base, place, hours, radiusKm, limit) };
   }
 
   const common = { query, radiusKm, limit, hours, placeSources, source };
-  if (matches.selected === undefined) {
+  if (!place) {
     const url = citationUrl(q.base + nearbySnowPath, {
       q: query!,
       kind,
@@ -149,10 +175,10 @@ export async function nearbySnow(
     });
     return {
       ...common,
-      status: matches.total ? 'candidates' : 'not_found',
+      status: candidateTotal ? 'candidates' : 'not_found',
       place: null,
-      candidates: matches.candidates.map((i) => destination(placeAt(i, q.lang, point))),
-      candidateTotal: matches.total,
+      candidates: candidates.map(destination),
+      candidateTotal,
       offset,
       rows: [],
       total: 0,
@@ -162,7 +188,7 @@ export async function nearbySnow(
     };
   }
 
-  const place = destination(selectedPlace(matches.selected, q.lang, point));
+  const destinationPlace = destination(place);
   const { stations, total } = await nearby(q, {
     latitude: place.latitude,
     longitude: place.longitude,
@@ -170,7 +196,15 @@ export async function nearbySnow(
     radiusKm,
     limit,
   });
-  const result = { ...common, place, candidates: [], candidateTotal: 0, offset: 0, total, url: place.url };
+  const result = {
+    ...common,
+    place: destinationPlace,
+    candidates: [],
+    candidateTotal: 0,
+    offset: 0,
+    total,
+    url: destinationPlace.url,
+  };
   if (!total) {
     const suggestedRadiusKm = radiusKm < maxNearbyRadiusKm ? Math.min(radiusKm * 2, maxNearbyRadiusKm) : null;
     return { ...result, status: 'no_stations', rows: [], observedAt: null, suggestedRadiusKm };

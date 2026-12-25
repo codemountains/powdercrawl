@@ -15,13 +15,13 @@ async function readSkill(root) {
 
 export async function snapshot(root) {
   const { serverFor } = await import(resolve(root, 'apps/worker/src/mcp/server.ts'));
-  const { toolUpdate } = await import(resolve(root, 'apps/worker/src/mcp/tools.ts'));
   const skill = await readSkill(root);
   const client = new Client({ name: 'tool-review', version: '1' });
   const config = JSON.parse(await readFile(resolve(root, 'wrangler.jsonc'), 'utf8'));
   const server = serverFor(config.vars, {}, 'https://powder.example');
   const [local, remote] = InMemoryTransport.createLinkedPair();
   const tools = [];
+  let toolUpdate;
   try {
     await server.connect(remote);
     await client.connect(local);
@@ -31,6 +31,11 @@ export async function snapshot(root) {
       tools.push(...page.tools);
       cursor = page.nextCursor;
     } while (cursor);
+    // This directory uses static data, so we can read the notice clients actually get
+    // for this configuration without a database or any upstream requests.
+    const reply = await client.callTool({ name: 'list_regions', arguments: {} });
+    if (reply.isError || reply.content[1]?.type !== 'text') throw new Error('Missing MCP capability notice.');
+    toolUpdate = JSON.parse(reply.content[1].text);
   } finally {
     await client.close();
     await server.close();

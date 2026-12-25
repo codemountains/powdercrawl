@@ -3,7 +3,7 @@ import { type Locale, link, localPath, type Page, type Section, translator } fro
 
 const license = 'https://github.com/codemountains/powdercrawl/blob/main/LICENSE';
 
-export function termsPage(lang: Locale): Page {
+export function termsPage(lang: Locale, avalanche = false): Page {
   const t = translator(lang);
 
   const sections: Section[] = [
@@ -42,6 +42,14 @@ export function termsPage(lang: Locale): Page {
       id: 'reuse',
       heading: t('数値の再利用と出典の示し方', 'Reusing figures and crediting sources'),
       paragraphs: [
+        ...(avalanche
+          ? [
+              t(
+                '日本雪崩ネットワーク（JAN）の雪崩危険度は閲覧専用です。第三者への再配布・転用、期限後の保存や再表示はできません。最新の情報は対象山域の詳細リンクから確認してください。',
+                'Japan Avalanche Network (JAN) ratings are for viewing only. Do not redistribute or repurpose them, or retain or display them after expiry. Open the regional bulletin link to check current conditions.',
+              ),
+            ]
+          : []),
         t(
           '気象庁の観測値は著作権の対象ではなく、公共データ利用規約も適用されないため、商用を含め自由に利用できます。Powdercrawl が計算した積雪深の変化量や降雪量ランキングなどの数値も、商用を含め自由に利用できます。ただし、計算値を気象庁の公表値として示すことはできません。記事やAIの回答で観測値を紹介する際は、観測所名、観測時刻、単位を添えると読み手が数値を確かめられます。降雪量ランキングなら「気象庁の過去24時間降雪量をもとに Powdercrawl が集計」と記し、集計の基準時刻と参照したランキングページのURLを添える方法があります。',
           'Numerical observation data from JMA is not protected by copyright and is outside the scope of the Public Data License, so you may reuse it freely, including for commercial purposes. You may also freely reuse figures calculated by Powdercrawl, such as snow depth changes and snowfall rankings, including for commercial purposes, but you must not present them as figures published by JMA. In an article or an AI response, giving the station name, observation time and unit helps readers verify a figure. For example, credit a ranking as “Ranked by Powdercrawl using JMA’s 24-hour snowfall totals” and include the time the reporting period ended and the URL of the ranking.',

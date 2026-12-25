@@ -240,6 +240,7 @@ export interface HomeContent {
   stationSearch: HomeSectionHeading & {
     descriptionPhrases: string[];
     queryExamples: Record<'station' | PlaceKind, string[]>;
+    avalanche?: Link;
   };
   chat: HomeSectionHeading & {
     descriptionPhrases: string[];
@@ -269,6 +270,7 @@ export interface PageContext {
   url: URL;
   lang: Locale;
   forecastEnabled: boolean;
+  avalancheAvailable?: (place: Place) => boolean;
 }
 
 export interface Closing {
@@ -281,6 +283,7 @@ export interface Page {
   description: string;
   lead?: string;
   sections: Section[];
+  avalanche?: { html: string; css: string };
   status?: number;
   dataset?: Record<string, unknown>;
   datasetSource?: string;

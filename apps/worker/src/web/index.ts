@@ -2,6 +2,7 @@ import { SnowData } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { appEnabled, approvedPlace, avalanchePath, webEnabled } from '../avalanche/service';
 import { isTransientD1Error } from '../d1-errors';
 import type { Env } from '../env';
 import { executionContextOf, logError, requestRecord } from '../observability';
@@ -22,7 +23,7 @@ export function createWebApp() {
   });
   app.use('*', async (c, next) => {
     await next();
-    if (c.env.NOINDEX) c.header('X-Robots-Tag', 'noindex, follow');
+    if (c.env.NOINDEX && !c.res.headers.has('X-Robots-Tag')) c.header('X-Robots-Tag', 'noindex, follow');
   });
   // Configured tokens are served by Workers Static Assets before this fallback.
   app.get('/.well-known/openai-apps-challenge', (c) => c.body(null, 404, { 'Cache-Control': 'no-store' }));
@@ -45,7 +46,7 @@ export function createWebApp() {
       }),
     );
   }
-  for (const path of serverCardPaths) app.get(path, (c) => serverCard(c.req.raw));
+  for (const path of serverCardPaths) app.get(path, (c) => serverCard(c.req.raw, appEnabled(c.env)));
   for (const path of ardPaths) app.get(path, (c) => ardManifest(c.req.raw));
   app.get('*', async (c) => {
     const url = new URL(c.req.url);
@@ -77,10 +78,20 @@ export function createWebApp() {
       return response;
     }
     if (['/llms.txt', '/robots.txt', apiCatalogPath].includes(url.pathname) || isSitemap(url.pathname)) {
-      return (await discovery(url.pathname, url.origin, snowData()))!;
+      return (await discovery(url.pathname, url.origin, snowData(), webEnabled(c.env), appEnabled(c.env)))!;
     }
     if (format) record.format = format;
     if (!format) return errorResponse(c.req.raw, 406);
+
+    if (path === avalanchePath || path === '/ja' + avalanchePath) {
+      if (!webEnabled(c.env)) return errorResponse(c.req.raw, 404);
+      if (path !== avalanchePath) {
+        url.pathname = avalanchePath + (explicitMd ? '.md' : '');
+        return c.redirect(url.href, 308);
+      }
+      const { avalanchePage } = await import('./pages/avalanche');
+      return avalanchePage(c.env, c.req.raw, lang, format);
+    }
 
     const forecastEnabled = c.env.FORECAST_ENABLED === 'true';
     if (path === forecastPath || path === '/ja' + forecastPath) {
@@ -141,7 +152,14 @@ export function createWebApp() {
     let page = guide(path, lang, url.origin, c.env);
     if (!page) {
       try {
-        page = await dataPage({ data: snowData(key?.bookmark), path, url, lang, forecastEnabled });
+        page = await dataPage({
+          data: snowData(key?.bookmark),
+          path,
+          url,
+          lang,
+          forecastEnabled,
+          avalancheAvailable: webEnabled(c.env) ? (place) => approvedPlace(c.env, place) : undefined,
+        });
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
         return errorResponse(c.req.raw, 400, { detail: error.message });

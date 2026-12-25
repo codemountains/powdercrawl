@@ -9,6 +9,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { appEnabled } from '../avalanche/service';
 import type { Env } from '../env';
 import { describeRpc, executionContextOf, logError, requestRecord, type TracingContext } from '../observability';
 import { serverFor, toolNames } from './server';
@@ -43,7 +44,11 @@ export function createMcpApp() {
     if (hostname.endsWith('.workers.dev')) return hostHeaderValidation([hostname])(c, next);
     return next();
   });
-  app.all('/mcp', (c) => serveMcp(c.req.raw, c.env, c.executionCtx));
+  app.all('/mcp', async (c) => {
+    const response = await serveMcp(c.req.raw, c.env, c.executionCtx);
+    if (appEnabled(c.env)) response.headers.set('Cache-Control', 'no-store');
+    return response;
+  });
   app.onError((error, c) => {
     logError('mcp', error, executionContextOf(c));
     return Response.json(internalError, { status: 500 });
@@ -81,7 +86,8 @@ async function serveMcp(request: Request, env: Env, ctx: McpContext) {
   const createServer = () => serverFor(env, ctx, origin, record, request);
   const post = request.method === 'POST' ? await readPost(request) : undefined;
   // The request summary names the method and a registered tool, never arguments or client metadata.
-  if (post) Object.assign(record, describeRpc(post.message, toolNames(env.FORECAST_ENABLED === 'true')));
+  if (post)
+    Object.assign(record, describeRpc(post.message, toolNames(env.FORECAST_ENABLED === 'true', appEnabled(env))));
   // The SDK handler's responseMode only applies to modern requests.
   if (post?.legacy) return legacyJsonResponse(request, createServer(), post.legacy, ctx);
   // Only POSTs have already been classified. Let the SDK answer legacy GET and DELETE.

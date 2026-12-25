@@ -5,7 +5,7 @@ import * as z from 'zod';
 import type { Env } from '../apps/worker/src/env';
 import worker from '../apps/worker/src/index';
 import { cacheJsonSchema } from '../apps/worker/src/mcp/schema-cache';
-import { type RegisterTool, registerTools } from '../apps/worker/src/mcp/tools';
+import { type RegisterTool, registerTools, toolUpdate } from '../apps/worker/src/mcp/tools';
 import { fakeD1 } from './support/database';
 
 const target = 'draft-2020-12';
@@ -105,6 +105,27 @@ test('tools/list advertises unchanged tool schemas on every protocol, request af
         assert.deepEqual(new Map(advertised), expected);
       }),
     );
+  }
+});
+
+test('cached capability notices only announce enabled tools that the model can call', async () => {
+  for (const forecast of [true, false]) {
+    for (const app of [true, false]) {
+      const { env } = fixture();
+      env.FORECAST_ENABLED = String(forecast);
+      env.AVALANCHE_WEB_ENABLED = 'true';
+      env.AVALANCHE_APP_ENABLED = String(app);
+      const result = await rpc(env, modernVersion, 'tools/call', { name: 'list_regions', arguments: {} });
+      const notice = JSON.parse(result.content[1].text);
+      assert.equal(notice.toolsRevision, toolUpdate.toolsRevision);
+      assert.equal(notice.addedTools.includes('show_avalanche_danger'), app);
+      assert.ok(!notice.addedTools.includes('refresh_avalanche_danger'));
+      assert.equal(notice.addedTools.includes('get_weather_forecast'), forecast);
+      assert.equal(notice.addedTools.includes('compare_places'), forecast);
+      assert.equal(Object.hasOwn(notice.addedInputs, 'get_weather_forecast'), forecast);
+      assert.equal(Object.hasOwn(notice.addedOutputs, 'get_weather_forecast'), forecast);
+      assert.deepEqual(notice.addedInputs.get_observation_history, toolUpdate.addedInputs.get_observation_history);
+    }
   }
 });
 

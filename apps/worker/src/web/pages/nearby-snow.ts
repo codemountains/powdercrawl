@@ -7,6 +7,7 @@ import {
   type SnowPlace,
   snowfallHours,
 } from '@powdercrawl/snow-data/query';
+import { avalanchePath, destinationUrl } from '../../avalanche/service';
 import { dataFormat, schema } from '../data-format';
 import { forecastPointUrl, type Link, type Locale, link, type Page, type PageContext, type Section } from '../model';
 import { originLabel, placeSource } from '../place-format';
@@ -187,7 +188,13 @@ function readings(lang: Locale, result: NearbySnowResult, place: SnowPlace): Sec
   };
 }
 
-export async function nearbySnowPage({ data, url, lang, forecastEnabled }: PageContext): Promise<Page> {
+export async function nearbySnowPage({
+  data,
+  url,
+  lang,
+  forecastEnabled,
+  avalancheAvailable,
+}: PageContext): Promise<Page> {
   const q = url.searchParams;
   if (!q.size) return searchPage(lang);
   if (q.getAll('q').length > 1 || q.getAll('place_id').length > 1) {
@@ -213,6 +220,19 @@ export async function nearbySnowPage({ data, url, lang, forecastEnabled }: PageC
   const { t, labels, href, name, timestamp } = dataFormat(lang);
   const origin = originLabel(place, lang);
   const location = place.location + ' · ' + origin + ' · ' + labels.elevation + ' ' + elevation(place);
+  const navigation: Link[] = [];
+  if (forecastEnabled)
+    navigation.push({
+      label: t('この地点の予報を見る', 'View forecast for this location'),
+      href: forecastPointUrl(url.origin, lang, place).href,
+      nofollow: true,
+    });
+  if (avalancheAvailable?.(place))
+    navigation.push({
+      label: t('山域の雪崩情報を調べる', 'Check regional avalanche information'),
+      href: destinationUrl(url.origin + href(avalanchePath), place),
+      nofollow: true,
+    });
   return {
     title: t(place.name + '周辺の降雪量と積雪深', 'Snowfall and snow depth near ' + place.name),
     description: t(
@@ -233,15 +253,7 @@ export async function nearbySnowPage({ data, url, lang, forecastEnabled }: PageC
         { label: labels.source, value: link(t('気象庁', 'JMA'), result.source) },
         { label: t('地点情報', 'Place data'), value: placeSource(lang, place) },
       ],
-      navigation: forecastEnabled
-        ? [
-            {
-              label: t('この地点の予報を見る', 'View forecast for this location'),
-              href: forecastPointUrl(url.origin, lang, place).href,
-              nofollow: true,
-            },
-          ]
-        : undefined,
+      navigation: navigation.length ? navigation : undefined,
     },
     sections: [
       readings(lang, result, place),

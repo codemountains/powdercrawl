@@ -16,6 +16,7 @@ import {
   overnightStartHourJst,
 } from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
+import { appEnabled, avalanchePath, webEnabled } from '../../avalanche/service';
 import type { Env } from '../../env';
 import { revisionReuseMs } from '../cache';
 import { homeChatContent, homeChatSections } from '../home/chat';
@@ -46,6 +47,9 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
   const rankings = l('過去24時間の降雪量ランキング', '24-hour snowfall ranking', rankingPath);
   const stations = l('観測所一覧', 'Station directory', '/stations');
   const destinations = l('山・スキー場から探す', 'Search by mountain or ski resort', nearbySnowPath);
+  const avalanche = webEnabled(env)
+    ? l('山域の雪崩情報を調べる', 'Check regional avalanche information', avalanchePath)
+    : undefined;
   const upperAir = l('全国の高層観測', 'Upper-air observations in Japan', '/upper-air');
   const regions = l('地域を選ぶ', 'Browse regions', '/regions');
   const mcp = l('MCPの接続手順', 'MCP connection guide', '/docs/mcp');
@@ -90,6 +94,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       };
       const stationSearch = {
         label: 'SNOW SEARCH',
+        avalanche,
         headline: ['Find snow', 'by', 'location.'] as const,
         descriptionPhrases:
           lang === 'ja'
@@ -131,7 +136,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
           {
             heading: stationSearch.label,
             paragraphs: [stationSearch.headline.join(' '), stationSearch.descriptionPhrases.join('')],
-            links: [stations, destinations],
+            links: [stations, destinations, ...(avalanche ? [avalanche] : [])],
           },
           { heading: faq.heading },
           ...faq.groups.flatMap<Section>((group) => [
@@ -395,6 +400,31 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             ],
             links: [stations, destinations, regions, rankings, upperAir],
           },
+          ...(avalanche
+            ? [
+                {
+                  heading: t('雪崩情報を確認する', 'Check avalanche information'),
+                  paragraphs: [
+                    t(
+                      '発表区域名、山名、スキー場名、または緯度・経度で、日本雪崩ネットワーク（JAN）の発表を探せます。危険度の対象は山岳域（バックカントリー）です。スキー場内の評価には使えません。',
+                      'Search by bulletin region, mountain, ski resort or coordinates for Japan Avalanche Network (JAN) information. Ratings cover the backcountry and do not apply inside ski resorts.',
+                    ),
+                    ...(appEnabled(env)
+                      ? [
+                          t(
+                            'MCP Apps に対応したチャットでは、雪崩情報を会話内の専用画面で確認できます。画面が表示されない場合は、回答のリンクから Web ページを開いてください。',
+                            'Chats that support MCP Apps can show avalanche information directly. If the view does not appear, open the web link in the answer.',
+                          ),
+                        ]
+                      : []),
+                  ],
+                  links: [
+                    avalanche,
+                    l('雪崩危険度の見方', 'Reading avalanche danger ratings', '/methodology#avalanche'),
+                  ],
+                },
+              ]
+            : []),
           {
             heading: t('うまくいかないとき', 'If something goes wrong'),
             paragraphs: [
@@ -965,10 +995,33 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               link(t('予報項目の定義（英語）', 'Forecast variable definitions'), 'https://open-meteo.com/en/docs'),
             ],
           },
+          ...(avalanche
+            ? [
+                {
+                  id: 'avalanche',
+                  heading: t('日本雪崩ネットワーク（JAN）の雪崩危険度', 'Japan Avalanche Network (JAN) danger ratings'),
+                  paragraphs: [
+                    t(
+                      'JAN は発表時点の積雪と雪崩の状況を山域ごとに評価します。将来の雪崩の発生を予測・保証するものではありません。検索地点は発表区域を探すために使います。個別の斜面やスキー場内の危険度は示していません。',
+                      'JAN assesses backcountry snow and avalanche conditions for a region at the time of issue. These ratings cannot predict or guarantee whether an avalanche will occur. A location search identifies the region. The ratings do not cover individual slopes or ski resort terrain.',
+                    ),
+                    t(
+                      'アルパイン・森林限界・森林帯の3つの標高帯を確認してください。「評価なし」はその標高帯に評価がないことを示し、危険度が低いという意味ではありません。発表日の22時（日本時間）に表示を終了します。',
+                      'Check all three elevation bands. “No Rating” means that JAN has not rated the band. It does not mean low danger. Ratings expire at 22:00 JST on the day of issue.',
+                    ),
+                    t(
+                      '危険度は雪崩情報の一部です。表示の横にあるリンクから JAN の詳しい雪崩情報を必ず確認してください。',
+                      'The ratings are only part of the avalanche information. Follow the link beside them to read the full JAN bulletin.',
+                    ),
+                  ],
+                  links: [avalanche],
+                },
+              ]
+            : []),
         ],
       };
     case '/terms':
-      return termsPage(lang);
+      return termsPage(lang, webEnabled(env));
     case '/privacy':
       return privacyPage(lang);
     default:

@@ -37,6 +37,7 @@ export {
   placeSources,
   resolvePlace,
   type SnowPlace,
+  searchPlaces,
 } from './places.ts';
 export { type PrecipitationMetric, precipitationHours } from './precipitation.ts';
 export { hasReading, type Metric, type Observation, type Station } from './readings.ts';

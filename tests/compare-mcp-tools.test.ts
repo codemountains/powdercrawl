@@ -23,6 +23,13 @@ test('registered MCP tools round-trip without a diff', async () => {
   assert.ok(current.tools.some(({ name }) => name === 'get_observation_history'));
   assert.ok(current.tools.some(({ name }) => name === 'get_weather_forecast'));
   assert.ok(current.toolUpdate.addedTools.includes('get_weather_forecast'));
+  const avalanche = current.tools.some(({ name }) => name === 'show_avalanche_danger');
+  assert.equal(current.toolUpdate.addedTools.includes('show_avalanche_danger'), avalanche);
+  assert.equal(
+    current.tools.some(({ name }) => name === 'refresh_avalanche_danger'),
+    avalanche,
+  );
+  assert.ok(!current.toolUpdate.addedTools.includes('refresh_avalanche_danger'));
   assert.ok(current.toolUpdate.toolsRevision);
   assert.deepEqual(review(current, structuredClone(current)), { lines: [], warnings: [] });
 });

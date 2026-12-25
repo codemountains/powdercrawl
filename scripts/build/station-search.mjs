@@ -2,10 +2,10 @@ import { copyFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { areaByName, areaSearchNames } from '@powdercrawl/snow-data/stations/regions';
 import * as pagefind from 'pagefind';
-import { localPath } from '../apps/worker/src/web/model.ts';
-import { openRepositoryDatabase } from './repository-database.mjs';
+import { localPath } from '../../apps/worker/src/web/model.ts';
+import { openRepositoryDatabase } from '../shared/repository-database.mjs';
 
-const { db } = openRepositoryDatabase(fileURLToPath(new URL('../migrations/', import.meta.url)));
+const { db } = openRepositoryDatabase(fileURLToPath(new URL('../../migrations/', import.meta.url)));
 const stations = db.prepare('SELECT * FROM stations WHERE is_active = 1 ORDER BY id').all();
 db.close();
 
@@ -61,14 +61,14 @@ try {
       );
     }
   }
-  const outputPath = fileURLToPath(new URL('../apps/worker/public/pagefind/', import.meta.url));
+  const outputPath = fileURLToPath(new URL('../../apps/worker/public/pagefind/', import.meta.url));
   // Pagefind retains obsolete fragments in an existing output directory.
   await rm(outputPath, { recursive: true, force: true });
   checkErrors(await created.index.writeFiles({ outputPath }));
   // The site serves Pagefind's generated bundle, so its MIT notice ships alongside it.
   await copyFile(
-    new URL('../node_modules/pagefind/LICENSE/LICENSE', import.meta.url),
-    new URL('../apps/worker/public/pagefind/LICENSE.txt', import.meta.url),
+    new URL('../../node_modules/pagefind/LICENSE/LICENSE', import.meta.url),
+    new URL('../../apps/worker/public/pagefind/LICENSE.txt', import.meta.url),
   );
   console.log(`Indexed ${stations.length} stations in Japanese and English.`);
 } finally {

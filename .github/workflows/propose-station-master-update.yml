@@ -35,7 +35,7 @@ jobs:
       - name: Compare the published station lists with the migrated database
         run: |
           body="$RUNNER_TEMP/station-master-pr.md"
-          node --import tsx scripts/update-station-master.ts | tee "$body"
+          node --import tsx scripts/stations/update-master.ts | tee "$body"
           echo >> "$body"
           echo '[JMA list of regional weather stations](https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html)' >> "$body"
       - name: Preserve manual commits on the update branch

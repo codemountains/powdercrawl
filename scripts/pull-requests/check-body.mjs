@@ -1,6 +1,8 @@
 // Checks a pull request description against .github/pull_request_template.md.
-//   node scripts/check-pr-body.mjs .tmp/pr-body.md        a draft; local images must exist, changed files come from git
-//   PR_BODY="$body" CHANGED_FILES="$files" node scripts/check-pr-body.mjs   the posted body (CI)
+//   node scripts/pull-requests/check-body.mjs .tmp/pr-body.md
+//     a draft; local images must exist, changed files come from git
+//   PR_BODY="$body" CHANGED_FILES="$files" node scripts/pull-requests/check-body.mjs
+//     the posted body (CI)
 // Errors exit with 1.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -102,7 +104,7 @@ function branchChanges() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const template = readFileSync(new URL('../.github/pull_request_template.md', import.meta.url), 'utf8');
+  const template = readFileSync(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8');
   const draft = process.argv[2];
   const body = draft ? readFileSync(draft, 'utf8') : (process.env.PR_BODY ?? '');
   const { errors } = checkPullRequestBody(body, template, {

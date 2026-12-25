@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWebApp } from '../../apps/worker/src/web';
-import { securityTxt } from '../../scripts/security-txt.mjs';
+import { securityTxt } from '../../scripts/build/security-txt.mjs';
 
 const app = createWebApp();
 const page = async (path: string) =>

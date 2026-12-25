@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { unzipSync, zipSync } from 'fflate';
-import { updateStationMaster } from '../../scripts/update-station-master.ts';
+import { updateStationMaster } from '../../scripts/stations/update-master.ts';
 
 const migrations = new URL('../../migrations/', import.meta.url);
 const ame = readFileSync(new URL('../fixtures/master/ame_master.zip', import.meta.url));

@@ -29,7 +29,7 @@ jobs:
           base="$RUNNER_TEMP/mcp-base"
           git worktree add --detach "$base" "$BASE_SHA"
           (cd "$base" && npm ci)
-          node --import tsx scripts/compare-mcp-tools.mjs "$base"
+          node --import tsx scripts/pull-requests/compare-mcp-tools.mjs "$base"
       - run: npx biome ci .
       - run: npm run types -- --check
       - run: npm run check

@@ -37,7 +37,7 @@ The [Check workflow](.github/workflows/check.yml) also runs the browser and end-
 - Fill in every required section of the [pull request template](.github/pull_request_template.md). Add screenshots for user-visible web changes. CI checks the description, and you can run the same check locally:
 
   ```sh
-  node scripts/check-pr-body.mjs .tmp/pr-body.md
+  node scripts/pull-requests/check-body.mjs .tmp/pr-body.md
   ```
 
 - Keep each pull request to one change, so it can be reviewed and reverted on its own.

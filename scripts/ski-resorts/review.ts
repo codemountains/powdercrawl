@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { parse } from 'csv-parse/sync';
-import { prefectures } from '../prefectures.ts';
+import { prefectures } from '../shared/prefectures.ts';
 import type { Catalog, Resort } from './catalog.ts';
 import { checksum } from './gsi.ts';
 import { matchRoutes, type Position } from './match.ts';

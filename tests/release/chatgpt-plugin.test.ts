@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { strFromU8, unzipSync } from 'fflate';
-import { buildPluginArchive } from '../../scripts/package-chatgpt-plugin.mjs';
+import { buildPluginArchive } from '../../scripts/release/package-chatgpt-plugin.mjs';
 
 const skillPath = 'skills/powdercrawl/SKILL.md';
 const composerIconPath = 'assets/powdercrawl-icon.png';
@@ -113,9 +113,9 @@ test('the CLI writes each package to its own output path', (t) => {
   mkdirSync(tmp, { recursive: true });
   const root = mkdtempSync(join(tmp, 'chatgpt-zip-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(join(root, 'scripts'));
-  const script = join(root, 'scripts', 'package-chatgpt-plugin.mjs');
-  copyFileSync(new URL('../../scripts/package-chatgpt-plugin.mjs', import.meta.url), script);
+  const script = join(root, 'scripts', 'release', 'package-chatgpt-plugin.mjs');
+  mkdirSync(dirname(script), { recursive: true });
+  copyFileSync(new URL('../../scripts/release/package-chatgpt-plugin.mjs', import.meta.url), script);
   mkdirSync(join(root, 'plugins'));
   for (const name of ['chatgpt', 'powdercrawl']) {
     symlinkSync(new URL(name + '/', plugins), join(root, 'plugins', name), 'dir');

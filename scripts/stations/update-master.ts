@@ -9,8 +9,8 @@ import {
   maxMasterBytes,
   type StationRecord,
 } from '@powdercrawl/snow-data/stations/master';
-import { fetchJma, readBounded } from '../apps/worker/src/ingest/shared/fetch.ts';
-import { openRepositoryDatabase } from './repository-database.mjs';
+import { fetchJma, readBounded } from '../../apps/worker/src/ingest/shared/fetch.ts';
+import { openRepositoryDatabase } from '../shared/repository-database.mjs';
 
 function sql(value: string | number | null) {
   if (value === null) return 'NULL';
@@ -90,6 +90,6 @@ if (import.meta.main) {
       return readBounded(response.body, maxMasterBytes, `Oversized JMA ${name} archive`);
     }),
   );
-  const migration = await updateStationMaster(fileURLToPath(new URL('../migrations/', import.meta.url)), ame, snow);
+  const migration = await updateStationMaster(fileURLToPath(new URL('../../migrations/', import.meta.url)), ame, snow);
   if (!migration) console.log('No changes to the active Powdercrawl stations.');
 }

@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { areaByName, normalizeAreaInput } from '@powdercrawl/snow-data/stations/regions';
 import { parse } from 'csv-parse/sync';
-import { prefectures } from './prefectures.ts';
+import { prefectures } from '../shared/prefectures.ts';
 
-const input = (file) => readFileSync(new URL('../data/' + file, import.meta.url), 'utf8');
+const input = (file) => readFileSync(new URL('../../data/' + file, import.meta.url), 'utf8');
 const master = (name) => parse(input(name + '/master.csv'), { columns: true, bom: true });
 const municipalities = JSON.parse(input('ski-resorts/municipalities.json'));
 const records = new Map();
@@ -49,7 +49,7 @@ for (const row of master('ski-resorts')) {
 
 // Keep three parallel columns in ID order. The Worker only parses the records on the requested page.
 const ids = [...records.keys()].sort();
-const output = new URL('../packages/snow-data/src/query/place-index.json', import.meta.url);
+const output = new URL('../../packages/snow-data/src/query/place-index.json', import.meta.url);
 const index = {
   ids: ids.join('\n'),
   names: ids.map((id) => records.get(id).names).join('\n'),

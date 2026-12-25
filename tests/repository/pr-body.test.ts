@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { checkPullRequestBody, templateSections } from '../../scripts/check-pr-body.mjs';
+import { checkPullRequestBody, templateSections } from '../../scripts/pull-requests/check-body.mjs';
 
 const template = readFileSync(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8');
 const check = (body: string, changedFiles: string[] = [], localImage = (_path: string) => false) =>

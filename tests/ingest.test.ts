@@ -422,6 +422,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
   });
 
   await t.test('hourly snowfall publishes, retries and corrects independently of CSVs', async (t) => {
+    await db.prepare("INSERT INTO stations(id,snow_id) VALUES('50066',NULL)").run();
     const cron = '7,20,27,30,40,47,50,54 * * * *';
     const published = () => db.prepare('SELECT version FROM web_revision').first('version');
     const select = db.prepare('SELECT value,quality,state FROM hourly_snowfall WHERE station_id=? AND observed_at=?');
@@ -449,6 +450,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
       if (url.hostname !== 'www.jma.go.jp') return fallback(input, init);
       if (!enabled) return new Response(null, { status: 404 });
       return Response.json({
+        '50066': { humidity: [102, 0] },
         '48141': { snow1h: [amount, 0], temp: [temp, 0], wind: [0, 0], windDirection: [0, 0] },
         '11001': { temp: [0, 0], wind: [3.2, 1], windDirection: [0, 6] },
         '20356': { snow1h: [0, 6] },
@@ -488,6 +490,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
       FROM hourly_weather WHERE station_group=substr(?1,1,2) AND observed_at=?2`)
         .bind(id, midnight)
         .first<string>('cells');
+    assert.deepEqual(JSON.parse((await weather('50066'))!), [null, null, null, null, null, null, 102, 0]);
     assert.deepEqual(JSON.parse((await weather('11001'))!), [0, 0, 0, 6, 3.2, 1]);
     assert.deepEqual(JSON.parse((await weather('48141'))!), [-2, 0, 0, 0, 0, 0]);
     assert.equal(await weather('20356'), null);

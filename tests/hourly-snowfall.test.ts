@@ -72,7 +72,7 @@ test('weather groups preserve a partial station, a calm wind and independent AQC
     '50': { '50066': [0, 1] },
   });
   assert.throws(() => weatherFromMap({ '48141': { windDirection: [18, 0] } }, ids), /windDirection value/);
-  assert.throws(() => weatherFromMap({ '48141': { humidity: [101, 0] } }, ids), /humidity value/);
+  assert.throws(() => weatherFromMap({ '48141': { humidity: [-1, 0] } }, ids), /humidity value/);
   assert.throws(() => weatherFromMap({ '48141': { sun1h: [1.1, 0] } }, ids), /sun1h value/);
   assert.throws(() => weatherFromMap({ '48141': { weather: [1.5, 0] } }, ids), /weather value/);
   assert.throws(() => weatherFromMap({ '48141': { temp: [11, 8] } }, ids), /temp quality/);

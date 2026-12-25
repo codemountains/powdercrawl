@@ -17,7 +17,13 @@ test('only enabled pages advertise avalanche information in the home search and 
       for (const ext of ['', '.md']) {
         const url = prefix + path + ext;
         const html = await (await query(url)).text();
-        assert.ok(html.includes(prefix + '/avalanche'), url);
+        const content = html.replace(/<header\b[\s\S]*?<\/header>/, '');
+        assert.ok(content.includes(prefix + '/avalanche'), url);
+        if (!ext) {
+          const header = html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? '';
+          const link = `<a href="${prefix}/avalanche">${prefix ? 'Avalanche info' : '雪崩情報'}</a>`;
+          assert.equal(header.split(link).length - 1, 2, 'desktop and mobile navigation');
+        }
         if (path === '/methodology') assert.ok(html.includes(prefix ? '22:00 JST' : '22時'));
         if (path === '/docs') {
           assert.ok(html.includes('MCP Apps'));
@@ -58,7 +64,7 @@ test('nearby snow links only approved locations and keeps the selected resort po
       const approved = await (await query(resort, env)).text();
       assert.ok(approved.includes(prefix + '/avalanche?place_id=ski-000008' + (ext ? '&' : '&amp;') + 'point=base'));
       const unapproved = await (await query(resort, { ...env, AVALANCHE_RESORT_IDS: 'ski-000360' })).text();
-      assert.doesNotMatch(unapproved, /\/avalanche/);
+      assert.doesNotMatch(unapproved.replace(/<header\b[\s\S]*?<\/header>/, ''), /\/avalanche/);
       assert.ok(unapproved.includes(prefix + '/forecast?place_id=ski-000008'));
       const disabled = await (await query(path + 'mountain-000465', { ...env, AVALANCHE_WEB_ENABLED: 'false' })).text();
       assert.doesNotMatch(disabled, /\/avalanche/);

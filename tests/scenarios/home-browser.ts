@@ -32,7 +32,7 @@ async function serveHome(page: Page, siteOrigin = origin) {
   await page.route(siteOrigin + '/**', async (route) => {
     const url = new URL(route.request().url());
     if (['/', '/en', '/docs', '/en/docs'].includes(url.pathname)) {
-      const response = await app.request(url.href, {}, { DB: {}, ...agentUrls });
+      const response = await app.request(url.href, {}, { DB: {}, AVALANCHE_WEB_ENABLED: 'true', ...agentUrls });
       assert.equal(response.status, 200);
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: await response.text() });
     }
@@ -962,9 +962,9 @@ test('the language link fits beside navigation in both header layouts', async (t
   for (const path of ['/', '/en']) {
     await page.goto(origin + path);
     await page.evaluate(() => document.fonts.ready);
-    for (const width of [320, 703, 704, 1280]) {
+    for (const width of [320, 831, 832, 1280]) {
       await page.setViewportSize({ width, height: 720 });
-      const mobile = width < 704;
+      const mobile = width < 832;
       const link = page.locator('.site-language');
       assert.equal(await link.locator('span').isVisible(), !mobile);
       assert.equal((await link.locator('svg').boundingBox())?.width, mobile ? 20 : 18);

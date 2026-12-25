@@ -53,7 +53,14 @@ function renderMain(page: Page, lang: Locale, closing: Closing) {
   );
 }
 
-export function renderPage(page: Page, path: string, url: URL, lang: Locale, markdown: boolean) {
+export function renderPage(
+  page: Page,
+  path: string,
+  url: URL,
+  lang: Locale,
+  markdown: boolean,
+  avalancheHref?: string,
+) {
   const t = translator(lang);
   const here = localPath(path, lang);
   // Even an unrecognized pathname beginning with // belongs to the current site.
@@ -192,7 +199,7 @@ export function renderPage(page: Page, path: string, url: URL, lang: Locale, mar
     '</script></head><body><a class="skip" href="#main">' +
     t('本文へ', 'Skip to content') +
     '</a>' +
-    renderSiteHeader(lang, alternate) +
+    renderSiteHeader(lang, alternate, avalancheHref) +
     '<main id="main">' +
     renderMain(shown, lang, closing) +
     '</main><footer>' +

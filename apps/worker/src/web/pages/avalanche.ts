@@ -137,6 +137,7 @@ export async function avalanchePage(env: Env, request: Request, lang: Locale, fo
   }
   // Revalidate against JAN rather than reusing a client's copy via If-None-Match.
   const response = await pageResponse(page, {
+    env,
     path: avalanchePath,
     url,
     lang,

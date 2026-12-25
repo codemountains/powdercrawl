@@ -1,5 +1,6 @@
 import { sha256Hex } from '@powdercrawl/snow-data/digest';
 import { dailySnowRows, parseDailyCsv } from '@powdercrawl/snow-data/jma/csv';
+import type { JmaIssue } from '@powdercrawl/snow-data/jma/issues';
 import { dailyCheck } from '@powdercrawl/snow-data/jma/release-slots';
 import {
   canBeSuspended,
@@ -11,6 +12,7 @@ import {
 } from '@powdercrawl/snow-data/jma/source';
 import { recordingFailure, settleAll } from './shared/failures';
 import { fetchJma, isUnpublished, readJmaBody } from './shared/fetch';
+import { issueState, issueWrites } from './shared/issues';
 import { precipitationGroups } from './shared/precipitation';
 import { activeStations, assertRawWrites, type IngestEnv, putRaw, readRaw } from './shared/raw';
 import { emptyUsage, measureCron, measureD1, type Usage } from './shared/usage';
@@ -22,6 +24,7 @@ interface Staged {
   fetched_at: number;
 }
 interface Check {
+  issues: JmaIssue[];
   env: IngestEnv;
   usage: Usage;
   day: number;
@@ -41,7 +44,7 @@ async function download<K extends DailyCsvKind>(
     if (staged.hash === null) return { kind, fetchedAt: staged.fetched_at, rows: null, hash: null };
     const raw = await readRaw(env, key(staged.hash), usage);
     if (raw) {
-      const rows = parseDailyCsv(kind, raw.bytes, day, stations);
+      const rows = parseDailyCsv(kind, raw.bytes, day, stations, check.issues);
       usage.files++;
       return { kind, fetchedAt: staged.fetched_at, rows, hash: staged.hash };
     }
@@ -75,7 +78,7 @@ async function download<K extends DailyCsvKind>(
     throw new Error(`${kind}: daily JMA HTTP ${response.status}`);
   }
   const bytes = await readJmaBody(response);
-  const rows = parseDailyCsv(kind, bytes, day, stations);
+  const rows = parseDailyCsv(kind, bytes, day, stations, check.issues);
   const hash = await sha256Hex(bytes);
   await stage(hash);
   if (hash !== previousHash || staged) {
@@ -85,12 +88,19 @@ async function download<K extends DailyCsvKind>(
   return { kind, fetchedAt, rows, hash };
 }
 
+// Corrections may repair the same release slot. Only replace the version
+// we inspected, never a competing repair or a later scheduled release.
+const canWriteSnow = `NOT EXISTS (SELECT 1 FROM daily_ingests WHERE day=?1 AND
+  (checked_for>?2 OR (checked_for=?2 AND manifest IS NOT ?3)))`;
+const canWriteRain = `NOT EXISTS (SELECT 1 FROM daily_precipitation_ingests WHERE day=?1 AND
+  (checked_for>?2 OR (checked_for=?2 AND hash IS NOT ?3)))`;
+
 const writeRows = `INSERT INTO daily_observations
   (station_id, day, snow_depth_max, snow_depth_max_quality, snow_depth_max_status,
     snowfall_24h_max, snowfall_24h_max_quality, snowfall_24h_max_status, fetched_at, published_at, source_kind)
-  SELECT value->>0, ?1, value->>1, value->>2, value->>3, value->>4, value->>5, value->>6, ?3, ?4, 'daily'
-  FROM json_each(?5)
-  WHERE NOT EXISTS (SELECT 1 FROM daily_ingests WHERE day=?1 AND checked_for>=?2)
+  SELECT value->>0, ?1, value->>1, value->>2, value->>3, value->>4, value->>5, value->>6, ?4, ?5, 'daily'
+  FROM json_each(?6)
+  WHERE ${canWriteSnow}
   ON CONFLICT(station_id,day) DO UPDATE SET
     snow_depth_max=excluded.snow_depth_max, snow_depth_max_quality=excluded.snow_depth_max_quality,
     snow_depth_max_status=excluded.snow_depth_max_status, snowfall_24h_max=excluded.snowfall_24h_max,
@@ -134,11 +144,17 @@ export async function ingestDay(
     results: [previous],
   } = await measureD1(
     usage,
-    env.DB.prepare('SELECT checked_for,manifest FROM daily_ingests WHERE day=?')
+    env.DB.prepare(`SELECT checked_for,manifest, ${issueState('daily')} AS partial FROM daily_ingests WHERE day=?1`)
       .bind(day)
-      .all<{ checked_for: number; manifest: string }>(),
+      .all<{ checked_for: number; manifest: string; partial: number | null }>(),
   );
-  if (previous && (!checkCorrections || previous.checked_for >= checkedFor)) return;
+  if (previous && !previous.partial && (!checkCorrections || previous.checked_for >= checkedFor)) return;
+  if (previous?.partial) {
+    if (checkCorrections && previous.checked_for > checkedFor) return;
+    checkedFor = Math.max(previous.checked_for, checkedFor);
+  }
+  const guard = [day, checkedFor, previous?.partial ? previous.manifest : null];
+  const issues: JmaIssue[] = [];
   assertRawWrites(env);
   const stations = await activeStations(env.DB, usage);
   usage.stations = stations.size;
@@ -149,7 +165,7 @@ export async function ingestDay(
       .bind(day, checkedFor)
       .all<Staged>(),
   );
-  const check = { env, usage, day, checkedFor, stations };
+  const check = { env, usage, day, checkedFor, stations, issues };
   const [depth, snow] = await settleAll(
     (['mxsnc', 'sndall'] as const).map((kind) =>
       download(
@@ -162,21 +178,27 @@ export async function ingestDay(
   );
   const rows = dailySnowRows(stations, depth, snow);
   const newManifest: Manifest = { mxsnc: depth.hash, sndall: snow.hash };
+  if (previous?.checked_for === checkedFor && previous.manifest === JSON.stringify(newManifest)) {
+    if (previous.partial) usage.quarantined = true;
+    return;
+  }
   await measureD1(
     usage,
     env.DB.batch([
       env.DB.prepare(writeRows).bind(
-        day,
-        checkedFor,
+        ...guard,
         Math.max(depth.fetchedAt, snow.fetchedAt),
         Date.now(),
         JSON.stringify(rows),
       ),
       // SQLite changes() refers to the row upsert immediately before this statement in the same transaction.
       env.DB.prepare('UPDATE web_revision SET version=version+1 WHERE id=1 AND changes()>0'),
-      env.DB.prepare(`INSERT INTO daily_ingests(day,checked_for,manifest) VALUES (?,?,?)
-      ON CONFLICT(day) DO UPDATE SET checked_for=excluded.checked_for,manifest=excluded.manifest
-      WHERE checked_for<excluded.checked_for`).bind(day, checkedFor, JSON.stringify(newManifest)),
+      ...issueWrites(env.DB, usage, 'daily', day, previous?.partial ?? null, issues, canWriteSnow, guard),
+      env.DB.prepare(`INSERT INTO daily_ingests(day,checked_for,manifest) SELECT ?1,?2,?4 WHERE ${canWriteSnow}
+      ON CONFLICT(day) DO UPDATE SET checked_for=excluded.checked_for,manifest=excluded.manifest`).bind(
+        ...guard,
+        JSON.stringify(newManifest),
+      ),
       env.DB.prepare("DELETE FROM daily_staging WHERE checked_for<=? AND day=? AND kind!='predaily'").bind(
         checkedFor,
         day,
@@ -214,12 +236,18 @@ export async function ingestDailyPrecipitation(
   } = await measureD1(
     usage,
     env.DB.prepare(`
-    SELECT i.checked_for,i.hash FROM precipitation_start s
-    LEFT JOIN daily_precipitation_ingests i ON i.day=? WHERE s.id=1 AND s.day<=?`)
-      .bind(day, day)
-      .all<{ checked_for: number | null; hash: string | null }>(),
+    SELECT i.checked_for,i.hash, ${issueState('predaily')} AS partial FROM precipitation_start s
+    LEFT JOIN daily_precipitation_ingests i ON i.day=?1 WHERE s.id=1 AND s.day<=?1`)
+      .bind(day)
+      .all<{ checked_for: number | null; hash: string | null; partial: number | null }>(),
   );
-  if (!previous || (previous.checked_for !== null && (!checkCorrections || previous.checked_for >= checkedFor))) return;
+  if (!previous) return;
+  if (previous.checked_for !== null) {
+    if (!previous.partial && (!checkCorrections || previous.checked_for >= checkedFor)) return;
+    if (checkCorrections && previous.checked_for > checkedFor) return;
+    checkedFor = Math.max(previous.checked_for, checkedFor);
+  }
+  const issues: JmaIssue[] = [];
   assertRawWrites(env);
   const { results } = await measureD1(
     usage,
@@ -233,23 +261,33 @@ export async function ingestDailyPrecipitation(
       .bind(day, checkedFor)
       .all<Staged>(),
   );
-  const file = await download({ day, checkedFor, stations, env, usage }, 'predaily', previous.hash, stage.results[0]);
+  const file = await download(
+    { day, checkedFor, stations, env, usage, issues },
+    'predaily',
+    previous.hash,
+    stage.results[0],
+  );
   if (!file.rows || !file.hash) throw new Error('predaily: missing daily precipitation file');
+  if (previous.checked_for === checkedFor && previous.hash === file.hash) {
+    if (previous.partial) usage.quarantined = true;
+    return;
+  }
   usage.stations = stations.size;
   const groups = precipitationGroups(stations, file.rows);
+  const guard = [day, checkedFor, previous.partial ? previous.hash : null];
   await measureD1(
     usage,
     env.DB.batch([
       env.DB.prepare(`INSERT INTO daily_precipitation (station_group,day,readings,fetched_at,published_at)
-      SELECT key,?1,value,?3,?4 FROM json_each(?5)
-      WHERE NOT EXISTS (SELECT 1 FROM daily_precipitation_ingests WHERE day=?1 AND checked_for>=?2)
+      SELECT key,?1,value,?4,?5 FROM json_each(?6)
+      WHERE ${canWriteRain}
       ON CONFLICT(station_group,day) DO UPDATE SET readings=excluded.readings,
         fetched_at=excluded.fetched_at,published_at=excluded.published_at
-      WHERE readings IS NOT excluded.readings`).bind(day, checkedFor, file.fetchedAt, Date.now(), groups),
+      WHERE readings IS NOT excluded.readings`).bind(...guard, file.fetchedAt, Date.now(), groups),
       env.DB.prepare('UPDATE web_revision SET version=version+1 WHERE id=1 AND changes()>0'),
-      env.DB.prepare(`INSERT INTO daily_precipitation_ingests(day,checked_for,hash) VALUES(?,?,?)
-      ON CONFLICT(day) DO UPDATE SET checked_for=excluded.checked_for,hash=excluded.hash
-      WHERE checked_for<excluded.checked_for`).bind(day, checkedFor, file.hash),
+      ...issueWrites(env.DB, usage, 'predaily', day, previous.partial, issues, canWriteRain, guard),
+      env.DB.prepare(`INSERT INTO daily_precipitation_ingests(day,checked_for,hash) SELECT ?1,?2,?4 WHERE ${canWriteRain}
+      ON CONFLICT(day) DO UPDATE SET checked_for=excluded.checked_for,hash=excluded.hash`).bind(...guard, file.hash),
       env.DB.prepare("DELETE FROM daily_staging WHERE checked_for<=? AND day=? AND kind='predaily'").bind(
         checkedFor,
         day,

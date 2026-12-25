@@ -121,6 +121,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     '0014_weather.sql',
     '0017_d1_access.sql',
     '0023_hourly_snowfall_readings.sql',
+    '0026_jma_issues.sql',
   ]) {
     const migration = await readFile(new URL('migrations/' + file, root), 'utf8');
     await db.batch(splitSql(migration).map((sql) => db.prepare(sql)));
@@ -468,7 +469,7 @@ test('recover raw downloads, correct atomically, backfill three hours and expire
     await scheduledIngestion(cron, retry, env);
     assert.equal(await published(), before + 2);
     assert.deepEqual(await select.bind('48141', midnight).first(), { value: 0, quality: 0, state: 'observed' });
-    assert.deepEqual(await select.bind('20356', midnight).first(), { value: null, quality: 6, state: 'missing' });
+    assert.deepEqual(await select.bind('20356', midnight).first(), { value: 0, quality: 6, state: 'missing' });
     assert.deepEqual(await select.bind('11016', midnight).first(), { value: null, quality: null, state: 'missing' });
     assert.equal(await copiedRows(midnight), stations.size);
     const source = await db

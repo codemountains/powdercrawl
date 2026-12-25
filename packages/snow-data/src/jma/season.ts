@@ -1,4 +1,5 @@
-import type { MetricState } from './csv.ts';
+import { csvNumber, type MetricState, validCsv } from './csv.ts';
+import type { JmaIssue } from './issues.ts';
 import { morningReleaseHour } from './release-slots.ts';
 import { DAY, HOUR, JST, jma } from './source.ts';
 
@@ -39,16 +40,20 @@ export interface SeasonReading {
 
 function csvDate(year: string, month: string, date: string) {
   if (!/^\d{4}$/.test(year) || !/^\d{1,2}$/.test(month) || !/^\d{1,2}$/.test(date)) {
-    throw new Error('smsnd: invalid CSV date');
+    return null;
   }
   const iso = [year, month.padStart(2, '0'), date.padStart(2, '0')].join('-');
   const epoch = Date.parse(iso);
-  if (!Number.isFinite(epoch) || new Date(epoch).toISOString().slice(0, 10) !== iso)
-    throw new Error('smsnd: invalid CSV date');
+  if (!Number.isFinite(epoch) || new Date(epoch).toISOString().slice(0, 10) !== iso) return null;
   return iso;
 }
 
-export function parseSeason(bytes: ArrayBuffer, endDate: string, stations: Set<string>): SeasonReading[] {
+export function parseSeason(
+  bytes: ArrayBuffer,
+  endDate: string,
+  stations: Set<string>,
+  issues: JmaIssue[] = [],
+): SeasonReading[] {
   const lines = new TextDecoder('shift_jis', { fatal: true, ignoreBOM: false }).decode(bytes).trimEnd().split(/\r?\n/);
   const fields = lines[0].split(',');
   if (!header.every((name, i) => fields[i] === name)) throw new Error('smsnd: unexpected JMA CSV columns');
@@ -57,26 +62,29 @@ export function parseSeason(bytes: ArrayBuffer, endDate: string, stations: Set<s
   for (const line of lines.slice(1)) {
     const cells = line.split(',');
     const id = cells[0];
-    if (cells.length < header.length || !/^\d{5}$/.test(id)) throw new Error('smsnd: invalid station row');
-    if (csvDate(cells[4], cells[5], cells[6]) !== endDate || cells[7] || cells[8]) {
+    if (cells.length < header.length || !/^\d{5}$/.test(id) || seen.has(id)) {
+      issues.push({ stationId: /^\d{5}$/.test(id) ? id : '', element: 'smsnd.row', reason: 'format', raw: line });
+      continue;
+    }
+    const endOfDay = (cells[7] === '' && cells[8] === '') || (cells[7] === '24' && cells[8] === '00');
+    if (csvDate(cells[4], cells[5], cells[6]) !== endDate || !endOfDay) {
       throw new Error('smsnd: wrong observation date');
     }
     if (!stations.has(id)) continue;
-    if (seen.has(id)) throw new Error('smsnd: duplicate station ' + id);
     seen.add(id);
-    if (!/^\d*$/.test(cells[9]) || !/^[0123458]?$/.test(cells[10]))
-      throw new Error('smsnd: invalid value or quality for ' + id);
-    const value = cells[9] === '' ? null : Number(cells[9]);
-    const quality = cells[10] === '' ? null : Number(cells[10]);
-    if (value !== null && !Number.isSafeInteger(value)) throw new Error('smsnd: invalid snowfall for ' + id);
-    const startDate = cells.slice(11, 14).some(Boolean) ? csvDate(cells[11], cells[12], cells[13]) : null;
-    if ((value !== null && !startDate) || (startDate !== null && startDate > endDate)) {
-      throw new Error('smsnd: invalid accumulation period for ' + id);
+    const value = csvNumber('smsnd', id, header[9], cells[9], issues);
+    const quality = csvNumber('smsnd', id, header[10], cells[10], issues);
+    const start = cells.slice(11, 14);
+    const startDate = csvDate(start[0], start[1], start[2]);
+    if (startDate ? startDate > endDate : value !== null || start.some(Boolean)) {
+      issues.push({ stationId: id, element: 'smsnd.startDate', reason: 'format', raw: start });
+      readings.push({ stationId: id, startDate: null, value, quality, state: 'missing' });
+      continue;
     }
     let state: MetricState = 'observed';
     if (quality === 0) state = 'not_observed';
-    else if (value === null) {
-      state = cells[3] && (quality === 4 || quality === 5 || quality === 8) ? 'no_phenomenon' : 'missing';
+    else if (value === null || !validCsv(quality)) {
+      state = cells[9] === '' && cells[3] && validCsv(quality) ? 'no_phenomenon' : 'missing';
     }
     readings.push({ stationId: id, startDate, value, quality, state });
   }

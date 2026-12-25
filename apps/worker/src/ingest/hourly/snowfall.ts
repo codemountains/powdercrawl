@@ -5,9 +5,11 @@ import {
   snowfallFromMap,
   weatherFromMap,
 } from '@powdercrawl/snow-data/jma/hourly-snowfall';
+import type { JmaIssue } from '@powdercrawl/snow-data/jma/issues';
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
 import { recordingFailure } from '../shared/failures';
 import { fetchJma, readJmaBody } from '../shared/fetch';
+import { issueState, issueWrites } from '../shared/issues';
 import { measureCron, measureD1, type Usage } from '../shared/usage';
 
 const sameRevision = '(SELECT digest FROM hourly_snowfall_ingests WHERE observed_at=?1) IS ?2';
@@ -19,14 +21,27 @@ export async function ingestStationMap(db: D1Database, hour: number, attempt: nu
   } = await measureD1(
     usage,
     db
-      .prepare(`SELECT w.first_hour,
+      .prepare(`SELECT w.first_hour, ${issueState('snow1h')} AS snow_issue, ${issueState('weather')} AS weather_issue,
     (SELECT digest FROM hourly_snowfall_ingests WHERE observed_at=?1) AS snow,
     (SELECT digest FROM hourly_weather_ingests WHERE observed_at=?1) AS weather FROM weather_start w WHERE id=1`)
       .bind(hour)
-      .all<{ first_hour: number; snow: string | null; weather: string | null }>(),
+      .all<{
+        first_hour: number;
+        snow: string | null;
+        weather: string | null;
+        snow_issue: number | null;
+        weather_issue: number | null;
+      }>(),
   );
-  const withWeather = backfill || hour >= previous.first_hour;
-  if (backfill && previous.snow !== null && previous.weather !== null) return;
+  const withWeather = backfill || hour >= previous.first_hour || !!previous.weather_issue;
+  if (
+    backfill &&
+    previous.snow !== null &&
+    previous.weather !== null &&
+    !previous.snow_issue &&
+    !previous.weather_issue
+  )
+    return;
   usage.fetches++;
   // The timestamp is encoded in this URL only. A redirect could select another hour.
   const response = await fetchJma(url, { redirect: 'manual' });
@@ -51,7 +66,19 @@ export async function ingestStationMap(db: D1Database, hour: number, attempt: nu
   usage.files++;
   usage.stations = stations.length;
 
-  const writes = [publishSnowfall(db, hour, attempt, url, fetchedAt, previous.snow, map, snowStations, usage)];
+  // Rate-limit repeated repairs even if only weather is partial and the snow digest stays unchanged.
+  if (previous.snow_issue || previous.weather_issue) {
+    await measureD1(
+      usage,
+      db
+        .prepare('UPDATE hourly_snowfall_ingests SET last_attempt_at=? WHERE observed_at=? AND last_attempt_at<?')
+        .bind(attempt, hour, attempt)
+        .run(),
+    );
+  }
+  const writes = [
+    publishSnowfall(db, hour, attempt, url, fetchedAt, previous.snow, previous.snow_issue, map, snowStations, usage),
+  ];
   if (withWeather)
     writes.push(
       publishWeather(
@@ -59,12 +86,19 @@ export async function ingestStationMap(db: D1Database, hour: number, attempt: nu
         hour,
         fetchedAt,
         previous.weather,
+        previous.weather_issue,
         map,
         stations.map((s) => s.id),
         usage,
       ),
     );
   for (const result of await Promise.allSettled(writes)) if (result.status === 'rejected') throw result.reason;
+}
+
+// Different malformed tuples may produce identical public cells. Include the
+// quarantine in the revision so a correction to a legitimate null is published.
+function mapDigest(rows: string, issues: JmaIssue[]) {
+  return sha256Hex(new TextEncoder().encode(issues.length ? rows + JSON.stringify(issues) : rows));
 }
 
 async function publishSnowfall(
@@ -74,16 +108,21 @@ async function publishSnowfall(
   url: string,
   fetchedAt: number,
   old: string | null,
+  previousIssue: number | null,
   map: Record<string, unknown>,
   stations: Set<string>,
   usage: Usage,
 ) {
-  const readings = snowfallFromMap(map, stations);
+  const issues: JmaIssue[] = [];
+  const readings = snowfallFromMap(map, stations, issues);
   const rows = JSON.stringify(
     Array.from(readings, ([id, reading]) => [id, reading.value, reading.quality, reading.state]),
   );
-  const revision = await sha256Hex(new TextEncoder().encode(rows));
-  if (revision === old) return;
+  const revision = await mapDigest(rows, issues);
+  if (revision === old) {
+    if (previousIssue) usage.quarantined = true;
+    return;
+  }
   const publishedAt = Date.now();
   await measureD1(
     usage,
@@ -95,6 +134,7 @@ async function publishSnowfall(
         state=excluded.state,fetched_at=excluded.fetched_at,published_at=excluded.published_at
       WHERE (value,quality,state) IS NOT (excluded.value,excluded.quality,excluded.state)`)
         .bind(hour, old, rows, fetchedAt, publishedAt),
+      ...issueWrites(db, usage, 'snow1h', hour, previousIssue, issues, sameRevision, [hour, old]),
       db
         .prepare(`INSERT INTO hourly_snowfall_ingests(observed_at,source_url,digest,last_attempt_at)
       SELECT ?1,?3,?4,?5 WHERE ${sameRevision}
@@ -109,13 +149,18 @@ async function publishWeather(
   hour: number,
   fetchedAt: number,
   old: string | null,
+  previousIssue: number | null,
   map: Record<string, unknown>,
   stations: string[],
   usage: Usage,
 ) {
-  const readings = weatherFromMap(map, stations);
-  const digest = await sha256Hex(new TextEncoder().encode(readings));
-  if (digest === old) return;
+  const issues: JmaIssue[] = [];
+  const readings = weatherFromMap(map, stations, issues);
+  const digest = await mapDigest(readings, issues);
+  if (digest === old) {
+    if (previousIssue) usage.quarantined = true;
+    return;
+  }
   const guard = '(SELECT digest FROM hourly_weather_ingests WHERE observed_at=?1) IS ?2';
   await measureD1(
     usage,
@@ -126,6 +171,7 @@ async function publishWeather(
       ON CONFLICT(station_group,observed_at) DO UPDATE SET readings=excluded.readings,
         fetched_at=excluded.fetched_at,published_at=excluded.published_at WHERE readings IS NOT excluded.readings`)
         .bind(hour, old, readings, fetchedAt, Date.now()),
+      ...issueWrites(db, usage, 'weather', hour, previousIssue, issues, guard, [hour, old]),
       db
         .prepare(`INSERT INTO hourly_weather_ingests(observed_at,digest) SELECT ?1,?3 WHERE ${guard}
       ON CONFLICT(observed_at) DO UPDATE SET digest=excluded.digest`)
@@ -146,7 +192,8 @@ async function missedHour(db: D1Database, now: number, usage: Usage) {
       SELECT ?1 UNION ALL SELECT t+?3 FROM hours WHERE t < ?2
     ) SELECT t FROM hours LEFT JOIN hourly_snowfall_ingests s ON s.observed_at=t
       CROSS JOIN weather_start w
-    WHERE (s.digest IS NULL OR (t>=w.first_hour AND NOT EXISTS (SELECT 1 FROM hourly_weather_ingests WHERE observed_at=t)))
+    WHERE (s.digest IS NULL OR (t>=w.first_hour AND NOT EXISTS (SELECT 1 FROM hourly_weather_ingests WHERE observed_at=t))
+       OR EXISTS (SELECT 1 FROM jma_issues WHERE dataset IN ('snow1h','weather') AND target=t AND partial=1 AND resolved_at IS NULL))
     AND (s.last_attempt_at IS NULL OR s.last_attempt_at <= ?4)
       ORDER BY t LIMIT 1`)
       .bind(first, last, HOUR, now - HOUR)

@@ -45,7 +45,8 @@ export async function nearbyWeatherMatches(
         AND r.key IN (SELECT value FROM json_each(?1))
     )
     SELECT station_id, count(*) AS reported, max(hour) AS last_at, code, quality FROM samples
-    WHERE code IS NOT NULL AND code NOT IN (${noWeatherCodes.join(',')}) AND quality IN (0,1,4)
+    WHERE code BETWEEN 0 AND ${Number.MAX_SAFE_INTEGER} AND code = CAST(code AS INTEGER)
+      AND code NOT IN (${noWeatherCodes.join(',')}) AND quality IN (0,1,4)
     GROUP BY station_id`,
     [JSON.stringify(ids), start, end],
   );

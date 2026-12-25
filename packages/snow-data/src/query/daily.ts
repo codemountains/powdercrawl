@@ -1,7 +1,7 @@
 import type { MetricState } from '../jma/csv.ts';
 import { DAY, dailySourceUrl, JST, sourceUrl } from '../jma/source.ts';
 import { jstTimestamp } from './hourly-time.ts';
-import type { Metric } from './readings.ts';
+import { csvReading, type Metric } from './readings.ts';
 
 export const dailyHistoryDefaultDays = 7;
 export const dailyHistoryLimitDays = 30;
@@ -30,7 +30,7 @@ export function dailyObservation(row: DailyRow | undefined, day: number) {
     if (row && state !== 'out_of_season') {
       url = row.source_kind === 'hourly' ? sourceUrl(kind, end) : dailySourceUrl(kind, day);
     }
-    return { value, unit: 'cm', quality, state, sourceUrl: url };
+    return { ...csvReading(value, quality, state), unit: 'cm', sourceUrl: url };
   }
   return {
     date: jstDate(day),

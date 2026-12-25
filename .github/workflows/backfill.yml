@@ -14,7 +14,7 @@ on:
         type: choice
         required: true
         default: hourly
-        options: [hourly, daily, season, amedas, upper-air, upper-air-wis2]
+        options: [hourly, daily, predaily, season, amedas, upper-air, upper-air-wis2]
       start:
         description: "開始（JST） hourly・amedas・高層は YYYY-MM-DDTHH:00（高層は09時か21時）、それ以外は YYYY-MM-DD"
         type: string

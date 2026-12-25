@@ -33,8 +33,8 @@ test('the official season total preserves the period, quality, no phenomenon and
   assert.throws(() => parseSeason(bytes, '2027-11-29', ids), /wrong observation date/);
   const altered = (before: string, after: string) =>
     Uint8Array.from(Buffer.from(csv.toString('latin1').replace(before, after), 'latin1')).buffer;
-  assert.throws(() => parseSeason(altered(',68,8,2026,11,1', ',68,8,2026,11,31'), day, ids), /invalid CSV date/);
-  assert.throws(() => parseSeason(altered(',68,8,', ',-1,8,'), day, ids), /invalid value/);
+  assert.equal(parseSeason(altered(',68,8,2026,11,1', ',68,8,2026,11,31'), day, ids).at(-1)?.state, 'missing');
+  assert.equal(parseSeason(altered(',68,8,', ',-1,8,'), day, ids).at(-1)?.value, -1);
   assert.equal(parseSeason(altered(',68,8,', ',,1,'), day, ids).at(-1)?.state, 'missing');
   assert.equal(parseSeason(altered(',68,8,', ',,0,'), day, ids).at(-1)?.state, 'not_observed');
 });

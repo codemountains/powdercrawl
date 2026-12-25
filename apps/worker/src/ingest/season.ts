@@ -1,4 +1,5 @@
 import { sha256Hex } from '@powdercrawl/snow-data/digest';
+import type { JmaIssue } from '@powdercrawl/snow-data/jma/issues';
 import { jstHour, morningReleaseHour } from '@powdercrawl/snow-data/jma/release-slots';
 import {
   expectedSeasonDate,
@@ -9,6 +10,7 @@ import {
 import { canBeSuspended, HOUR } from '@powdercrawl/snow-data/jma/source';
 import { recordingFailure } from './shared/failures';
 import { fetchJma, isUnpublished, readJmaBody } from './shared/fetch';
+import { issueState, issueWrites } from './shared/issues';
 import { activeStations, assertRawWrites, type IngestEnv, putRaw, readRaw } from './shared/raw';
 import { emptyUsage, measureCron, measureD1, type Usage } from './shared/usage';
 
@@ -20,6 +22,7 @@ interface SeasonFile {
 }
 
 interface Publication {
+  partial: number | null;
   end_date: string;
   digest: string;
   raw_key: string | null;
@@ -33,6 +36,7 @@ async function loadSeason(
   stations: Set<string>,
   usage: Usage,
   checkedFor: number | null,
+  issues: JmaIssue[],
 ): Promise<SeasonFile> {
   const url = seasonSourceUrl(endDate);
   const prefix = 'raw/season/' + endDate + '/smsnd';
@@ -42,7 +46,12 @@ async function loadSeason(
     const raw = await readRaw(env, recoveryKey, usage);
     if (!raw) return null;
     const { bytes, sha256, fetchedAt } = raw;
-    return { readings: () => parseSeason(bytes, endDate, stations), key: recoveryKey, digest: sha256, fetchedAt };
+    return {
+      readings: () => parseSeason(bytes, endDate, stations, issues),
+      key: recoveryKey,
+      digest: sha256,
+      fetchedAt,
+    };
   }
   if (checkedFor !== null || !previous) {
     const saved = await recover();
@@ -61,9 +70,15 @@ async function loadSeason(
   const bytes = await readJmaBody(response);
   const sha256 = await sha256Hex(bytes);
   if (sha256 === previous?.digest) {
-    return { readings: () => parseSeason(bytes, endDate, stations), key: previous.raw_key, digest: sha256, fetchedAt };
+    return {
+      readings: () => parseSeason(bytes, endDate, stations, issues),
+      key: previous.raw_key,
+      digest: sha256,
+      fetchedAt,
+    };
   }
-  const readings = parseSeason(bytes, endDate, stations);
+  const downloadedIssues: JmaIssue[] = [];
+  const readings = parseSeason(bytes, endDate, stations, downloadedIssues);
   const key = checkedFor === null && previous ? prefix + '-' + sha256 + '.csv' : recoveryKey;
   const stored = await putRaw(env, key, bytes, { sourceUrl: url, sha256, fetchedAt }, usage);
   if (!stored && key === recoveryKey) {
@@ -71,6 +86,7 @@ async function loadSeason(
     if (!saved) throw new Error('smsnd: concurrent raw write unavailable');
     return saved;
   }
+  issues.push(...downloadedIssues);
   return { key, readings: () => readings, digest: sha256, fetchedAt };
 }
 
@@ -85,24 +101,33 @@ export interface SeasonOptions {
 
 export async function ingestSeason(env: IngestEnv, endDate: string, options: SeasonOptions = {}): Promise<Usage> {
   const { refresh = false, usage = emptyUsage() } = options;
-  const checkedFor = options.checkedFor ?? null;
+  let checkedFor = options.checkedFor ?? null;
+  const target = Date.parse(endDate + 'T00:00:00+09:00');
+  const issues: JmaIssue[] = [];
   const {
     results: [previous],
   } = await measureD1(
     usage,
-    env.DB.prepare('SELECT end_date,digest,raw_key,checked_for FROM season_publication WHERE id=1').all<Publication>(),
+    env.DB.prepare(
+      `SELECT end_date,digest,raw_key,checked_for,${issueState('season')} AS partial FROM season_publication WHERE id=1`,
+    )
+      .bind(target)
+      .all<Publication>(),
   );
+  if (previous?.partial && previous.end_date === endDate && checkedFor === previous.checked_for) checkedFor = null;
   if (
     previous &&
     (previous.end_date > endDate ||
-      (previous.end_date === endDate && (!refresh || (checkedFor !== null && previous.checked_for >= checkedFor))))
+      (previous.end_date === endDate &&
+        ((!refresh && !previous.partial) || (checkedFor !== null && previous.checked_for >= checkedFor))))
   )
     return usage;
   assertRawWrites(env);
   const stations = await activeStations(env.DB, usage);
   const sameDay = previous?.end_date === endDate ? previous : undefined;
-  const file = await loadSeason(env, endDate, sameDay, stations, usage, checkedFor);
+  const file = await loadSeason(env, endDate, sameDay, stations, usage, checkedFor, issues);
   if (file.digest === sameDay?.digest) {
+    if (sameDay.partial) usage.quarantined = true;
     if (checkedFor === null) return usage;
     const result = await measureD1(
       usage,
@@ -145,6 +170,11 @@ export async function ingestSeason(env: IngestEnv, endDate: string, options: Sea
         file.key ? 'season_published' : 'season_suspended',
         usage.files,
       ),
+      ...issueWrites(env.DB, usage, 'season', target, sameDay?.partial ?? null, issues, canPublish, [
+        endDate,
+        generation,
+        slot,
+      ]),
       env.DB.prepare(`INSERT INTO season_publication (id,end_date,digest,raw_key,fetched_at,published_at,checked_for)
       SELECT 1,?1,?4,?5,?6,?7,?3 WHERE ${canPublish}
       ON CONFLICT(id) DO UPDATE SET end_date=excluded.end_date,digest=excluded.digest,raw_key=excluded.raw_key,

@@ -1,7 +1,9 @@
 import { sha256Hex } from '@powdercrawl/snow-data/digest';
 import { observationRows, type ParsedFile, parseCsv } from '@powdercrawl/snow-data/jma/csv';
+import type { JmaIssue } from '@powdercrawl/snow-data/jma/issues';
 import { canBeSuspended, DAY, type Kind, kinds, sourceUrl } from '@powdercrawl/snow-data/jma/source';
 import { fetchJma, isUnpublished, readJmaBody } from '../shared/fetch';
+import { issueState, issueWrites } from '../shared/issues';
 import { precipitationGroups } from '../shared/precipitation';
 import { assertRawWrites, type IngestEnv, putRaw, readRaw } from '../shared/raw';
 import { emptyUsage, measureD1, type Usage } from '../shared/usage';
@@ -23,6 +25,7 @@ async function loadFile(
   stations: StationSet,
   previous: Manifest | null,
   usage: Usage,
+  issues: JmaIssue[],
 ): Promise<Loaded> {
   const url = sourceUrl(kind, hour);
   const key = `raw/${hour}/${kind}.csv`;
@@ -33,7 +36,7 @@ async function loadFile(
     return {
       kind,
       fetchedAt,
-      rows: async () => parseCsv(kind, bytes, hour, await stations()),
+      rows: async () => parseCsv(kind, bytes, hour, await stations(), issues),
       version: { key, sha256, fetchedAt },
     };
   }
@@ -58,12 +61,13 @@ async function loadFile(
   if (oldVersion?.sha256 === sha256) {
     return {
       kind,
-      rows: async () => parseCsv(kind, bytes, hour, await stations()),
+      rows: async () => parseCsv(kind, bytes, hour, await stations(), issues),
       fetchedAt: oldVersion.fetchedAt,
       version: oldVersion,
     };
   }
-  const rows = parseCsv(kind, bytes, hour, await stations());
+  const downloadedIssues: JmaIssue[] = [];
+  const rows = parseCsv(kind, bytes, hour, await stations(), downloadedIssues);
 
   const objectKey = previous ? `raw/${hour}/${kind}-${sha256}.csv` : key;
   const stored = await putRaw(env, objectKey, bytes, { sourceUrl: url, sha256, fetchedAt }, usage);
@@ -72,6 +76,7 @@ async function loadFile(
     if (!winner) throw new Error(`${kind}: concurrent raw write unavailable`);
     return winner;
   }
+  issues.push(...downloadedIssues);
   return { kind, rows: async () => rows, fetchedAt, version: { key: objectKey, sha256, fetchedAt } };
 }
 
@@ -129,19 +134,23 @@ export async function ingestHour(
     results: [slot],
   } = await measureD1(
     usage,
-    env.DB.prepare(`SELECT h.manifest, s.first_hour, p.hash, w.first_hour AS weather_start, e.manifest AS weather_manifest
+    env.DB.prepare(`SELECT h.manifest, ${issueState('hourly')} AS partial, s.first_hour, p.hash, w.first_hour AS weather_start, e.manifest AS weather_manifest
     FROM precipitation_start s CROSS JOIN weather_start w LEFT JOIN ingest_hours h ON h.observed_at=?1
     LEFT JOIN hourly_weather_extreme_ingests e ON e.observed_at=?1
     LEFT JOIN hourly_precipitation_ingests p ON p.observed_at=?1 WHERE s.id=1`)
       .bind(hour)
       .all<{
         manifest: string | null;
+        partial: number | null;
         first_hour: number;
         hash: string | null;
         weather_start: number;
         weather_manifest: string | null;
       }>(),
   );
+  // Refresh quarantined hours from JMA, bypassing the immutable raw revision.
+  if (slot.partial) refresh = true;
+  const issues: JmaIssue[] = [];
   const previous: Manifest | null = slot.manifest ? JSON.parse(slot.manifest) : null;
   const previousRain = previous?.preall;
   const needsRain = hour >= slot.first_hour && previousRain && slot.hash !== previousRain.sha256;
@@ -165,13 +174,19 @@ export async function ingestHour(
       return { stations, allStations };
     }));
   if (!slot.manifest || needsRain || needsExtremes) await readMaster();
+  const restoreIssues = (found: JmaIssue[]) => {
+    if (!found.length) return [];
+    slot.partial = found.some((issue) => issue.reason === 'format') ? 1 : (slot.partial ?? 0);
+    return issueWrites(env.DB, usage, 'hourly', hour, 'restore', found, matchesGeneration, [hour, slot.manifest]);
+  };
   if (needsRain && slot.manifest) {
     const { stations, allStations } = await readMaster();
     // An older Worker can publish or correct the snow rows first. Restore the exact raw revision
     // it committed, using the same generation guard as the normal hourly transaction.
     const raw = await readRaw(env, previousRain.key, usage);
     if (!raw || raw.sha256 !== previousRain.sha256) throw new Error('preall: published raw revision unavailable');
-    const readings = parseCsv('preall', raw.bytes, hour, allStations);
+    const found: JmaIssue[] = [];
+    const readings = parseCsv('preall', raw.bytes, hour, allStations, found);
     await measureD1(
       usage,
       env.DB.batch([
@@ -183,6 +198,7 @@ export async function ingestHour(
           precipitationGroups(allStations, readings, stations),
         ),
         env.DB.prepare('UPDATE web_revision SET version=version+1 WHERE id=1 AND changes()>0'),
+        ...restoreIssues(found),
         env.DB.prepare(recordPrecipitation).bind(hour, slot.manifest, previousRain.sha256),
         env.DB.prepare(`DELETE FROM ingest_failures WHERE observed_at=?1 AND ${matchesGeneration}`).bind(
           hour,
@@ -195,12 +211,13 @@ export async function ingestHour(
   if (needsExtremes && previous && slot.manifest) {
     const { stations, allStations } = await readMaster();
     // An older Worker may have published just the snow-station extras for this generation.
+    const found: JmaIssue[] = [];
     const restored = await Promise.all(
       extremeProducts.map(async (kind) => {
         const version = previous[kind];
         const raw = version && (await readRaw(env, version.key, usage));
         if (!raw || raw.sha256 !== version.sha256) throw new Error(kind + ': published raw revision unavailable');
-        return { kind, rows: parseCsv(kind, raw.bytes, hour, allStations), fetchedAt: version.fetchedAt };
+        return { kind, rows: parseCsv(kind, raw.bytes, hour, allStations, found), fetchedAt: version.fetchedAt };
       }),
     );
     await measureD1(
@@ -214,6 +231,7 @@ export async function ingestHour(
           weatherExtremeGroups(allStations, stations, restored),
         ),
         env.DB.prepare('UPDATE web_revision SET version=version+1 WHERE id=1 AND changes()>0'),
+        ...restoreIssues(found),
         env.DB.prepare(recordExtremes).bind(hour, slot.manifest),
         env.DB.prepare(`DELETE FROM ingest_failures WHERE observed_at=?1 AND ${matchesGeneration}`).bind(
           hour,
@@ -241,6 +259,7 @@ export async function ingestHour(
               : async () => (await readMaster()).stations,
             previous,
             usage,
+            issues,
           ),
         ),
     );
@@ -264,6 +283,7 @@ export async function ingestHour(
   const clearFailure = env.DB.prepare(`DELETE FROM ingest_failures WHERE observed_at = ?1
     AND EXISTS (SELECT 1 FROM ingest_hours WHERE observed_at = ?1 AND manifest = ?2)`).bind(hour, manifest);
   if (slot.manifest === manifest) {
+    if (slot.partial) usage.quarantined = true;
     if (finalCheck) await measureD1(usage, env.DB.batch([finalCheck, clearFailure]));
     return usage;
   }
@@ -324,6 +344,7 @@ export async function ingestHour(
     ),
   );
   statements.push(
+    ...issueWrites(env.DB, usage, 'hourly', hour, slot.partial, issues, matchesGeneration, [hour, slot.manifest ?? '']),
     env.DB.prepare(`INSERT INTO ingest_hours (observed_at, manifest, published_at)
     SELECT ?1, ?3, ?4 WHERE ${matchesGeneration}
     ON CONFLICT(observed_at) DO UPDATE SET manifest = excluded.manifest, published_at = excluded.published_at`).bind(

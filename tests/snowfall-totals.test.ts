@@ -160,8 +160,8 @@ test('a missing, unobserved or AQC 4 hour leaves a station without a total inste
     const readings: Record<string, Reading> = {
       '48141': observed(1),
       '48156': hour === gap ? observed(3, 4) : observed(1),
-      '48097': hour === gap ? [null, null, 'missing'] : observed(1),
-      '48216': hour === gap ? [null, 7, 'not_observed'] : observed(1),
+      '48097': hour === gap ? [3, 99, 'missing'] : observed(1),
+      '48216': hour === gap ? [0, 7, 'not_observed'] : observed(1),
     };
     if (hour !== gap) readings['48191'] = observed(1);
     return readings;

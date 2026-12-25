@@ -7,7 +7,6 @@ import {
   hourlySnowfall,
   type Joined,
   type LatestRow,
-  type Metric,
   observation,
   observedColumns,
   officialSnowfall,
@@ -22,14 +21,14 @@ import { dayExtremes, hourlyWeather, latestWeatherHour, snowExtremeCells, type W
 export const snowDepthChangeHours = [72, 168] as const;
 
 function depthChange(
-  start: Metric,
-  end: Metric,
+  start: Joined | undefined,
+  end: Joined | undefined,
   retained: boolean,
 ): { value: number | null; zeroAssumedAt: 'start' | 'end' | null } {
-  const from = start.value;
-  const to = end.value;
-  const validStart = usableValue(from, start.state, start.quality);
-  const validEnd = usableValue(to, end.state, end.quality);
+  const from = start?.snow_depth ?? null;
+  const to = end?.snow_depth ?? null;
+  const validStart = start && usableValue(from, start.snow_depth_status, start.snow_depth_quality);
+  const validEnd = end && usableValue(to, end.snow_depth_status, end.snow_depth_quality);
   if (validStart && validEnd) return { value: to - from, zeroAssumedAt: null };
   if (retained && missingDepth(start) && validEnd) {
     return { value: to, zeroAssumedAt: 'start' };
@@ -40,8 +39,9 @@ function depthChange(
   return { value: null, zeroAssumedAt: null };
 }
 
-function missingDepth(reading: Metric) {
-  return reading.state === 'missing' && reading.value === null;
+function missingDepth(row: Joined | undefined) {
+  // A number withheld for quality is not a gap we can assume to be zero.
+  return !row || (row.snow_depth_status === 'missing' && row.snow_depth === null);
 }
 
 function observedDepthSpan(rows: Joined[], startHour: number) {
@@ -121,10 +121,7 @@ async function latestReadings(q: QueryContext, id: string) {
   const endHour = rows[0]?.hour;
   if (endHour == null || rows[0].snow_id === null) return snapshot;
   const cutoff = retainedAfter(q.now);
-  const missingAt = (hour: number) => {
-    const sample = rows.find((row) => row.observed_at === hour);
-    return !sample || (sample.snow_depth_status === 'missing' && sample.snow_depth === null);
-  };
+  const missingAt = (hour: number) => missingDepth(rows.find((row) => row.observed_at === hour));
   const missingEnd = missingAt(endHour);
   const needsSpan = snowDepthChangeHours.some((hours) => {
     const startHour = endHour - hours * HOUR;
@@ -142,14 +139,9 @@ export async function latest(q: QueryContext, id: string) {
   const station = q.station(row);
   const weatherRow =
     station.elements.includes('temperature') || station.elements.includes('wind') ? weatherReadings : undefined;
-  const sampleAt = (hour: number | null) =>
-    observation(
-      rows.find((sample) => sample.observed_at === hour),
-      hour,
-    );
-  const current = sampleAt(row.hour);
-  const currentRow =
-    rows.find((sample) => sample.observed_at === row.hour) ?? rows.find((sample) => sample.rain_cells !== null);
+  const endRow = rows.find((sample) => sample.observed_at === row.hour);
+  const current = observation(endRow, row.hour);
+  const currentRow = endRow ?? rows.find((sample) => sample.rain_cells !== null);
   const precipitation = hourlyPrecipitation(currentRow?.rain_cells, row.hour);
   if (currentRow?.rain_cells && current.fetchedAt === null) {
     current.fetchedAt = stamp(currentRow.rain_fetched_at);
@@ -191,14 +183,13 @@ export async function latest(q: QueryContext, id: string) {
   const cutoff = retainedAfter(q.now);
   const snowDepthChanges = snowDepthChangeHours.map((hours) => {
     const startHour = row.hour === null ? null : row.hour - hours * HOUR;
-    const previous = sampleAt(startHour);
+    const startRow = rows.find((sample) => sample.observed_at === startHour);
+    const previous = observation(startRow, startHour);
     const start = { observedAt: previous.observedAt, snowDepth: previous.snowDepth };
     const retained = startHour !== null && startHour > cutoff;
-    const change = depthChange(start.snowDepth, end.snowDepth, retained);
+    const change = depthChange(startRow, endRow, retained);
     const observedSpan =
-      retained && (missingDepth(start.snowDepth) || missingDepth(end.snowDepth))
-        ? observedDepthSpan(rows, startHour)
-        : null;
+      retained && (missingDepth(startRow) || missingDepth(endRow)) ? observedDepthSpan(rows, startHour) : null;
     return { hours, ...change, unit: 'cm' as const, start, end, observedSpan };
   });
   return {

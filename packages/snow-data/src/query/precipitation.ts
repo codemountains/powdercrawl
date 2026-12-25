@@ -1,6 +1,6 @@
 import { snowfallHours } from '../jma/snowfall-periods.ts';
 import { dailySourceUrl, JST, sourceUrl } from '../jma/source.ts';
-import { type Metric, stamp } from './readings.ts';
+import { csvReading, type Metric, stamp } from './readings.ts';
 
 export type PrecipitationMetric = Omit<Metric, 'unit'> & { unit: 'mm' };
 export const precipitationHours = [1, ...snowfallHours] as const;
@@ -14,8 +14,7 @@ export interface PrecipitationRow {
 function reading(cells: (number | null)[], offset: number, url: string | null): PrecipitationMetric {
   const value = cells[offset] ?? null;
   const quality = cells[offset + 1] ?? null;
-  const state = quality === 0 ? 'not_observed' : value === null ? 'missing' : 'observed';
-  return { value, quality, state, unit: 'mm', sourceUrl: url };
+  return { ...csvReading(value, quality), unit: 'mm', sourceUrl: url };
 }
 
 export function hourlyPrecipitation(json: string | null | undefined, hour: number | null) {

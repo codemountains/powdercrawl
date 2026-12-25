@@ -50,9 +50,10 @@ async function verifySnowfall(time, stationCount) {
   for (const row of results) {
     const tuple = upstream[row.station_id]?.snow1h;
     const quality = tuple?.[1] ?? null;
-    const value = [0, 1, 4].includes(quality) ? tuple[0] : null;
+    const value = tuple?.[0] ?? null;
     const inapplicable = tuple && (quality === null || quality === 7);
-    const state = value !== null ? 'observed' : inapplicable ? 'not_observed' : 'missing';
+    const state =
+      value !== null && [0, 1, 4].includes(quality) ? 'observed' : inapplicable ? 'not_observed' : 'missing';
     assert.deepEqual([row.value, row.quality, row.state], [value, quality, state], stamp(time) + ' ' + row.station_id);
   }
 }

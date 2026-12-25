@@ -1,7 +1,7 @@
 import { appendFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JST, jstDayStart, kinds } from '@powdercrawl/snow-data/jma/source';
-import { ingestDay } from '../../apps/worker/src/ingest/daily.ts';
+import { ingestDailyPrecipitation, ingestDay } from '../../apps/worker/src/ingest/daily.ts';
 import { ingestHour } from '../../apps/worker/src/ingest/hourly/observations.ts';
 import { ingestStationMap } from '../../apps/worker/src/ingest/hourly/snowfall.ts';
 import { ingestSeason } from '../../apps/worker/src/ingest/season.ts';
@@ -13,7 +13,7 @@ import { planRange } from './range.ts';
 export async function runBackfill(env, dataset, targets, onResult) {
   const wis2 = dataset === 'upper-air-wis2' ? createWis2Backfill(env) : null;
   const sounding = dataset === 'upper-air' || dataset === 'upper-air-wis2';
-  const expectedFiles = { hourly: kinds.length, daily: 2, season: 1 }[dataset];
+  const expectedFiles = { hourly: kinds.length, daily: 2, predaily: 1, season: 1 }[dataset];
   const totals = { completed: 0, skipped: 0, failed: 0 };
   // Only the most recent season total is served. Try the newest date first.
   for (const target of dataset === 'season' ? targets.toReversed() : targets) {
@@ -30,10 +30,24 @@ export async function runBackfill(env, dataset, targets, onResult) {
       else if (wis2) detail = await wis2(target, now, usage);
       else if (dataset === 'upper-air') detail = await restoreUpperAir(env, target, usage);
       else if (dataset === 'amedas') await ingestStationMap(env.DB, target, now, usage, true);
+      else if (dataset === 'predaily')
+        await ingestDailyPrecipitation(env, target, { checkedFor: jstDayStart(now), usage });
       else if (dataset === 'daily') await ingestDay(env, target, { checkedFor: jstDayStart(now), usage });
       else await ingestSeason(env, stamp, { usage });
 
-      if (sounding) {
+      // A competing repair may have won the conditional write. Report only
+      // quarantine records still active for this dataset after publication.
+      const pending =
+        usage.quarantined &&
+        (await env.DB.prepare(`SELECT 1 FROM jma_issues
+        WHERE target=?1 AND (dataset=?2 OR (?2='amedas' AND dataset IN ('weather','snow1h')))
+        AND partial=1 AND resolved_at IS NULL LIMIT 1`)
+          .bind(target, dataset)
+          .first());
+      if (pending) {
+        status = 'failed';
+        detail = '他の観測値は保存済みです。形式異常で隔離した項目があるため、配信元の修正後に再実行してください。';
+      } else if (sounding) {
         status = usage.files ? 'completed' : 'skipped';
       } else if (usage.fetches === 0 && usage.r2Gets === 0) {
         status = 'skipped';

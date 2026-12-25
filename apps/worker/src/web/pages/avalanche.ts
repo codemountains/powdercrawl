@@ -32,7 +32,7 @@ function controls(input: Selection, result: SearchResult | undefined, lang: Loca
       <label>${label}<input type="search" name="${name}" required value="${esc(input[name] ?? '')}" placeholder="${placeholder}"></label>
       ${button}
     </form>`;
-  return `<aside><h2>${t('山域を探す', 'Find a region')}</h2>
+  return `<aside><h2>${t('発表区域を探す', 'Find a region')}</h2>
     ${field('region', region, t('白馬', 'Hakuba'))}
     ${field('query', place, '白馬岳')}
     <details${input.latitude !== undefined ? ' open' : ''}>
@@ -98,9 +98,9 @@ export async function avalanchePage(env: Env, request: Request, lang: Locale, fo
   const t = translator(lang);
   const url = new URL(request.url);
   const page: Page = {
-    title: t('山域の雪崩情報', 'Backcountry avalanche information'),
+    title: t('雪崩情報', 'Backcountry avalanche information'),
     description: t(
-      '山域ごとに日本雪崩ネットワーク（JAN）の発表を確認できます。',
+      '日本雪崩ネットワーク（JAN）が発表する雪崩情報を地域ごとに確認できます。',
       'Find the Japan Avalanche Network (JAN) bulletin for a mountain region.',
     ),
     sections: [],
@@ -137,6 +137,7 @@ export async function avalanchePage(env: Env, request: Request, lang: Locale, fo
   }
   // Revalidate against JAN rather than reusing a client's copy via If-None-Match.
   const response = await pageResponse(page, {
+    env,
     path: avalanchePath,
     url,
     lang,

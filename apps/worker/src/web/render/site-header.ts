@@ -2,7 +2,7 @@ import { type Locale, localPath, translator } from '../model';
 import { anchor, escapeHtml } from './html';
 import { icon } from './icons';
 
-export function renderSiteHeader(lang: Locale, alternate: string) {
+export function renderSiteHeader(lang: Locale, alternate: string, avalancheHref?: string) {
   const t = translator(lang);
   const path = (route: string) => localPath(route, lang);
   const navigation = [
@@ -11,6 +11,7 @@ export function renderSiteHeader(lang: Locale, alternate: string) {
     { label: t('地域', 'Areas'), href: path('/regions') },
     { label: t('ランキング', 'Rankings'), href: path('/rankings') },
     { label: t('高層観測', 'Upper air'), href: path('/upper-air') },
+    ...(avalancheHref ? [{ label: t('雪崩情報', 'Avalanche info'), href: avalancheHref }] : []),
   ]
     .map(anchor)
     .join('');

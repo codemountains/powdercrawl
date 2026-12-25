@@ -48,7 +48,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
   const stations = l('観測所一覧', 'Station directory', '/stations');
   const destinations = l('山・スキー場から探す', 'Search by mountain or ski resort', nearbySnowPath);
   const avalanche = webEnabled(env)
-    ? l('山域の雪崩情報を調べる', 'Check regional avalanche information', avalanchePath)
+    ? l('雪崩情報を調べる', 'Check regional avalanche information', avalanchePath)
     : undefined;
   const upperAir = l('全国の高層観測', 'Upper-air observations in Japan', '/upper-air');
   const regions = l('地域を選ぶ', 'Browse regions', '/regions');
@@ -1002,7 +1002,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                   heading: t('日本雪崩ネットワーク（JAN）の雪崩危険度', 'Japan Avalanche Network (JAN) danger ratings'),
                   paragraphs: [
                     t(
-                      'JAN は発表時点の積雪と雪崩の状況を山域ごとに評価します。将来の雪崩の発生を予測・保証するものではありません。検索地点は発表区域を探すために使います。個別の斜面やスキー場内の危険度は示していません。',
+                      'JAN は発表時点の積雪と雪崩の状況を地域ごとに評価します。将来の雪崩の発生を予測・保証するものではありません。検索地点は発表区域を探すために使います。個別の斜面やスキー場内の危険度は示していません。',
                       'JAN assesses backcountry snow and avalanche conditions for a region at the time of issue. These ratings cannot predict or guarantee whether an avalanche will occur. A location search identifies the region. The ratings do not cover individual slopes or ski resort terrain.',
                     ),
                     t(

@@ -45,7 +45,7 @@ export function termsPage(lang: Locale, avalanche = false): Page {
         ...(avalanche
           ? [
               t(
-                '日本雪崩ネットワーク（JAN）の雪崩危険度は閲覧専用です。第三者への再配布・転用、期限後の保存や再表示はできません。最新の情報は対象山域の詳細リンクから確認してください。',
+                '日本雪崩ネットワーク（JAN）の雪崩危険度は閲覧専用です。第三者への再配布・転用、期限後の保存や再表示はできません。最新の情報は該当する地域の詳細リンクから確認してください。',
                 'Japan Avalanche Network (JAN) ratings are for viewing only. Do not redistribute or repurpose them, or retain or display them after expiry. Open the regional bulletin link to check current conditions.',
               ),
             ]

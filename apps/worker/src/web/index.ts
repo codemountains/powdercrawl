@@ -19,7 +19,7 @@ export function createWebApp() {
   const app = new Hono<{ Bindings: Env }>();
   app.onError((error, c) => {
     logError('web', error, executionContextOf(c));
-    return errorResponse(c.req.raw, isTransientD1Error(error) ? 503 : 500);
+    return errorResponse(c.env, c.req.raw, isTransientD1Error(error) ? 503 : 500);
   });
   app.use('*', async (c, next) => {
     await next();
@@ -81,10 +81,10 @@ export function createWebApp() {
       return (await discovery(url.pathname, url.origin, snowData(), webEnabled(c.env), appEnabled(c.env)))!;
     }
     if (format) record.format = format;
-    if (!format) return errorResponse(c.req.raw, 406);
+    if (!format) return errorResponse(c.env, c.req.raw, 406);
 
     if (path === avalanchePath || path === '/ja' + avalanchePath) {
-      if (!webEnabled(c.env)) return errorResponse(c.req.raw, 404);
+      if (!webEnabled(c.env)) return errorResponse(c.env, c.req.raw, 404);
       if (path !== avalanchePath) {
         url.pathname = avalanchePath + (explicitMd ? '.md' : '');
         return c.redirect(url.href, 308);
@@ -95,7 +95,7 @@ export function createWebApp() {
 
     const forecastEnabled = c.env.FORECAST_ENABLED === 'true';
     if (path === forecastPath || path === '/ja' + forecastPath) {
-      if (!forecastEnabled) return errorResponse(c.req.raw, 404);
+      if (!forecastEnabled) return errorResponse(c.env, c.req.raw, 404);
       // Sites that link here, such as ChatGPT, append utm_* parameters, which the strict forecast query rejects.
       const tracking = [...url.searchParams.keys()].filter((name) => name.startsWith('utm_'));
       for (const name of tracking) url.searchParams.delete(name);
@@ -105,6 +105,7 @@ export function createWebApp() {
       const { forecastPage } = await import('./pages/forecast');
       const page = await forecastPage(c.env, c.req.raw, url, lang, c.executionCtx);
       const response = await pageResponse(page, {
+        env: c.env,
         path,
         url,
         lang,
@@ -162,11 +163,11 @@ export function createWebApp() {
         });
       } catch (error) {
         if (!(error instanceof RangeError)) throw error;
-        return errorResponse(c.req.raw, 400, { detail: error.message });
+        return errorResponse(c.env, c.req.raw, 400, { detail: error.message });
       }
     }
-    if (!page) return errorResponse(c.req.raw, 404);
-    const response = await pageResponse(page, { path, url, lang, format, request: c.req.raw });
+    if (!page) return errorResponse(c.env, c.req.raw, 404);
+    const response = await pageResponse(page, { env: c.env, path, url, lang, format, request: c.req.raw });
     if (edge && key && response.status === 200) {
       const stored = response.clone();
       stored.headers.set('Cache-Control', edgeCacheControl);

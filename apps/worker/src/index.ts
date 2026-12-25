@@ -28,7 +28,7 @@ export default {
     let response: Response;
     if (limit === 'requests' || limit === 'reads') {
       surface = 'limit';
-      response = isMcp ? tooManyRequests() : await errorResponse(request, 429);
+      response = isMcp ? tooManyRequests() : await errorResponse(env, request, 429);
     } else {
       if (isMcp) {
         // Loading the MCP app takes tens of milliseconds of CPU. A tool call then reads the

@@ -99,6 +99,10 @@ test('only active HTML shows JAN ratings, labels, notices, credits, links and ti
     const ja = lang === 'ja';
     const path = (ja ? '' : '/en') + '/avalanche';
     const home = await (await query(path)).text();
+    if (ja) {
+      assert.ok(home.includes('<h1>雪崩情報</h1>'));
+      assert.ok(home.includes('日本雪崩ネットワーク（JAN）が発表する雪崩情報を地域ごとに確認できます。'));
+    }
     assert.ok(home.includes(origin + path + '?region=demo'));
     for (const name of ['query', 'region', 'latitude', 'longitude']) assert.ok(home.includes('name="' + name + '"'));
     assert.doesNotMatch(home, /#f7941e|jan-current/);

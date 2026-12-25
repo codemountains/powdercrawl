@@ -229,7 +229,7 @@ export async function nearbySnowPage({
     });
   if (avalancheAvailable?.(place))
     navigation.push({
-      label: t('山域の雪崩情報を調べる', 'Check regional avalanche information'),
+      label: t('雪崩情報を調べる', 'Check regional avalanche information'),
       href: destinationUrl(url.origin + href(avalanchePath), place),
       nofollow: true,
     });

@@ -4,6 +4,7 @@ import { renderHistoryTable } from './history-table';
 import { anchor, escapeHtml, renderCell } from './html';
 import { renderNearbySnowForm } from './nearby-snow';
 import { renderRankingTable } from './ranking-table';
+import { renderSearchBox } from './search';
 
 export function linkList(items: Link[], className = 'pills') {
   return '<ul class="' + className + '">' + items.map((item) => '<li>' + anchor(item) + '</li>').join('') + '</ul>';
@@ -77,11 +78,13 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
       body +
       '</tbody></table></div>';
   }
-  let controls = section.nearbySnowForm
-    ? renderNearbySnowForm(section.nearbySnowForm, lang)
-    : section.controls?.length
-      ? linkList(section.controls, 'data-controls')
-      : '';
+  let controls = section.search
+    ? renderSearchBox(section.search, lang)
+    : section.nearbySnowForm
+      ? renderNearbySnowForm(section.nearbySnowForm, lang)
+      : section.controls?.length
+        ? linkList(section.controls, 'data-controls')
+        : '';
   if ((history || ranking) && controls) {
     const t = translator(lang);
     const label = ranking ? t('表示件数', 'Results') : t('期間', 'Period');

@@ -8,11 +8,11 @@ const master = (name) => parse(input(name + '/master.csv'), { columns: true, bom
 const municipalities = JSON.parse(input('ski-resorts/municipalities.json'));
 const records = new Map();
 
-function add(id, spellings, detail) {
+function add(id, spellings, prefectureIds, detail) {
   if (records.has(id)) throw Error('Duplicate place ID: ' + id);
   const names = [detail[0], ...spellings].filter(Boolean).map(normalizeAreaInput);
   // Normalization folds whitespace to spaces. A tab keeps a match inside one spelling.
-  records.set(id, { names: [...new Set(names)].join('\t'), detail: JSON.stringify(detail) });
+  records.set(id, { names: [...new Set(names)].join('\t'), prefectureIds, detail: JSON.stringify(detail) });
 }
 
 function position(row, prefix = '') {
@@ -26,13 +26,7 @@ function position(row, prefix = '') {
 // The Detail tuple in place-index.ts avoids repeating field names for every point.
 for (const row of master('mountains')) {
   const spellings = [row.readings, row.aliases, row.romaji].flatMap((list) => list.split('|'));
-  add(row.mountain_id, spellings, [
-    row.name_ja,
-    row.prefecture_ids.split('|'),
-    row.areas,
-    row.point_type,
-    position(row),
-  ]);
+  add(row.mountain_id, spellings, row.prefecture_ids, [row.name_ja, row.areas, row.point_type, position(row)]);
 }
 
 for (const row of master('ski-resorts')) {
@@ -40,19 +34,22 @@ for (const row of master('ski-resorts')) {
   const municipality = municipalities[row.municipality_code];
   const prefecture = areaByName(prefectures[Number(row.prefecture_code) - 1]);
   if (!municipality || !prefecture || row.point_count !== '2') throw Error('Invalid resort: ' + row.resort_id);
-  add(
-    row.resort_id,
-    [],
-    [row.name_ja, [prefecture.id], municipality, row.status, position(row, 'upper_'), position(row, 'base_')],
-  );
+  add(row.resort_id, [], prefecture.id, [
+    row.name_ja,
+    municipality,
+    row.status,
+    position(row, 'upper_'),
+    position(row, 'base_'),
+  ]);
 }
 
-// Keep three parallel columns in ID order. The Worker only parses the records on the requested page.
+// Keep the columns parallel and in ID order. The Worker only parses the records on the requested page.
 const ids = [...records.keys()].sort();
 const output = new URL('../../packages/snow-data/src/query/place-index.json', import.meta.url);
 const index = {
   ids: ids.join('\n'),
   names: ids.map((id) => records.get(id).names).join('\n'),
+  prefectures: ids.map((id) => records.get(id).prefectureIds).join('\n'),
   details: ids.map((id) => records.get(id).detail).join('\n'),
 };
 const content = JSON.stringify(index);

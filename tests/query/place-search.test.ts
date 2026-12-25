@@ -1,19 +1,29 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { type NearbySnowOptions, nearbySnowPath, placePageSize, SnowData } from '@powdercrawl/snow-data/query';
+import {
+  listPlaces,
+  type NearbySnowOptions,
+  nearbySnowPath,
+  placeDirectory,
+  placePageSize,
+  SnowData,
+} from '@powdercrawl/snow-data/query';
+import { areaByName } from '@powdercrawl/snow-data/stations/regions';
 import { parse } from 'csv-parse/sync';
 import { openPlaceIndex, placeAt } from '../../packages/snow-data/src/query/place-index.ts';
+import { prefectures } from '../../scripts/shared/prefectures.ts';
 
 const origin = 'https://powder.example';
 const path = origin + nearbySnowPath;
 // Any D1 access before the user has picked a destination fails this test.
 const search = (options: NearbySnowOptions) => new SnowData({} as D1Database, origin).nearbySnow(options);
 
+function master(name: string): Record<string, string>[] {
+  return parse(readFileSync('data/' + name + '/master.csv'), { columns: true });
+}
+
 test('the generated place index keeps the coordinates and point types of both masters', () => {
-  function master(name: string): Record<string, string>[] {
-    return parse(readFileSync('data/' + name + '/master.csv'), { columns: true });
-  }
   const mountains = master('mountains');
   const resorts = master('ski-resorts').filter((r) => r.status === 'verified' || r.status === 'estimated');
   const points = new Map([...mountains, ...resorts].map((r) => [r.mountain_id ?? r.resort_id, r]));
@@ -45,9 +55,13 @@ test('the index opens each column on first use and parses only selected rows', (
       reads.push('ids');
       return 'mountain-000001\nmountain-000002';
     },
+    get prefectures() {
+      reads.push('prefectures');
+      return 'nagano\ngifu|nagano';
+    },
     get details() {
       reads.push('details');
-      return '["北山",["nagano"],"","summit",[36,138,500]]\nnot parsed';
+      return '["北山","","summit",[36,138,500]]\nnot parsed';
     },
   });
   assert.deepEqual(reads, []);
@@ -56,9 +70,82 @@ test('the index opens each column on first use and parses only selected rows', (
   assert.deepEqual(reads, ['names']);
   assert.equal(index.lookup('', 'mountain-000001', 0).selected, 0);
   assert.deepEqual(reads, ['names', 'ids']);
+  assert.deepEqual(
+    [...index.rowsByPrefecture('mountain')],
+    [
+      ['nagano', [0, 1]],
+      ['gifu', [1]],
+    ],
+  );
+  assert.equal(index.rowsByPrefecture('ski_resort').size, 0);
+  assert.deepEqual(reads, ['names', 'ids', 'prefectures']);
   assert.equal(index.placeAt(0, 'ja').name, '北山');
   assert.equal(index.placeAt(0, 'en').location, 'Nagano');
-  assert.deepEqual(reads, ['names', 'ids', 'details']);
+  assert.deepEqual(reads, ['names', 'ids', 'prefectures', 'details']);
+});
+
+test('every mountain and ski resort of the masters is listed in each prefecture it belongs to', () => {
+  const prefectureIds = prefectures.map((name) => areaByName(name)!.id);
+  const members = {
+    mountain: master('mountains').map((row) => ({ id: row.mountain_id, in: row.prefecture_ids.split('|') })),
+    ski_resort: master('ski-resorts').map((row) => ({
+      id: row.resort_id,
+      in: [prefectureIds[Number(row.prefecture_code) - 1]],
+    })),
+  };
+  for (const kind of ['mountain', 'ski_resort'] as const) {
+    const directory = placeDirectory(kind);
+    assert.equal(directory.total, members[kind].length);
+    // North to south, leaving out prefectures without a place of this kind.
+    assert.deepEqual(
+      directory.prefectures.map(({ id }) => id),
+      prefectureIds.filter((id) => members[kind].some((place) => place.in.includes(id))),
+    );
+    for (const { id, count } of directory.prefectures) {
+      const listed = listPlaces('ja', kind, id).map((place) => place.id);
+      const expected = members[kind].filter((place) => place.in.includes(id)).map((place) => place.id);
+      assert.equal(count, expected.length, id);
+      assert.deepEqual(listed.sort(), expected.sort(), id);
+    }
+    assert.deepEqual(listPlaces('ja', kind, 'tohoku'), []);
+  }
+});
+
+test('mountains are listed from the highest, and the ski resorts of a municipality stay together', () => {
+  for (const { id } of placeDirectory('mountain').prefectures) {
+    const elevations = listPlaces('ja', 'mountain', id).map((place) => place.elevation ?? -Infinity);
+    assert.deepEqual(
+      elevations,
+      elevations.toSorted((a, b) => b - a),
+      id,
+    );
+  }
+  for (const { id } of placeDirectory('ski_resort').prefectures) {
+    const resorts = listPlaces('ja', 'ski_resort', id);
+    const runs = resorts.map((place) => place.location).filter((location, i, all) => location !== all[i - 1]);
+    assert.equal(runs.length, new Set(runs).size, id);
+    // Both ends of the lifts come in the same order, so a table can show them side by side.
+    const bases = listPlaces('ja', 'ski_resort', id, 'base');
+    assert.deepEqual(
+      bases.map((place) => [place.id, place.point]),
+      resorts.map((place) => [place.id, 'base']),
+    );
+  }
+});
+
+test('a listed place names the prefecture of its list only when it spans others as well', () => {
+  const mountains = new Map(master('mountains').map((row) => [row.mountain_id, row]));
+  for (const lang of ['ja', 'en'] as const) {
+    for (const prefecture of placeDirectory('mountain').prefectures) {
+      for (const { id, location, locality } of listPlaces(lang, 'mountain', prefecture.id)) {
+        const { areas, prefecture_ids } = mountains.get(id)!;
+        const expected = prefecture_ids.includes('|') ? location : areas.split('|').join(lang === 'ja' ? '・' : ', ');
+        assert.equal(locality, expected, id);
+      }
+    }
+    const resort = listPlaces(lang, 'ski_resort', 'nagano').find(({ id }) => id === 'ski-000360');
+    assert.equal(resort?.locality, '白馬村');
+  }
 });
 
 test('one reading, alias, romanized name or substring still requires a choice', async () => {

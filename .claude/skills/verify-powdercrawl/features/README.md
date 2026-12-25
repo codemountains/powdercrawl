@@ -25,7 +25,7 @@ This directory holds the recipes for verifying what Powdercrawl's users see. Rea
 
 ## Features
 
-- [Station search](./station-search.md): suggestions on the home page, the station directory query, and the MCP `search_stations` tool.
+- [Station search](./station-search.md): suggestions on the home page and the station directory, the directory query, and the MCP `search_stations` tool.
 - [Station pages](./station-pages.md): the latest, hourly, daily, and statistics views in HTML, in Markdown, and through MCP.
 - [Rankings](./rankings.md): snowfall rankings for the whole country and by region, on the web and through MCP.
 - [Hourly ingest](./hourly-ingest.md): the cron, its D1 rows, and the published values.

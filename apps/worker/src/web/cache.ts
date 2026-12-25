@@ -205,7 +205,7 @@ export async function cacheKey(
 
 export function pageCacheScope(path: string, format: string): CacheScope {
   if (path === '/upper-air' || path.startsWith('/upper-air/')) return { format, upperAir: true };
-  return { format, catalogOnly: path === '/stations' || path === '/regions', season: /^\/stations\/\d{5}$/.test(path) };
+  return { format, catalogOnly: findRoute(path)?.route.catalogOnly, season: /^\/stations\/\d{5}$/.test(path) };
 }
 
 /** Forecast keys share the private key, but are independent of JMA publication revisions. */

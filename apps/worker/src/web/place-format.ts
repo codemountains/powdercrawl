@@ -1,7 +1,7 @@
 import { type Place, placeSources } from '@powdercrawl/snow-data/query';
 import { type Cell, type Locale, link, translator } from './model';
 
-export function placeSource(lang: Locale, place?: Place): Cell {
+export function placeSource(lang: Locale, place?: Pick<Place, 'kind'>): Cell {
   const t = translator(lang);
   const mountains = link(t('山岳', 'Mountains'), placeSources.mountain);
   const resorts = link(t('スキー場', 'Ski resorts'), placeSources.ski_resort);
@@ -14,6 +14,10 @@ export function placeSource(lang: Locale, place?: Place): Cell {
       link('CC BY 4.0', placeSources.license),
     ],
   };
+}
+
+export function elevation(place: Place) {
+  return place.elevation === null ? '—' : place.elevation + ' m';
 }
 
 export function originLabel(place: Place, lang: Locale) {

@@ -536,7 +536,10 @@ export async function verifyMcp(ctx) {
     englishUrl(ctx, stationPath + '/hourly', { hours: 24 }),
     hourly.url,
   );
-  await citation(ctx, search, '/stations', { q: 'Hakuba', region: 'nagano' }, [station.url, 'Search term: Hakuba']);
+  await citation(ctx, search, '/stations', { q: 'Hakuba', region: 'nagano' }, [
+    '| ' + station.nameEn + ' | ' + station.id + ' |',
+    'Search term: Hakuba',
+  ]);
   await citation(ctx, latest, stationPath, {}, [station.nameEn, station.id, '24-hour snowfall']);
   await citation(ctx, daily, stationPath + '/daily', { days: 2 }, [station.nameEn, 'Requested window: 2 days']);
   const { lang: _language, ...nearbyQuery } = nearbyArgs;

@@ -37,9 +37,15 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
   const inlineLinks = (items: Link[]) => items.map(mdLink).join(' · ');
   const lines = ['# ' + mdText(page.title), '', mdText(page.description), ''];
   if (page.dataView) {
-    for (const fact of page.dataView.facts ?? []) lines.push('- ' + mdText(fact.label) + ': ' + mdCell(fact.value));
-    if (page.dataView.facts?.length) lines.push('');
-    if (page.dataView.navigation) lines.push(inlineLinks(page.dataView.navigation), '');
+    const { facts, entryUrl, navigation } = page.dataView;
+    for (const fact of facts ?? []) lines.push('- ' + mdText(fact.label) + ': ' + mdCell(fact.value));
+    if (entryUrl) {
+      // Escaping or encoding the placeholder would hide that it stands for an ID.
+      const placeholder = '{' + entryUrl.id + '}';
+      lines.push('- ' + mdText(entryUrl.label) + ': ' + new URL(entryUrl.href, url).href + placeholder);
+    }
+    if (facts?.length || entryUrl) lines.push('');
+    if (navigation) lines.push(inlineLinks(navigation), '');
   }
   for (const section of page.sections) {
     if (section.heading) lines.push('#'.repeat(section.headingLevel ?? 2) + ' ' + mdText(section.heading), '');
@@ -55,9 +61,13 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
         '',
       );
     if (section.controls) lines.push(inlineLinks(section.controls), '');
-    if (section.table) {
+    const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |';
+    if (section.markdownTable) {
+      const { headers, rows } = section.markdownTable;
+      // The ID column has the name of the MCP argument, which escaping would change.
+      lines.push(row(headers), row(headers.map(() => '---')), ...rows.map((cells) => row(cells.map(mdText))), '');
+    } else if (section.table) {
       const { headers, rows } = section.table;
-      const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |';
       lines.push(row(headers.map(mdText)), row(headers.map(() => '---')));
       for (const cells of rows) lines.push(row(cells.map(mdCell)));
       lines.push('');

@@ -59,7 +59,7 @@ export function renderPage(
   url: URL,
   lang: Locale,
   markdown: boolean,
-  avalancheHref?: string,
+  avalancheRoute?: string,
 ) {
   const t = translator(lang);
   const here = localPath(path, lang);
@@ -118,6 +118,8 @@ export function renderPage(
   };
   const json = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
   const connect = page.home || page.sections.some((section) => section.prompt || section.clients?.length);
+  const search = page.home || page.sections.some((section) => section.search);
+  const stationSearch = page.home || page.sections.some((section) => section.search?.target === 'station');
   const title = escapeHtml(
     page.home ? 'Powdercrawl | ' + page.title.replace(/\.$/, '') : page.title + ' | Powdercrawl',
   );
@@ -186,11 +188,13 @@ export function renderPage(
     (page.avalanche?.css ?? '') +
     '</style><link rel="stylesheet" href="/site-header.css">' +
     (connect ? '<link rel="stylesheet" href="/connect.css">' : '') +
+    (search ? '<link rel="stylesheet" href="/search.css">' : '') +
     (page.home
       ? '<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-chat.css"><link rel="stylesheet" href="/home-depth.css"><link rel="stylesheet" href="/home-faq.css">'
       : '<link rel="stylesheet" href="/data-pages.css">') +
     '<script defer src="/site-header.js"></script>' +
     (connect ? '<script defer src="/connect.js"></script>' : '') +
+    (stationSearch ? '<script type="module" src="/station-search.js"></script>' : '') +
     (page.home
       ? '<script type="module" src="/home-search.js"></script><script defer src="/home-chat.js"></script><script defer src="/home-depth.js"></script><script type="module" fetchpriority="low" src="/home-scene.js"></script><script type="module" fetchpriority="low" src="/home-snowflake.js"></script>'
       : '') +
@@ -199,7 +203,7 @@ export function renderPage(
     '</script></head><body><a class="skip" href="#main">' +
     t('本文へ', 'Skip to content') +
     '</a>' +
-    renderSiteHeader(lang, alternate, avalancheHref) +
+    renderSiteHeader(lang, path, alternate, avalancheRoute) +
     '<main id="main">' +
     renderMain(shown, lang, closing) +
     '</main><footer>' +

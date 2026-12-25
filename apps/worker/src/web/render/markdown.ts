@@ -8,8 +8,11 @@ function mdText(text: string) {
 }
 
 export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Closing) {
-  const mdLink = ({ label, href }: Link) => {
-    const target = new URL(href, url).href.replace(/[()<>|]/g, (c) => '%' + c.charCodeAt(0).toString(16));
+  const mdLink = ({ label, href, markdownHref }: Link) => {
+    const target = new URL(markdownHref ?? href, url).href.replace(
+      /[()<>|]/g,
+      (c) => '%' + c.charCodeAt(0).toString(16),
+    );
     return '[' + mdText(label) + '](' + target + ')';
   };
   const mdCell = (cell: Cell): string => {
@@ -36,17 +39,28 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
   };
   const inlineLinks = (items: Link[]) => items.map(mdLink).join(' · ');
   const lines = ['# ' + mdText(page.title), '', mdText(page.description), ''];
+  const t = translator(lang);
+  const list = page.dataView?.markdownList;
+  if (list) {
+    lines.push(
+      list.filtered
+        ? t('この一覧は全件のうち、条件に合う一部を掲載しています。', 'This is a filtered subset of the full list.')
+        : t('この一覧には全件を掲載しています。', 'This is the complete list.'),
+      '',
+    );
+  }
   if (page.dataView) {
-    const { facts, entryUrl, navigation } = page.dataView;
+    const { facts, navigation } = page.dataView;
     for (const fact of facts ?? []) lines.push('- ' + mdText(fact.label) + ': ' + mdCell(fact.value));
-    if (entryUrl) {
+    if (list) {
       // Escaping or encoding the placeholder would hide that it stands for an ID.
-      const placeholder = '{' + entryUrl.id + '}';
-      lines.push('- ' + mdText(entryUrl.label) + ': ' + new URL(entryUrl.href, url).href + placeholder);
+      const placeholder = '{' + list.id + '}';
+      lines.push('- ' + mdText(list.label) + ': ' + new URL(list.href, url).href + placeholder);
     }
-    if (facts?.length || entryUrl) lines.push('');
+    if (facts?.length || list) lines.push('');
     if (navigation) lines.push(inlineLinks(navigation), '');
   }
+  let listed = 0;
   for (const section of page.sections) {
     if (section.heading) lines.push('#'.repeat(section.headingLevel ?? 2) + ' ' + mdText(section.heading), '');
     for (const p of section.paragraphs ?? []) lines.push(mdText(p), '');
@@ -64,6 +78,7 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
     const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |';
     if (section.markdownTable) {
       const { headers, rows } = section.markdownTable;
+      listed += rows.length;
       // The ID column has the name of the MCP argument, which escaping would change.
       lines.push(row(headers), row(headers.map(() => '---')), ...rows.map((cells) => row(cells.map(mdText))), '');
     } else if (section.table) {
@@ -75,5 +90,11 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
     lines.push(...(section.links ?? []).map((item) => '- ' + mdLink(item)), '');
   }
   lines.push(mdText(closing.lead) + mdLink(closing.link), '');
+  if (list) {
+    lines.push(
+      t('一覧の終わり（' + listed + '件）', 'End of list (' + listed + (listed === 1 ? ' entry)' : ' entries)')),
+      '',
+    );
+  }
   return lines.join('\n');
 }

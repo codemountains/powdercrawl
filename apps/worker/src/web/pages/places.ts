@@ -89,7 +89,12 @@ export async function skiResortsPage({ lang }: PageContext): Promise<Page> {
           ),
         },
       ],
-      entryUrl: { label: t('スキー場のページ', 'Ski resort page'), href: placeHref(lang), id: 'place_id' },
+      markdownList: {
+        filtered: false,
+        label: t('スキー場のページ', 'Ski resort page'),
+        href: placeHref(lang),
+        id: 'place_id',
+      },
     },
     sections: [
       nameSearch(lang, 'ski_resort'),
@@ -145,16 +150,51 @@ export async function mountainsPage({ lang }: PageContext): Promise<Page> {
   };
 }
 
-/** Lists every mountain on one page, so an AI client need not follow links to read them all. */
-export async function prefectureMountainsPage({ lang }: PageContext, prefecture: string): Promise<Page | null> {
+export function elevationBand(meters: number | null) {
+  if (meters === null) return 'unknown';
+  if (meters >= 1000) return 'at-least-1000';
+  return meters >= 500 ? '500-to-under-1000' : 'below-500';
+}
+
+export async function prefectureMountainsPage(
+  { lang }: PageContext,
+  prefecture: string,
+  band?: string,
+): Promise<Page | null> {
   const { t, labels, href } = dataFormat(lang);
-  const mountains = listPlaces(lang, 'mountain', prefecture);
-  if (!mountains.length) return null;
+  const all = listPlaces(lang, 'mountain', prefecture);
+  if (!all.length) return null;
+  const ranges = [
+    { id: 'at-least-1000', label: t('1,000 m 以上', '1,000 m and above') },
+    { id: '500-to-under-1000', label: t('500 m 以上 1,000 m 未満', '500 m to under 1,000 m') },
+    { id: 'below-500', label: t('500 m 未満', 'Below 500 m') },
+    { id: 'unknown', label: t('標高不明', 'Unknown elevation') },
+  ].map((range) => ({ ...range, places: all.filter((place) => elevationBand(place.elevation) === range.id) }));
+  const selected = ranges.find((range) => range.id === band);
+  if (band && !selected) return null;
+  const mountains = selected?.places ?? all;
+  const path = href('/mountains/' + prefecture);
+  const listLink = (label: string, target: string): Link => ({ ...link(label, target), markdownHref: target + '.md' });
+  const otherBands: Link[] = [];
+  const facts = placeFacts(lang, 'mountain', mountains.length);
+  if (selected) {
+    facts.unshift({ label: t('都道府県の全件数', 'Prefecture total'), value: listLink(String(all.length), path) });
+  }
+  for (const { id, label, places } of ranges) {
+    const count = places.length;
+    if (!count && id === 'unknown') continue;
+    const value = t(count + '件', String(count));
+    if (count && id !== band) {
+      const target = path + '/' + id;
+      facts.push({ label, value: listLink(value, target) });
+      otherBands.push(listLink(label, target));
+    } else facts.push({ label, value });
+  }
   const name = areaByName(prefecture)![lang];
   const nameHeader = t('山名', 'Mountain');
   const detailHeaders = [labels.elevation, t('起点', 'Origin'), t('所在地・山域', 'Location')];
   return {
-    title: t(name + 'の山', 'Mountains in ' + name),
+    title: t(name + 'の山', 'Mountains in ' + name) + (selected ? ' · ' + selected.label : ''),
     description: t(
       name + 'の山を標高の高い順に並べます。山を選ぶと、周辺の気象庁観測所の降雪量と積雪深を確認できます。',
       'Mountains in ' + name + ' from the highest. Choose one to see snowfall and snow depth at nearby JMA stations.',
@@ -162,18 +202,24 @@ export async function prefectureMountainsPage({ lang }: PageContext, prefecture:
     dataset: catalog('mountain'),
     dataView: {
       schemaType: 'CollectionPage',
-      facts: placeFacts(lang, 'mountain', mountains.length),
-      entryUrl: { label: t('山のページ', 'Mountain page'), href: placeHref(lang), id: 'place_id' },
+      facts,
+      markdownList: {
+        filtered: Boolean(selected),
+        label: t('山のページ', 'Mountain page'),
+        href: placeHref(lang),
+        id: 'place_id',
+      },
       navigation: [link(t('都道府県を選ぶ', 'Choose a prefecture'), href('/mountains'))],
     },
     sections: [
       {
         id: 'mountains',
+        links: selected ? otherBands : undefined,
         heading: t('標高の高い順', 'From the highest'),
         paragraphs: [
           t(
-            '代表点は山の位置を示す点で、最高地点とは限りません。その標高は地形データから推定しています。',
-            'A representative point marks where a mountain is and may not be its highest ground. Its elevation is estimated from terrain data.',
+            '起点の「推定」は、代表点の標高を地形データから推定したことを示します。代表点は山の最高地点とは限りません。',
+            '“Estimated” in the Origin column means the elevation was estimated from terrain data at a representative point. It may not be the summit.',
           ),
         ],
         table: {
@@ -191,7 +237,7 @@ export async function prefectureMountainsPage({ lang }: PageContext, prefecture:
             place.name,
             place.id,
             elevation(place),
-            originLabel(place, lang),
+            place.point === 'representative' && place.estimated ? t('推定', 'estimated') : originLabel(place, lang),
             // The title already names the prefecture.
             place.locality || '—',
           ]),

@@ -962,7 +962,13 @@ test('indexes describe collections and reproduce station search conditions in bo
       (prefix ? 'Page URL: [Station directory](' : 'このページのURL：[観測所一覧](') + origin + path + query + ')';
     assert.ok(beforeTable.includes('](' + origin + prefix + '/methodology)'));
     assert.ok(!beforeTable.includes(htmlLink));
-    assert.ok(rest.at(-1)?.trimEnd().endsWith(htmlLink));
+    const end = prefix ? 'End of list (0 entries)' : '一覧の終わり（0件）';
+    assert.ok(
+      rest
+        .at(-1)
+        ?.trimEnd()
+        .endsWith(htmlLink + '\n\n' + end),
+    );
   }
 });
 

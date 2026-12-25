@@ -83,6 +83,7 @@ export interface Link {
   href: string;
   current?: boolean;
   nofollow?: true;
+  markdownHref?: string;
 }
 
 export function link(label: string, href: string): Link {
@@ -297,7 +298,7 @@ export interface Page {
   dataView?: {
     facts?: Array<{ label: string; value: Cell }>;
     /** Tells Markdown readers how an ID in a `markdownTable` becomes a URL: by adding it to `href`. */
-    entryUrl?: { label: string; href: string; id: 'station_id' | 'place_id' };
+    markdownList?: { label: string; href: string; id: 'station_id' | 'place_id'; filtered: boolean };
     navigation?: Link[];
     schemaType?: 'Dataset' | 'CollectionPage';
   };

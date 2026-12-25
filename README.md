@@ -24,7 +24,8 @@ Powdercrawl is an AI-native snow data service for Japan. Compare fresh snowfall,
 Ask your AI assistant where the fresh snow is. Powdercrawl gives it numbers it can check and cite.
 
 - **Traceable observations.** Readings come with sources and times. Powdercrawl distinguishes measurements, agency aggregates and its own calculations. Use the observation time for hourly readings, reporting dates for daily and seasonal values, and the sounding time and pressure level for upper-air comparisons.
-- **One query, three formats.** HTML pages, Markdown pages, and MCP tools return the same definitions and the same numbers.
+- **One query, three formats.** HTML pages, Markdown pages, and MCP tools use the same definitions and numbers for observations and forecasts.
+- **Backcountry avalanche information.** Japan Avalanche Network (JAN) danger ratings appear only [on the web](https://powdercrawl.com/en/avalanche) and in clients that support MCP Apps. The model receives search results and links. Markdown links to the web view.
 - **Free and open.** No sign-up, no API key, no ads. Japanese and English.
 
 ## Use it
@@ -83,6 +84,8 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `compare_stations` | Snow depth and snowfall for 2–10 stations at the same time |
 | `get_weather_forecast` | Open-Meteo hourly forecasts and daily snowfall totals by model for a mountain, a ski resort point or coordinates with optional elevation |
 | `compare_places` | Nearby station snow and model forecasts for 2–5 mountains or ski resort points, including the upper area and base of one resort |
+| `get_avalanche_danger` | Matching regions or places, bulletin availability and a web link to open if the MCP App does not appear |
+| `refresh_avalanche_danger` | **MCP App only.** Refreshes the view with current JAN ratings when available |
 
 ### Example questions
 
@@ -93,6 +96,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 - Compare snowfall at Hakuba and Myoko over the past 12 hours.
 - How did the 850 hPa temperature change over Sapporo in the last three days?
 - How much snow do JMA and ECMWF forecast for each hour tomorrow morning near 36.7° N, 137.83° E at 1,800 m?
+- Where can I read the current avalanche bulletin for this mountain?
 
 ### Read the data without MCP
 
@@ -113,8 +117,9 @@ Omit `/en` for Japanese. An overview for AI crawlers is at [`/llms.txt`](https:/
 
 - **Sources.** The [Japan Meteorological Agency](https://www.jma.go.jp/) (JMA) supplies surface data through nationwide CSV files and AMeDAS, and radiosonde observations through [WIS 2.0](https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/wmo-information-system-wis/wis2-overview) Core data. You can reuse the observations and Powdercrawl's calculations freely. The [terms](https://powdercrawl.com/en/terms#reuse) say how to credit them.
 - **Forecasts.** Powdercrawl sends the requested coordinates and optional elevation to [Open-Meteo](https://open-meteo.com/) and relays each model’s values unchanged. Forecasts can differ from conditions on a slope. For reuse, credit Open-Meteo, link to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and disclose any changes.
+- **Avalanche ratings.** JAN assesses regional backcountry conditions at the time of issue. Ratings are for viewing only and do not cover ski resort terrain or individual slopes. Follow the link beside the ratings to read the full JAN bulletin.
 - **Collection and retention.** Hourly observation data is collected every hour, and missed hours are backfilled automatically. Hourly values are kept for 14 days and daily values for 30 days. Powdercrawl focuses on recent conditions and does not keep a long-term archive.
-- **Scope.** Powdercrawl does not produce its own forecasts, score powder, or rate snow quality. It leaves interpretation to the AI client and the final decision to you.
+- **Scope.** Powdercrawl does not produce its own forecasts, score powder, or rate snow quality. Your AI client can interpret observations and forecasts. The final decision is yours.
 
 > [!WARNING]
 > Stations are often far below the summit or the upper slopes. Balloons drift, and pressure levels vary in height. Neither reading describes conditions on a specific slope. Powdercrawl does not assess avalanche risk, snow quality or slope safety, or report lift operations. Always check local conditions and avalanche forecasts before heading out.

@@ -3,7 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { applyMigrations } from './migrations.mjs';
 
-export async function localWorker(outboundService, assetsDirectory, { now, upstream, forecastEnabled } = {}) {
+export async function localWorker(
+  outboundService,
+  assetsDirectory,
+  { now, upstream, forecastEnabled, avalanche } = {},
+) {
   const root = new URL('../../', import.meta.url);
   const config = JSON.parse(await readFile(new URL('wrangler.jsonc', root), 'utf8'));
   const heartbeat = JSON.parse(await readFile(new URL('apps/heartbeat/wrangler.jsonc', root), 'utf8'));
@@ -45,6 +49,7 @@ export async function localWorker(outboundService, assetsDirectory, { now, upstr
           bindings: {
             ...config.vars,
             ...(forecastEnabled !== undefined && { FORECAST_ENABLED: String(forecastEnabled) }),
+            ...(avalanche && { AVALANCHE_REGION_CODES: avalanche.regionCodes }),
           },
           d1Databases: ['DB'],
           r2Buckets: ['RAW'],
@@ -56,7 +61,10 @@ export async function localWorker(outboundService, assetsDirectory, { now, upstr
           versionMetadata: 'WORKER_VERSION',
           ...(assetsDirectory && { assets: { directory: assetsDirectory, routerConfig: { has_user_worker: true } } }),
         },
-        await bundle('apps/heartbeat/dist/index.js', heartbeat),
+        {
+          ...(await bundle('apps/heartbeat/dist/index.js', heartbeat)),
+          ...(avalanche && { bindings: avalanche.endpoints }),
+        },
       ],
     }),
   );

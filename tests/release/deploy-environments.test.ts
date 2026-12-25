@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { searchPlaces } from '@powdercrawl/snow-data/query';
 import { unstable_readConfig as readConfig } from 'wrangler';
 
 test('tracked files use only fixture account names in literal staging hostnames', () => {
@@ -42,6 +43,16 @@ for (const [env, worker, requests, reads] of [
     assert.ok(['shadow', 'enforce'].includes(String(config.vars.READ_LIMIT_MODE)), 'READ_LIMIT_MODE');
     assert.equal(config.vars.FORECAST_ENABLED, 'true');
     assert.equal(config.vars.FORECAST_BUDGET, env || 'staging');
+    assert.equal(config.vars.AVALANCHE_WEB_ENABLED, 'true');
+    assert.equal(config.vars.AVALANCHE_APP_ENABLED, 'true');
+    const regions = String(config.vars.AVALANCHE_REGION_CODES).split(',');
+    assert.ok(regions.every((code) => /^[a-z0-9_-]+$/.test(code)));
+    assert.equal(new Set(regions).size, regions.length);
+    const resorts = String(config.vars.AVALANCHE_RESORT_IDS).split(',');
+    assert.equal(new Set(resorts).size, resorts.length);
+    for (const placeId of resorts) {
+      assert.equal(searchPlaces('ja', { placeId }).place?.kind, 'ski_resort', placeId);
+    }
     assert.deepEqual(config.kv_namespaces, [{ binding: 'FORECAST_CACHE' }]);
     const heartbeat = readConfig({ config: 'apps/heartbeat/wrangler.jsonc', env });
     assert.equal(heartbeat.name, worker.replace('powdercrawl-', 'powdercrawl-heartbeat-'));

@@ -12,19 +12,17 @@ import { cacheJsonSchema } from './schema-cache';
 import { type RegisterTool, registerTools, type ToolConfig, toolUpdate } from './tools';
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-const observationUpdate = {
-  ...toolUpdate,
-  addedOutputs: {},
-  addedInputs: { get_observation_history: toolUpdate.addedInputs.get_observation_history },
-  addedTools: toolUpdate.addedTools.filter((name) => name !== forecastTool && name !== comparePlacesTool),
-};
 
-function updates(withForecast: boolean, withApp: boolean) {
-  const base = withForecast ? toolUpdate : observationUpdate;
-  // Only advertise the tool a model may use. The refresh tool belongs to the app.
-  const notice = withApp
-    ? { ...base, toolsRevision: '2026-12-25.2', addedTools: [...base.addedTools, avalancheTool] }
-    : base;
+function updates(names: ReadonlySet<string>) {
+  // Limit the model's notice to registered tools. The app-only refresh tool has no notice.
+  const fields = (changes: Record<string, string[]>) =>
+    Object.fromEntries(Object.entries(changes).filter(([name]) => names.has(name)));
+  const notice = {
+    ...toolUpdate,
+    addedTools: toolUpdate.addedTools.filter((name) => names.has(name)),
+    addedInputs: fields(toolUpdate.addedInputs),
+    addedOutputs: fields(toolUpdate.addedOutputs),
+  };
   return { type: 'text' as const, text: JSON.stringify(notice) };
 }
 
@@ -69,7 +67,7 @@ function enabledTools(forecast: boolean, app: boolean) {
     const names = new Set(definedTools().map(([name]) => name));
     if (forecast) names.add(forecastTool).add(comparePlacesTool);
     if (app) names.add(avalancheTool).add(refreshAvalancheTool);
-    enabled = { names, notice: updates(forecast, app) };
+    enabled = { names, notice: updates(names) };
     features.set(key, enabled);
   }
   return enabled;

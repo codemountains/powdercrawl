@@ -9,6 +9,7 @@ With it, your assistant can:
 - check temperature, wind, precipitation, humidity, and visibility at a station
 - read weather balloon observations at 850, 700, and 500 hPa
 - compare nearby snow observations and model forecasts across mountains and ski resorts, including the upper area and base of the same resort
+- find backcountry avalanche bulletins by region, mountain, supported ski resort or coordinates
 
 Answers can cite the observation time, unit, source, and matching Powdercrawl page.
 
@@ -28,14 +29,17 @@ You do not need an account or an API key. All tools are read-only.
 - **Claude chat and Cowork.** Open the plugin's page and connect Powdercrawl under **Connectors**.
 - **Other clients.** Follow the [connection guide](https://powdercrawl.com/en/docs/mcp).
 
-The plugin contains the skill and the address of the MCP server, `https://powdercrawl.com/mcp`. It runs no code on your computer.
+The plugin contains the skill and the address of the MCP server, `https://powdercrawl.com/mcp`.
+
+Clients that support MCP Apps can display current avalanche danger ratings. The assistant receives search results and links only. If the view does not appear, follow the link in the answer or [search on the web](https://powdercrawl.com/en/avalanche).
 
 ## Data sources
 
 - **Observations.** The [Japan Meteorological Agency](https://www.jma.go.jp/) (JMA) supplies station and weather balloon observations. Powdercrawl calculates some figures from them, such as rankings and changes in snow depth.
 - **Forecasts.** [Open-Meteo](https://open-meteo.com/) supplies forecasts under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Powdercrawl passes on each model's values unchanged.
+- **Avalanche information.** Japan Avalanche Network (JAN) ratings describe regional backcountry conditions at the time of issue. They are for viewing only and do not cover individual slopes or ski resort terrain. Follow the link beside the ratings to read the full JAN bulletin.
 
-The [terms of use](https://powdercrawl.com/en/terms#reuse) explain how to credit both. Stations are often far below the upper slopes, and Powdercrawl does not assess avalanche risk or slope safety, or report lift operations. Check local conditions before you go.
+The [terms of use](https://powdercrawl.com/en/terms#reuse) explain how to credit observations and forecasts. Stations are often far below the upper slopes, and Powdercrawl does not assess avalanche risk or slope safety, or report lift operations. Check local conditions before you go.
 
 ## What is sent where
 

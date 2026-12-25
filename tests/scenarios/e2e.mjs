@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { runReleaseProbe } from '../../scripts/release/probe.mjs';
 import { runVerification } from '../../scripts/release/verification.mjs';
+import { releaseToolInputs } from '../../scripts/release/verify-mcp.mjs';
 import { releaseChecks } from '../../scripts/release/verify-release.mjs';
 import { localWorker } from '../support/local-worker.mjs';
+import { verifyAvalanche } from './avalanche.mjs';
 import { verifyPlaceComparison } from './compare-places.mjs';
 import { verifyForecast } from './forecast.mjs';
 import { verifyOpenAIAppsChallenge } from './openai-apps-challenge.mjs';
@@ -161,7 +163,9 @@ async function jma(request) {
   return new Response(Buffer.from(rows.join('\r\n'), 'latin1'));
 }
 
+const expectedTools = releaseToolInputs();
 await verifyOpenAIAppsChallenge();
+if (expectedTools.get_avalanche_danger) await verifyAvalanche(origin);
 await verifyForecast(origin);
 await verifyPlaceComparison(origin);
 await verifyUpperAir(origin);
@@ -219,23 +223,7 @@ try {
   });
   await client.connect(transport);
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), [
-    'compare_places',
-    'compare_stations',
-    'find_nearby_stations',
-    'get_latest_observations',
-    'get_nearby_snow',
-    'get_observation_history',
-    'get_rankings',
-    'get_snowfall_totals',
-    'get_statistics',
-    'get_upper_air_history',
-    'get_upper_air_observations',
-    'get_weather_forecast',
-    'list_regions',
-    'search_observations',
-    'search_stations',
-  ]);
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), Object.keys(expectedTools).sort());
   assert.ok(tools.every((tool) => tool.annotations.readOnlyHint && tool.outputSchema));
   for (const tool of tools) {
     assert.ok(tool.title?.trim(), `Missing display title for ${tool.name}`);

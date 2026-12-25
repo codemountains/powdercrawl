@@ -71,7 +71,9 @@ const baseInputs = {
 };
 
 // Staging uses the top-level configuration. A missing tool must still fail the release check.
-export function releaseToolInputs(vars) {
+export function releaseToolInputs(
+  vars = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8')).vars,
+) {
   if (!appEnabled(vars)) return baseInputs;
   const selection = ['region', 'query', 'place_id', 'point', 'offset', 'latitude', 'longitude', 'lang'];
   return {
@@ -186,18 +188,27 @@ export async function verifyMcp(ctx) {
         response.headers.get('content-type')?.split(';')[0],
       );
   }
-  const { vars } = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
-  const inputs = releaseToolInputs(vars);
+  const inputs = releaseToolInputs();
   ctx.check(
     'Every advertised tool has a release case',
     Object.keys(inputs).sort(),
     tools.map((tool) => tool.name).sort(),
   );
   for (const tool of tools) {
-    if (tool.name === 'get_avalanche_danger')
+    if (tool.name === 'get_avalanche_danger') {
+      ctx.check('The JAN app advertises resources', true, !!client.getServerCapabilities()?.resources);
       ctx.check('The JAN app has a UI resource', true, tool._meta?.ui?.resourceUri?.startsWith('ui://'));
+    }
     if (tool.name === 'refresh_avalanche_danger')
       ctx.check('The JAN refresh tool is app-only', ['app'], tool._meta?.ui?.visibility);
+    if (tool.name === 'get_avalanche_danger' || tool.name === 'refresh_avalanche_danger') {
+      // Inspect the public contract without requesting any live avalanche data.
+      ctx.check(
+        tool.name + ' returns only navigation and guidance',
+        ['candidates', 'guidance', 'nextUrl', 'region', 'regions', 'status', 'url'],
+        Object.keys(tool.outputSchema?.properties ?? {}).sort(),
+      );
+    }
     ctx.check(
       tool.name + ' input and output schema types',
       ['object', 'object'],

@@ -17,7 +17,7 @@
     "packages/snow-data/src/**/*.ts",
     "scripts/mountains/**/*.ts",
     "scripts/ski-resorts/**/*.ts",
-    "tests/mountain-*.test.ts",
-    "tests/ski-*.test.ts"
+    "tests/mountains/**/*.ts",
+    "tests/ski-resorts/**/*.ts"
   ]
 }

@@ -2,7 +2,7 @@ import type { SnowfallHours } from '../jma/snowfall-periods.ts';
 import type { StationRecord } from '../stations/master.ts';
 import { areaByName, areaDirectory, type Language } from '../stations/regions.ts';
 import { type ComparePlacesOptions, comparePlaces } from './compare-places.ts';
-import type { QueryContext } from './context.ts';
+import type { QueryContext, QueryDatabase } from './context.ts';
 import type { ObservationFilters } from './discovery.ts';
 import { dailyHistory, type HistoryRange, history, statistics } from './history.ts';
 import { latest } from './latest.ts';
@@ -55,16 +55,28 @@ export {
 export type { DayExtremes, ExtremeReading, PresentWeatherReading, WeatherBlock, WeatherReading } from './weather.ts';
 
 /**
+ * How long a read may wait for the session before it is also sent to the primary. Reads normally
+ * finish within a second, and ChatGPT gives up on a page after about five.
+ */
+const replicaPatienceMs = 2000;
+
+/**
  * Read-only queries for one request: each method's SQL lives in the module it delegates to.
- * rowsRead totals the D1 rows read by every query this instance ran.
+ * rowsRead totals the D1 rows behind the answers it used, which the client's read budget pays for.
  *
  * The queries share one D1 session, which may read from a replica. A bookmark starts it at that
  * position or later; without one, any replica will do.
+ *
+ * A replica can stop answering for minutes while the primary stays healthy. A read that waits too
+ * long is therefore also sent to the primary, outside the session, and the first success wins. Once
+ * the primary has answered, the later reads go straight there, so they never see older data.
+ * The client does not pay for the duplicate read, which only our own delay caused.
  */
 export class SnowData implements QueryContext {
   readonly #database: D1Database;
   readonly #bookmark: D1SessionBookmark | null | undefined;
   #session: D1DatabaseSession | undefined;
+  #replicaStalled = false;
   readonly base: string;
   readonly lang: Language;
   readonly now: number;
@@ -84,9 +96,21 @@ export class SnowData implements QueryContext {
     this.now = now;
   }
 
-  get db() {
-    this.#session ??= this.#database.withSession(this.#bookmark ?? 'first-unconstrained');
-    return this.#session;
+  async read<T>(operation: string, sql: string, params: unknown[] = []) {
+    const response = await this.#run(operation, (db) =>
+      db
+        .prepare(sql)
+        .bind(...params)
+        .all<T>(),
+    );
+    this.record(operation, [response]);
+    return response.results;
+  }
+
+  async batch<T = unknown>(operation: string, statements: (db: QueryDatabase) => D1PreparedStatement[]) {
+    const results = await this.#run(operation, (db) => db.batch<T>(statements(db)));
+    this.record(operation, results);
+    return results;
   }
 
   record(operation: string, results: D1Result<unknown>[]) {
@@ -95,13 +119,27 @@ export class SnowData implements QueryContext {
     console.log(JSON.stringify({ operation: 'query.' + operation, rowsRead, rowsWritten: 0 }));
   }
 
-  async read<T>(operation: string, sql: string, params: unknown[] = []) {
-    const response = await this.db
-      .prepare(sql)
-      .bind(...params)
-      .all<T>();
-    this.record(operation, [response]);
-    return response.results;
+  async #run<T>(operation: string, send: (db: QueryDatabase) => Promise<T>): Promise<T> {
+    if (this.#replicaStalled) return send(this.#database);
+    this.#session ??= this.#database.withSession(this.#bookmark ?? 'first-unconstrained');
+    const first = send(this.#session);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stalled = new Promise<true>((resolve) => {
+      timer = setTimeout(resolve, replicaPatienceMs, true);
+    });
+    try {
+      if ((await Promise.race([first.then(() => false), stalled])) === false) return await first;
+    } finally {
+      clearTimeout(timer);
+    }
+    console.warn(JSON.stringify({ operation: 'query.primary_fallback', query: operation }));
+    const primary = send(this.#database).then((value) => {
+      this.#replicaStalled = true;
+      return value;
+    });
+    return Promise.any([first, primary]).catch((error: AggregateError) => {
+      throw error.errors[0];
+    });
   }
 
   station(row: StationRecord): Station {

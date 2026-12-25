@@ -65,7 +65,7 @@ test('staging excludes pages from search while allowing crawlers to read their h
             groups.find((group) => group.agents.includes('*')))!.lines
             .filter(([key]) => key === 'Allow' || key === 'Disallow')
             .map((line) => line.join(': '));
-        for (const agent of ['SemrushBot', 'DataForSeoBot', 'MJ12bot'])
+        for (const agent of ['SemrushBot', 'DataForSeoBot', 'MJ12bot', 'SERankingBacklinksBot'])
           assert.deepEqual(rulesFor(agent), ['Disallow: /']);
         for (const agent of [
           'Googlebot',
@@ -75,6 +75,7 @@ test('staging excludes pages from search while allowing crawlers to read their h
           'GPTBot',
           'OAI-SearchBot',
           'Reflectionbot',
+          'meta-externalagent',
         ]) {
           assert.deepEqual(rulesFor(agent), ['Allow: /']);
         }

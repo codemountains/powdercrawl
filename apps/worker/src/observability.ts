@@ -25,6 +25,8 @@ const clientFamilies = [
   ['ahrefsbot', /AhrefsBot/i],
   ['mj12bot', /MJ12bot/i],
   ['semrushbot', /SemrushBot/i],
+  ['serankingbot', /SERankingBacklinksBot/i],
+  ['meta-externalagent', /meta-externalagent/i],
   ['exabot', /Exa(?:SearchBot|User)\//i],
   ['uptime-monitor', /Better ?Uptime|BetterStack/i],
   ['release-check', /powdercrawl-release-(?:verification|probe)/i],

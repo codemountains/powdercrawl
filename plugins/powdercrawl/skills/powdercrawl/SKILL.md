@@ -1,6 +1,6 @@
 ---
 name: powdercrawl
-description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check upper-air temperature, height and wind from radiosondes. Compare nearby snow, hourly forecasts and daily snowfall totals from Open-Meteo across mountains and ski resorts in Japan. Find links to regional backcountry avalanche bulletins.
+description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check upper-air temperature, height and wind from radiosondes. Compare nearby snow, hourly forecasts and daily snowfall totals from Open-Meteo across mountains and ski resorts in Japan.
 ---
 
 # Powdercrawl
@@ -27,13 +27,9 @@ To set up a new remote MCP connection, follow these steps.
 
 ## Choose a tool
 
-Use Powdercrawl for observations, Open-Meteo forecasts and available regional avalanche bulletins in Japan. If a request is entirely outside its scope, leave its tools unused.
+Use Powdercrawl for observations and Open-Meteo forecasts in Japan. If a request is entirely outside its scope, leave its tools unused.
 
 - For one forecast location, use `get_weather_forecast`. For several mountains or ski resort points, use `compare_places`. Never extrapolate observations or fill gaps in forecasts.
-- For backcountry avalanche information, use `show_avalanche_danger` if available. Leave refreshes to the MCP App.
-  - Pass one of `region` (bulletin region name or code), `query` (mountain or ski resort name), `place_id` or a `latitude` and `longitude` pair. Omit the location to list regions. Ask the user to choose among candidates or overlapping regions.
-  - Share the returned `url` so the user can check the Japan Avalanche Network (JAN) bulletin even if the MCP App does not appear. If the tool is missing, link to `/avalanche` for Japanese or `/en/avalanche` for English on the Powdercrawl site. Report unavailable or missing bulletins as such.
-  - The model receives only search results and links. Keep ratings out of chat and never summarize JAN details, infer danger from snow or weather, or assess slope safety. Regional ratings do not cover ski resort terrain.
 - For lift operations, direct the user to the resort's current operating information.
 - For dates outside the available history, explain the limits: 14 days for hourly surface observations, 30 days for daily surface observations and 7 days for upper-air observations. Do not substitute another date or estimate missing values.
 

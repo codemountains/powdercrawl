@@ -43,8 +43,8 @@ for (const [env, worker, requests, reads] of [
     assert.ok(['shadow', 'enforce'].includes(String(config.vars.READ_LIMIT_MODE)), 'READ_LIMIT_MODE');
     assert.equal(config.vars.FORECAST_ENABLED, 'true');
     assert.equal(config.vars.FORECAST_BUDGET, env || 'staging');
-    assert.equal(config.vars.AVALANCHE_WEB_ENABLED, 'true');
-    assert.equal(config.vars.AVALANCHE_APP_ENABLED, 'true');
+    assert.equal(config.vars.AVALANCHE_WEB_ENABLED, 'false');
+    assert.equal(config.vars.AVALANCHE_APP_ENABLED, 'false');
     const regions = String(config.vars.AVALANCHE_REGION_CODES).split(',');
     assert.ok(regions.every((code) => /^[a-z0-9_-]+$/.test(code)));
     assert.equal(new Set(regions).size, regions.length);

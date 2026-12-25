@@ -98,6 +98,8 @@ test('route names keep paths to a bounded set of templates', () => {
     ['/stations/48141/statistics', '/stations/:id/statistics'],
     ['/stations/nearby', '/stations/nearby'],
     ['/regions/hokkaido', '/regions/:area'],
+    ['/en/ski-resorts.md', '/ski-resorts'],
+    ['/mountains/nagano', '/mountains/:prefecture'],
     ['/rankings/snowfall/24h', '/rankings/snowfall/:hours'],
     ['/regions/hokkaido/rankings/snowfall/72h', '/regions/:area/rankings/snowfall/:hours'],
     ['/observations/search', '/observations/search'],

@@ -1,6 +1,6 @@
 import { type SnowfallHours, snowfallOffset } from '../jma/snowfall-periods.ts';
 import { jma as source } from '../jma/source.ts';
-import { type Language, normalizeAreaInput } from '../stations/regions.ts';
+import { type Language, normalizeAreaInput, prefectures } from '../stations/regions.ts';
 import { integer, type QueryContext } from './context.ts';
 import {
   defaultNearbyRadiusKm,
@@ -12,7 +12,7 @@ import {
 } from './defaults.ts';
 import { citationUrl, within } from './discovery.ts';
 import { maxStationQueryLength, normalizeStationQuery } from './filters.ts';
-import { indexForId, lookup, placeAt } from './place-index.ts';
+import { indexForId, localityAt, lookup, placeAt, rowsByPrefecture } from './place-index.ts';
 import type { Metric, Observation, Station } from './readings.ts';
 import { stationSnapshots } from './snapshots.ts';
 import { nearby } from './stations.ts';
@@ -51,6 +51,12 @@ export interface Place {
   estimated: boolean;
 }
 
+/** A place in the list of one prefecture. */
+export interface ListedPlace extends Place {
+  /** The location without that prefecture, or in full when the place spans others as well. */
+  locality: string;
+}
+
 export interface SnowPlace extends Place {
   url: string;
 }
@@ -85,6 +91,38 @@ function selectedPlace(index: number, lang: Language, point?: 'upper' | 'base'):
 export function resolvePlace(placeId: string, lang: Language, point?: string): Place {
   validatePoint(point);
   return selectedPlace(indexForId(placeId), lang, point);
+}
+
+/**
+ * The number of places of a kind, and of those in each prefecture that has any, from north to south.
+ * A mountain on a border counts in every prefecture it spans, so the prefectures add up to more than the total.
+ */
+export function placeDirectory(kind: PlaceKind) {
+  const rows = rowsByPrefecture(kind);
+  return {
+    total: new Set([...rows.values()].flat()).size,
+    prefectures: [...prefectures.values()].flatMap(({ id, regionId }) => {
+      const count = rows.get(id)?.length;
+      return count ? [{ id, regionId, count }] : [];
+    }),
+  };
+}
+
+/** Every place of a kind in one prefecture, from the catalog alone: mountains from the highest, resorts by municipality. */
+export function listPlaces(
+  lang: Language,
+  kind: PlaceKind,
+  prefectureId: string,
+  point?: 'upper' | 'base',
+): ListedPlace[] {
+  const places = (rowsByPrefecture(kind).get(prefectureId) ?? []).map((i) => ({
+    ...selectedPlace(i, lang, point),
+    locality: localityAt(i, lang),
+  }));
+  if (kind === 'mountain') return places.sort((a, b) => (b.elevation ?? -Infinity) - (a.elevation ?? -Infinity));
+  // Resort IDs mostly follow the municipality codes. Sorting brings the exceptions next to their neighbors.
+  const locations = [...new Set(places.map((place) => place.location))];
+  return places.sort((a, b) => locations.indexOf(a.location) - locations.indexOf(b.location));
 }
 
 export interface NearbySnowResult {

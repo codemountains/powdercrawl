@@ -59,6 +59,14 @@ export function errorPage({ status, path, url, lang, detail, retryAfterSeconds }
         next = { links: [l('全国の高層観測', 'Upper-air stations in Japan', '/upper-air'), home] };
         break;
       }
+      if (path.startsWith('/mountains/')) {
+        description = t(
+          'この都道府県の山一覧は見つかりません。都道府県を選び直してください。',
+          'No list of mountains exists for this prefecture. Choose one from the list of prefectures.',
+        );
+        next = { links: [l('都道府県を選ぶ', 'Choose a prefecture', '/mountains'), home] };
+        break;
+      }
       description = route
         ? t(
             '指定した観測所番号または地域のページはありません。番号や地域名は観測所一覧と地域一覧で確認できます。',

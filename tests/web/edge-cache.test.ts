@@ -489,6 +489,29 @@ for (const path of ['/stations', '/regions']) {
   });
 }
 
+test('the ski resort and mountain lists never read D1 and are cached by build', async (t) => {
+  const { fetch, queries, revisionReads, version, publish } = fixture(t);
+  const paths = ['/ski-resorts', '/en/mountains.md', '/mountains/nagano'];
+  const request = async (path: string) => {
+    const response = await fetch(new Request(origin + path));
+    assert.equal(response.status, 200);
+    return [response.headers.get('x-powdercrawl-cache'), await response.text()];
+  };
+  const bodies = new Set<string | null>();
+  for (const path of paths) {
+    const [state, body] = await request(path);
+    assert.equal(state, 'miss');
+    bodies.add(body);
+    publish();
+    assert.deepEqual(await request(path), ['hit', body]);
+  }
+  assert.equal(bodies.size, paths.length);
+  version.id = 'next-build';
+  for (const path of paths) assert.equal((await request(path))[0], 'miss');
+  assert.equal(queries.mock.callCount(), 0);
+  assert.equal(revisionReads.mock.callCount(), 0);
+});
+
 test('station directory searches bypass the edge cache, with or without other parameters', async (t) => {
   const { fetch, store, queries, revisionReads } = fixture(t);
   for (const path of ['/stations?q=長野', '/stations?q=長野&utm_source=share']) {

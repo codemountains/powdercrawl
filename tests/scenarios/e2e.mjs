@@ -305,14 +305,19 @@ try {
   assert.ok(hokkaidoIds.length > 20);
   for (const [path, expected] of [
     ['/stations', allIds],
+    ['/en/stations', allIds],
     ['/en/stations?region=hokkaido&page=2&limit=5&offset=7', hokkaidoIds],
   ]) {
     for (const accept of ['text/html', 'text/markdown']) {
       const response = await runtime.dispatchFetch(origin + path, { headers: { accept } });
       assert.equal(response.status, 200, path);
       const body = await response.text();
-      const ids = Array.from(body.matchAll(/\/stations\/(\d{5})[")]/g), (match) => match[1]);
+      const markdown = accept === 'text/markdown';
+      const entry = markdown ? /^\| .+? \| (\d{5}) \|/gm : /\/stations\/(\d{5})"/g;
+      const ids = Array.from(body.matchAll(entry), (match) => match[1]);
       assert.deepEqual(ids, expected, path + ' ' + accept);
+      // Claude Code reads the first 100,000 characters of a page.
+      if (markdown) assert.ok(body.length < 100_000, path + ' ' + body.length);
       assert.doesNotMatch(body, /次のページ|前のページ|Next page|Previous page/);
     }
   }
@@ -322,7 +327,7 @@ try {
     allIds.slice(51, 53),
   );
   const sliceMd = await (await runtime.dispatchFetch(slice.url, { headers: { accept: 'text/markdown' } })).text();
-  for (const station of slice.stations) assert.ok(sliceMd.includes(station.url));
+  for (const { nameEn, id } of slice.stations) assert.ok(sliceMd.includes(`| ${nameEn} | ${id} |`));
   for (const [query, canonicalText, expected] of [
     ['　'.repeat(100) + 'Ｈａｋｕｂａ ', 'Hakuba', '48141'],
     ['妙高', '妙高', '54816'],

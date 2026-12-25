@@ -13,7 +13,7 @@ const css =
 .avalanche aside{align-self:start;padding-left:1.6rem;border-left:1px solid var(--line)}
 .avalanche aside h2{font-size:1.1rem;font-weight:600;color:var(--deep)}
 .avalanche .nearby-form{margin:.9rem 0;gap:.5rem}
-.avalanche .nearby-form label,.avalanche .nearby-form[role=search] label{flex:1 1 6rem;max-width:none}
+.avalanche .nearby-form label{flex-basis:6rem}
 .avalanche .nearby-form input{margin-top:.15rem}
 .avalanche .nearby-form button{padding-inline:.85rem}
 .avalanche .nearby-form button,.avalanche summary{font-size:.9rem}

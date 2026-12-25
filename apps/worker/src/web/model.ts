@@ -205,6 +205,9 @@ export type Table = {
     }
 );
 
+/** What a search box looks for. A `place` is a mountain or a ski resort. */
+export type SearchTarget = 'station' | PlaceKind | 'place';
+
 export interface Section {
   id?: string;
   heading?: string;
@@ -216,10 +219,15 @@ export interface Section {
   clients?: ClientCard[];
   links?: Link[];
   controls?: Link[];
-  nearbySnowForm?:
-    | { query: string; kind?: PlaceKind }
-    | { placeId: string; point?: 'upper' | 'base'; hours: number; radiusKm: number; limit: number };
+  /** A new search keeps the filters. */
+  search?: { target: SearchTarget; query: string; filters?: Array<[name: string, value: string]> };
+  nearbySnowForm?: { placeId: string; point?: 'upper' | 'base'; hours: number; radiusKm: number; limit: number };
   table?: Table;
+  /**
+   * What Markdown shows in place of `table` for a long list: an ID on each row, and no links.
+   * A URL on every row would make the list too long for an AI client to read in one fetch.
+   */
+  markdownTable?: { headers: string[]; rows: string[][] };
 }
 
 export interface HomeSectionHeading {
@@ -288,6 +296,8 @@ export interface Page {
   datasetSource?: string;
   dataView?: {
     facts?: Array<{ label: string; value: Cell }>;
+    /** Tells Markdown readers how an ID in a `markdownTable` becomes a URL: by adding it to `href`. */
+    entryUrl?: { label: string; href: string; id: 'station_id' | 'place_id' };
     navigation?: Link[];
     schemaType?: 'Dataset' | 'CollectionPage';
   };

@@ -159,32 +159,47 @@ export async function stationDirectoryPage({ data, url, lang }: PageContext): Pr
   if (!area) throw new RangeError('Unknown region');
   const element = elementParam(query);
   const stations = await data.listStations({ query: term, region, element });
+  const filters: Array<[string, string]> = [];
+  if (region) filters.push(['region', region]);
+  if (element) filters.push(['element', element]);
+  const detailHeaders = [labels.prefecture, labels.elevation, t('観測項目', 'Observations')];
+  const details = (s: Station) => [s.elevation + ' m', observationElements(s)];
   return {
     title: t('観測所一覧', 'Station directory'),
     description: t(
-      '気象庁の観測所を地域や観測項目で検索できます。',
-      'Find JMA stations by area and observation element.',
+      '気象庁の観測所を名前や地域、観測項目で検索できます。',
+      'Find JMA stations by name, area and observation element.',
     ),
     dataset: { isBasedOn: masterSource },
     dataView: {
       schemaType: 'CollectionPage',
-      navigation: [link(t('地域から探す', 'Browse by area'), href('/regions'))],
       facts: [
         { label: labels.area, value: area[lang] },
         ...(term ? [{ label: t('検索語', 'Search term'), value: term }] : []),
         { label: t('観測所数', 'Station count'), value: String(stations.length) },
         { label: labels.source, value: link(labels.stationDirectory, masterSource) },
       ],
+      entryUrl: { label: t('観測所のページ', 'Station page'), href: href('/stations/'), id: 'station_id' },
     },
     sections: [
+      {
+        search: { target: 'station', query: term, filters },
+        // For Markdown, which has no search box and no links to the prefectures in its rows.
+        controls: [link(t('都道府県別の観測値', 'Observations by prefecture'), href('/regions'))],
+        links: term || region ? [link(t('すべての観測所を表示', 'Show all stations'), href('/stations'))] : undefined,
+      },
       {
         heading: t('該当する観測所', 'Matching stations'),
         controls: elementControls(href('/stations'), query, lang),
         paragraphs:
           stations.length === 0 ? [t('この条件に該当する観測所はありません。', 'No stations match this query.')] : [],
         table: {
-          headers: [labels.station, labels.prefecture, labels.elevation, t('観測項目', 'Observations')],
-          rows: stations.map((s) => [stationCell(s), prefectureLink(s), s.elevation + ' m', observationElements(s)]),
+          headers: [labels.station, ...detailHeaders],
+          rows: stations.map((s) => [stationCell(s), prefectureLink(s), ...details(s)]),
+        },
+        markdownTable: {
+          headers: [t('観測所', 'Station'), 'station_id', ...detailHeaders],
+          rows: stations.map((s) => [stationCell(s).name, s.id, prefectureLink(s).label, ...details(s)]),
         },
       },
     ],

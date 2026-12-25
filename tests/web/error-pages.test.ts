@@ -45,6 +45,11 @@ test('a rejected query names the reason, and an unknown station names the place 
   assert.equal(missing.split('\n')[0], '# Page not found');
   assert.match(missing, /No page exists for this station number or area/);
   assert.match(missing, /\[Station directory\]\(https:\/\/powder\.example\/en\/stations\)/);
+
+  // Mountains are listed by prefecture, not by region.
+  const region = await get('/en/mountains/tohoku.md');
+  assert.equal(region.status, 404);
+  assert.match(await region.text(), /\[Choose a prefecture\]\(https:\/\/powder\.example\/en\/mountains\)/);
 });
 
 test('a client that accepts neither HTML nor Markdown gets the 406 page in Markdown', async () => {

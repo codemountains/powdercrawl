@@ -29,10 +29,12 @@ export type { ObservationFilters } from './discovery.ts';
 export type { HistoryRange } from './history.ts';
 export { snowDepthChangeHours } from './latest.ts';
 export {
+  listPlaces,
   type NearbySnowOptions,
   type NearbySnowResult,
   type Place,
   type PlaceKind,
+  placeDirectory,
   placeKinds,
   placeSources,
   resolvePlace,

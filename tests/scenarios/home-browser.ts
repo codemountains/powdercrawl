@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { type Browser, chromium, type Page } from 'playwright-core';
+import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
 import { createWebApp } from '../../apps/worker/src/web';
 
 const origin = 'https://powder.example';
@@ -960,6 +960,66 @@ test('without JavaScript the footer hides theme controls and the site follows th
   const status = page.locator('footer .site-status a');
   assert.equal(await status.innerText(), 'ステータス');
   assert.notEqual(await status.evaluate((link) => getComputedStyle(link).color), 'rgba(0, 0, 0, 0)');
+});
+
+test('the places menu opens on a click and closes on Escape, Tab or a click outside it', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, colorScheme: 'light' });
+  t.after(() => page.close());
+  await serveHome(page);
+  await page.goto(origin);
+  const menu = page.locator('.site-places');
+  const toggle = menu.locator('summary');
+  const isOpen = async () => (await menu.getAttribute('open')) !== null;
+  const hasFocus = (locator: Locator) => locator.evaluate((element) => element === document.activeElement);
+
+  await toggle.hover();
+  assert.equal(await isOpen(), false);
+  await toggle.press('Enter');
+  await menu.getByRole('link').first().press('Escape');
+  assert.equal(await isOpen(), false);
+  assert.ok(await hasFocus(toggle));
+
+  await toggle.press('Enter');
+  await menu.getByRole('link').last().press('Tab');
+  assert.equal(await isOpen(), false);
+  assert.ok(await hasFocus(page.locator('.site-desktop-nav > a').first()));
+
+  await toggle.click();
+  await menu.locator('ul').first().dispatchEvent('pointerdown');
+  assert.equal(await isOpen(), true);
+  await page
+    .locator('h1')
+    .first()
+    .click({ position: { x: 4, y: 4 } });
+  assert.equal(await isOpen(), false);
+
+  // The browser may keep this page in memory and show it again when the reader goes back.
+  await toggle.click();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  assert.equal(await isOpen(), false);
+});
+
+test('every item in the places menu can be reached above the page in both languages', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  t.after(() => page.close());
+  await serveHome(page);
+  for (const path of ['/', '/en']) {
+    for (const [width, height] of [
+      [832, 360],
+      [1280, 720],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(origin + path);
+      const menu = page.locator('.site-places');
+      await menu.locator('summary').click();
+      const panel = await menu.locator('> div').boundingBox();
+      assert.ok(panel && panel.x >= 0 && panel.x + panel.width <= width && panel.y + panel.height <= height);
+      const links = await menu.getByRole('link').all();
+      assert.equal(links.length, 4);
+      // A trial click fails when the page covers the link.
+      for (const link of links) await link.click({ trial: true });
+    }
+  }
 });
 
 test('the mobile menu still handles Escape on cached pages without footer controls', async (t) => {

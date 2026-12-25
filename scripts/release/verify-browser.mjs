@@ -243,9 +243,11 @@ export async function verifyHome(ctx) {
       await option.waitFor();
       const assets = [
         '/site-header.css',
+        '/search.css',
         '/home.css',
         '/connect.css',
         '/connect.js',
+        '/station-search.js',
         '/home-search.js',
         '/home-scene.js',
         '/pagefind/pagefind.js',

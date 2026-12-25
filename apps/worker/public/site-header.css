@@ -46,7 +46,8 @@
   gap: 0.375rem;
 }
 .site-header nav a,
-.site-header-actions a {
+.site-header-actions a,
+.site-places summary {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -59,7 +60,7 @@
 }
 .site-header nav a:hover,
 .site-header-actions a:hover,
-.site-mobile-nav summary:hover {
+.site-header summary:hover {
   background: var(--hover);
   text-decoration: none;
 }
@@ -74,8 +75,81 @@
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+.site-header summary {
+  list-style: none;
+  cursor: pointer;
+}
+.site-header summary::-webkit-details-marker {
+  display: none;
+}
+.site-header details[open] > summary {
+  background: var(--hover);
+}
+.site-places > div,
+.site-mobile-nav > nav {
+  position: absolute;
+  overflow: auto;
+  padding: 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 6px 24px #00000014;
+}
+.site-places {
+  position: relative;
+}
+.site-places summary .icon {
+  width: 1rem;
+  height: 1rem;
+}
+.site-places[open] summary .icon {
+  transform: rotate(180deg);
+}
+.site-places > div {
+  top: calc(100% + 0.5rem);
+  left: 0;
+  max-height: calc(100dvh - 6.25rem);
+}
+.site-places ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-places ul + ul {
+  margin-top: 0.375rem;
+  padding-top: 0.375rem;
+  border-top: 1px solid var(--line);
+}
+.site-header .site-places li a {
+  display: grid;
+  gap: 0.125rem;
+  padding-block: 0.4375rem;
+}
+.site-places li b {
+  font-weight: 500;
+}
+.site-places li span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
 .site-mobile-nav {
   display: none;
+}
+/* In the bar, an underline marks the current page without changing the width of the navigation. */
+.site-header .site-desktop-nav > a[aria-current],
+.site-places:has([aria-current]) > summary {
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 0.45em;
+}
+/* In a menu an underline would look like a link, so a line as tall as the item marks it instead. */
+.site-header details a {
+  padding-inline-start: 0.875rem;
+}
+.site-header details a[aria-current] {
+  padding-inline-start: calc(0.875rem - 2px);
+  border-inline-start: 2px solid var(--accent);
+  border-radius: 0 0.5rem 0.5rem 0;
 }
 
 @media (max-width: 51.99rem) {
@@ -106,12 +180,7 @@
     place-items: center;
     width: 2.75rem;
     height: 2.75rem;
-    list-style: none;
     border-radius: 0.5rem;
-    cursor: pointer;
-  }
-  .site-mobile-nav summary::-webkit-details-marker {
-    display: none;
   }
   .site-mobile-nav summary > span {
     position: relative;
@@ -144,25 +213,28 @@
       transition: transform 0.2s ease;
     }
   }
-  .site-mobile-nav[open] summary {
-    background: var(--hover);
-  }
-  .site-mobile-nav nav {
-    position: absolute;
+  .site-mobile-nav > nav {
     inset: calc(100% + 0.25rem) 0.75rem auto auto;
     display: grid;
     gap: 0.125rem;
     width: min(15rem, calc(100% - 1.5rem));
     max-height: calc(100dvh - 9.5rem);
-    overflow: auto;
-    padding: 0.375rem;
-    border: 1px solid var(--line);
-    border-radius: 0.75rem;
-    background: var(--surface);
-    box-shadow: 0 6px 24px #00000014;
   }
   .site-mobile-nav nav a {
     min-height: 2.75rem;
+  }
+  .site-mobile-nav [role="group"] {
+    display: grid;
+    gap: 0.125rem;
+    margin-bottom: 0.25rem;
+    padding-bottom: 0.375rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .site-mobile-nav p {
+    margin: 0;
+    padding: 0.5rem 0.875rem 0.125rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
   }
 }
 

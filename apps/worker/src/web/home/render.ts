@@ -1,9 +1,8 @@
-import { nearbySnowPath } from '@powdercrawl/snow-data/query';
-import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
-import { agentClients, type HomeContent, type Locale, linkedAgentClients, localPath, translator } from '../model';
+import { agentClients, type HomeContent, type Locale, linkedAgentClients, translator } from '../model';
 import { clientLink, clientLogo, renderPromptSnippet } from '../render/connect';
 import { anchor, escapeHtml } from '../render/html';
 import { icon } from '../render/icons';
+import { renderSearchButton, renderSearchFields, searchAction, searchId } from '../render/search';
 import { renderHomeChat } from './chat';
 import { renderDepthRace } from './depth-race';
 import { renderHomeFaq } from './faq';
@@ -15,7 +14,6 @@ function renderPhrases(phrases: string[]) {
 
 export function renderHome(home: HomeContent, lang: Locale) {
   const t = translator(lang);
-  const path = (route: string) => localPath(route, lang);
   const connectLabel = t('Powdercrawl に接続', 'Connect Powdercrawl');
   const logos = Object.values(agentClients)
     .map((client) => clientLogo(client, client.logoLabel ?? client.name))
@@ -54,60 +52,26 @@ export function renderHome(home: HomeContent, lang: Locale) {
     })
     .join('');
   const searches = [
-    {
-      target: 'station',
-      id: 'station',
-      name: t('観測所', 'Stations'),
-      label: t('観測所名・番号・所在地・地域', 'Station name, number, address or region'),
-      placeholder: t('観測所名・地名で検索', 'Search by station name or place'),
-      attributes: `action="${path('/stations')}" data-query-limit="${maxStationQueryLength}"`,
-      extra: `<div id="station-suggestions" class="station-dropdown" role="listbox" aria-label="${t('観測所の候補', 'Station suggestions')}" hidden></div>
-        <p id="station-search-status" class="visually-hidden" role="status"></p>`,
-    },
-    {
-      target: 'ski_resort',
-      id: 'ski-resort',
-      name: t('スキー場', 'Ski resorts'),
-      label: t('スキー場名', 'Ski resort name in Japanese'),
-      placeholder: t('スキー場名で検索', 'Ski resort name in Japanese'),
-      attributes: `action="${path(nearbySnowPath)}"`,
-      extra: '<input type="hidden" name="kind" value="ski_resort">',
-    },
-    {
-      target: 'mountain',
-      id: 'mountain',
-      name: t('山', 'Mountains'),
-      label: t('山名', 'Mountain name'),
-      placeholder: t('山名で検索', 'Search by mountain name'),
-      attributes: `action="${path(nearbySnowPath)}"`,
-      extra: '<input type="hidden" name="kind" value="mountain">',
-    },
+    { target: 'station', name: t('観測所', 'Stations') },
+    { target: 'ski_resort', name: t('スキー場', 'Ski resorts') },
+    { target: 'mountain', name: t('山', 'Mountains') },
   ] as const;
   const searchForms = searches
-    .map(
-      ({ target, id, label, placeholder, attributes, extra }) =>
-        `<form id="${id}-search" class="search-form" data-target="${target}" role="search" aria-labelledby="${id}-label" method="get" ${attributes}>
-          ${icon('search')}
-          <label class="visually-hidden" for="${id}-query">${label}</label>
-          <span class="query-field">
-            <input type="search" id="${id}-query" name="q" autocomplete="off" required pattern=".*\\S.*" placeholder="${placeholder}">
-            <span class="query-typing" data-examples="${escapeHtml(JSON.stringify(queryExamples[target]))}" aria-hidden="true" hidden></span>
-          </span>
-          ${extra}
-        </form>`,
-    )
+    .map(({ target }) => {
+      const id = searchId(target);
+      return `<form id="${id}-search" class="search-form" data-target="${target}" role="search" aria-labelledby="${id}-label" method="get" action="${searchAction(target, lang)}">
+          ${renderSearchFields({ target, query: '' }, lang, queryExamples[target])}
+        </form>`;
+    })
     .join('');
   const searchOptions = searches
     .map(
-      ({ target, id, name }, i) =>
-        `<label><input type="radio" name="target" value="${target}"${i ? '' : ' checked'}><span id="${id}-label">${name}</span></label>`,
+      ({ target, name }, i) =>
+        `<label><input type="radio" name="target" value="${target}"${i ? '' : ' checked'}><span id="${searchId(target)}-label">${name}</span></label>`,
     )
     .join('');
   const searchButtons = searches
-    .map(
-      ({ target, id }) =>
-        `<button class="send-query" type="submit" form="${id}-search" data-target="${target}" aria-label="${t('検索', 'Search')}">${icon('forward')}</button>`,
-    )
+    .map(({ target }) => renderSearchButton(lang, ` form="${searchId(target)}-search" data-target="${target}"`))
     .join('');
   return `<div class="home-frame">
     <div class="landing-hero">

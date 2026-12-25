@@ -84,23 +84,24 @@ function initStatus() {
 initTheme();
 initStatus();
 
-const mobileNav = document.querySelector('.site-mobile-nav');
-
-if (mobileNav) {
-  document.addEventListener('focusin', (event) => {
-    if (mobileNav.open && !mobileNav.contains(event.target)) mobileNav.open = false;
-  });
-
+for (const menu of document.querySelectorAll('.site-places, .site-mobile-nav')) {
+  const closeFromOutside = (event) => {
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+  };
+  document.addEventListener('focusin', closeFromOutside);
   // Tapping plain text or empty space does not move focus, so focusin alone leaves the menu open.
   // iOS Safari does not send click to the document from non-interactive elements, so listen for pointerdown.
-  document.addEventListener('pointerdown', (event) => {
-    if (mobileNav.open && !mobileNav.contains(event.target)) mobileNav.open = false;
-  });
+  document.addEventListener('pointerdown', closeFromOutside);
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !mobileNav.open) return;
+    if (event.key !== 'Escape' || !menu.open) return;
     event.preventDefault();
-    mobileNav.open = false;
-    mobileNav.querySelector('summary').focus();
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  });
+
+  // The Back button can restore this page as the reader left it, with the menu they used still open.
+  window.addEventListener('pagehide', () => {
+    menu.open = false;
   });
 }

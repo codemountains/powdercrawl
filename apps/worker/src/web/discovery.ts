@@ -4,6 +4,7 @@ import {
   dailyHistoryLimitDays,
   nearbySnowPath,
   overnightStartHourJst,
+  placeDirectory,
   type SnowData,
   snowfallHours,
 } from '@powdercrawl/snow-data/query';
@@ -43,6 +44,14 @@ const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
   [
     '/sitemap-upper-air.xml',
     async () => ['/upper-air', ...upperAirStations.map((station) => '/upper-air/' + station.wmoId)],
+  ],
+  [
+    '/sitemap-places.xml',
+    async () => [
+      '/ski-resorts',
+      '/mountains',
+      ...placeDirectory('mountain').prefectures.map(({ id }) => '/mountains/' + id),
+    ],
   ],
   ['/sitemap-regions.xml', async (data) => (await data.regions()).map((r) => '/regions/' + r.id)],
   [
@@ -107,9 +116,14 @@ export async function discovery(
         '.md?q=' +
         encodeURIComponent('白馬岳') +
         ') — call get_nearby_snow with a name or place_id. Choose from the returned candidates when needed. Cite the JMA station, distance, elevation and time. The readings describe the station site.',
+      '- [Ski resorts](' +
+        origin +
+        '/en/ski-resorts.md) and [mountains by prefecture](' +
+        origin +
+        '/en/mountains.md) — browse names, elevations and locations. The place_id in each row also works with get_nearby_snow, get_weather_forecast and compare_places.',
       '- [Stations](' +
         origin +
-        '/en/stations.md) — find a station by number, name or region. Station pages show observations for the instruments at each site, including hourly air temperature, wind speed and direction, relative humidity, sunshine duration, weather and visibility where observed, reporting-day temperature and wind extremes, rolling precipitation in mm and snowfall in cm. Add from_jst and to_jst (YYYY-MM-DDTHH:00 JST) to an hourly page for a fixed period that excludes the start hour and includes the end hour.',
+        '/en/stations.md) — find a station by number, name or region. The station_id in each row also works with get_latest_observations, get_observation_history and get_statistics. Station pages show observations for the instruments at each site, including hourly air temperature, wind speed and direction, relative humidity, sunshine duration, weather and visibility where observed, reporting-day temperature and wind extremes, rolling precipitation in mm and snowfall in cm. Add from_jst and to_jst (YYYY-MM-DDTHH:00 JST) to an hourly page for a fixed period that excludes the start hour and includes the end hour.',
       '- [Regions](' +
         origin +
         '/en/regions.md) — browse local observations and follow the link to the regional ranking.',

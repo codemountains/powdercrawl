@@ -47,6 +47,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
   const rankings = l('過去24時間の降雪量ランキング', '24-hour snowfall ranking', rankingPath);
   const stations = l('観測所一覧', 'Station directory', '/stations');
   const destinations = l('山・スキー場から探す', 'Search by mountain or ski resort', nearbySnowPath);
+  const skiResorts = l('スキー場一覧', 'Ski resorts', '/ski-resorts');
+  const mountains = l('山一覧', 'Mountains', '/mountains');
   const avalanche = webEnabled(env)
     ? l('雪崩情報を調べる', 'Check regional avalanche information', avalanchePath)
     : undefined;
@@ -348,8 +350,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             heading: t('Web サイトで調べる', 'Browse the website'),
             paragraphs: [
               t(
-                'ホームで「山・スキー場」を選び、目的地の名前を入力してください。候補が出たら、所在地や標高を見て選びます。スキー場では上部と山麓を切り替えられます。表示する降雪量と積雪深は、周辺の気象庁観測所で測った値です。',
-                'On the home page, choose mountains and ski resorts and enter a name. If a list appears, use the locations and elevations to choose a place. For a resort, you can switch between the upper slope and the base. Snowfall and snow depth come from nearby JMA stations.',
+                'ホームで「山・スキー場」を選び、目的地の名前を入力してください。候補が出たら、所在地や標高を見て選びます。スキー場一覧と山一覧では、都道府県から目的地を選べます。スキー場では上部と山麓を切り替えられます。表示する降雪量と積雪深は、周辺の気象庁観測所で測った値です。',
+                'On the home page, choose mountains and ski resorts and enter a name. If a list appears, use the locations and elevations to choose a place. You can also browse ski resorts and mountains by prefecture. For a resort, you can switch between the upper slope and the base. Snowfall and snow depth come from nearby JMA stations.',
               ),
               t(
                 'AI の回答に出てきた観測所の値は、この Web サイトで確かめられます。ホームの検索や観測所一覧から、観測所名や番号、地域名、所在地で探せます。',
@@ -380,7 +382,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'To have an AI read a station page, give it the “Markdown version of this page” link at the end of the page.',
               ),
             ],
-            links: [stations, destinations, regions, rankings, upperAir],
+            links: [stations, destinations, skiResorts, mountains, regions, rankings, upperAir],
           },
           ...(avalanche
             ? [

@@ -16,6 +16,7 @@ import {
   stationIdsSpelling,
   wholeNumberSpelling,
 } from './pages/params';
+import { mountainsPage, prefectureMountainsPage, skiResortsPage } from './pages/places';
 import { comparePage, nearbyPage, searchPage, snowfallTotalsPage } from './pages/query';
 import {
   stationDailyPage,
@@ -35,6 +36,8 @@ interface Route {
   pattern: RegExp;
   page: (context: PageContext, match: RegExpExecArray) => Promise<Page | null>;
   cache?: true | Record<string, QueryValue>;
+  /** The page shows only catalogs that change with a deployment, so its cache key needs no D1 read. */
+  catalogOnly?: true;
   queryDefinesView?: true;
 }
 
@@ -55,6 +58,7 @@ const routes: Route[] = [
     pattern: /^\/stations$/,
     page: stationDirectoryPage,
     cache: { q: uncached, region: uncached, element: uncached },
+    catalogOnly: true,
   },
   {
     name: '/stations/:id',
@@ -81,12 +85,21 @@ const routes: Route[] = [
     cache: { hours: wholeNumberSpelling(historyLimitHours) },
     queryDefinesView: true,
   },
-  { name: '/regions', pattern: /^\/regions$/, page: regionsPage, cache: true },
+  { name: '/regions', pattern: /^\/regions$/, page: regionsPage, cache: true, catalogOnly: true },
   {
     name: '/regions/:area',
     pattern: new RegExp('^\\/regions\\/(' + area + ')$'),
     page: (c, [, id]) => regionPage(c, id),
     cache: true,
+  },
+  { name: '/ski-resorts', pattern: /^\/ski-resorts$/, page: skiResortsPage, cache: true, catalogOnly: true },
+  { name: '/mountains', pattern: /^\/mountains$/, page: mountainsPage, cache: true, catalogOnly: true },
+  {
+    name: '/mountains/:prefecture',
+    pattern: new RegExp('^\\/mountains\\/(' + area + ')$'),
+    page: (c, [, prefecture]) => prefectureMountainsPage(c, prefecture),
+    cache: true,
+    catalogOnly: true,
   },
   { name: '/rankings', pattern: /^\/rankings$/, page: (c) => rankingPage(c, null), cache: true },
   {

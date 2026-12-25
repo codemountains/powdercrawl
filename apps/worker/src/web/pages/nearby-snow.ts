@@ -10,12 +10,8 @@ import {
 import { avalanchePath, destinationUrl } from '../../avalanche/service';
 import { dataFormat, schema } from '../data-format';
 import { forecastPointUrl, type Link, type Locale, link, type Page, type PageContext, type Section } from '../model';
-import { originLabel, placeSource } from '../place-format';
+import { elevation, originLabel, placeSource } from '../place-format';
 import { numericParam, snowfallPeriodParam } from './params';
-
-function elevation(place: SnowPlace) {
-  return place.elevation === null ? '—' : place.elevation + ' m';
-}
 
 function change(url: string, param: string, value: string | number) {
   const target = new URL(url);
@@ -74,6 +70,7 @@ function candidates(lang: Locale, result: NearbySnowResult): Section {
 function searchPage(lang: Locale, result?: NearbySnowResult, kind?: PlaceKind): Page {
   const { t, href } = dataFormat(lang);
   const query = result?.query ?? '';
+  const search = (label: string, q: string) => link(label, href(nearbySnowPath) + '?' + new URLSearchParams({ q }));
   return {
     title:
       kind === 'mountain'
@@ -100,20 +97,13 @@ function searchPage(lang: Locale, result?: NearbySnowResult, kind?: PlaceKind): 
     },
     sections: [
       {
-        nearbySnowForm: { query, kind },
-        links: result
-          ? kind && [
-              link(
-                t('山とスキー場の両方から探す', 'Search both mountains and ski resorts'),
-                href(nearbySnowPath) + '?' + new URLSearchParams({ q: query }),
-              ),
-            ]
-          : [
-              link(
-                t('白馬岳で検索', 'Search for 白馬岳'),
-                href(nearbySnowPath) + '?' + new URLSearchParams({ q: '白馬岳' }),
-              ),
-            ],
+        search: { target: kind ?? 'place', query },
+        links: [
+          ...(kind === 'mountain' ? [] : [link(t('スキー場一覧', 'Ski resorts'), href('/ski-resorts'))]),
+          ...(kind === 'ski_resort' ? [] : [link(t('山一覧', 'Mountains'), href('/mountains'))]),
+          ...(kind ? [search(t('山とスキー場の両方から探す', 'Search both mountains and ski resorts'), query)] : []),
+          ...(result ? [] : [search(t('白馬岳で検索', 'Search for 白馬岳'), '白馬岳')]),
+        ],
       },
       ...(result?.status === 'candidates' ? [candidates(lang, result)] : []),
     ],
@@ -259,7 +249,7 @@ export async function nearbySnowPage({
       readings(lang, result, place),
       {
         heading: t('ほかの目的地を探す', 'Find another destination'),
-        nearbySnowForm: { query: '' },
+        search: { target: 'place', query: '' },
         controls: [link(t('山・スキー場を検索', 'Search mountains and ski resorts'), href(nearbySnowPath))],
       },
     ],

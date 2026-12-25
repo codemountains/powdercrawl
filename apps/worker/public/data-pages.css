@@ -106,32 +106,46 @@ html {
   font-size: 0.81rem;
   font-weight: 400;
 }
-.nearby-form[role="search"] label {
-  flex-basis: 9rem;
-  max-width: 27rem;
-}
 .nearby-form label input,
 .nearby-form select {
   display: block;
   width: 100%;
   height: 2.75rem;
   margin-top: 0.25rem;
-  padding: 0 0.55rem;
+  padding: 0 0.875rem;
   border: 1px solid light-dark(#849aa2, #647b87);
-  border-radius: 0.3rem;
+  border-radius: 0.75rem;
   font: 1rem var(--display);
   color: var(--ink);
   background: var(--surface);
 }
+.nearby-form select {
+  appearance: none;
+  padding-inline-end: 2.25rem;
+  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%237b8a92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>');
+  background-position: right 0.75rem center;
+  background-size: 1.125rem;
+  background-repeat: no-repeat;
+}
 .data-page .nearby-form button {
   min-height: 2.75rem;
-  padding-inline: 1.15rem;
+  padding-inline: 1.25rem;
+  border-radius: 0.75rem;
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
 }
 .data-page .nearby-form button:hover {
-  background: var(--deep);
+  background: light-dark(#086b90, #97dff5);
+}
+/* These pages are flat, so the border alone marks the search box. */
+.data-page .search-box {
+  border-color: light-dark(#849aa2, #647b87);
+}
+.data-page .search-box:has(.query-field input:focus),
+.nearby-form :is(input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
 .data-views {
   margin-top: 0.9rem;
@@ -290,7 +304,8 @@ html {
 #soundings td,
 #dew-point td,
 #humidity td,
-[id^="sounding-"] td {
+[id^="sounding-"] td,
+#mountains th + td {
   white-space: nowrap;
 }
 :is(#soundings, #dew-point, #humidity) .reading-notes time {

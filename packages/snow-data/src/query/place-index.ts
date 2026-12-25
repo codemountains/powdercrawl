@@ -6,7 +6,6 @@ import type { NearbySnowOptions, Place, PlaceKind } from './places.ts';
 type Position = [latitude: number, longitude: number, elevation: number | null];
 type Detail = [
   name: string,
-  prefectures: string[],
   area: string,
   origin: 'summit' | 'representative' | 'verified' | 'estimated',
   primary: Position,
@@ -47,19 +46,28 @@ function match(
   return candidates([...official, ...alternate, ...partial]);
 }
 
-function describe(id: string, detail: Detail, lang: Language, point?: 'upper' | 'base'): Place {
-  const [name, regions, area, origin, primary, base] = detail;
+function locationText(prefectureIds: string[], [, area, , , base]: Detail, lang: Language) {
+  const prefectures = prefectureIds.map((id) => areaByName(id)![lang]);
+  const areas = area ? area.split('|') : [];
+  if (lang === 'en') return [...areas, ...prefectures].join(', ');
+  // The area of a resort is its municipality, which follows the prefecture without a space.
+  return [prefectures.join('・'), areas.join('・')].filter(Boolean).join(base ? '' : ' ');
+}
+
+function describe(
+  id: string,
+  prefectureIds: string[],
+  detail: Detail,
+  lang: Language,
+  point?: 'upper' | 'base',
+): Place {
+  const [name, , origin, primary, base] = detail;
   const [latitude, longitude, elevation] = point === 'base' && base ? base : primary;
-  const prefectures = regions.map((id) => areaByName(id)![lang]);
-  const location =
-    lang === 'ja'
-      ? prefectures.join('・') + (base ? area : area && ' ' + area.replaceAll('|', '・'))
-      : [...(area ? area.split('|') : []), ...prefectures].join(', ');
   return {
     id,
     kind: base ? 'ski_resort' : 'mountain',
     name,
-    location,
+    location: locationText(prefectureIds, detail, lang),
     latitude,
     longitude,
     elevation,
@@ -68,12 +76,14 @@ function describe(id: string, detail: Detail, lang: Language, point?: 'upper' | 
   };
 }
 
-// Bundle three string literals so the first search doesn't have to compile a large
+// Bundle each column as one string literal so the first search doesn't have to compile a large
 // dynamic import. Split each column only on first use and decode just the chosen rows.
 export function openPlaceIndex(data: typeof index) {
   let ids: string[] | undefined;
   let names: string[] | undefined;
+  let prefectures: string[] | undefined;
   let details: string[] | undefined;
+  const byPrefecture: Partial<Record<PlaceKind, ReadonlyMap<string, readonly number[]>>> = {};
   function ofKind(kind: PlaceKind) {
     const column = (ids ??= data.ids.split('\n'));
     return (i: number) => column[i].startsWith(idPrefixes[kind]);
@@ -83,6 +93,13 @@ export function openPlaceIndex(data: typeof index) {
     const selected = ids.indexOf(placeId);
     if (selected === -1) throw new RangeError('Unknown place_id. Search by name to find a current place ID.');
     return selected;
+  }
+  function row(i: number) {
+    ids ??= data.ids.split('\n');
+    prefectures ??= data.prefectures.split('\n');
+    details ??= data.details.split('\n');
+    const detail: Detail = JSON.parse(details[i]);
+    return { id: ids[i], prefectureIds: prefectures[i].split('|'), detail };
   }
   return {
     indexForId,
@@ -105,12 +122,33 @@ export function openPlaceIndex(data: typeof index) {
       }
       return { selected: indexForId(placeId), candidates: [], total: 0 };
     },
+    /** Rows of one kind by prefecture ID. A place on a border is listed under every prefecture it spans. */
+    rowsByPrefecture(kind: PlaceKind) {
+      const known = byPrefecture[kind];
+      if (known) return known;
+      const accepts = ofKind(kind);
+      prefectures ??= data.prefectures.split('\n');
+      const rows = new Map<string, number[]>();
+      for (let i = 0; i < prefectures.length; i++) {
+        if (!accepts(i)) continue;
+        for (const id of prefectures[i].split('|')) {
+          const listed = rows.get(id);
+          if (listed) listed.push(i);
+          else rows.set(id, [i]);
+        }
+      }
+      return (byPrefecture[kind] = rows);
+    },
     placeAt(i: number, lang: Language, point?: 'upper' | 'base') {
-      ids ??= data.ids.split('\n');
-      details ??= data.details.split('\n');
-      return describe(ids[i], JSON.parse(details[i]), lang, point);
+      const { id, prefectureIds, detail } = row(i);
+      return describe(id, prefectureIds, detail, lang, point);
+    },
+    /** The location without its prefecture. A place that spans several keeps them all. */
+    localityAt(i: number, lang: Language) {
+      const { prefectureIds, detail } = row(i);
+      return locationText(prefectureIds.length > 1 ? prefectureIds : [], detail, lang);
     },
   };
 }
 
-export const { indexForId, lookup, placeAt } = openPlaceIndex(index);
+export const { indexForId, localityAt, lookup, placeAt, rowsByPrefecture } = openPlaceIndex(index);

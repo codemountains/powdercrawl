@@ -56,14 +56,7 @@ export function pageResponse(
   });
   if (url.search || status !== 200 || format === 'markdown') headers.set('X-Robots-Tag', 'noindex, follow');
   if (retryAfterSeconds !== undefined) headers.set('Retry-After', String(retryAfterSeconds));
-  const body = renderPage(
-    page,
-    path,
-    url,
-    lang,
-    format === 'markdown',
-    webEnabled(env) ? localPath(avalanchePath, lang) : undefined,
-  );
+  const body = renderPage(page, path, url, lang, format === 'markdown', webEnabled(env) ? avalanchePath : undefined);
   return representation(body, headers, request, status);
 }
 

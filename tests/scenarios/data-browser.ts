@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DAY, dailySourceUrl, HOUR, JST, jstDayStart, sourceUrl } from '@powdercrawl/snow-data/jma/source';
-import { upperAirReferenceAt } from '@powdercrawl/snow-data/query';
+import { placeDirectory, upperAirReferenceAt } from '@powdercrawl/snow-data/query';
 import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
@@ -127,10 +127,85 @@ test('search works when the page has no typing overlay', async (t) => {
 });
 
 async function clickHeaderLink(page: Page, selector: string) {
-  const menu = page.locator('.site-mobile-nav');
-  if ((await menu.isVisible()) && (await menu.getAttribute('open')) === null) await menu.locator('summary').click();
-  await page.getByRole('banner').locator(selector).filter({ visible: true }).click();
+  const link = page.getByRole('banner').locator(selector).filter({ visible: true });
+  // Depending on the width, the link may be inside a menu that is still closed.
+  const menu = page.locator('.site-places, .site-mobile-nav').filter({ visible: true });
+  if (!(await link.count())) await menu.locator('summary').click();
+  await link.click();
 }
+
+test('the header leads to the ski resort and mountain lists without JavaScript', async (t) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  t.after(() => page.close());
+  await serveData(page);
+  const mountains = placeDirectory('mountain').prefectures.find(({ id }) => id === 'nagano')!.count;
+  for (const [width, prefix, nagano] of [
+    [1280, '', '長野県'],
+    [320, '/en', 'Nagano'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(origin + prefix + '/docs');
+    await clickHeaderLink(page, 'a[href="' + prefix + '/ski-resorts"]');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    await page.locator('#areas').getByRole('link', { name: nagano, exact: true }).click();
+    assert.equal(page.url(), origin + prefix + '/ski-resorts#nagano');
+    // The sticky header must not cover the prefecture the reader jumped to.
+    const header = await page.getByRole('banner').boundingBox();
+    const heading = await page.getByRole('heading', { name: nagano, exact: true }).boundingBox();
+    assert.ok(header && heading && heading.y >= header.y + header.height && heading.y < 400);
+
+    await clickHeaderLink(page, 'a[href="' + prefix + '/mountains"]');
+    await page.locator('#areas').getByRole('link', { name: nagano, exact: true }).click();
+    assert.equal(page.url(), origin + prefix + '/mountains/nagano');
+    assert.equal(await page.locator('#mountains tbody tr').count(), mountains);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+
+    await clickHeaderLink(page, 'a[href="' + prefix + '/ski-resorts"]');
+    const query = page.getByRole('searchbox');
+    await query.fill('白馬');
+    await query.press('Enter');
+    const search = new URLSearchParams({ q: '白馬', kind: 'ski_resort' });
+    await page.waitForURL(origin + prefix + '/observations/nearby-snow?' + search);
+    assert.equal(await query.inputValue(), '白馬');
+    assert.ok(await page.getByRole('link', { name: '白馬八方尾根スキー場', exact: true }).isVisible());
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+});
+
+test('the station list suggests stations, and clearing its search lists every station again', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
+  t.after(() => page.close());
+  await serveData(page);
+  await page.goto(origin + '/stations?element=snow_depth');
+  const query = page.locator('#station-query');
+  const rows = page.getByRole('table').locator('tbody tr');
+  const total = await rows.count();
+  await query.press('Enter');
+  assert.ok(await query.evaluate((input) => input.matches(':invalid')), 'nothing to search for or to clear yet');
+
+  await query.fill('妙高');
+  const sekiyama = page.getByRole('option', { name: /関山/ });
+  await sekiyama.waitFor();
+  assert.ok(
+    await sekiyama.evaluate((option) => {
+      const { x, y, width, height } = option.getBoundingClientRect();
+      return option.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }),
+    'suggestions cover the table and its sticky first column',
+  );
+  await query.press('Enter');
+  await page.waitForURL(origin + '/stations?' + new URLSearchParams({ q: '妙高', element: 'snow_depth' }));
+  assert.equal(await rows.count(), 1);
+  assert.ok((await rows.innerText()).includes('関山'));
+
+  await query.clear();
+  await query.press('Enter');
+  await page.waitForURL(origin + '/stations?q=&element=snow_depth');
+  assert.equal(await rows.count(), total);
+  await query.fill('白馬');
+  await page.getByRole('option', { name: /白馬/ }).first().click();
+  await page.waitForURL(origin + '/stations/48141');
+});
 
 test('upper-air tables link to the same sounding at the launch site in both languages without JavaScript', async (t) => {
   const ref = upperAirReferenceAt(hour);
@@ -246,8 +321,8 @@ test('every page shares the home header and footer, but only the home page draws
   for (const width of [1280, 1000, 375]) {
     await page.setViewportSize({ width, height: 800 });
     for (const [home, paths] of [
-      ['/', ['/stations', '/rankings', '/docs', '/unknown-page']],
-      ['/en', ['/en/regions', '/en/privacy']],
+      ['/', ['/stations', '/ski-resorts', '/rankings', '/docs', '/unknown-page']],
+      ['/en', ['/en/regions', '/en/mountains', '/en/privacy']],
     ] as const) {
       const expected = await measure(home);
       const [frameLine, joint, footLine] = expected.grid;
@@ -537,16 +612,19 @@ async function checkHistory(
   await detail.waitFor({ state: 'hidden' });
 }
 
-for (const { prefix, query, name, width } of [
-  { prefix: '', query: '?q=', name: '白馬', width: 320 },
-  { prefix: '/en', query: '?q=Hakuba&region=nagano', name: 'Hakuba', width: 1280 },
+for (const { prefix, filters, name, width } of [
+  { prefix: '', filters: {}, name: '白馬', width: 320 },
+  { prefix: '/en', filters: { region: 'nagano' }, name: 'Hakuba', width: 1280 },
 ]) {
   test(`the station directory at ${width}px links to observations and mobile histories without JavaScript (${name})`, async (t) => {
     const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width, height: 800 } });
     t.after(() => page.close());
     await serveData(page);
-    await page.goto(origin + prefix + '/stations' + query);
-    assert.equal(await page.getByRole('searchbox').count(), 0);
+    const list = origin + prefix + '/stations?';
+    await page.goto(list + new URLSearchParams(filters));
+    await page.getByRole('searchbox').fill(name);
+    await page.getByRole('searchbox').press('Enter');
+    await page.waitForURL(list + new URLSearchParams({ q: name, ...filters }));
     const results = await checkDataTable(page, name);
     await results.getByRole('link', { name: new RegExp(name) }).click();
     const station = prefix + '/stations/48141';

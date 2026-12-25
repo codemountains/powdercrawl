@@ -191,8 +191,9 @@ test('every HTML page renders the landing page header and footer', async () => {
     ]) {
       const html = await (await get(prefix + path)).text();
       const alternate = escapeHtml((prefix ? '' : '/en') + path);
+      const [pageHeader, pageFooter] = chrome(html);
       assert.deepEqual(
-        chrome(html),
+        [pageHeader?.replace(/ aria-current="[a-z]+"/g, ''), pageFooter],
         [header!.replace(/(hreflang="[a-z]+" href=")[^"]*/g, '$1' + alternate), footer],
         prefix + path,
       );
@@ -569,16 +570,50 @@ test('the usage guide shows the home page prompt as a copyable card in HTML and 
     assert.ok(markdown.includes(questions.map((question) => '- ' + question).join('\n')));
     assert.ok(markdown.includes('\n```text\n' + prompt + '\n```\n'));
   }
-  // Data pages have nothing to copy, so they skip the shared assets.
-  assert.doesNotMatch(await (await get('/methodology')).text(), /connect\.(css|js)/);
+  // This page has nothing to copy or search, so it skips the shared assets.
+  assert.doesNotMatch(await (await get('/methodology')).text(), /(connect|search)\.(css|js)/);
 });
 
-test('the guide leads the site navigation, which leaves out the methodology page, and GETTING STARTED links to it', async () => {
+test('the header marks the page or section on view in the desktop and mobile navigation', async () => {
+  for (const prefix of ['', '/en']) {
+    for (const [path, route, current] of [
+      ['/ski-resorts', '/ski-resorts', 'page'],
+      ['/mountains', '/mountains', 'page'],
+      ['/mountains/nagano', '/mountains', 'true'],
+      ['/stations/48141/hourly?hours=337', '/stations', 'true'],
+      ['/docs', '/docs', 'page'],
+      ['/docs/mcp', '/docs', 'true'],
+      // Regional and time-window rankings live under other paths but belong with the rankings.
+      ['/regions/nagano/rankings/snowfall/24h?limit=0', '/rankings', 'true'],
+      ['/observations/snowfall-totals?from_jst=never&to_jst=never', '/rankings', 'true'],
+      ['/', undefined, undefined],
+      ['/unknown-page', undefined, undefined],
+    ] as const) {
+      const html = await (await get(localPath(path, prefix ? 'en' : 'ja'))).text();
+      const header = html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? '';
+      const marked = Array.from(header.matchAll(/<a href="([^"]*)" aria-current="([^"]*)"/g), ([, ...mark]) => mark);
+      assert.deepEqual(marked, route ? Array(2).fill([prefix + route, current]) : [], prefix + path);
+    }
+  }
+});
+
+test('the header groups the places in one menu before the other links, and leaves out the methodology page', async () => {
   for (const prefix of ['', '/en']) {
     const html = await (await get(prefix || '/')).text();
-    const nav = html.match(/<nav class="site-desktop-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-    assert.ok(nav);
-    assert.match(nav, new RegExp('^<a href="' + prefix + '/docs">'));
+    const places = ['/ski-resorts', '/mountains', '/stations', '/regions'];
+    const others = ['/rankings', '/upper-air', '/docs'];
+    const hrefs = (markup = '') => Array.from(markup.matchAll(/<a href="([^"]*)"/g), ([, href]) => href);
+    const menu = html.match(/<details class="site-places">([\s\S]*?)<\/details>/)?.[1];
+    assert.deepEqual(
+      hrefs(menu),
+      places.map((path) => prefix + path),
+    );
+    for (const nav of html.match(/<header\b[\s\S]*?<\/header>/)?.[0].match(/<nav\b[\s\S]*?<\/nav>/g) ?? []) {
+      assert.deepEqual(
+        hrefs(nav),
+        [...places, ...others].map((path) => prefix + path),
+      );
+    }
     // Metrics and quality is linked where readings appear, not from the header.
     assert.ok(
       !html.match(/<header\b[\s\S]*?<\/header>/)?.[0].includes('/methodology'),
@@ -726,6 +761,8 @@ test('edge cache admits only supported data paths and canonical query variants',
   assert.ok(canCache('/stations/48141/statistics?hours=18'));
   assert.ok(canCache('/rankings/snowfall/24h?limit=10'));
   assert.ok(canCache('/regions/nagano/rankings/snowfall/24h?limit=100'));
+  assert.ok(canCache('/ski-resorts'));
+  assert.ok(canCache('/mountains/hokkaido'));
   assert.ok(!canCache('/stations?q=Hakuba'));
   assert.ok(!canCache('/stations/48141/hourly?hours=1234'));
   assert.ok(!canCache('/stations/48141/hourly?hours=0336'));
@@ -746,6 +783,8 @@ test('each cached page query has one canonical URL, read as the page reads it', 
     ['/stations/48141/statistics?hours=%2B18.0', '?hours=18'],
     ['/rankings/snowfall/24h?limit=007', '?limit=7'],
     ['/regions/nagano/rankings/snowfall/24h?region=tokyo&limit=05', '?limit=5'],
+    ['/ski-resorts?x=1', ''],
+    ['/mountains/nagano?page=2', ''],
     // Values the page rejects, search terms and unresolved areas keep the page out of the cache.
     ['/stations/48141/hourly?hours=337', null],
     ['/stations/48141/hourly?hours=24.0', null],
@@ -780,6 +819,7 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
     [
       '/sitemap-pages.xml',
       '/sitemap-upper-air.xml',
+      '/sitemap-places.xml',
       '/sitemap-regions.xml',
       '/sitemap-rankings.xml',
       '/sitemap-stations.xml',
@@ -798,6 +838,7 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
   const expected: Record<string, string[]> = {
     '/sitemap-pages.xml': [...guidePaths, '/stations', '/regions', '/rankings'],
     '/sitemap-upper-air.xml': ['/upper-air', '/upper-air/47412', '/upper-air/47991'],
+    '/sitemap-places.xml': ['/ski-resorts', '/mountains', '/mountains/hokkaido', '/mountains/okinawa'],
     '/sitemap-regions.xml': ['/regions/nagano', '/regions/koshin', '/regions/tokai', '/regions/okinawa'],
     '/sitemap-rankings.xml': [
       '/rankings/snowfall/72h',
@@ -889,7 +930,15 @@ test('indexes describe collections and reproduce station search conditions in bo
     assert.ok(html.includes('<link rel="canonical" href="' + origin + path + '"'));
     const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
     assert.ok(main);
-    assert.doesNotMatch(main, /role="search"|<input\b[^>]*\bname="q"/);
+    // The search box keeps every condition, so a reader can change the name alone.
+    const form = main.match(/<form\b[^>]*role="search"[\s\S]*?<\/form>/)?.[0];
+    assert.ok(form?.includes(`method="get" action="${path}"`));
+    assert.match(form, new RegExp(`<input type="search"[^>]* name="q"[^>]* value="${term}"`));
+    assert.ok(form.includes('<input type="hidden" name="region" value="chubu">'));
+    assert.ok(html.includes('<link rel="stylesheet" href="/search.css">'));
+    assert.ok(html.includes('<script type="module" src="/station-search.js"></script>'));
+    const all = prefix ? 'Show all stations' : 'すべての観測所を表示';
+    assert.ok(main.includes(`<a href="${path}">${all}</a>`));
     // The methodology link sits among the facts above the data; the Markdown link closes the page.
     const [beforeRows, afterRows] = main.split('<table');
     assert.ok(beforeRows.includes('href="' + prefix + '/methodology"'));
@@ -902,6 +951,7 @@ test('indexes describe collections and reproduce station search conditions in bo
     );
     const visible = main.replace(/<[^>]+>/g, '');
     const md = await (await get(path + '.md' + query)).text();
+    assert.ok(md.includes(`[${all}](${origin + path})`));
     for (const text of [visible, md]) {
       assert.ok(text.includes(term), 'visible search term');
       assert.ok(text.includes(prefix ? 'Chubu' : '中部地方'), 'selected area');

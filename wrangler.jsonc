@@ -37,8 +37,8 @@
   ],
   "vars": {
     "FORECAST_ENABLED": "true",
-    "AVALANCHE_WEB_ENABLED": "true",
-    "AVALANCHE_APP_ENABLED": "true",
+    "AVALANCHE_WEB_ENABLED": "false",
+    "AVALANCHE_APP_ENABLED": "false",
     "AVALANCHE_REGION_CODES": "hakuba,kagura,myoko,niseko,tateyama,tokachi",
     "AVALANCHE_RESORT_IDS": "ski-000002,ski-000003,ski-000004,ski-000005,ski-000006,ski-000008,ski-000043,ski-000061,ski-000062,ski-000063,ski-000064,ski-000065,ski-000068,ski-000073,ski-000075,ski-000231,ski-000239,ski-000243,ski-000244,ski-000245,ski-000246,ski-000247,ski-000248,ski-000249,ski-000250,ski-000263,ski-000265,ski-000266,ski-000267,ski-000268,ski-000269,ski-000270,ski-000271,ski-000286,ski-000287,ski-000290,ski-000291,ski-000292,ski-000293,ski-000294,ski-000295,ski-000296,ski-000297,ski-000298,ski-000299,ski-000330,ski-000331,ski-000357,ski-000358,ski-000359,ski-000360,ski-000361,ski-000362,ski-000363,ski-000364",
     "FORECAST_BUDGET": "staging",

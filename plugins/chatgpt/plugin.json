@@ -27,7 +27,7 @@
         "defaultPrompt": [
           "過去24時間で雪が最も多く降ったのはどこ？ 全国の上位3観測所と、それぞれの降雪量を教えて。",
           "白馬八方尾根スキー場に近い観測所の24時間降雪量と積雪深を教えて。",
-          "Compare tomorrow morning’s hourly snowfall forecasts from Open-Meteo’s JMA Seamless and ECMWF IFS models at 36.7° N, 137.83° E, elevation 1,800 m."
+          "Compare Open-Meteo’s JMA Seamless and ECMWF IFS hourly snowfall forecasts for tomorrow morning at 36.7°N, 137.83°E (1,800 m)."
         ]
       },
       "review": {

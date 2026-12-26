@@ -25,7 +25,7 @@ Ask your AI assistant where the fresh snow is. Powdercrawl gives it numbers it c
 
 - **Traceable observations.** Readings come with sources and times. Powdercrawl distinguishes measurements, agency aggregates and its own calculations. Use the observation time for hourly readings, reporting dates for daily and seasonal values, and the sounding time and pressure level for upper-air comparisons.
 - **One query, three formats.** HTML pages, Markdown pages, and MCP tools use the same definitions and numbers for observations and forecasts.
-- **Backcountry avalanche information.** Japan Avalanche Network (JAN) danger ratings appear only [on the web](https://powdercrawl.com/en/avalanche) and in clients that support MCP Apps. The model receives search results and links. Markdown links to the web view.
+- **Backcountry avalanche information.** Japan Avalanche Network (JAN) danger ratings appear only [on the web](https://powdercrawl.com/en/avalanche) and in clients that support MCP Apps. Other MCP clients receive the issue and expiry times of a current bulletin and a direct link to the ratings. Markdown links to the web view.
 - **Free and open.** No sign-up, no API key, no ads. Japanese and English.
 
 ## Use it
@@ -84,7 +84,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `compare_stations` | Snow depth and snowfall for 2–10 stations at the same time |
 | `get_weather_forecast` | Open-Meteo hourly forecasts and daily snowfall totals by model for a mountain, a ski resort point or coordinates with optional elevation |
 | `compare_places` | Nearby station snow and model forecasts for 2–5 mountains or ski resort points, including the upper area and base of one resort |
-| `show_avalanche_danger` | Matching regions or places, bulletin availability and a web link to open if the MCP App does not appear |
+| `show_avalanche_danger` | Matching regions or places, bulletin availability, a web link and, for clients without MCP Apps, the issue and expiry times of a current bulletin |
 | `refresh_avalanche_danger` | **MCP App only.** Refreshes the view with current JAN ratings when available |
 
 ### Example questions

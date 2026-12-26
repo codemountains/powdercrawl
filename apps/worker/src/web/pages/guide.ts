@@ -396,8 +396,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                     ...(appEnabled(env)
                       ? [
                           t(
-                            'MCP Apps に対応したチャットでは、雪崩情報を会話内の専用画面で確認できます。画面が表示されない場合は、回答のリンクから Web ページを開いてください。',
-                            'Chats that support MCP Apps can show avalanche information directly. If the view does not appear, open the web link in the answer.',
+                            'MCP Apps に対応したチャットでは、会話内で雪崩危険度を確認できます。非対応のチャットでも、有効な発表があれば発表日時と有効期限（日本時間）を確認できます。回答のリンクを開くと、3つの標高帯の危険度が表示されます。',
+                            'Chats that support MCP Apps can show avalanche danger ratings directly. Other chats can show when JAN issued the current bulletin and when it expires (JST). Open the link in the answer to check the ratings for all three elevation bands.',
                           ),
                         ]
                       : []),

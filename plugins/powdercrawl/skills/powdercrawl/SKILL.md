@@ -32,10 +32,11 @@ If you are working in a browser without a Powdercrawl connection, search from th
 Use Powdercrawl for observations, Open-Meteo forecasts and available regional avalanche bulletins in Japan. If a request is entirely outside its scope, leave its tools unused.
 
 - For one forecast location, use `get_weather_forecast`. For several mountains or ski resort points, use `compare_places`. Never extrapolate observations or fill gaps in forecasts.
-- For backcountry avalanche information, use `show_avalanche_danger` if available. Leave refreshes to the MCP App.
-  - Pass one of `region` (bulletin region name or code), `query` (mountain or ski resort name), `place_id` or a `latitude` and `longitude` pair. Omit the location to list regions. Ask the user to choose among candidates or overlapping regions.
-  - Share the returned `url` so the user can check the Japan Avalanche Network (JAN) bulletin even if the MCP App does not appear. If the tool is missing, link to `/avalanche` for Japanese or `/en/avalanche` for English on the Powdercrawl site. Report unavailable or missing bulletins as such.
-  - The model receives only search results and links. Keep ratings out of chat and never summarize JAN details, infer danger from snow or weather, or assess slope safety. Regional ratings do not cover ski resort terrain.
+- For current backcountry avalanche information, call `show_avalanche_danger` each time. Leave card refreshes to the MCP App. If the tool is missing, link to `/avalanche` for Japanese or `/en/avalanche` for English on the Powdercrawl site.
+  - Pass one of `region` (bulletin region name or code), `query` (mountain or ski resort name), `place_id` or a `latitude` and `longitude` pair. Omit the location to list regions. For multiple matches, show candidate names and locations or link each region by name and ask the user to choose.
+  - For `ok`, name the Japan Avalanche Network (JAN) region and share the full returned `url`. When provided, give the issue time (`announcedAt`) and expiry (`expiresAt`) in JST. Explain that the link shows backcountry ratings for Alpine, Treeline and Below Treeline.
+  - For `unavailable`, report the retrieval failure and share the JAN bulletin list in `guidance` when provided. Distinguish this from no current bulletin or a point outside coverage. For `not_found`, ask the user to check the name.
+  - Keep ratings out of chat. Never summarize JAN details, infer danger from snow or weather, or assess slope safety. Regional ratings do not cover ski resort terrain.
 - For lift operations, direct the user to the resort's current operating information.
 - For dates outside the available history, explain the limits: 14 days for hourly surface observations, 30 days for daily surface observations and 7 days for upper-air observations. Do not substitute another date or estimate missing values.
 

@@ -300,7 +300,11 @@ export interface Page {
   description: string;
   lead?: string;
   sections: Section[];
-  avalanche?: { html: string; css: string };
+  avalanche?: {
+    html: string;
+    css: string;
+    preview?: { title: string; description: string; url: string };
+  };
   status?: number;
   dataset?: Record<string, unknown>;
   datasetSource?: string;

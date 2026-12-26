@@ -31,7 +31,7 @@ You do not need an account or an API key. All tools are read-only.
 
 The plugin contains the skill and the address of the MCP server, `https://powdercrawl.com/mcp`.
 
-Clients that support MCP Apps can display current avalanche danger ratings. The assistant receives search results and links only. If the view does not appear, follow the link in the answer or [search on the web](https://powdercrawl.com/en/avalanche).
+Clients that support MCP Apps can display current avalanche danger ratings. In other clients, the assistant can show when JAN issued the current bulletin and when it expires (JST). Follow the link in the answer to see the ratings for all three elevation bands or [search on the web](https://powdercrawl.com/en/avalanche).
 
 ## Data sources
 

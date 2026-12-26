@@ -15,14 +15,14 @@ const mcp = createMcpApp();
 // gap between Node's clock and the browser's, so a fixed Date.now() here would move the page to real time.
 const appTime = new AsyncLocalStorage<number>();
 
-async function rpc(method: string, params: Record<string, unknown>) {
+async function rpc(method: string, params: Record<string, unknown>, ui = true) {
   const version = '2026-07-28';
   const meta = {
     'io.modelcontextprotocol/protocolVersion': version,
     'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
-    'io.modelcontextprotocol/clientCapabilities': {
-      extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } },
-    },
+    'io.modelcontextprotocol/clientCapabilities': ui
+      ? { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } } }
+      : {},
   };
   const response = await appTime.run(now, () =>
     mcp.request(
@@ -54,11 +54,11 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const resource = await rpc('resources/read', { uri: 'ui://powdercrawl/avalanche-v2.html' });
-  for (const [lang, expiry] of [
-    ['ja', 'timer'],
-    ['en', 'timer'],
-    ['ja', 'focus'],
-    ['en', 'poll'],
+  for (const [lang, expiry, linkWidth] of [
+    ['ja', 'timer', 1140],
+    ['en', 'timer', 1140],
+    ['ja', 'focus', 375],
+    ['en', 'poll', 375],
   ] as const) {
     const page = await browser.newPage({ viewport: { width: 1140, height: 900 } });
     page.setDefaultTimeout(5000);
@@ -136,11 +136,31 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
     }
     await page.setViewportSize({ width: 375, height: 815 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
-    await page.setViewportSize({ width: 1140, height: 900 });
+    if (linkWidth === 1140) await page.setViewportSize({ width: linkWidth, height: 900 });
+    const direct = await rpc(
+      'tools/call',
+      { name: 'show_avalanche_danger', arguments: { query: '白馬岳', lang } },
+      false,
+    );
+    await page.goto(direct.structuredContent.url);
+    await page.locator('#avalanche-card:target table').waitFor();
+    await page.waitForFunction(() => {
+      const top = document.querySelector('.site-header')!.getBoundingClientRect().bottom;
+      const heading = document.querySelector('#avalanche-card h2')!.getBoundingClientRect();
+      const table = document.querySelector('#avalanche-card table')!.getBoundingClientRect();
+      return window.scrollY > 0 && heading.top >= top && table.bottom <= window.innerHeight;
+    });
+    if (process.env.AVALANCHE_PREVIEW) {
+      await page
+        .locator('#avalanche-card')
+        .evaluate((card, label) => card.insertAdjacentHTML('afterbegin', label), sampleLabel);
+      await page.screenshot({ path: `.tmp/avalanche-link-${lang}-${linkWidth}.png` });
+    }
     await reachExpiry(false);
     assert.equal(await page.locator('.jan table').count(), 0);
     assert.ok(await page.locator('#jan-expired').isVisible());
 
+    await page.setViewportSize({ width: 1140, height: 900 });
     await page.clock.setSystemTime(now);
     await page.goto(origin + '/host?lang=' + lang);
     const frame = page.frameLocator('iframe');

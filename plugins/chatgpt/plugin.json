@@ -27,7 +27,7 @@
         "defaultPrompt": [
           "過去24時間で雪が最も多く降ったのはどこ？ 全国の上位3観測所と、それぞれの降雪量を教えて。",
           "白馬八方尾根スキー場に近い観測所の24時間降雪量と積雪深を教えて。",
-          "Compare tomorrow morning’s hourly snowfall forecasts from JMA and ECMWF at 36.7° N, 137.83° E, elevation 1,800 m."
+          "Compare tomorrow morning’s hourly snowfall forecasts from Open-Meteo’s JMA Seamless and ECMWF IFS models at 36.7° N, 137.83° E, elevation 1,800 m."
         ]
       },
       "review": {
@@ -39,15 +39,15 @@
           "positive": [
             {
               "description": "Compare a mountain with both ends of a ski resort.",
-              "prompt": "白馬岳と白馬八方尾根スキー場の上部・麓で直近24時間の周辺降雪量と明日8時の気温・風速予報を比べて。",
+              "prompt": "白馬岳と白馬八方尾根スキー場の上部・麓の周辺で直近24時間の降雪量と明日8時の気温・風速予報を比べて。",
               "tools_triggered": "get_nearby_snow, compare_places",
-              "expected_behavior": "Resolve the named places. Call compare_places with the mountain ID without point, and both upper and base for the resort ID. Match by station ID and report the shared Hakuba station once, with observation time, quality, distance to each point and citations. Flag estimated points. Compare tomorrow at 08:00 JST separately by model. Credit Open-Meteo, CC BY 4.0 and the forecast links with grid locations and retrieval times."
+              "expected_behavior": "Resolve the named places. Call compare_places with the mountain ID without point, and both upper and base for the resort ID. Match by station ID and report the shared Hakuba station once, with observation time, quality, distance to each point and citations. Flag estimated points. Compare nearby forecasts for tomorrow at 08:00 JST separately by model and flag potentially large errors on slopes and summits. Credit Open-Meteo, CC BY 4.0 and the forecast links with grid locations and retrieval times."
             },
             {
-              "description": "Request the forecast for one resort by place ID.",
-              "prompt": "What wind speed does JMA forecast for the base of かぐらスキー場 tomorrow at 08:00 JST?",
+              "description": "Request nearby model forecasts for one resort by place ID.",
+              "prompt": "What wind speed does Open-Meteo’s JMA Seamless model show near the base of かぐらスキー場 tomorrow at 08:00 JST?",
               "tools_triggered": "get_nearby_snow, get_weather_forecast",
-              "expected_behavior": "Resolve the resort name, then pass its place_id with point base, forecast_days 2, model jma_seamless and hourly wind_speed_10m. Report the requested and returned locations and elevations, model, forecast time, wind speed with units or a missing reading, retrieval time, forecast link, Open-Meteo and CC BY 4.0."
+              "expected_behavior": "Resolve the resort name, then pass its place_id with point base, forecast_days 2, model jma_seamless and hourly wind_speed_10m. Explain that this is a surrounding-area model forecast with potentially large local errors. Report the requested and returned locations and elevations, model, forecast time, wind speed with units or a missing reading, retrieval time, forecast link, Open-Meteo and CC BY 4.0."
             },
             {
               "description": "Compare station observations near the base of a ski resort.",
@@ -111,7 +111,7 @@
             },
             {
               "description": "Compare two hourly snowfall forecasts for the same location and hours. Keep forecasts separate from observed snowfall.",
-              "prompt": "北緯36.7度、東経137.83度、標高1,800 mで、明日の日本時間6時から9時の各時刻までの1時間降雪量の予報を、気象庁とECMWFのモデルで比べて。",
+              "prompt": "北緯36.7度、東経137.83度、標高1,800 mで、明日の日本時間6時から9時の各時刻までの1時間降雪量の予報を、Open-Meteo の JMA Seamless と ECMWF IFS で比べて。",
               "tools_triggered": "get_weather_forecast",
               "expected_behavior": "Request latitude 36.7, longitude 137.83, elevation 1800, forecast_days 2, models [\"jma_seamless\",\"ecmwf_ifs\"], hourly [\"snowfall\"] and lang ja. Read each model’s snowfall in cm at tomorrow’s 06:00, 07:00, 08:00 and 09:00 JST. Report each hour and model separately. Mark null values unavailable. Use data.modelMetadata for each model’s retrieval time and grid coordinates. Distinguish these from the requested location. Link to the forecast URL, Open-Meteo and CC BY 4.0."
             }
@@ -134,7 +134,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Get forecasts for a mountain or a ski resort’s upper area or base by name. Compare nearby station snow and forecasts for up to five points in one question.",
+        "release_notes": "Get model forecasts near a mountain or a ski resort’s upper area or base by name. Compare nearby station snow and forecasts for up to five points in one question.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",

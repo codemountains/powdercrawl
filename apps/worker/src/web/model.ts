@@ -34,11 +34,17 @@ export function localPath(path: string, lang: Locale) {
 export const forecastPath = '/forecast';
 export const forecastLicenseUrl = 'https://creativecommons.org/licenses/by/4.0/';
 
-export function forecastPointUrl(
-  origin: string,
-  lang: Locale,
-  input: Pick<ForecastInput, 'latitude' | 'longitude' | 'elevation'> | Place,
-) {
+type ForecastPoint = Pick<ForecastInput, 'latitude' | 'longitude' | 'elevation'> | Place;
+
+export function forecastPointLink(origin: string, lang: Locale, input: ForecastPoint): Link {
+  return {
+    label: translator(lang)('周辺のモデル別予報を見る（Open-Meteo）', 'View nearby forecasts by model (Open-Meteo)'),
+    href: forecastPointUrl(origin, lang, input).href,
+    nofollow: true,
+  };
+}
+
+function forecastPointUrl(origin: string, lang: Locale, input: ForecastPoint) {
   const url = new URL(localPath(forecastPath, lang), origin);
   if ('point' in input) {
     url.searchParams.set('place_id', input.id);

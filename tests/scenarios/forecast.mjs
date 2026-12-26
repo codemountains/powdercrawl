@@ -52,6 +52,12 @@ export async function verifyForecast(origin) {
       }),
     );
     const { tools } = await client.listTools();
+    for (const toolName of [name, 'compare_places']) {
+      const { description } = tools.find((tool) => tool.name === toolName);
+      assert.match(description, /surrounding area/);
+      assert.match(description, /official JMA forecast/);
+      assert.match(description, /Do not blend models, adjust values using observations or fill gaps/);
+    }
     const toolDefinition = tools.find((tool) => tool.name === name);
     assert.ok(toolDefinition?.annotations.openWorldHint && toolDefinition.annotations.readOnlyHint);
     const call = (args) => client.callTool({ name, arguments: args }, { toolDefinition });
@@ -194,7 +200,9 @@ export async function verifyForecast(origin) {
     const nearby = await runtime.dispatchFetch(origin + '/en/observations/nearby-snow.md?' + base + '&radius_km=1');
     const markdown = await nearby.text();
     assert.ok(markdown.includes('No stations in range'));
-    assert.ok(markdown.includes('](' + origin + '/en/forecast?' + base + ')'));
+    assert.ok(
+      markdown.includes('View nearby forecasts by model (Open-Meteo)](' + origin + '/en/forecast?' + base + ')'),
+    );
     const mountain = await runtime.dispatchFetch(origin + '/observations/nearby-snow?place_id=mountain-000465');
     assert.ok((await mountain.text()).includes('href="' + origin + '/forecast?place_id=mountain-000465"'));
     const candidates = await runtime.dispatchFetch(origin + '/observations/nearby-snow.md?q=八方尾根');

@@ -18,7 +18,7 @@ Ask in English or Japanese.
 
 - Where in Japan did the most snow fall in the past 24 hours? Show the top three stations and the snowfall at each.
 - How much snow fell in the past 24 hours at the stations near Hakuba Happo-One ski resort, and how deep is the snow there?
-- Compare tomorrow morning's hourly snowfall forecasts from JMA and ECMWF at 36.7° N, 137.83° E, elevation 1,800 m.
+- Compare tomorrow morning's hourly snowfall forecasts from Open-Meteo’s JMA Seamless and ECMWF IFS models at 36.7° N, 137.83° E, elevation 1,800 m.
 
 ## Connect
 

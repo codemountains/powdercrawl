@@ -73,11 +73,15 @@ export const forecastOutput = z.object({
   }),
 });
 const outputSchema = cacheJsonSchema(forecastOutput);
+export const forecastGuidance =
+  'Present Open-Meteo model forecasts for the surrounding area. Warn that forecast errors can be large on summits and slopes. Never claim a pinpoint forecast or an official JMA forecast. Do not blend models, adjust values using observations or fill gaps.';
+
 const description = [
-  'Get hourly forecasts and daily snowfall for one location in or near Japan. Pass either a place_id from get_nearby_snow (point only for a ski resort) or latitude and longitude with optional elevation. Flag estimated points. Coordinates and optional elevation go to Open-Meteo. The citation URL includes your location selection.',
+  forecastGuidance,
+  'Get hourly forecasts and daily snowfall around a search point in or near Japan. Pass either a place_id from get_nearby_snow (point only for a ski resort) or latitude and longitude with optional elevation. Flag estimated points. Coordinates and optional elevation go to Open-Meteo. The citation URL includes your location selection.',
   'Choose 1–7 days starting today JST (default 3). Omit models or hourly for all options. Use data.hourly.time and data.hourly_units.',
   'Always use data.daily.snowfall_sum for daily totals, with data.daily.time (JST) and data.daily_units. Preserve negative values. Keep null unavailable. Multiple models use variable_model keys such as snowfall_sum_ecmwf_ifs.',
-  'Cite each model with its forecast date or time, data.modelMetadata[model].fetchedAt, url, Open-Meteo source and CC BY 4.0 licenseUrl. Distinguish each model’s grid in data.modelMetadata from the requested point. The summary uses the first grid and oldest retrieval. Conditions on slopes and summits may differ greatly. For measured snow use observation tools.',
+  'Cite each model with its forecast date or time, data.modelMetadata[model].fetchedAt, url, Open-Meteo source and CC BY 4.0 licenseUrl. Distinguish each model’s grid in data.modelMetadata from the requested point. The summary uses the first grid and oldest retrieval. For measured snow use observation tools.',
 ].join(' ');
 
 export function registerForecast(

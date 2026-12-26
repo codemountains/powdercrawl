@@ -76,17 +76,19 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
       ]),
     },
   };
-  const title = t('モデル別の気象予報', 'Weather forecasts by model');
   return {
-    title: place ? place.name + ' · ' + originLabel(place, lang) + ' · ' + title : title,
+    title: place
+      ? t(place.name + '周辺のモデル別予報', 'Model forecasts near ' + place.name)
+      : t('指定座標周辺のモデル別予報', 'Model forecasts near the requested coordinates'),
     description: t(
-      'Open-Meteo の予報値をモデル別に掲載しています。予報格子の中心は指定地点から離れている場合があり、山頂や斜面の実際の状況とは大きく異なることがあります。表の「—」は値がないことを示します。',
-      'Open-Meteo forecasts by model. Grid centers can lie away from the requested point. Conditions on a summit or slope can differ considerably. A dash (—) marks an unavailable value.',
+      'Open-Meteo が提供する数値予報モデル別の値をそのまま掲載しています。表の「—」は値がないことを示します。',
+      'Powdercrawl displays each model’s forecast as supplied by Open-Meteo. A dash (—) marks an unavailable value.',
     ),
     dataView: {
       facts: [
         ...(place
           ? [
+              { label: t('検索に使った地点', 'Search point'), value: originLabel(place, lang) },
               { label: t('所在地', 'Location'), value: place.location },
               { label: t('地点ID', 'Place ID'), value: place.id },
               { label: t('地点情報', 'Place data'), value: placeSource(lang, place) },
@@ -148,6 +150,15 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
           },
         };
       }),
+      {
+        heading: t('予報値について', 'About these forecasts'),
+        paragraphs: [
+          t(
+            'Powdercrawl は独自の予報や補正を行いません。予報格子の中心は指定地点とずれることがあり、山頂やゲレンデでは大きな誤差が生じる場合があります。',
+            'Powdercrawl does not produce or adjust forecasts. Grid centers can differ from the requested point, and forecast errors can be large on summits and ski slopes.',
+          ),
+        ],
+      },
     ],
   };
 }

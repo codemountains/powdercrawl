@@ -12,7 +12,7 @@ import * as z from 'zod';
 import type { Env } from '../env';
 import { comparisonForecasts, maxComparisonSeriesDays } from '../forecast/comparison';
 import { logError, requestRecord, type TracingContext } from '../observability';
-import { forecastOutput, forecastSelection } from './forecast';
+import { forecastGuidance, forecastOutput, forecastSelection } from './forecast';
 import { cacheJsonSchema } from './schema-cache';
 import {
   jstHour,
@@ -77,6 +77,7 @@ const description = [
   'Each place links to its nearest snow station, if any. Report distance, elevation, estimated points, common observedAt, quality and URLs. Shared station readings are not slope or summit measurements.',
   'Use rows for rolling snowfall and snow depth. For overnight snowfall also pass from_jst and optionally to_jst as in get_snowfall_totals. Cite totals.start, end, coverage and url. Never replace gaps with zero.',
   `Forecasts default to 2 days, JMA Seamless and ECMWF IFS, hourly snowfall, temperature and wind speed. Places × models × hourly variables × days must be at most ${maxComparisonSeriesDays}.`,
+  forecastGuidance,
   'Compare matching JST times per model. Cite each forecast URL, modelMetadata grid, elevation and retrieval time, Open-Meteo and licenseUrl. Use daily snowfall_sum as supplied. Report non-ok status, never substitute a forecast.',
 ].join(' ');
 
@@ -91,7 +92,7 @@ export function registerComparePlaces(
   server.registerTool(
     comparePlacesTool,
     {
-      title: 'Compare nearby snow and forecasts for mountains and ski resorts',
+      title: 'Compare snow and model forecasts near mountains and ski resorts',
       description,
       inputSchema,
       outputSchema,

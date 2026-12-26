@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { clientFamily } from '../../apps/worker/src/observability.ts';
+import type { JmaIssue } from '../../packages/snow-data/src/jma/issues.ts';
 import { runReleaseProbe } from '../../scripts/release/probe.mjs';
 import { runVerification } from '../../scripts/release/verification.mjs';
 import { verifyProduction } from '../../scripts/release/verify-production.mjs';
@@ -172,4 +173,26 @@ test('JMA alerts group affected stations, keep partial imports visible and clear
   ]);
   await db.prepare('UPDATE jma_issues SET resolved_at=?').bind(now).run();
   assert.deepEqual(await read(), normal);
+});
+
+test('JMA alerts leave out humidity above 100% but keep other humidity and station warnings', async (t) => {
+  const db = await database(t, (name) => name.startsWith('0026'));
+  const statement = db.prepare(
+    readFileSync(new URL('../../infra/grafana/queries/jma-issues.sql', import.meta.url), 'utf8'),
+  );
+  const alerts = async (...issues: JmaIssue[]) => {
+    const now = Date.now();
+    await db.prepare('DELETE FROM jma_issues').run();
+    await db
+      .prepare("INSERT INTO jma_issues(dataset,target,detected_at,partial,details) VALUES ('weather',?,?,?,?)")
+      .bind(now, now, Number(issues.some((issue) => issue.reason === 'format')), JSON.stringify(issues))
+      .run();
+    return (await statement.all()).results.map((row) => [row.reason, row.example_station, row.stations]);
+  };
+  const humid: JmaIssue = { stationId: '50066', element: 'humidity', reason: 'range', raw: [102, 0] };
+  assert.deepEqual(await alerts(humid), [['none', 'none', 0]]);
+  assert.deepEqual(await alerts(humid, { ...humid, stationId: '48141', raw: [-1, 0] }), [['range', '48141', 1]]);
+  assert.deepEqual(await alerts(humid, { ...humid, reason: 'quality', raw: [102, 9] }), [['quality', '50066', 1]]);
+  assert.deepEqual(await alerts(humid, { ...humid, reason: 'format', raw: 'x' }), [['format', '50066', 1]]);
+  assert.deepEqual(await alerts(humid, { ...humid, element: 'windDirection', raw: [101, 0] }), [['range', '50066', 1]]);
 });

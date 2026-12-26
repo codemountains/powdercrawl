@@ -612,8 +612,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 [
                   'compare_places',
                   t(
-                    '山やスキー場の上部・麓を2〜5地点指定し、最寄りの観測所の積雪深・降雪量と地点別のモデル予報を比較する。観測所が共通なら観測値は1件。観測だけなら include_forecast を false にする',
-                    'Compare 2–5 mountains, resort upper areas or bases. Each point has its own model forecasts. Shared stations report snow depth and snowfall once. Set include_forecast to false for observations only.',
+                    '山やスキー場の上部・麓を2〜5地点指定し、最寄りの観測所の積雪深・降雪量と各地点周辺のモデル別予報を比較する。観測所が共通なら観測値は1件。観測だけなら include_forecast を false にする',
+                    'Compare Open-Meteo model forecasts near 2–5 mountains, resort upper areas or bases. Shared stations report snow depth and snowfall once. Set include_forecast to false for observations only.',
                   ),
                 ],
               ],
@@ -623,8 +623,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             heading: t('質問の例', 'Example questions'),
             paragraphs: [
               t(
-                '白馬岳と白馬八方尾根スキー場の上部・麓で、昨晩の周辺の降雪量と明朝8時の気温・風速予報を比較して。',
-                'Compare last night’s nearby snowfall and tomorrow’s 08:00 temperature and wind forecasts for Mount Shirouma and the upper area and base of Hakuba Happo-One.',
+                '白馬岳と白馬八方尾根スキー場の上部・麓の周辺で、昨晩の降雪量と明朝8時の気温・風速予報を比較して。',
+                'Compare last night’s nearby snowfall and tomorrow’s 08:00 temperature and wind forecasts near Mount Shirouma and the upper area and base of Hakuba Happo-One.',
               ),
               t(
                 '倶知安の直近3時間の降雪量を1時間ごとに教えて。',
@@ -639,8 +639,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Which stations in Aomori Prefecture have at least 100 cm of snow on the ground?',
               ),
               t(
-                '北緯36.7度、東経137.83度、標高1,800 mで、明朝の降雪予報を気象庁とECMWFのモデルで比べて。',
-                'Compare JMA and ECMWF snowfall forecasts for tomorrow morning at 36.7° N, 137.83° E, elevation 1,800 m.',
+                '北緯36.7度、東経137.83度、標高1,800 mで、明朝の降雪予報を Open-Meteo の JMA Seamless と ECMWF IFS で比べて。',
+                'Compare Open-Meteo’s JMA Seamless and ECMWF IFS snowfall forecasts for tomorrow morning at 36.7° N, 137.83° E, elevation 1,800 m.',
               ),
             ],
             links: [stations, rankings, upperAir, l('予報の見方', 'Reading forecasts', '/methodology#forecast')],

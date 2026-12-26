@@ -56,6 +56,29 @@ test('place forecasts resolve only the selected catalog point and cite the same 
   }
 });
 
+test('forecast pages distinguish the search point from the surrounding model forecast', () => {
+  for (const lang of ['ja', 'en'] as const) {
+    const place = resolvePlace('ski-000008', lang, 'base');
+    const request = forecastAtPlace(place, { models: ['ecmwf_ifs'] });
+    const data = { ...forecastFixture(request, Date.parse(fetchedAt)), modelMetadata: {} };
+    const page = forecastView({ request, data, source: 'https://open-meteo.com/', fetchedAt }, lang, place);
+    assert.equal(page.title, lang === 'ja' ? place.name + '周辺のモデル別予報' : 'Model forecasts near ' + place.name);
+    for (const markdown of [true, false]) {
+      const body = renderPage(page, forecastPath, new URL(forecastUrl(origin, lang, request, place)), lang, markdown);
+      for (const text of lang === 'ja'
+        ? ['検索に使った地点', '山麓', 'Open-Meteo', '独自の予報や補正を行いません', '大きな誤差']
+        : [
+            'Search point',
+            'Base',
+            'as supplied by Open-Meteo',
+            'do not produce or adjust forecasts',
+            'errors can be large',
+          ])
+        assert.ok(body.includes(text), text);
+    }
+  }
+});
+
 test('a missing catalog elevation selects provider terrain while sea level is explicit', () => {
   for (const elevation of [null, 0]) {
     const place = { ...resolvePlace('mountain-009308', 'en'), elevation };

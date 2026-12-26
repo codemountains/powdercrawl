@@ -1623,7 +1623,7 @@ test('station details link to the forecast at the station coordinates and elevat
   for (const prefix of ['', '/en']) {
     const path = origin + prefix + '/stations/48141';
     const target = origin + prefix + '/forecast?latitude=36.7012345&longitude=137.86&elevation=0';
-    const label = prefix ? 'View forecast for this location' : 'この地点の予報を見る';
+    const label = prefix ? 'View nearby forecasts by model (Open-Meteo)' : '周辺のモデル別予報を見る（Open-Meteo）';
     const env = { DB: {}, FORECAST_ENABLED: 'true' };
     const html = await (await app.request(path, {}, env)).text();
     const views = html.match(/<nav class="data-views"[^>]*>(.*?)<\/nav>/)?.[1];

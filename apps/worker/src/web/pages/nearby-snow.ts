@@ -9,7 +9,7 @@ import {
 } from '@powdercrawl/snow-data/query';
 import { avalanchePath, destinationUrl } from '../../avalanche/service';
 import { dataFormat, schema } from '../data-format';
-import { forecastPointUrl, type Link, type Locale, link, type Page, type PageContext, type Section } from '../model';
+import { forecastPointLink, type Link, type Locale, link, type Page, type PageContext, type Section } from '../model';
 import { elevation, originLabel, placeSource } from '../place-format';
 import { numericParam, snowfallPeriodParam } from './params';
 
@@ -211,12 +211,7 @@ export async function nearbySnowPage({
   const origin = originLabel(place, lang);
   const location = place.location + ' · ' + origin + ' · ' + labels.elevation + ' ' + elevation(place);
   const navigation: Link[] = [];
-  if (forecastEnabled)
-    navigation.push({
-      label: t('この地点の予報を見る', 'View forecast for this location'),
-      href: forecastPointUrl(url.origin, lang, place).href,
-      nofollow: true,
-    });
+  if (forecastEnabled) navigation.push(forecastPointLink(url.origin, lang, place));
   if (avalancheAvailable?.(place))
     navigation.push({
       label: t('雪崩情報を調べる', 'Check regional avalanche information'),

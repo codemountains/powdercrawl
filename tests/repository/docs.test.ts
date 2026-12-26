@@ -215,6 +215,8 @@ test('Cron expressions quoted in Markdown are configured triggers', () => {
 test('the README lists exactly the MCP tools the server registers', async () => {
   const env = {
     ...JSON.parse(read('wrangler.jsonc')).env.production.vars,
+    AVALANCHE_WEB_ENABLED: 'true',
+    AVALANCHE_APP_ENABLED: 'true',
     DB: {},
     REQUEST_LIMIT: { limit: async () => ({ success: true }) },
     READ_LIMIT: { limit: async () => ({ success: true }) },

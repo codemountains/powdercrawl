@@ -18,6 +18,8 @@ export const cardCss = `
 .jan table tbody tr,.jan th{background:none}
 .jan th,.jan td{border-block:1px solid var(--line,light-dark(#d8e0e4,#42535f));padding:.6rem 0;text-align:left;vertical-align:middle;font-size:.95rem}
 .jan th{font-weight:500;white-space:normal;width:46%}
+.jan-band{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.2rem .45rem}
+.jan-band span{padding:.08rem .4rem;border:1px solid var(--line,light-dark(#d8e0e4,#42535f));border-radius:.35rem;background:light-dark(#f3f6f8,#25323b);color:var(--muted,light-dark(#555f68,#a6b5bf));font-size:.78rem;line-height:1.4;white-space:nowrap}
 .jan td{padding-left:.5rem;font-weight:600}
 .jan td span{display:flex;align-items:center;gap:.65rem}
 .jan td b{display:grid;place-items:center;flex:none;width:2.1rem;height:2.1rem;border-radius:.3rem;box-shadow:0 0 0 1px light-dark(#0002,#fff4) inset;font-size:1.15rem;line-height:1;color:#111;forced-color-adjust:none;print-color-adjust:exact}
@@ -69,6 +71,7 @@ function bulletin(result: SearchResult, lang: Locale) {
   if (result.status !== 'ok' || !region || !info || !(Date.now() < Date.parse(info.expires_at)))
     return choices(result, lang);
   const t = translator(lang);
+  const band = (ja: string, en: string) => t(`<span class="jan-band">${ja} <span lang="en">${en}</span></span>`, en);
   const row = (label: string, { level, color }: typeof info.alpine) =>
     `<tr><th scope="row">${label}</th><td><span><b style="background:${esc(color)}${level === 5 ? ';color:white' : ''}">${level ?? ''}</b>${levelName(level, lang)}</span></td></tr>`;
   return `<h2>${esc(region.name)} · ${t('雪崩危険度', 'Avalanche danger')}</h2>
@@ -78,9 +81,9 @@ function bulletin(result: SearchResult, lang: Locale) {
       <span>${t('有効期限', 'Expires')} <time datetime="${esc(info.expires_at)}">${jstTime(info.expires_at).slice(11, 16)} JST</time></span>
     </p>
     <table aria-label="${t('標高帯ごとの雪崩危険度', 'Avalanche danger by elevation band')}"><tbody>
-      ${row(t('アルパイン', 'Alpine'), info.alpine)}
-      ${row(t('森林限界', 'Treeline'), info.treeline)}
-      ${row(t('森林帯', 'Below Treeline'), info.below_treeline)}
+      ${row(band('アルパイン', 'Alpine'), info.alpine)}
+      ${row(band('森林限界', 'Treeline'), info.treeline)}
+      ${row(band('森林帯', 'Below Treeline'), info.below_treeline)}
     </tbody></table>
     <a class="jan-more" href="${esc(t(info.url_ja, info.url_en))}" target="_blank" rel="noopener noreferrer">${t('JAN の雪崩情報で詳細を確認する', 'Read the full JAN bulletin')}${icon('external')}</a>
     <p>${t('この危険度は雪崩情報の一部です。必ず詳細をご確認ください。', 'These ratings are only part of the avalanche bulletin. Please read the full bulletin.')}</p>

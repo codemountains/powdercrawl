@@ -188,7 +188,7 @@ function selectElements(row: HistoryRow, elements: HistoryElement[]) {
 
 // Clients can retain an older tools/list and skill independently of the server version.
 export const toolUpdate = {
-  toolsRevision: '2026-12-25.3',
+  toolsRevision: '2026-12-26.1',
   addedOutputs: {
     get_weather_forecast: ['data.modelMetadata', 'data.daily', 'data.daily_units', 'place', 'placeSources'],
   },

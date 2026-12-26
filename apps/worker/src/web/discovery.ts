@@ -123,7 +123,9 @@ export async function discovery(
         '/en/mountains.md) — browse names, elevations and locations. The place_id in each row also works with get_nearby_snow, get_weather_forecast and compare_places.',
       '- [Stations](' +
         origin +
-        '/en/stations.md) — find a station by number, name or region. The station_id in each row also works with get_latest_observations, get_observation_history and get_statistics. Station pages show observations for the instruments at each site, including hourly air temperature, wind speed and direction, relative humidity, sunshine duration, weather and visibility where observed, reporting-day temperature and wind extremes, rolling precipitation in mm and snowfall in cm. Add from_jst and to_jst (YYYY-MM-DDTHH:00 JST) to an hourly page for a fixed period that excludes the start hour and includes the end hour.',
+        '/en/stations.md) — find a station by number, name or region. Search with q, for example [Hakuba](' +
+        origin +
+        '/en/stations.md?q=Hakuba). The station_id in each row also works with get_latest_observations, get_observation_history and get_statistics. Station pages show observations for the instruments at each site, including hourly air temperature, wind speed and direction, relative humidity, sunshine duration, weather and visibility where observed, reporting-day temperature and wind extremes, rolling precipitation in mm and snowfall in cm. Add from_jst and to_jst (YYYY-MM-DDTHH:00 JST) to an hourly page for a fixed period that excludes the start hour and includes the end hour.',
       '- [Regions](' +
         origin +
         '/en/regions.md) — browse local observations and follow the link to the regional ranking.',

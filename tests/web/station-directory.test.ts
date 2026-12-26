@@ -11,6 +11,21 @@ function stationRows(markdown: string) {
   return markdown.match(/^\| .+? \| \d{5} \| .+ \|$/gm) ?? [];
 }
 
+test('the station search example in llms.txt returns Hakuba on the request origin', async (t) => {
+  const DB = await database(t);
+  const llms = await (await app.request(origin + '/llms.txt', {}, { DB })).text();
+  const stations = llms.split('\n').find((line) => line.startsWith('- [Stations](' + origin + '/en/stations.md)'));
+  assert.ok(stations);
+  const example = stations.match(/\]\(([^)]+\?q=Hakuba)\)/)?.[1];
+  assert.equal(example, origin + '/en/stations.md?q=Hakuba');
+
+  const response = await app.request(example, {}, { DB });
+  assert.equal(response.status, 200);
+  const rows = stationRows(await response.text());
+  assert.equal(rows.length, 1);
+  assert.match(rows[0]!, /^\| Hakuba \| 48141 \|/);
+});
+
 test('regional Markdown directories cover the active stations once and distinguish table and national counts', async (t) => {
   const DB = await database(t);
   const { results: active } = await DB.prepare('SELECT id, region_id FROM stations WHERE is_active=1 ORDER BY id').all<{

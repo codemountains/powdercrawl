@@ -134,7 +134,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Get model forecasts near a mountain or a ski resort’s upper area or base by name. Compare nearby station snow and forecasts for up to five points in one question.",
+        "release_notes": "Get model forecasts near a mountain or a ski resort’s upper area or base by name. Compare nearby station snow and forecasts for up to five points in one question. The hourly snowfall conversation starter now fits the 128-character limit.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",

@@ -81,8 +81,8 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
       ? t(place.name + '周辺のモデル別予報', 'Model forecasts near ' + place.name)
       : t('指定座標周辺のモデル別予報', 'Model forecasts near the requested coordinates'),
     description: t(
-      'Open-Meteo が提供する数値予報モデル別の値をそのまま掲載しています。Powdercrawl は独自の予報や補正を行いません。予報格子の中心は指定地点とずれることがあり、山頂やゲレンデでは大きな誤差が生じる場合があります。表の「—」は値がないことを示します。',
-      'Powdercrawl displays each model’s forecast as supplied by Open-Meteo. We do not produce or adjust forecasts. Grid centers can differ from the requested point, and forecast errors can be large on summits and ski slopes. A dash (—) marks an unavailable value.',
+      'Open-Meteo が提供する数値予報モデル別の値をそのまま掲載しています。表の「—」は値がないことを示します。',
+      'Powdercrawl displays each model’s forecast as supplied by Open-Meteo. A dash (—) marks an unavailable value.',
     ),
     dataView: {
       facts: [
@@ -150,6 +150,15 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
           },
         };
       }),
+      {
+        heading: t('予報値について', 'About these forecasts'),
+        paragraphs: [
+          t(
+            'Powdercrawl は独自の予報や補正を行いません。予報格子の中心は指定地点とずれることがあり、山頂やゲレンデでは大きな誤差が生じる場合があります。',
+            'Powdercrawl does not produce or adjust forecasts. Grid centers can differ from the requested point, and forecast errors can be large on summits and ski slopes.',
+          ),
+        ],
+      },
     ],
   };
 }

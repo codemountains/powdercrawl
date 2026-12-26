@@ -53,6 +53,9 @@ for (const [environment, origin, displayName] of [
     assert.equal(manifest.apps, undefined);
     assert.equal(openai.apps, undefined);
     assert.equal(openai.interface.displayName, displayName);
+    for (const [index, prompt] of openai.interface.defaultPrompt.entries()) {
+      assert.ok(prompt.length <= 128, `Conversation starter ${index + 1} exceeds 128 characters`);
+    }
     assert.equal(openai.interface.logo, './' + logoPath);
     assert.equal(openai.interface.composerIcon, './' + composerIconPath);
     assert.deepEqual(openai.interface.capabilities, ['Read']);

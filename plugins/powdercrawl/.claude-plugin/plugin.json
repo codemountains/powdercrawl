@@ -1,7 +1,7 @@
 {
   "name": "powdercrawl",
   "displayName": "Powdercrawl",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "description": "Find your next powder day in Japan. Compare nearby snowfall and forecasts across mountains and ski resorts, or check the upper area and base of one resort. See how much snow fell overnight at Japan Meteorological Agency stations and what each weather model predicts for tomorrow. No account needed.",
   "author": {
     "name": "Kazuno Fukuda",

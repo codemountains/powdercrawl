@@ -200,9 +200,11 @@ export async function verifyMcp(ctx) {
       ctx.check('The JAN refresh tool is app-only', ['app'], tool._meta?.ui?.visibility);
     if (tool.name === 'show_avalanche_danger' || tool.name === 'refresh_avalanche_danger') {
       // Inspect the public contract without requesting any live avalanche data.
+      const fields = ['candidates', 'guidance', 'nextUrl', 'region', 'regions', 'status', 'url'];
+      if (tool.name === 'show_avalanche_danger') fields.push('announcedAt', 'expiresAt');
       ctx.check(
-        tool.name + ' returns only navigation and guidance',
-        ['candidates', 'guidance', 'nextUrl', 'region', 'regions', 'status', 'url'],
+        tool.name + ' exposes only the expected public fields',
+        fields.sort(),
         Object.keys(tool.outputSchema?.properties ?? {}).sort(),
       );
     }

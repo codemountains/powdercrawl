@@ -42,12 +42,19 @@ export async function verifyAvalanche(origin) {
     const result = await client.callTool({ name, arguments: { query: '白馬岳' } }, { toolDefinition });
     assert.equal(result.structuredContent?.status, 'ok');
     assert.equal(result.structuredContent.region.code, 'demo');
+    const { announced_at, expires_at } = data.ratings[0].avalanche_information;
+    assert.equal(result.structuredContent.announcedAt, announced_at);
+    assert.equal(result.structuredContent.expiresAt, expires_at);
+    assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+    assert.equal(result.structuredContent.url, origin + '/avalanche?place_id=mountain-000465#avalanche-card');
     assert.doesNotMatch(JSON.stringify(result), /警戒|#f7941e|nadare\.jp|avalanche_information/);
     assert.deepEqual(requests.sort(), Object.values(endpoints).sort());
     const page = await runtime.dispatchFetch(result.structuredContent.url);
     assert.equal(page.status, 200);
     assert.equal(page.headers.get('cache-control'), 'no-store');
-    assert.match(await page.text(), /警戒/);
+    const html = await page.text();
+    assert.match(html, /id="avalanche-card"/);
+    assert.match(html, /警戒/);
   } finally {
     await client.close();
     await runtime.dispose();

@@ -46,7 +46,7 @@ async function rpc(env: Env, method: string, params: Record<string, unknown> = {
   );
   if (
     method === 'tools/call' &&
-    name === refresh &&
+    (name === search || name === refresh) &&
     env.AVALANCHE_APP_ENABLED === 'true' &&
     env.AVALANCHE_WEB_ENABLED === 'true'
   )
@@ -87,6 +87,11 @@ test('only an enabled avalanche app advertises tools, a static view and matching
     const app = tools.find((tool: { name: string }) => tool.name === search);
     const update = tools.find((tool: { name: string }) => tool.name === refresh);
     assert.deepEqual(update._meta.ui.visibility, ['app']);
+    for (const field of ['announcedAt', 'expiresAt']) {
+      assert.equal(app.outputSchema.properties[field].type, 'string');
+      assert.ok(!app.outputSchema.required.includes(field));
+      assert.ok(!Object.hasOwn(update.outputSchema.properties, field));
+    }
     assert.ok(app.annotations.readOnlyHint && update.annotations.readOnlyHint);
     const uri = app._meta.ui.resourceUri;
     assert.match(uri, /^ui:\/\//);
@@ -127,22 +132,99 @@ test('only an enabled avalanche app advertises tools, a static view and matching
   assert.equal(upstream.mock.callCount(), 0);
 });
 
-test('the model only sees navigation across both protocol versions', async (t) => {
+test('only clients without an app get the current publication times and direct card link', async (t) => {
   const env = avalancheEnv(now);
   t.mock.method(Date, 'now', () => now);
-  for (const version of [legacy, modern]) {
-    const location = { latitude: 36.777, longitude: 137.666, lang: 'en' };
-    const initial = (await call(env, search, location, version)).result;
-    assert.equal(initial.structuredContent.status, 'ok');
-    assert.equal(initial.structuredContent.region.name, 'Test Range');
-    assert.equal(initial.structuredContent.url, origin + '/en/avalanche?region=demo');
-    assert.doesNotMatch(
-      JSON.stringify(initial),
-      /36\.777|137\.666|html|#f7941e|Considerable|expires_at|expiresAt|nadare\.jp/,
-    );
-    const notice = JSON.parse(initial.content[1].text);
-    assert.ok(notice.addedTools.includes(search));
-    assert.ok(!notice.addedTools.includes(refresh));
+  const { announced_at, expires_at } = avalancheData(now).ratings[0].avalanche_information;
+  for (const lang of ['ja', 'en']) {
+    const ja = lang === 'ja';
+    const url = origin + (ja ? '' : '/en') + '/avalanche?region=demo';
+    const params = { name: search, arguments: { latitude: 36.777, longitude: 137.666, lang } };
+    for (const [version, ui] of [
+      [legacy, false],
+      [modern, false],
+      [modern, true],
+    ] as const) {
+      const { result } = await rpc(env, 'tools/call', params, version, ui);
+      const data = result.structuredContent;
+      assert.equal(data.status, 'ok');
+      assert.equal(data.region.name, ja ? 'テスト山域' : 'Test Range');
+      assert.equal(data.url, ui ? url : url + '#avalanche-card');
+      assert.equal(data.announcedAt, ui ? undefined : announced_at);
+      assert.equal(data.expiresAt, ui ? undefined : expires_at);
+      if (!ui) {
+        assert.match(data.guidance, /JAN/);
+        assert.match(data.guidance, /JST/);
+        assert.match(data.guidance, ja ? /アルパイン.*森林限界.*森林帯/ : /Alpine.*Treeline.*Below Treeline/);
+        assert.doesNotMatch(data.guidance, /アプリ|\bapp\b/i);
+      }
+      assert.deepEqual(JSON.parse(result.content[0].text), data);
+      assert.equal(result._meta?.html, undefined);
+      assert.equal(result._meta?.expiresAt, undefined);
+      assert.doesNotMatch(
+        JSON.stringify(result),
+        /36\.777|137\.666|html|#f7941e|警戒|Considerable|avalanche_information|expires_at|nadare\.jp/,
+      );
+      const notice = JSON.parse(result.content[1].text);
+      assert.ok(notice.addedTools.includes(search));
+      assert.ok(!notice.addedTools.includes(refresh));
+      assert.deepEqual(notice.addedOutputs[search].sort(), ['announcedAt', 'expiresAt']);
+    }
+  }
+});
+
+test('a direct link preserves the resort point and the published timestamps disappear at the cutoff', async (t) => {
+  const env = avalancheEnv(now);
+  const data = avalancheData(now);
+  const info = data.ratings[0].avalanche_information;
+  info.announced_at = '2026-12-25T07:00:00.123+09:00';
+  info.expires_at = '2026-12-25T22:00+09:00';
+  t.mock.method(env.HEARTBEAT, 'avalanche', async (kind: keyof typeof data) => data[kind]);
+  let clock = Date.parse(info.expires_at) - 1;
+  t.mock.method(Date, 'now', () => clock);
+  const args = { query: '白馬八方尾根スキー場', point: 'base' };
+  const current = (await call(env, search, args, legacy)).result.structuredContent;
+  assert.equal(current.url, origin + '/avalanche?place_id=ski-000360&point=base#avalanche-card');
+  assert.equal(current.announcedAt, info.announced_at);
+  assert.equal(current.expiresAt, info.expires_at);
+  clock++;
+  const expired = (await call(env, search, args, legacy)).result.structuredContent;
+  assert.equal(expired.status, 'no_bulletin');
+  assert.match(expired.guidance, /有効な発表/);
+  assert.equal(expired.announcedAt, undefined);
+  assert.equal(expired.expiresAt, undefined);
+});
+
+test('clients without an app can choose a match or distinguish missing coverage from an outage', async (t) => {
+  const env = avalancheEnv(now);
+  t.mock.method(Date, 'now', () => now);
+  const fallback = async (args: Record<string, unknown>, status: string) => {
+    const { result } = await rpc(env, 'tools/call', { name: search, arguments: args }, modern, false);
+    const data = result.structuredContent;
+    assert.equal(data.status, status);
+    assert.equal(data.announcedAt, undefined);
+    assert.equal(data.expiresAt, undefined);
+    assert.doesNotMatch(JSON.stringify(result), /confidential|警戒|#f7941e|nadare\.jp\/example/);
+    return data;
+  };
+  const list = await fallback({}, 'regions');
+  assert.equal(list.regions[0].code, 'demo');
+  await fallback({ region: 'unknown' }, 'not_found');
+  const boundary = await fallback({ latitude: 36.7, longitude: 137.5 }, 'ambiguous');
+  assert.match(boundary.regions[0].url, /\?region=demo/);
+  assert.match(boundary.guidance, /境界/);
+  const choices = await fallback({ query: '赤倉温泉スキー場' }, 'candidates');
+  assert.equal(choices.candidates.length, 2);
+  for (const place of choices.candidates) assert.ok(place.url.includes('place_id=' + place.id));
+  const outside = await fallback({ latitude: 0, longitude: 0, lang: 'en' }, 'outside');
+  assert.match(outside.guidance, /outside/i);
+  t.mock.method(env.HEARTBEAT, 'avalanche', async () => {
+    throw new Error('confidential');
+  });
+  for (const lang of ['ja', 'en']) {
+    const unavailable = await fallback({ region: 'demo', lang }, 'unavailable');
+    const jan = 'https://data.nadare.jp/avalanche_informations/' + (lang === 'en' ? '?locale=en' : '');
+    assert.ok(unavailable.guidance.includes(jan));
   }
 });
 
@@ -219,7 +301,11 @@ test('refresh requires a modern UI declaration and a view UUID to include the ca
     assert.equal(reply.result.structuredContent.url, origin + '/avalanche?region=demo');
     assert.doesNotMatch(reply.result.structuredContent.guidance, /アプリ/);
     assert.equal(reply.result._meta?.html, undefined);
-    assert.doesNotMatch(JSON.stringify(reply), /viewRequestId|expiresAt|serverTime|警戒|#f7941e|<table|nadare\.jp/);
+    assert.equal(reply.result._meta?.expiresAt, undefined);
+    assert.equal(reply.result.structuredContent.announcedAt, undefined);
+    assert.equal(reply.result.structuredContent.expiresAt, undefined);
+    assert.deepEqual(JSON.parse(reply.result.content[0].text), reply.result.structuredContent);
+    assert.doesNotMatch(JSON.stringify(reply), /viewRequestId|serverTime|警戒|#f7941e|<table|nadare\.jp/);
   }
   const invalid = await call(env, refresh, { ...location, view_request_id: 'not-a-uuid' });
   assert.ok(invalid.error || invalid.result?.isError);

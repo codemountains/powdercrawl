@@ -146,10 +146,25 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
     const frame = page.frameLocator('iframe');
     const iframe = page.locator('iframe');
     assert.equal(await frame.locator('tbody').innerText(), values);
-    const badges = frame.locator('th .jan-band [lang="en"]');
-    assert.deepEqual(await badges.allInnerTexts(), lang === 'ja' ? ['Alpine', 'Treeline', 'Below Treeline'] : []);
+    const englishNames = frame.locator('th .jan-band [lang="en"]');
+    assert.deepEqual(await englishNames.allInnerTexts(), lang === 'ja' ? ['Alpine', 'Treeline', 'Below Treeline'] : []);
     if (lang === 'ja') {
-      assert.ok(await badges.evaluateAll((els) => els.every((el) => getComputedStyle(el).borderTopStyle === 'solid')));
+      assert.ok(
+        await englishNames.evaluateAll((els) =>
+          els.every((englishName) => {
+            const style = getComputedStyle(englishName);
+            const band = englishName.parentElement!;
+            const firstLine = parseFloat(getComputedStyle(band).lineHeight);
+            const rect = englishName.getBoundingClientRect();
+            return (
+              style.borderTopStyle === 'none' &&
+              style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+              Math.abs(rect.top - band.getBoundingClientRect().top - firstLine) < 1 &&
+              rect.left === band.getBoundingClientRect().left
+            );
+          }),
+        ),
+      );
     }
     assert.equal(await frame.locator('html').getAttribute('lang'), lang);
     assert.equal(await frame.locator('footer a').getAttribute('href'), origin + path + '?region=demo');
@@ -166,6 +181,12 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
       el.style.width = '340px';
     });
     assert.ok(await body.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    if (lang === 'ja') {
+      const heights = await frame
+        .locator('.jan tbody tr')
+        .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+      assert.ok(Math.max(...heights) - Math.min(...heights) < 1);
+    }
     await frame.locator('.jan-more').click();
     await page.locator('output:not(:empty)').waitFor();
     assert.equal(await page.locator('output').textContent(), 'https://nadare.jp/example/' + lang);

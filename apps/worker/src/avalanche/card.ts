@@ -18,8 +18,8 @@ export const cardCss = `
 .jan table tbody tr,.jan th{background:none}
 .jan th,.jan td{border-block:1px solid var(--line,light-dark(#d8e0e4,#42535f));padding:.6rem 0;text-align:left;vertical-align:middle;font-size:.95rem}
 .jan th{font-weight:500;white-space:normal;width:46%}
-.jan-band{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.2rem .45rem}
-.jan-band span{padding:.08rem .4rem;border:1px solid var(--line,light-dark(#d8e0e4,#42535f));border-radius:.35rem;background:light-dark(#f3f6f8,#25323b);color:var(--muted,light-dark(#555f68,#a6b5bf));font-size:.78rem;line-height:1.4;white-space:nowrap}
+.jan-band{display:block;line-height:1.4}
+.jan-band span{display:block;color:var(--muted,light-dark(#555f68,#a6b5bf));font-size:.8rem;font-weight:400;white-space:nowrap}
 .jan td{padding-left:.5rem;font-weight:600}
 .jan td span{display:flex;align-items:center;gap:.65rem}
 .jan td b{display:grid;place-items:center;flex:none;width:2.1rem;height:2.1rem;border-radius:.3rem;box-shadow:0 0 0 1px light-dark(#0002,#fff4) inset;font-size:1.15rem;line-height:1;color:#111;forced-color-adjust:none;print-color-adjust:exact}

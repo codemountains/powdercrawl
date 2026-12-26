@@ -123,6 +123,13 @@ test('only active HTML shows JAN ratings, labels, notices, credits, links and ti
     assert.ok(html.includes(ja ? '日本雪崩ネットワーク（JAN）' : 'Japan Avalanche Network (JAN)'));
     assert.ok(html.includes('2026-12-25 07:00:00 JST'));
     assert.ok(html.includes('22:00 JST'));
+    for (const [label, english] of [
+      ['アルパイン', 'Alpine'],
+      ['森林限界', 'Treeline'],
+      ['森林帯', 'Below Treeline'],
+    ]) {
+      assert.ok(html.includes(ja ? `${label} <span lang="en">${english}</span>` : `<th scope="row">${english}</th>`));
+    }
     assert.ok(html.includes(ja ? 'バックカントリー' : 'backcountry'));
     assert.ok(html.includes(ja ? 'スキー場内' : 'inside ski resorts'));
     assert.ok(html.includes(ja ? '予測・保証' : 'predict or guarantee'));

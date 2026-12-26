@@ -53,7 +53,7 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
   t.mock.method(Date, 'now', () => appTime.getStore() ?? realNow());
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
-  const resource = await rpc('resources/read', { uri: 'ui://powdercrawl/avalanche-v1.html' });
+  const resource = await rpc('resources/read', { uri: 'ui://powdercrawl/avalanche-v2.html' });
   for (const [lang, expiry] of [
     ['ja', 'timer'],
     ['en', 'timer'],
@@ -146,6 +146,11 @@ test('the Web page and sandboxed MCP view show the same JAN card until 22:00 JST
     const frame = page.frameLocator('iframe');
     const iframe = page.locator('iframe');
     assert.equal(await frame.locator('tbody').innerText(), values);
+    const badges = frame.locator('th .jan-band [lang="en"]');
+    assert.deepEqual(await badges.allInnerTexts(), lang === 'ja' ? ['Alpine', 'Treeline', 'Below Treeline'] : []);
+    if (lang === 'ja') {
+      assert.ok(await badges.evaluateAll((els) => els.every((el) => getComputedStyle(el).borderTopStyle === 'solid')));
+    }
     assert.equal(await frame.locator('html').getAttribute('lang'), lang);
     assert.equal(await frame.locator('footer a').getAttribute('href'), origin + path + '?region=demo');
     const body = frame.locator('body');

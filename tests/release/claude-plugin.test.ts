@@ -59,7 +59,6 @@ test('Claude can install the plugin folder on its own', () => {
 });
 
 test('the Claude texts hold nothing that stops the directory from accepting an update', () => {
-  // The directory does not accept text changes automatically when it finds any of these.
   const flagged = [
     /\w+:\/\/|mailto:|www\./i,
     /\S@\S+\.\w/,

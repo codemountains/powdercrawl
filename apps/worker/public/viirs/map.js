@@ -11,6 +11,7 @@ const warning = root.querySelector('.viirs-warning');
 const unavailable = document.querySelector('.viirs-unavailable');
 const canvas = root.querySelector('.viirs-map');
 const bounds = [122, 20, 154, 46];
+const minZoom = 2;
 const nationalView = { padding: 12, animate: false };
 const t = (ja, en) => (root.lang === 'en' ? en : ja);
 let map, pin, current, pending;
@@ -24,7 +25,7 @@ function style(date) {
         tiles: [api + '/' + date + '/{z}/{x}/{y}.png'],
         bounds,
         tileSize: 512,
-        minzoom: 3,
+        minzoom: minZoom,
         maxzoom: 9,
       },
     },
@@ -132,7 +133,7 @@ function render(data, initial = false) {
       renderWorldCopies: false,
       dragRotate: false,
       maxPitch: 0,
-      minZoom: 3,
+      minZoom,
       maxZoom: 13,
       attributionControl: false,
       locale: {

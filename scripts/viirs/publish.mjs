@@ -17,7 +17,7 @@ export async function prepare(bucket, root) {
 
 // Enumerate every expected tile, so a missing file aborts publication.
 function* pngFiles() {
-  for (let z = 3; z <= 9; z++) {
+  for (let z = 2; z <= 9; z++) {
     const n = 2 ** z;
     const column = (lon) => Math.floor((n * (lon + 180)) / 360);
     const row = (lat) => Math.floor((n * (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI)) / 2);

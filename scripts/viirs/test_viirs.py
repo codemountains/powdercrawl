@@ -33,8 +33,10 @@ class ConversionTests(unittest.TestCase):
                 for name, value in [("CGF_NDSI_Snow_Cover", 62), ("Cloud_Persistence", 3)]:
                     field = group.create_dataset(name, shape=(3000, 3000), dtype="u1", fillvalue=255, chunks=True)
                     field[1047, 629] = value
-            with patch.object(convert, "tile_coords", lambda z: [(454, 200)] if z == 9 else []):
+            coords = {2: list(convert.tile_coords(2)), 9: [(454, 200)]}
+            with patch.object(convert, "tile_coords", lambda z: coords.get(z, [])):
                 convert.convert({"h29v05": source}, root)
+            self.assertTrue((root / "2/3/1.png").is_file())
             with (root / "h29v05.bin").open("rb") as binary:
                 binary.seek((1047 * 3000 + 629) * 2)
                 self.assertEqual(binary.read(4), bytes([62, 3, 255, 255]))

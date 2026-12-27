@@ -92,7 +92,7 @@ def convert(files: dict[str, Path], output: Path):
         col = (int(tile[1:3]) - 26) * SIZE
         grid[row:row + SIZE, col:col + SIZE] = classify(ndsi, persistence)
 
-    for zoom in range(3, 10):
+    for zoom in range(2, 10):
         for x, y in tile_coords(zoom):
             path = output / str(zoom) / str(x) / f"{y}.png"
             path.parent.mkdir(parents=True, exist_ok=True)

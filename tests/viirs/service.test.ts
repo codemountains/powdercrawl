@@ -122,13 +122,20 @@ test('validation precedes R2 reads and a missing or truncated file is a service 
 
 test('only published dates and bounded XYZ keys serve imagery, with browser caching and CORS', async () => {
   const { get, keys } = setup();
-  for (const path of ['raw/test', '2026-12-26/9/512/1.png', '2026-12-26/h29v05.bin', 'index.json']) {
+  for (const path of [
+    'raw/test',
+    '2026-12-26/9/512/1.png',
+    '2026-12-26/1/1/0.png',
+    '2026-12-26/h29v05.bin',
+    'index.json',
+  ]) {
     assert.equal((await get(api + '/' + path)).status, 404);
   }
   assert.equal(keys.length, 0);
   const path = '/9/451/199.png';
   assert.equal((await get(api + '/2026-12-27' + path)).status, 404);
   assert.deepEqual(keys, ['viirs/v1/index.json']);
+  assert.equal((await get(api + '/2026-12-26/2/3/1.png')).status, 200);
   const response = await get(api + '/2026-12-26' + path);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('content-type'), 'image/png');

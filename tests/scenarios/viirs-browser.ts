@@ -95,6 +95,36 @@ async function openViews(t: TestContext, env: Env, selection: Record<string, unk
   return { page, output, errors, call, web };
 }
 
+test('the 350px MCP App fits both ends of Japan on first load and after Show Japan', async (t) => {
+  const { page } = await openViews(t, env, { lang: 'en' }, 350);
+  await page.goto(origin + '/host');
+  const view = page.frameLocator('iframe');
+  const canvas = view.locator('.viirs-map[aria-busy="false"] canvas');
+  const { width, height } = await canvas.evaluate((el) => el.getBoundingClientRect().toJSON());
+  async function latitude(y: number) {
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/snow-cover?date=') && r.ok()),
+      canvas.click({ position: { x: Math.floor(width / 2), y } }),
+    ]);
+    return (await response.json()).point.latitude;
+  }
+  async function checkExtent() {
+    // Probe just inside the map's padded bounds, past Cape Soya and Okinotorishima.
+    assert.ok((await latitude(14)) > 45.53);
+    assert.ok((await latitude(height - 14)) < 20.42);
+  }
+  await checkExtent();
+  const zoomIn = view.getByRole('button', { name: 'Zoom in' });
+  await Promise.all([page.waitForResponse((r) => r.url().includes('/4/') && r.ok()), zoomIn.click()]);
+  await view.getByRole('button', { name: 'Show Japan' }).click();
+  await checkExtent();
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/2/3/1.png') && r.ok()),
+    view.getByRole('button', { name: 'Zoom out' }).click(),
+  ]);
+  assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(Buffer.from('7cb5f5ff', 'hex')));
+});
+
 test('Web and the sandboxed MCP App render the same interactive VIIRS tiles and point dates', async (t) => {
   const { page, output, errors } = await openViews(t, env, args);
   for (const app of [false, true]) {

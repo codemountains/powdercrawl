@@ -5,7 +5,7 @@ import { type Locale, snowCoverApi } from '../web/model';
 import { readDays, SnowCoverError, snowCover, snowCoverQuery, viirsPrefix } from './service';
 
 const noCache = { 'Cache-Control': 'no-store' };
-const tilePattern = /^(\d{4}-\d{2}-\d{2})\/([3-9])\/(0|[1-9]\d{0,2})\/(0|[1-9]\d{0,2})\.png$/;
+const tilePattern = /^(\d{4}-\d{2}-\d{2})\/([2-9])\/(0|[1-9]\d{0,2})\/(0|[1-9]\d{0,2})\.png$/;
 
 async function tile(request: Request, env: Env, waitUntil: ExecutionContext['waitUntil'], url: URL, lang: Locale) {
   const path = url.pathname.slice(snowCoverApi.length + 1);

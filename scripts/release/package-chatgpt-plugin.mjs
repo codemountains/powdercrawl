@@ -17,13 +17,12 @@ export function buildPluginArchive(
     throw new Error('The production plugin must declare its own MCP server.');
   }
   const source = new URL('../../plugins/chatgpt/', import.meta.url);
-  const shared = new URL('../../plugins/powdercrawl/', import.meta.url);
   const icon = 'assets/powdercrawl-icon.png';
   const logo = 'assets/powdercrawl-logo.png';
   const skill = 'skills/powdercrawl/SKILL.md';
   const files = {
     'plugin.json': readFileSync(new URL('plugin.json', source)),
-    [skill]: readFileSync(new URL(skill, shared)),
+    [skill]: readFileSync(new URL(skill, source)),
     [icon]: readFileSync(new URL(icon, source)),
     [logo]: readFileSync(new URL(logo, source)),
   };

@@ -14,7 +14,7 @@ const plugins = new URL('../../plugins/', import.meta.url);
 const sources = {
   'mcp.json': new URL('chatgpt/mcp.json', plugins),
   'plugin.json': new URL('chatgpt/plugin.json', plugins),
-  [skillPath]: new URL('powdercrawl/' + skillPath, plugins),
+  [skillPath]: new URL('chatgpt/' + skillPath, plugins),
 };
 const production = 'https://powdercrawl.com';
 const staging = 'https://staging.example';

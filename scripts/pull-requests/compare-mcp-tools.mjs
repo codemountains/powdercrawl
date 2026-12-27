@@ -5,11 +5,11 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 
 async function readSkill(root) {
   try {
-    return await readFile(resolve(root, 'plugins/powdercrawl/skills/powdercrawl/SKILL.md'), 'utf8');
+    return await readFile(resolve(root, 'plugins/chatgpt/skills/powdercrawl/SKILL.md'), 'utf8');
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    // Pull request base commits from before the plugin moved keep the skill here.
-    return readFile(resolve(root, 'plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md'), 'utf8');
+    // Pull request base commits from before the Claude plugin got its own skill keep the skill here.
+    return readFile(resolve(root, 'plugins/powdercrawl/skills/powdercrawl/SKILL.md'), 'utf8');
   }
 }
 

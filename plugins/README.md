@@ -1,14 +1,15 @@
 # Powdercrawl plugins
 
-This directory is the source of two plugins, one for ChatGPT and one for Claude. Both connect to the read-only [Powdercrawl MCP server](https://powdercrawl.com/en/docs/mcp) and include the same onboarding skill, which explains which tool answers which question.
+This directory is the source of two plugins, one for ChatGPT and one for Claude. Both connect to the read-only [Powdercrawl MCP server](https://powdercrawl.com/en/docs/mcp) and include a skill that explains which tool answers which question.
 
-[`powdercrawl`](powdercrawl) is the Claude plugin and holds the shared skill. Claude installs only that folder, and its directory rejects symbolic links, paths outside the folder, and most configuration files for other tools. [`chatgpt`](chatgpt) holds the files that only ChatGPT needs. OpenAI receives a ZIP that combines them with the skill.
+[`powdercrawl`](powdercrawl) is the Claude plugin. Claude installs only that folder, and its directory rejects symbolic links, paths outside the folder, and most configuration files for other tools. [`chatgpt`](chatgpt) holds the files that only ChatGPT needs. OpenAI receives them as a ZIP.
 
 ## Contents
 
 | Path | Used by | Contents |
 | --- | --- | --- |
-| [`powdercrawl/skills/powdercrawl/SKILL.md`](powdercrawl/skills/powdercrawl/SKILL.md) | Both | Onboarding skill. The website also serves it at [`/agent-onboarding/SKILL.md`](https://powdercrawl.com/agent-onboarding/SKILL.md) |
+| [`powdercrawl/skills/powdercrawl/SKILL.md`](powdercrawl/skills/powdercrawl/SKILL.md) | Claude | Skill for the Claude plugin only. It assumes the MCP connection, and holds no web addresses or code blocks because the Claude directory does not accept updates that contain them automatically |
+| [`chatgpt/skills/powdercrawl/SKILL.md`](chatgpt/skills/powdercrawl/SKILL.md) | ChatGPT | Onboarding skill. The website also serves it at [`/agent-onboarding/SKILL.md`](https://powdercrawl.com/agent-onboarding/SKILL.md) |
 | [`powdercrawl/README.md`](powdercrawl/README.md) | Claude | Public description. The Claude directory shows it on the listing |
 | [`powdercrawl/.claude-plugin/plugin.json`](powdercrawl/.claude-plugin/plugin.json) | Claude | Plugin manifest. It repeats the metadata it has in common with the ChatGPT manifest. Its `description` is the ChatGPT `longDescription`, which must fit the Claude directory's 500 characters |
 | [`powdercrawl/.claude-plugin/icon.png`](powdercrawl/.claude-plugin/icon.png) | Claude | Listing icon, rendered from [`powdercrawl-icon.svg`](../apps/worker/public/powdercrawl-icon.svg) |

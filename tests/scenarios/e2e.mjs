@@ -174,7 +174,7 @@ const assetsDirectory = fileURLToPath(new URL('../../apps/worker/public/', impor
 const { runtime, db, scheduled } = await localWorker(jma, assetsDirectory, { upstream: origin });
 const client = new Client({ name: 'powdercrawl-acceptance', version: '1.0' });
 try {
-  const skill = await readFile(new URL('../../plugins/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url));
+  const skill = await readFile(new URL('../../plugins/chatgpt/skills/powdercrawl/SKILL.md', import.meta.url));
   const webSkill = await readFile(new URL('../../apps/worker/public/agent-onboarding/SKILL.md', import.meta.url));
   assert.deepEqual(webSkill, skill, 'The built Web asset contains the bundled plugin skill');
   const skillsIndex = await runtime.dispatchFetch(origin + '/.well-known/agent-skills/index.json', {

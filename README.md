@@ -137,7 +137,7 @@ Powdercrawl runs on Cloudflare Workers with D1 and R2. The repository is an npm 
 | [`packages/snow-data`](packages/snow-data) | Surface data parsers, BUFR decoder, station directories, and query logic |
 | [`data`](data) | Mountain and ski resort catalogs, representative points, and source credits |
 | [`migrations`](migrations) | D1 schema and the station master seed |
-| [`plugins`](plugins) | ChatGPT and Claude plugins and the agent skill they share |
+| [`plugins`](plugins) | ChatGPT and Claude plugins and their agent skills |
 | [`scripts`](scripts) | Build, backfill, station master update, packaging, pull request checks, and release measurement scripts |
 | [`tests`](tests) | Unit, end-to-end, and browser tests with JMA fixtures |
 | [`infra`](infra) | Terraform for the Cloudflare zone WAF and Grafana monitoring |

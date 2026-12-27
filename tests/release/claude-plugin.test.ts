@@ -57,3 +57,35 @@ test('Claude can install the plugin folder on its own', () => {
     assert.doesNotMatch(readFileSync(join(root, path), 'utf8'), /staging|workers\.dev/i, path);
   }
 });
+
+test('the Claude texts hold nothing that stops the directory from accepting an update', () => {
+  // The directory does not accept text changes automatically when it finds any of these.
+  const flagged = [
+    /\w+:\/\/|mailto:|www\./i,
+    /\S@\S+\.\w/,
+    /\b[\w-]+\.(?:com|org|net|jp|io|dev|app|id|md|top|sh)\b/i,
+    /```|~~~/,
+    /\][([]/,
+    /<[^>]+>/,
+    /&#?\w+;/,
+    /\$\{?\w/,
+    /\b(?:npm|npx|pip|brew|curl|wget|bash|sudo|install|download)\b/i,
+    /`\/\w+`/,
+  ];
+  for (const path of ['README.md', join('skills', 'powdercrawl', 'SKILL.md')]) {
+    const text = readFileSync(join(root, path), 'utf8');
+    for (const pattern of flagged) assert.doesNotMatch(text, pattern, path);
+  }
+});
+
+test('the Claude and ChatGPT skills cover the same MCP tools', () => {
+  const path = 'skills/powdercrawl/SKILL.md';
+  const tools = (url: URL) => {
+    const names = readFileSync(url, 'utf8').match(/\b(?:get|search|find|list|compare|show)_[a-z_]+/g);
+    return [...new Set(names)].sort();
+  };
+  const plugins = new URL('../../plugins/', import.meta.url);
+  const claude = tools(new URL('powdercrawl/' + path, plugins));
+  assert.ok(claude.length > 0);
+  assert.deepEqual(claude, tools(new URL('chatgpt/' + path, plugins)));
+});

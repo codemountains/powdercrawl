@@ -350,7 +350,7 @@ export POWDERCRAWL_URL='https://<hostname>'
 ## MCP tool changes
 
 1. In the **Check** run summary, read the [tools/list diff](../scripts/pull-requests/compare-mcp-tools.mjs) against the pull request base. Confirm that removals and other breaking changes are intentional. They are allowed before the first stable release.
-2. Update `toolsRevision` in [toolUpdate](../apps/worker/src/mcp/tools.ts). Check that the notice covers capabilities a cached connection may lack and that the [onboarding skill](../plugins/powdercrawl/skills/powdercrawl/SKILL.md) uses the current tools and arguments. Explain any unchanged guidance in the pull request.
+2. Update `toolsRevision` in [toolUpdate](../apps/worker/src/mcp/tools.ts). Check that the notice covers capabilities a cached connection may lack and that the [onboarding skill](../plugins/chatgpt/skills/powdercrawl/SKILL.md) and the [Claude skill](../plugins/powdercrawl/skills/powdercrawl/SKILL.md) use the current tools and arguments. Explain any unchanged guidance in the pull request.
 3. On staging, compare the tools and schemas visible in existing ChatGPT and Claude connections with a fresh `tools/list`. Try a question that depends on the change before refreshing. If the answer is limited, check the update guidance. Refresh or reconnect, start a new chat, inspect the schemas again and repeat the question. Confirm the tool call uses the expected arguments.
 4. After production deployment, [package the plugin](#chatgpt-plugin) and submit a new version in ChatGPT when its bundled skill or connection needs updating. For the Claude plugin, [release an update](#update-the-claude-plugin). Once published, repeat the existing and refreshed connection checks on production. Record results in the issue or pull request.
 

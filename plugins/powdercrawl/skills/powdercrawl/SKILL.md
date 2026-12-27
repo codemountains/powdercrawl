@@ -5,34 +5,14 @@ description: Look up Japanese station observations for snow, precipitation, temp
 
 # Powdercrawl
 
-## Connect to Powdercrawl
-
-If a Powdercrawl plugin or MCP connection is already available, use its tools directly.
-
-To set up a new remote MCP connection, follow these steps.
-
-1. If you are reading this skill on a Powdercrawl site, use `/mcp` on that site. If you are reading a copy from GitHub or a local file, use `https://powdercrawl.com/mcp`. The English connection guide is at `/en/docs/mcp` on the same host as the endpoint.
-2. Add the endpoint to your MCP client. Select Streamable HTTP and set authentication to **None**. In ChatGPT Work on the web, open **Plugins**, select **Add**, then choose the option to add a custom MCP server. Select the connected plugin in a new chat.
-3. To check the connection, call `search_stations` with the following arguments. Look for Hakuba, station ID `48141`, in the returned `stations` list.
-
-   ```json
-   {"query":"Hakuba","region":"nagano","lang":"en"}
-   ```
-
-## Search on the website
-
-If you are working in a browser without a Powdercrawl connection, search from the home page.
-
-1. Open the Powdercrawl home page. Use the same origin as this guide when reading it on a Powdercrawl site, or `https://powdercrawl.com` for a GitHub or local copy. Open `/` for Japanese or `/en` for English.
-2. For a mountain or ski resort, choose the mountain and ski resort search. Enter the name and follow the candidate selection guidance below.
-3. For a station, submit the supplied station name, number, or location in the station search form and use the matching station links. Ask what to search for only if the user gave no search term.
+This plugin connects to the read-only Powdercrawl server. Use its tools directly. If they are missing, ask the user to check the Powdercrawl connection, and do not answer from memory.
 
 ## Choose a tool
 
 Use Powdercrawl for observations, Open-Meteo forecasts and available regional avalanche bulletins in Japan. If a request is entirely outside its scope, leave its tools unused.
 
 - For one forecast location, use `get_weather_forecast`. For several mountains or ski resort points, use `compare_places`. Never extrapolate observations or fill gaps in forecasts.
-- For current backcountry avalanche information, call `show_avalanche_danger` each time. Leave card refreshes to the MCP App. If the tool is missing, link to `/avalanche` for Japanese or `/en/avalanche` for English on the Powdercrawl site.
+- For current backcountry avalanche information, call `show_avalanche_danger` each time. Leave card refreshes to the MCP App. If the tool is missing, direct the user to the avalanche page on the Powdercrawl website.
   - Pass one of `region` (bulletin region name or code), `query` (mountain or ski resort name), `place_id` or a `latitude` and `longitude` pair. Omit the location to list regions. For multiple matches, show candidate names and locations or link each region by name and ask the user to choose.
   - For `ok`, name the Japan Avalanche Network (JAN) region and share the full returned `url`. When provided, give the issue time (`announcedAt`) and expiry (`expiresAt`) in JST. Explain that the link shows backcountry ratings for Alpine, Treeline and Below Treeline.
   - For `unavailable`, report the retrieval failure and share the JAN bulletin list in `guidance` when provided. Distinguish this from no current bulletin or a point outside coverage. For `not_found`, ask the user to check the name.
@@ -78,7 +58,7 @@ Resolve names with `get_nearby_snow` as above. Use one nearest station per point
 
 - For one named destination pass the ID to `get_weather_forecast`, e.g. `{"place_id":"ski-000008","point":"base","forecast_days":2,"hourly":["wind_speed_10m"]}`. Omit coordinates and elevation. For a custom elevation use the coordinates with that elevation instead.
 - For 2–5 distinct points use `compare_places`. For example, compare Mount Shirouma with the upper area and base of Hakuba Happo-One using `{"places":[{"place_id":"mountain-000465"},{"place_id":"ski-000360","point":"upper"},{"place_id":"ski-000360","point":"base"}],"period_hours":24}`. The default forecasts cover today and tomorrow in JST for JMA Seamless and ECMWF IFS, with snowfall, temperature and wind speed. Select only the needed days, models and hourly variables. Their counts multiplied by the number of points must be at most 120. For observations alone set `include_forecast` to false and omit forecast options.
-- Keep the requested order. Match `places[].stationId` to `rows[].station.id` for rolling snowfall and snow depth at the shared `observedAt`. Cite the place URL, search point, distance and station elevation. Explain when places share a station. A null station ID means no station in range. Never call station readings slope or summit measurements.
+- Keep the requested order. Match `places[].stationId` to the `id` of the `station` in each of the `rows` for rolling snowfall and snow depth at the shared `observedAt`. Cite the place URL, search point, distance and station elevation. Explain when places share a station. A null station ID means no station in range. Never call station readings slope or summit measurements.
 - For an overnight window set `from_jst` and optionally `to_jst` using the night rules above. Match by station ID in `totals.rows`, cite the totals URL and actual period, and report coverage and quality. Explain `totalsError` if present. Keep unpublished hours, missing values and zero distinct.
 - Read each `places[].forecast` with status `ok` as below, matching JST dates and hours across places. Identify unavailable, skipped, rate-limited or date-changed points. Keep the other results. Do not retry a quota refusal.
 - On older connections without `compare_places`, compare distinct station IDs with `compare_stations` (one shared station needs only one reading) or `get_snowfall_totals` for a time window. Call `get_weather_forecast` once per point with matching options. If place IDs are unsupported, pass the resolved coordinates and available elevation.
@@ -89,9 +69,9 @@ Resolve names with `get_nearby_snow` as above. Use one nearest station per point
 
 - Forecast queries send the resolved coordinates and optional elevation in metres to Open-Meteo. The citation URL includes the place ID and point or the explicit coordinates and elevation. Use the destination the user asks about and avoid unrelated personal coordinates.
 - `forecast_days` counts calendar days starting today in JST. Choose 1–7 days (default 3 for `get_weather_forecast`, 2 for `compare_places`). Select the requested `hourly` variables and `models` to keep the response short. Use the same hours for comparisons.
-- For a daily snowfall forecast, use the totals supplied by Open-Meteo in `data.daily`. Match `snowfall_sum` for one model or `snowfall_sum_<model>` for multiple models to the JST dates in `data.daily.time` and units in `data.daily_units`. Preserve negative values, zero and missing values separately. Never calculate the total from the hourly series.
+- For a daily snowfall forecast, use the totals supplied by Open-Meteo in `data.daily`. Match `snowfall_sum` for one model or, for multiple models, `snowfall_sum_` followed by the model name, such as `snowfall_sum_ecmwf_ifs`, to the JST dates in `data.daily.time` and units in `data.daily_units`. Preserve negative values, zero and missing values separately. Never calculate the total from the hourly series.
 - Match each hourly value to `data.hourly.time` in JST and its `data.hourly_units` entry. One model uses bare names such as `snowfall`. Multiple models use suffixed names such as `snowfall_ecmwf_ifs`. Snowfall covers the hour ending at the timestamp. Snow depth uses metres, while station snow depth uses centimetres. A null marks an unavailable value.
-- Label forecasts separately from observations. Give each model, target time, unit and requested location. Use `data.modelMetadata[model]` for each model’s `fetchedAt` in JST, grid coordinates and elevation. The models can differ. The top-level `fetchedAt` is the oldest retrieval and the grid in `data` belongs to `request.models[0]`. For an older server with no model metadata, cite the shared time and grid as returned. Keep the values separate and unchanged. Link to `url`, credit [Open-Meteo](https://open-meteo.com/) and link to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) alongside the forecast.
+- Label forecasts separately from observations. Give each model, target time, unit and requested location. Use `data.modelMetadata[model]` for each model’s `fetchedAt` in JST, grid coordinates and elevation. The models can differ. The top-level `fetchedAt` is the oldest retrieval and the grid in `data` belongs to `request.models[0]`. For an older server with no model metadata, cite the shared time and grid as returned. Keep the values separate and unchanged. Alongside the forecast, link to the result's `url`, credit Open-Meteo with a link to `source`, and link CC BY 4.0 to `licenseUrl`.
 
 ## Report readings and cite sources
 
@@ -105,9 +85,3 @@ Resolve names with `get_nearby_snow` as above. Use one nearest station per point
 - In a ranking from `get_rankings` or `get_snowfall_totals`, stations with equal values share a rank, so never call one station the highest while another shares rank 1. `omittedTiedStations` counts the stations beyond `limit` that share the last row's rank. When it is above 0, say how many more stations share that rank, or call again with a larger `limit`, up to 100, to list them. For example, with totals of 23, 16 and 16 cm and `limit` 2, the rows show ranks 1 and 2 and `omittedTiedStations` is 1: report that one more station also has 16 cm at rank 2. Omitted tied stations count in `eligible`; `excluded` counts only stations without a value to rank.
 - Use the common `observedAt` for rankings, observation searches and comparisons. Give `start` and `end` for snowfall totals. For statistics, report `lastValidObservedAt` when a valid reading exists. Use each row’s `date` for daily history and the inclusive `seasonSnowfall.endDate` for season totals.
 - Mark CSV readings with quality code 5 as *quasi-normal*. For 1-hour snowfall, air temperature, wind, relative humidity, sunshine duration, weather, and visibility, check each hourly reading’s AMeDAS quality flag (AQC). Mark AQC 1 as *quasi-normal* and AQC 4 as *insufficient data*, even when a value is present. A snowfall total needs a numeric reading with an AQC of 0 or 1 for every hour in the period. Mark a total whose `quasiNormalCount` is above 0 as *quasi-normal*.
-
-## Read observations and forecasts without MCP
-
-To look up snow by mountain or ski resort name, request `/en/observations/nearby-snow.md?q=白馬岳` with the name in `q`. If the result lists candidates, follow the selected place's link. Keep the place ID, point, radius, station count and snowfall period when citing the result.
-
-Fetch the Markdown version from the same origin as the MCP endpoint. Append `.md` to the HTML path before the query string. Keep the language prefix, station or region, time window, and row limit. For Hakuba's three-hour history in English, use `/en/stations/48141/hourly.md?hours=3`; for 21:00–06:00 JST, use `?from_jst=2026-12-17T21:00&to_jst=2026-12-18T06:00`. For the top three stations in Nagano over 24 hours, use `/en/regions/nagano/rankings/snowfall/24h.md?limit=3`. For Nagano's totals since 21:00 JST, use `/en/observations/snowfall-totals.md?region=nagano`. Use `/en/upper-air.md` for the latest soundings and `/en/upper-air/47412.md` for Sapporo's upper-air history. For a forecast by place ID use `/en/forecast.md?place_id=ski-000008&point=base`. For coordinates use `/en/forecast.md?latitude=36.7&longitude=137.83&elevation=1800&forecast_days=2&models=jma_seamless,ecmwf_ifs&hourly=snowfall` with the requested location and models. Cite the matching HTML link at the top of the Markdown page and the sources for the readings you use.

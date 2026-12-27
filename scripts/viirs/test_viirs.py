@@ -2,7 +2,7 @@ import hashlib
 import json
 import unittest
 from argparse import Namespace
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -145,6 +145,49 @@ class IngestTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     update.update(args)
             self.assertEqual(index.read_text(), previous)
+
+    def test_late_earthdata_days_prepare_an_initial_index_and_advance_it(self):
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(update, "datetime") as clock,
+            patch.object(earthdata, "discover") as discover,
+            patch.object(earthdata, "token", return_value="test"),
+            patch.object(earthdata, "download", return_value=Path("test.h5")),
+            patch.object(update, "convert") as convert_day,
+            patch.object(update, "verify"),
+        ):
+            clock.now.return_value = datetime(2026, 1, 21, 12, tzinfo=UTC)
+            index = Path(tmp) / update.INDEX
+            index.parent.mkdir(parents=True)
+            index.write_text('{"days":[]}')
+            files = {tile: ("test.h5", {}) for tile in convert.TILES}
+            discover.return_value = {date(2026, 1, 17): files}
+            update.main(["--output", tmp])
+            self.assertEqual([d["date"] for d in json.loads(index.read_bytes())["days"]], ["2026-01-17"])
+            discover.return_value[date(2026, 1, 18)] = files
+            update.main(["--output", tmp])
+            self.assertEqual([d["date"] for d in json.loads(index.read_bytes())["days"]],
+                             ["2026-01-18", "2026-01-17"])
+            self.assertEqual(convert_day.call_count, 2)
+
+    def test_freshness_step_only_alerts_after_two_utc_days_and_leaves_the_index_intact(self):
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(update, "datetime") as clock,
+            patch.object(update, "update") as run,
+        ):
+            index = Path(tmp) / update.INDEX
+            index.parent.mkdir(parents=True)
+            published = '{"days":[{"date":"2026-01-18"}]}'
+            index.write_text(published)
+            args = ["--output", tmp, "--check-freshness"]
+            clock.now.return_value = datetime(2026, 1, 20, 23, 59, tzinfo=UTC)
+            update.main(args)
+            clock.now.return_value = datetime(2026, 1, 21, tzinfo=UTC)
+            with self.assertRaisesRegex(SystemExit, "Latest published VIIRS product .*2026-01-18"):
+                update.main(args)
+            self.assertEqual(index.read_text(), published)
+            run.assert_not_called()
 
 
 if __name__ == "__main__":

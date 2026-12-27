@@ -74,3 +74,5 @@ jobs:
         shell: *nix
         env: *cloudflare
         run: node scripts/viirs/publish.mjs publish .tmp/viirs
+      - name: Check freshness of published products
+        run: python -B scripts/viirs/update.py --output .tmp/viirs --check-freshness

@@ -59,17 +59,29 @@ def update(args):
             days.append(record)
     days = sorted(days, key=lambda item: item["date"], reverse=True)[:DAYS]
     print(f"Latest product date: {days[0]['date']}")
-    if not args.date and not args.input and date.fromisoformat(days[0]["date"]) < today - timedelta(days=2):
-        raise RuntimeError("Latest complete date is more than two days old")
     index_path.write_text(json.dumps({"days": days}), encoding="utf-8")
 
 
-def main():
+def check_freshness(output):
+    # Alert after publication so upstream delays never block complete days.
+    days = json.loads((output / INDEX).read_bytes())["days"]
+    latest = date.fromisoformat(days[0]["date"])
+    today = datetime.now(UTC).date()
+    if latest < today - timedelta(days=2):
+        raise SystemExit(f"Latest published VIIRS product ({latest}) is more than two days old as of {today} UTC.")
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="Local destination, mirroring R2 keys")
     parser.add_argument("--date", type=date.fromisoformat, help="Select a single product date (UTC)")
     parser.add_argument("--input", type=Path, help="Read local NASA .h5 files instead of fetching via Earthdata")
-    update(parser.parse_args())
+    parser.add_argument("--check-freshness", action="store_true", help="Only check the latest published product date")
+    args = parser.parse_args(argv)
+    if args.check_freshness:
+        check_freshness(args.output)
+    else:
+        update(args)
 
 
 if __name__ == "__main__":

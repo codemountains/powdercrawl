@@ -23,6 +23,43 @@ locals {
 
   bot_challenge_hosts = ["powdercrawl.com", var.waf_verify_hostname]
 
+  forecast_hosts = ["powdercrawl.com", var.waf_verify_hostname]
+  forecast_paths = ["/forecast", "/forecast.md", "/ja/forecast", "/ja/forecast.md", "/en/forecast", "/en/forecast.md"]
+  forecast_path  = "http.request.uri.path in {${join(" ", [for path in local.forecast_paths : jsonencode(path)])}}"
+
+  # Keep the Worker exceptions in web/pages/forecast.ts even for unverified
+  # assistants whose user agents contain a crawler help URL.
+  forecast_assistant = trimspace(<<-RULE
+    cf.verified_bot_category eq "AI Assistant"
+    or http.user_agent wildcard "*ChatGPT-User*"
+    or http.user_agent wildcard "*Claude-User*"
+    or http.user_agent wildcard "*Perplexity-User*"
+    or http.user_agent wildcard "*ExaUser*"
+    or http.user_agent wildcard "*meta-externalfetcher*"
+    or http.user_agent wildcard "*openai-mcp*"
+  RULE
+  )
+
+  forecast_crawler_block = trimspace(<<-RULE
+    http.host in {${join(" ", [for host in local.forecast_hosts : jsonencode(host)])}}
+    and ${local.forecast_path}
+    and not (${local.forecast_assistant})
+    and (
+      cf.client.bot
+      or http.user_agent wildcard "*bot*"
+      or http.user_agent wildcard "*spider*"
+      or http.user_agent wildcard "*slurp*"
+      or (http.user_agent wildcard "*crawl*" and not http.user_agent wildcard "powdercrawl-release-*")
+      or http.user_agent wildcard "*meta-externalagent*"
+      or http.user_agent wildcard "*meta-webindexer*"
+      or http.user_agent wildcard "*meta-externalads*"
+      or http.user_agent wildcard "*Google-InspectionTool*"
+      or http.user_agent wildcard "*GoogleOther*"
+      or http.user_agent wildcard "*BingPreview*"
+    )
+  RULE
+  )
+
   hosting_asns = [
     24940,  # Hetzner
     8560,   # IONOS
@@ -38,6 +75,7 @@ locals {
   unverified_bot_challenge = trimspace(<<-RULE
     http.host in {${join(" ", [for host in local.bot_challenge_hosts : jsonencode(host)])}}
     and not cf.client.bot
+    and not (${local.forecast_path} and (${local.forecast_assistant}))
     and (${trimprefix(local.data_paths, "or ")})
     and (
       http.user_agent wildcard "*bot*"
@@ -88,6 +126,13 @@ locals {
       expression  = "http.host eq ${jsonencode(var.waf_verify_hostname)} and (${local.protected_paths})"
       action      = "block"
       enabled     = false
+    },
+    {
+      ref         = "powdercrawl_forecast_crawler_block"
+      description = "Block automated forecast crawls before they reach the Worker"
+      expression  = local.forecast_crawler_block
+      action      = "block"
+      enabled     = true
     },
     {
       ref         = "powdercrawl_unverified_bot_challenge"

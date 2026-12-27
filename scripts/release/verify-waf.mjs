@@ -81,6 +81,22 @@ export async function verifyWaf(env, fetchImpl = fetch, sleep = delay, log = con
   }
   log('Cloudflare challenged the unverified bot on a data page and left the homepage open.');
 
+  // The verification Worker returns 406 for unsupported JSON without fetching any forecast.
+  // The assistant's help URL also matches the general crawler challenge.
+  for (const [agent, expected] of [
+    [bot.headers['User-Agent'], 403],
+    ['ExaUser/1.0 (+https://exauser.crawler.exa.ai)', 406],
+  ]) {
+    const response = await request('/forecast', { headers: { Accept: 'application/json', 'User-Agent': agent } });
+    await response.body?.cancel();
+    if (response.status !== expected || response.headers.has('cf-mitigated')) {
+      throw new Error(
+        `Expected HTTP ${expected} without a challenge on /forecast for ${agent}, received HTTP ${response.status}.`,
+      );
+    }
+  }
+  log('The forecast rule blocked the crawler and allowed the user-directed fetch to reach the Worker.');
+
   async function sampleRateLimit() {
     const response = await request('/observations/search', { headers: { Accept: 'application/json' } });
     if (response.status === 429) {

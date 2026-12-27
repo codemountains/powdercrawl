@@ -450,15 +450,15 @@ test('both landing pages expose the headline, title, localized station search an
       assert.ok(placeForm.includes('<input type="hidden" name="kind" value="' + kind + '">'));
       assert.match(html, new RegExp('<button\\b[^>]*\\btype="submit" form="' + id + '-search"'));
     }
-    // Connecting an agent comes first: the search has its own section after GETTING STARTED, not in the hero.
+    // Connecting an agent comes first: the search has its own section after USE CASES, not in the hero.
     const sectionStart = (className: string) => html.search(new RegExp('<section\\b[^>]*class="' + className + '"'));
-    const sections = ['chat-stage', 'getting-started', 'station-finder', 'home-faq'].map(sectionStart);
+    const sections = ['getting-started', 'chat-stage', 'station-finder', 'home-faq'].map(sectionStart);
     assert.ok(
       sections[0] >= 0 && sections.every((start, i) => i === 0 || sections[i - 1] < start),
       'section order on ' + home,
     );
-    const [, gettingStarted, stationFinder, faq] = sections;
-    const race = html.slice(html.indexOf('</section>', gettingStarted), stationFinder);
+    const [, useCases, stationFinder, faq] = sections;
+    const race = html.slice(html.indexOf('</section>', useCases), stationFinder);
     assert.match(race, /^<\/section>\s*<div class="depth-race" data-nosnippet lang="en">/);
     assert.ok(race.includes('<small class="sample-label" id="depth-sample">SAMPLE DATA</small>'));
     const raceText = race.replace(/<[^>]+>/g, ' ');
@@ -468,12 +468,12 @@ test('both landing pages expose the headline, title, localized station search an
     const formStart = html.indexOf(form);
     assert.ok(stationFinder < formStart && formStart < faq, 'the station search sits in its own section');
     // Each section below the hero is named by a labelled heading.
-    for (const id of ['chat-heading', 'getting-started-heading', 'station-finder-heading']) {
+    for (const id of ['getting-started-heading', 'chat-heading', 'station-finder-heading']) {
       assert.match(html, new RegExp('<section\\b[^>]*aria-labelledby="' + id + '"'));
       assert.match(html, new RegExp('<h2 id="' + id + '" class="section-heading" lang="en">'));
     }
     const markdown = await (await get(prefix + '/.md')).text();
-    const headings = ['USE CASES', 'GETTING STARTED', 'SNOW SEARCH', 'FAQ'].map((heading) =>
+    const headings = ['GETTING STARTED', 'USE CASES', 'SNOW SEARCH', 'FAQ'].map((heading) =>
       markdown.indexOf('\n## ' + heading + '\n'),
     );
     assert.ok(
@@ -624,7 +624,7 @@ test('the header groups the places in one menu before the other links, and leave
     const markdown = await (await get(prefix + '/.md')).text();
     const gettingStarted = markdown.slice(
       markdown.indexOf('\n## GETTING STARTED\n'),
-      markdown.indexOf('\n## SNOW SEARCH\n'),
+      markdown.indexOf('\n## USE CASES\n'),
     );
     assert.ok(gettingStarted.includes('](' + origin + prefix + '/docs)'));
   }

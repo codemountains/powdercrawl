@@ -22,8 +22,8 @@ main {
 .foot {
   border-inline: 1px solid var(--line);
 }
-.site-header-frame::before,
-.site-header-frame::after {
+:is(.site-header-frame, .frame-rule, .foot:first-child)::before,
+:is(.site-header-frame, .frame-rule, .foot:first-child)::after {
   content: "";
   position: absolute;
   bottom: -5px;
@@ -40,16 +40,30 @@ main {
   pointer-events: none;
   z-index: 1;
 }
-.site-header-frame::before {
+:is(.site-header-frame, .frame-rule, .foot:first-child)::before {
   left: -5.5px;
 }
-.site-header-frame::after {
+:is(.site-header-frame, .frame-rule, .foot:first-child)::after {
   right: -5.5px;
+}
+.foot:first-child {
+  position: relative;
+}
+.foot:first-child::before,
+.foot:first-child::after {
+  top: -5px;
+  bottom: auto;
 }
 .home-frame {
   width: var(--frame);
   margin-inline: auto;
   background: var(--paper);
+}
+/* The line runs past the frame to both edges of the window, like the one under the header. */
+.frame-rule {
+  position: relative;
+  height: 1px;
+  border-image: linear-gradient(var(--line), var(--line)) fill 0 / 0 / 0 100vw;
 }
 .sample-controls {
   display: flex;
@@ -113,7 +127,7 @@ main {
 .landing-hero {
   position: relative;
   isolation: isolate;
-  padding-top: clamp(8.8125rem, 9.09vw + 3.085rem, 9.625rem);
+  padding-block: clamp(8.8125rem, 9.09vw + 3.085rem, 9.625rem) clamp(3rem, 6vw, 5rem);
   text-align: center;
   background: radial-gradient(
     ellipse 75% 70% at 50% 0,
@@ -125,7 +139,7 @@ main {
 .landing-hero .hero-scene {
   position: absolute;
   z-index: -1;
-  inset: 0 0 -2rem;
+  inset: 0;
   pointer-events: none;
   opacity: 0;
   mask-image: linear-gradient(black 72%, transparent);
@@ -401,8 +415,6 @@ main {
   padding: calc(var(--getting-started-space) + 2.5rem) clamp(1.25rem, 4vw, 3.5rem)
     calc(var(--getting-started-space) + 2rem);
   min-height: calc(var(--getting-started-space) + 23rem);
-  border-top: 1px solid var(--line);
-  background: var(--paper);
   text-align: center;
 }
 .getting-started::before,
@@ -678,7 +690,7 @@ main {
     padding-block: 1.25rem;
   }
   .landing-hero {
-    padding: 1.75rem 0 1rem;
+    padding: 1.75rem 0 3rem;
   }
   .hero-copy {
     padding-inline: 0.9rem;

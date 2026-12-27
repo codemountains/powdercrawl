@@ -5,6 +5,7 @@
   --chat-idle-bg: light-dark(#dfedf2, #263a45);
   margin: 0;
   scroll-margin-top: 6.25rem;
+  border-top: 1px solid var(--line);
   padding: clamp(48px, 7vw, 96px) clamp(14px, 2.2vw, 28px) clamp(28px, 4vw, 52px);
 }
 .chat-stage > .section-heading + p {

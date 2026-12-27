@@ -180,7 +180,7 @@ html {
 .data-sections section {
   margin-top: 3rem;
 }
-.data-sections section:first-child {
+.data-sections section:first-child:not(#connect) {
   margin-top: 1.25rem;
 }
 .data-sections h2 {
@@ -200,7 +200,7 @@ html {
 .guide-page section:has(> h3) {
   margin-top: 1.4rem;
 }
-.guide-page .data-sections section:has(> h2):not(:first-child) {
+.guide-page .data-sections section:has(> h2):is(:not(:first-child), #connect) {
   padding-top: 1.75rem;
   border-top: 1px solid var(--line);
 }

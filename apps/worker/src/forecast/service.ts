@@ -6,7 +6,7 @@ import { cachedForecast } from './cache';
 import type { Forecast, ForecastInput } from './provider';
 
 export class ForecastError extends Error {
-  constructor(readonly status: 429 | 502 | 503 | 504) {
+  constructor(readonly status: 403 | 429 | 502 | 503 | 504) {
     super(status === 429 ? 'Forecast limit reached. Try again later.' : 'Forecast unavailable. Try again later.');
   }
 }
@@ -16,6 +16,7 @@ export async function getForecast(
   input: ForecastInput,
   request: Request,
   ctx: Pick<ExecutionContext, 'waitUntil'>,
+  mode: 'on-demand' | 'cache-only' = 'on-demand',
 ): Promise<Forecast> {
   if (env.FORECAST_ENABLED !== 'true') throw new ForecastError(503);
   const started = Date.now();
@@ -33,6 +34,11 @@ export async function getForecast(
       input,
       started,
       async (count) => {
+        // Even a single missing or stale model would spend both forecast allowances.
+        if (mode === 'cache-only') {
+          outcome = 'crawler_blocked';
+          throw new ForecastError(403);
+        }
         stage = 'client_limit';
         const key = clientKey(request.headers.get('CF-Connecting-IP')) ?? 'unknown';
         // Count upstream calls, so a multi-model request pays for each model it fetches.

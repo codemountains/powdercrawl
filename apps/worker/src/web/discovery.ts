@@ -87,6 +87,7 @@ export async function discovery(
   if (path === '/robots.txt') {
     return new Response(
       'User-agent: SemrushBot\nUser-agent: DataForSeoBot\nUser-agent: MJ12bot\nUser-agent: SERankingBacklinksBot\nDisallow: /\n\nUser-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n' +
+        'Disallow: /forecast\nDisallow: /ja/forecast\nDisallow: /en/forecast\n' +
         (avalancheWeb ? 'Disallow: /avalanche\nDisallow: /ja/avalanche\nDisallow: /en/avalanche\n' : '') +
         '\nSitemap: ' +
         origin +

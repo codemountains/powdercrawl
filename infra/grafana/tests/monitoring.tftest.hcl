@@ -63,6 +63,7 @@ run "monitor_both_environments" {
         "powdercrawl-weather-freshness-production", "powdercrawl-weather-freshness-staging",
         "powdercrawl-jma-issues-production", "powdercrawl-jma-issues-staging",
         "powdercrawl-d1-budget", "powdercrawl-d1-budget-staging",
+        "powdercrawl-forecast-budget-production", "powdercrawl-forecast-budget-staging",
         "powdercrawl-worker-errors-production", "powdercrawl-worker-errors-staging",
         "powdercrawl-log-export-production", "powdercrawl-log-export-staging",
         "powdercrawl-ai-rate-limit-production", "powdercrawl-ai-rate-limit-staging"
@@ -108,6 +109,19 @@ run "monitor_both_environments" {
       ] if startswith(rule.uid, "powdercrawl-d1-budget")
     ]))
     error_message = "Measure D1 use against the daily limit or a thirtieth of the monthly allowance of each environment's plan in infra/cloudflare-plans.json."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for rule in grafana_rule_group.operations.rule : [
+        for query in rule.data : query.ref_id == "A" ? (
+          jsondecode(jsondecode(query.model).url_options.data).sql == file("${path.module}/queries/forecast-budget.sql") &&
+          jsondecode(jsondecode(query.model).url_options.data).params == [tostring(local.forecast_limits[rule.labels.environment].day)] &&
+          one(jsondecode(query.model).columns).selector == "used_pct"
+        ) : jsondecode(query.model).expression == "$A >= 80"
+      ] if startswith(rule.uid, "powdercrawl-forecast-budget-")
+    ]))
+    error_message = "Alert at 80% of the daily forecast allowance used by each environment's Worker."
   }
 
   assert {

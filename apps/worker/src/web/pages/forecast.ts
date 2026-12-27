@@ -3,6 +3,7 @@ import type { Env } from '../../env';
 import { resolveForecast } from '../../forecast/location';
 import { dailyVariable, type Forecast, type Model, seriesKey, type Variable } from '../../forecast/provider';
 import { ForecastError, getForecast } from '../../forecast/service';
+import { clientFamily } from '../../observability';
 import { jstTime } from '../data-format';
 import { forecastLicenseUrl, type Locale, link, type Page, type Section, translator } from '../model';
 import { originLabel, placeSource } from '../place-format';
@@ -163,6 +164,24 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
   };
 }
 
+function isForecastCrawler(agent: string | null) {
+  if (!agent) return false;
+  // Some user-directed fetchers share a logging family with a crawler or link to a crawler help page.
+  if (/\b(?:Perplexity-User|ExaUser|meta-externalfetcher)\b/i.test(agent)) return false;
+  if (/\bmeta-(?:webindexer|externalads)\b/i.test(agent)) return true;
+  switch (clientFamily(agent)) {
+    case 'browser':
+    case 'other':
+    case 'chatgpt-user':
+    case 'claude-user':
+    case 'openai-mcp':
+    case 'release-check':
+      return false;
+    default:
+      return true;
+  }
+}
+
 export async function forecastPage(
   env: Env,
   request: Request,
@@ -189,9 +208,21 @@ export async function forecastPage(
   }
 
   try {
-    return forecastView(await getForecast(env, selection.input, request, ctx), lang, selection.place);
+    const mode = isForecastCrawler(request.headers.get('User-Agent')) ? 'cache-only' : 'on-demand';
+    return forecastView(await getForecast(env, selection.input, request, ctx, mode), lang, selection.place);
   } catch (error) {
     if (!(error instanceof ForecastError)) throw error;
+    if (error.status === 403) {
+      return {
+        status: 403,
+        title: t('自動巡回による予報取得の制限', 'Forecast access for crawlers'),
+        description: t(
+          '自動クローラーはキャッシュにある予報のみ取得できます。',
+          'Automated crawlers can only read cached forecasts.',
+        ),
+        sections: [],
+      };
+    }
     return {
       status: error.status,
       title: t('予報を取得できませんでした', 'Forecast unavailable'),

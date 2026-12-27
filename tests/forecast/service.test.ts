@@ -8,9 +8,11 @@ import { comparisonForecasts } from '../../apps/worker/src/forecast/comparison';
 import { parseInput } from '../../apps/worker/src/forecast/provider';
 import { getForecast } from '../../apps/worker/src/forecast/service';
 import { requestRecord } from '../../apps/worker/src/observability';
+import { forecastPage } from '../../apps/worker/src/web/pages/forecast';
 import { fakeD1 } from '../support/database';
 import { forecastFixture } from '../support/forecast';
 
+const origin = 'https://powder.example';
 const input = parseInput({ latitude: 36.70003, longitude: 137.83, elevation: 1800 });
 const request = () => new Request('https://powder.example/mcp', { headers: { 'CF-Connecting-IP': '192.0.2.8' } });
 const ctx = { waitUntil() {} };
@@ -69,6 +71,60 @@ test('reserve calls only on misses and record usage without request parameters',
       ['hit', 'ok', 0],
     ],
   );
+});
+
+test('automatic crawlers cannot spend either forecast allowance on a web cache miss', async (t) => {
+  const { env, allow, reserve, forecast, events } = setup(t);
+  forecast.mock.mockImplementation(async () => ({ status: 502 }));
+  const url = new URL('/forecast?place_id=ski-000360', origin);
+  for (const agent of [
+    'meta-externalagent/1.1',
+    'Mozilla/5.0 (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))',
+    'Meta-WebIndexer/1.1',
+    'meta-externalads/1.1',
+    'Googlebot/2.1',
+    'GPTBot/1.2',
+    'Claude-SearchBot/1.0',
+    'PerplexityBot/1.0',
+    'ExaSearchBot/1.0',
+    'Baiduspider/2.0',
+    'SomeNewBot/1.0',
+  ]) {
+    const req = new Request(url, { headers: { 'User-Agent': agent } });
+    assert.equal((await forecastPage(env, req, url, 'ja', ctx)).status, 403, agent);
+    const event = events().at(-1);
+    assert.deepEqual([event.cache, event.outcome, event.reservedCalls], ['miss', 'crawler_blocked', 0]);
+  }
+  assert.equal(allow.mock.callCount(), 0);
+  assert.equal(reserve.mock.callCount(), 0);
+  assert.equal(forecast.mock.callCount(), 0);
+});
+
+test('browsers and user-directed agents can still request new forecasts', async (t) => {
+  const { env, forecast } = setup(t);
+  const now = Date.parse('2026-12-22T19:00:00+09:00');
+  t.mock.method(Date, 'now', () => now);
+  forecast.mock.mockImplementation(async (single) => ({
+    data: forecastFixture(single, now),
+    source: 'https://open-meteo.com/',
+    fetchedAt: jstTimestamp(now),
+  }));
+  const agents = [
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+    'ChatGPT-User/1.0',
+    'Claude-User/1.0',
+    'Perplexity-User/1.0',
+    'ExaUser/1.0 (+https://exauser.crawler.exa.ai)',
+    'meta-externalfetcher/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)',
+    'powdercrawl-release-probe/1.0',
+  ];
+  for (const [index, agent] of agents.entries()) {
+    const url = new URL('/en/forecast.md?latitude=36&longitude=137&models=ecmwf_ifs&elevation=' + index, origin);
+    const req = new Request(url, { headers: { 'User-Agent': agent } });
+    const page = await forecastPage(env, req, url, 'en', ctx);
+    assert.equal(page.status ?? 200, 200, agent);
+  }
+  assert.equal(forecast.mock.callCount(), agents.length);
 });
 
 test('a disabled service, per-client refusal or a spent global budget stops before upstream', async (t) => {
@@ -140,7 +196,6 @@ test('an internal failure logs the failed step and error name without its messag
   assert.doesNotMatch(JSON.stringify(logs.mock.calls.map((c) => c.arguments)), /sensitive|36\.70003/);
 });
 
-const origin = 'https://powder.example';
 const summit = resolvePlace('mountain-000465', 'ja');
 const upper = resolvePlace('ski-000360', 'ja', 'upper');
 const base = resolvePlace('ski-000360', 'ja', 'base');

@@ -150,6 +150,24 @@ export async function verifyForecast(origin) {
     assert.equal(requests.length, 2);
     assert.equal(await calls(), 2);
     const extended = { ...input, models: [...input.models, 'gfs_seamless'] };
+    // Crawlers can read a complete MCP result, but cannot trigger a fetch for a missing model.
+    const crawler = { headers: { 'User-Agent': 'meta-webindexer/1.1' } };
+    const cached = await runtime.dispatchFetch(forecast.url, crawler);
+    assert.equal(cached.status, 200);
+    assert.ok((await cached.text()).includes('ECMWF IFS'));
+    const partial = new URL(forecast.url);
+    partial.searchParams.set('models', extended.models.join(','));
+    for (const path of ['/forecast', '/en/forecast.md']) {
+      partial.pathname = path;
+      const blocked = await runtime.dispatchFetch(partial.href, crawler);
+      assert.equal(blocked.status, 403);
+      assert.equal(blocked.headers.get('retry-after'), null);
+      assert.equal(blocked.headers.get('cache-control'), 'no-store');
+      assert.equal(blocked.headers.get('referrer-policy'), 'no-referrer');
+      assert.match(await blocked.text(), path.endsWith('.md') ? /^# Forecast access for crawlers/ : /自動クローラー/);
+    }
+    assert.equal(requests.length, 2);
+    assert.equal(await calls(), 2);
     const added = (await call(extended)).structuredContent;
     assert.deepEqual(added.data.modelMetadata.jma_seamless, modelMetadata.jma_seamless);
     assert.deepEqual(added.data.modelMetadata.ecmwf_ifs, modelMetadata.ecmwf_ifs);

@@ -62,6 +62,20 @@ locals {
     })
   }
 
+  forecast_limits = jsondecode(file("${path.module}/../../apps/worker/src/forecast/limits.json"))
+  forecast_budget_targets = {
+    for env, target in local.freshness_targets : env => merge(target, {
+      url_options = merge(local.json_post, {
+        data = jsonencode({
+          sql    = file("${path.module}/queries/forecast-budget.sql")
+          params = [tostring(local.forecast_limits[env].day)]
+        })
+      })
+      root_selector = "if .success and .result[0].success then .result[0].results[] else error(\"D1 forecast budget query failed\") end"
+      columns       = [{ selector = "used_pct", text = "used_pct", type = "number" }]
+    })
+  }
+
   d1_budget_targets = {
     for env, config in local.environments : env => merge(local.alert_target, {
       datasource = local.datasources[env]
@@ -184,6 +198,14 @@ resource "grafana_rule_group" "operations" {
         title      = "D1 daily allowance (${env})"
         summary    = "The ${env} Cloudflare account has consumed at least 80% of ${local.d1_daily_allowances[local.environments[env].workers_plan].summary}."
         labels     = { scope = "account", environment = env }
+        target     = target
+        expression = "$A >= 80"
+        no_data    = "NoData"
+      } },
+      { for env, target in local.forecast_budget_targets : "forecast-budget-${env}" => {
+        title      = "Daily forecast allowance (${env})"
+        summary    = "The ${env} Worker has reserved {{ $values.A.Value }}% of its daily Open-Meteo allowance. Check forecast cache misses and clients on the traffic dashboard. The allowance resets at 00:00 UTC."
+        labels     = { environment = env }
         target     = target
         expression = "$A >= 80"
         no_data    = "NoData"

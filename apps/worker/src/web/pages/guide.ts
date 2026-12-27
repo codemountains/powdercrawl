@@ -121,7 +121,6 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
         title: titleLines.join(''),
         description: descriptionLines.map((line) => line.join('')).join(t('', ' ')),
         sections: [
-          ...homeChatSections(chat, lang),
           {
             heading: gettingStarted.label,
             paragraphs: [
@@ -131,6 +130,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             ],
             links: [gettingStarted.guide],
           },
+          ...homeChatSections(chat, lang),
           {
             heading: stationSearch.label,
             paragraphs: [stationSearch.headline.join(' '), stationSearch.descriptionPhrases.join('')],
@@ -199,43 +199,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             : ''),
         sections: [
           {
-            id: 'roles',
-            heading: t('Powdercrawl の役割', 'What Powdercrawl does'),
-            paragraphs: [
-              t(
-                'Powdercrawl はデータを用意し、読み解くのは AI エージェントです。行き先を決めるのはあなたです。',
-                'Powdercrawl supplies the data, your AI agent makes sense of it, and you decide where to ride.',
-              ),
-            ],
-            table: {
-              headers: [t('担当', 'Who'), t('すること', 'What they do')],
-              rowHeader: 0,
-              rows: [
-                [
-                  'Powdercrawl',
-                  t(
-                    '地上と上空の観測値、観測値からの計算結果、Open-Meteo のモデル別予報を、時刻と出典を添えて返す',
-                    'Reports surface and upper-air observations, calculations based on them and Open-Meteo forecasts by model, with times and sources',
-                  ),
-                ],
-                [
-                  t('AI エージェント', 'AI agent'),
-                  t(
-                    '観測値と予報を読み解き、行き先を提案する',
-                    'Interprets observations and forecasts and suggests where to ride',
-                  ),
-                ],
-                [
-                  t('あなた', 'You'),
-                  t(
-                    '行き先を決め、現地の状況と安全を確かめる',
-                    'Choose where to ride, and check local conditions and safety',
-                  ),
-                ],
-              ],
-            },
-          },
-          {
+            id: 'connect',
             heading: t('AI エージェントにつなぐ', 'Connect your AI agent'),
             paragraphs: [
               t(
@@ -281,6 +245,43 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               ),
             ],
             links: [mcp],
+          },
+          {
+            id: 'roles',
+            heading: t('Powdercrawl の役割', 'What Powdercrawl does'),
+            paragraphs: [
+              t(
+                'Powdercrawl はデータを用意し、読み解くのは AI エージェントです。行き先を決めるのはあなたです。',
+                'Powdercrawl supplies the data, your AI agent makes sense of it, and you decide where to ride.',
+              ),
+            ],
+            table: {
+              headers: [t('担当', 'Who'), t('すること', 'What they do')],
+              rowHeader: 0,
+              rows: [
+                [
+                  'Powdercrawl',
+                  t(
+                    '地上と上空の観測値、観測値からの計算結果、Open-Meteo のモデル別予報を、時刻と出典を添えて返す',
+                    'Reports surface and upper-air observations, calculations based on them and Open-Meteo forecasts by model, with times and sources',
+                  ),
+                ],
+                [
+                  t('AI エージェント', 'AI agent'),
+                  t(
+                    '観測値と予報を読み解き、行き先を提案する',
+                    'Interprets observations and forecasts and suggests where to ride',
+                  ),
+                ],
+                [
+                  t('あなた', 'You'),
+                  t(
+                    '行き先を決め、現地の状況と安全を確かめる',
+                    'Choose where to ride, and check local conditions and safety',
+                  ),
+                ],
+              ],
+            },
           },
           {
             heading: t('質問する', 'Ask about the snow'),

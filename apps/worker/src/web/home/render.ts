@@ -96,13 +96,14 @@ export function renderHome(home: HomeContent, lang: Locale) {
         </div>
       </div>
     </div>
-    ${renderHomeChat(home.chat, lang)}
+    <div class="frame-rule" aria-hidden="true"></div>
     <section class="getting-started" aria-labelledby="getting-started-heading">
       ${renderSectionHeading('getting-started-heading', home.gettingStarted)}
       ${instructions}
       ${renderPromptSnippet(prompt, lang, { prompt: 'getting-started-prompt', button: 'copy-prompt', help: 'copy-help' })}
       <p class="getting-started-guide">${anchor(home.gettingStarted.guide)}</p>
     </section>
+    ${renderHomeChat(home.chat, lang)}
     ${renderDepthRace()}
     <section class="station-finder" aria-labelledby="station-finder-heading">
       ${renderSectionHeading('station-finder-heading', home.stationSearch)}

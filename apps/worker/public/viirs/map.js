@@ -1,4 +1,4 @@
-import { Map as LibreMap, Marker, NavigationControl, ScaleControl } from './maplibre/maplibre-gl.mjs';
+import { addProtocol, Map as LibreMap, Marker, NavigationControl, ScaleControl } from './maplibre/maplibre-gl.mjs';
 
 const root = document.querySelector('.viirs');
 const app = root.hasAttribute('data-app');
@@ -14,7 +14,27 @@ const bounds = [122, 20, 154, 46];
 const minZoom = 2;
 const nationalView = { padding: 12, animate: false };
 const t = (ja, en) => (root.lang === 'en' ? en : ja);
+const failedTiles = new Set();
 let map, pin, current, pending;
+
+// MapLibre treats HTTP 404 as a sparse pyramid and silently tries parent tiles.
+// Only a valid transparent PNG should reveal the ocean background.
+addProtocol('viirs', async ({ url }, { signal }) => {
+  const path = url.slice('viirs://'.length);
+  try {
+    const response = await fetch(api + '/' + path, { signal });
+    if (!response.ok) throw new Error('Tile unavailable');
+    const data = await createImageBitmap(await response.blob());
+    if (!signal.aborted && failedTiles.delete(path)) warn('');
+    return { data, cacheControl: response.headers.get('Cache-Control') };
+  } catch (error) {
+    if (signal.aborted || !path.startsWith(current?.date + '/')) throw error;
+    failedTiles.add(path);
+    warn('');
+    const missing = new ImageData(Uint8ClampedArray.of(0xac, 0xb2, 0xb5, 255), 1, 1);
+    return { data: await createImageBitmap(missing), cacheControl: 'max-age=60' };
+  }
+});
 
 function style(date) {
   return {
@@ -22,7 +42,7 @@ function style(date) {
     sources: {
       cover: {
         type: 'raster',
-        tiles: [api + '/' + date + '/{z}/{x}/{y}.png'],
+        tiles: ['viirs://' + date + '/{z}/{x}/{y}.png'],
         bounds,
         tileSize: 512,
         minzoom: minZoom,
@@ -76,8 +96,14 @@ async function labels(view) {
 }
 
 function warn(message) {
-  warning.hidden = !message;
-  warning.textContent = message;
+  const missing = failedTiles.size
+    ? t(
+        '取得できなかった地図タイルを灰色の欠測として表示しています。',
+        'Map tiles that could not be loaded are shown in gray as missing data.',
+      )
+    : '';
+  warning.hidden = !message && !missing;
+  warning.textContent = [missing, message].filter(Boolean).join(' ');
 }
 
 function describe(point) {
@@ -104,11 +130,21 @@ function describe(point) {
   return [coordinates, snow ? t('積雪あり', 'Snow') : t('積雪なし', 'No snow'), 'NDSI ' + ndsi, when + age].join(' · ');
 }
 
+function validSelection(data) {
+  return (
+    /^\d{4}-\d\d-\d\d$/.test(data?.date) &&
+    Array.isArray(data.dates) &&
+    data.dates.includes(data.date) &&
+    URL.canParse(data.url) &&
+    new URL(data.url).origin === origin &&
+    (!data.point || (Number.isFinite(data.point.latitude) && Number.isFinite(data.point.longitude)))
+  );
+}
+
 function render(data, initial = false) {
-  if (!/^\d{4}-\d\d-\d\d$/.test(data?.date) || !data.dates?.includes(data.date)) return;
   const { date, point } = data;
   const url = new URL(data.url);
-  if (url.origin !== origin) return;
+  if (initial || current.date !== date) failedTiles.clear();
   warn('');
   if (app) {
     const link = document.querySelector('footer a');
@@ -146,7 +182,10 @@ function render(data, initial = false) {
     map.addControl(new NavigationControl({ showCompass: false }));
     map.addControl(new ScaleControl());
     map.on('dataloading', () => canvas.setAttribute('aria-busy', 'true'));
-    map.on('idle', () => canvas.setAttribute('aria-busy', 'false'));
+    map.on('idle', () => {
+      canvas.setAttribute('aria-busy', 'false');
+      canvas.removeAttribute('data-switching');
+    });
     function inspect({ lat, lng }) {
       if (lng < bounds[0] || lat < bounds[1] || lng > bounds[2] || lat > bounds[3]) {
         warn(t('日本域の範囲内を選んでください。', 'Select a point within the Japan coverage area.'));
@@ -168,6 +207,7 @@ function render(data, initial = false) {
     for (const fallback of document.querySelectorAll('.viirs-fallback')) fallback.hidden = true;
   } else if (current.date !== date) {
     // Never mix cached tiles from different product dates.
+    canvas.setAttribute('data-switching', '');
     map.setStyle(style(date), { diff: false });
   }
   current = data;
@@ -188,24 +228,32 @@ function render(data, initial = false) {
   }
 }
 
-async function load(date, point) {
-  pending?.abort();
-  const controller = new AbortController();
-  pending = controller;
-  const params = new URLSearchParams({ date, lang: root.lang });
+async function query(date, point, signal) {
+  const params = new URLSearchParams();
+  if (date) params.set('date', date);
+  params.set('lang', root.lang);
   if (point) {
     params.set('latitude', point.latitude);
     params.set('longitude', point.longitude);
   }
+  const response = await fetch(api + '?' + params, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+  });
+  if (!response.ok) throw new Error('Data unavailable');
+  const data = await response.json();
+  if (!validSelection(data) || (date && data.date !== date)) throw new Error('Invalid map selection');
+  return data;
+}
+
+async function load(date, point) {
+  pending?.abort();
+  const controller = new AbortController();
+  pending = controller;
   if (current.date !== date) root.setAttribute('aria-busy', 'true');
   result.hidden = false;
   result.textContent = t('読み込み中…', 'Loading…');
   try {
-    const response = await fetch(api + '?' + params, {
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
-    });
-    if (!response.ok) throw new Error();
-    const data = await response.json();
+    const data = await query(date, point, controller.signal);
     if (!controller.signal.aborted) render(data);
   } catch {
     if (controller.signal.aborted) return;
@@ -218,15 +266,67 @@ async function load(date, point) {
   }
 }
 
-function mount(data) {
+function offer(message, label, action) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.addEventListener('click', action);
+  unavailable.replaceChildren(message, button);
+}
+
+async function mount(data, showLatest = false) {
   pending?.abort();
   map?.remove();
   map = undefined;
+  current = undefined;
   root.hidden = true;
+  root.removeAttribute('aria-busy');
+  canvas.removeAttribute('data-switching');
   unavailable.hidden = true;
   if (!data) return;
   root.lang = data.lang === 'en' ? 'en' : 'ja';
   document.documentElement.lang = root.lang;
+  if (app) {
+    document.querySelector('footer output').textContent = '';
+    document.querySelector('footer a').href = origin + t('/snow-cover', '/en/snow-cover');
+  }
+  if (!validSelection(data)) {
+    unavailable.hidden = false;
+    unavailable.textContent = t('衛星積雪域データを取得できませんでした。', 'Satellite snow cover is unavailable.');
+    return;
+  }
+  if (app) {
+    // Hosts can replay old tool results. Check today's publication list before requesting any tiles.
+    const controller = new AbortController();
+    pending = controller;
+    unavailable.hidden = false;
+    unavailable.textContent = t('公開中の対象日を確認中…', 'Checking available dates…');
+    const link = new URL(data.url);
+    link.searchParams.delete('date');
+    document.querySelector('footer a').href = link.href;
+    try {
+      const latest = await query(null, showLatest ? data.point : undefined, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!showLatest && !latest.dates.includes(data.date)) {
+        offer(
+          t(`${data.date}（UTC）の公開は終了しました。`, `The map for ${data.date} (UTC) is no longer available.`),
+          t('最新日を表示', 'Show latest date'),
+          () => void mount(data, true),
+        );
+        return;
+      }
+      data = showLatest ? latest : { ...data, dates: latest.dates };
+    } catch {
+      if (!controller.signal.aborted)
+        offer(
+          t('公開中の対象日を確認できませんでした。', 'Could not check available dates.'),
+          t('再試行', 'Retry'),
+          () => void mount(data, showLatest),
+        );
+      return;
+    }
+    unavailable.hidden = true;
+  }
   try {
     render(data, true);
   } catch {
@@ -272,9 +372,9 @@ function connectApp() {
       send({ method: 'ui/notifications/initialized' });
       resize.observe(document.body);
     } else if (data.method === 'ui/notifications/tool-result') {
-      mount(data.params?.structuredContent);
+      void mount(data.params?.isError ? {} : (data.params?.structuredContent ?? {}));
     } else if (data.method === 'ui/notifications/tool-cancelled' || data.method === 'ui/resource-teardown') {
-      mount();
+      void mount();
       if (data.method === 'ui/resource-teardown') {
         removeEventListener('message', receive);
         resize.disconnect();
@@ -307,4 +407,4 @@ function connectApp() {
 }
 
 if (app) connectApp();
-else mount(JSON.parse(document.querySelector('#viirs-initial').textContent));
+else void mount(JSON.parse(document.querySelector('#viirs-initial').textContent));

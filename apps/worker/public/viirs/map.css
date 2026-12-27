@@ -148,8 +148,20 @@
 .viirs[data-app] .viirs-tools {
   font-size: 0.8125rem;
 }
-.viirs[aria-busy] .viirs-map {
-  opacity: 0.5;
+.viirs[aria-busy] .viirs-map,
+.viirs-map[data-switching] {
+  visibility: hidden;
+}
+.viirs-unavailable button {
+  display: block;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.85rem;
+  border: none;
+  border-radius: 0.65rem;
+  color: light-dark(white, #09212d);
+  background: light-dark(#116582, #79cce7);
+  font: inherit;
+  cursor: pointer;
 }
 .viirs-warning {
   background: light-dark(#fff0df, #42190a);

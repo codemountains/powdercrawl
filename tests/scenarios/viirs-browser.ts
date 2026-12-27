@@ -95,6 +95,109 @@ async function openViews(t: TestContext, env: Env, selection: Record<string, unk
   return { page, output, errors, call, web };
 }
 
+test('a replayed MCP result checks publication dates before drawing and retains the selected point', async (t) => {
+  let published = days;
+  const changing = {
+    ...env,
+    RAW: {
+      get: async (key: string) => (key.endsWith('index.json') ? Response.json({ days: published }) : env.RAW.get(key)),
+    },
+  } as unknown as Env;
+  const { page, errors } = await openViews(t, changing, { ...args, date: dates[1] });
+  const tiles: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().startsWith(origin + '/api/snow-cover/')) tiles.push(r.url());
+  });
+  published = [days[0]];
+  await page.goto(origin + '/host');
+  const view = page.frameLocator('iframe');
+  await view.getByText(/2026-12-25 .*no longer available/).waitFor();
+  assert.equal(await view.locator('canvas').count(), 0);
+  assert.deepEqual(tiles, []);
+  await view.getByRole('button', { name: 'Show latest date' }).click();
+  await view.locator('.viirs-map[aria-busy="false"]').waitFor();
+  assert.deepEqual(await view.locator('.viirs-tools option').allTextContents(), [dates[0]]);
+  assert.match(await view.locator('.viirs-result').innerText(), /36.70000°N, 137.83000°E .*NDSI 46/);
+  assert.ok(tiles.length && tiles.every((url) => url.includes(dates[0])));
+  assert.equal(
+    await view.locator('footer a').getAttribute('href'),
+    origin + '/en/snow-cover?date=2026-12-26&latitude=36.7&longitude=137.83',
+  );
+
+  // A saved date that is still available stays selected, with the current list of choices.
+  published = [{ ...days[0], date: '2026-12-27' }, ...days];
+  await page.reload();
+  await view.locator('.viirs-map[aria-busy="false"]').waitFor();
+  assert.deepEqual(await view.locator('.viirs-tools option').allTextContents(), ['2026-12-27', ...dates]);
+  assert.equal(await view.locator('.viirs-tools select').inputValue(), dates[1]);
+  assert.match(await view.locator('.viirs-result').innerText(), /NDSI 0/);
+  assert.deepEqual(errors, []);
+});
+
+test('the MCP App retries a failed publication check and clears the map on invalid tool results', async (t) => {
+  const { page, output, errors } = await openViews(t, env, args);
+  await page.route(
+    '**/api/snow-cover?*',
+    (route) =>
+      route.fulfill({
+        status: 503,
+        headers: { 'access-control-allow-origin': '*' },
+        json: { error: 'Unavailable' },
+      }),
+    { times: 1 },
+  );
+  await page.goto(origin + '/host');
+  const view = page.frameLocator('iframe');
+  await view.getByText(/Could not check available dates/).waitFor();
+  assert.equal(await view.locator('canvas').count(), 0);
+  await view.getByRole('button', { name: 'Retry' }).click();
+  await view.locator('.viirs-map[aria-busy="false"]').waitFor();
+  assert.match(await view.locator('.viirs-result').innerText(), /NDSI 46/);
+
+  const replay = (params: unknown) =>
+    page.evaluate((params) => {
+      document
+        .querySelector('iframe')
+        .contentWindow.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params }, '*');
+    }, params);
+  await replay({ structuredContent: { ...output.structuredContent, url: undefined } });
+  await view.getByText('Satellite snow cover is unavailable.').waitFor();
+  assert.equal(await view.locator('canvas').count(), 0);
+  assert.equal(await view.locator('footer a').getAttribute('href'), origin + '/en/snow-cover');
+  await replay({ isError: true, content: [{ type: 'text', text: 'Unavailable' }] });
+  await view.getByText('衛星積雪域データを取得できませんでした。').waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('missing VIIRS tiles are gray with a warning while valid transparent tiles show ocean', async (t) => {
+  const ocean = solidTile(0);
+  const missing = {
+    ...env,
+    RAW: {
+      async get(key: string) {
+        if (!key.endsWith('.png')) return env.RAW.get(key);
+        return key.includes(dates[0]) ? null : { body: ocean, httpEtag: '"ocean"' };
+      },
+    },
+  } as unknown as Env;
+  const { page, output, errors } = await openViews(t, missing, args);
+  for (const app of [false, true]) {
+    await page.goto(app ? origin + '/host' : output.structuredContent.url);
+    const view = app ? page.frameLocator('iframe') : page;
+    const canvas = view.locator('.viirs-map[aria-busy="false"] canvas');
+    const warning = view.locator('.viirs-warning');
+    await canvas.waitFor();
+    assert.match(await warning.innerText(), /gray as missing data/);
+    assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(Buffer.from('acb2b5ff', 'hex')));
+    await view.locator('.viirs-tools select').selectOption(dates[1]);
+    await view.getByText(/NDSI 0/).waitFor();
+    await canvas.waitFor();
+    assert.ok(!(await warning.isVisible()));
+    assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(Buffer.from('c6dfebff', 'hex')));
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('the 350px MCP App fits both ends of Japan on first load and after Show Japan', async (t) => {
   const { page } = await openViews(t, env, { lang: 'en' }, 350);
   await page.goto(origin + '/host');

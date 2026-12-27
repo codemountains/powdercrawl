@@ -16,6 +16,7 @@ test('tracked files use only fixture account names in literal staging hostnames'
 for (const [file, remoteCommand] of [
   ['deploy-workers.yml', 'npx wrangler deploy'],
   ['backfill.yml', 'node --import tsx scripts/backfill/run.mjs'],
+  ['viirs.yml', 'node scripts/viirs/publish.mjs prepare'],
 ]) {
   test(`${file} masks the staging account before using remote resources`, () => {
     const workflow = readFileSync(new URL('../../.github/workflows/' + file, import.meta.url), 'utf8');
@@ -39,6 +40,7 @@ for (const [env, worker, requests, reads] of [
       REQUEST_LIMIT: requests,
       READ_LIMIT: reads,
       FORECAST_LIMIT: env ? '843075' : '843076',
+      SNOW_TILE_LIMIT: env ? '843077' : '843078',
     });
     assert.ok(['shadow', 'enforce'].includes(String(config.vars.READ_LIMIT_MODE)), 'READ_LIMIT_MODE');
     assert.equal(config.vars.FORECAST_ENABLED, 'true');

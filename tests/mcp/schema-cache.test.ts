@@ -5,7 +5,9 @@ import * as z from 'zod';
 import type { Env } from '../../apps/worker/src/env';
 import worker from '../../apps/worker/src/index';
 import { cacheJsonSchema } from '../../apps/worker/src/mcp/schema-cache';
+import { snowCoverSelection, snowCoverTool } from '../../apps/worker/src/mcp/snow-cover';
 import { type RegisterTool, registerTools, toolUpdate } from '../../apps/worker/src/mcp/tools';
+import { snowCoverSchema } from '../../apps/worker/src/viirs/service';
 import { fakeD1 } from '../support/database';
 
 const target = 'draft-2020-12';
@@ -87,6 +89,10 @@ test('tools/list advertises unchanged tool schemas on every protocol, request af
       outputSchema: outputSchema['~standard'].jsonSchema.output({ target }),
     });
   }) as RegisterTool);
+  expected.set(snowCoverTool, {
+    inputSchema: snowCoverSelection['~standard'].jsonSchema.input({ target }),
+    outputSchema: snowCoverSchema['~standard'].jsonSchema.output({ target }),
+  });
   const { env } = fixture();
   const call = { name: 'get_latest_observations', arguments: { station_id: 'x' } };
   for (let round = 0; round < 3; round++) {
@@ -118,6 +124,7 @@ test('cached capability notices only announce enabled tools that the model can c
       const result = await rpc(env, modernVersion, 'tools/call', { name: 'list_regions', arguments: {} });
       const notice = JSON.parse(result.content[1].text);
       assert.equal(notice.toolsRevision, toolUpdate.toolsRevision);
+      assert.ok(notice.addedTools.includes(snowCoverTool));
       assert.equal(notice.addedTools.includes('show_avalanche_danger'), app);
       assert.ok(!notice.addedTools.includes('refresh_avalanche_danger'));
       assert.equal(notice.addedTools.includes('get_weather_forecast'), forecast);

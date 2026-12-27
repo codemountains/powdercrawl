@@ -3,9 +3,10 @@ import { refreshUpdates } from './forecast/updates';
 import { runScheduled } from './ingest';
 import type { createMcpApp } from './mcp';
 import { logError, logRequest, requestRecord, rowsReadBy, type Surface } from './observability';
-import { chargeReads, checkBudgets, clientKey, tooManyRequests } from './rate-limit';
+import { chargeReads, checkBudgets, clientKey, limitPeriodSeconds, tooManyRequests } from './rate-limit';
 import { createWebApp } from './web';
 import { forgetRevision, prefetchRevision } from './web/cache';
+import { snowCoverApi } from './web/model';
 import { errorResponse } from './web/respond';
 import { routeName } from './web/route-name';
 
@@ -23,12 +24,26 @@ export default {
     const isMcp = pathname === '/mcp';
     const mcpColdStart = isMcp ? !mcp : undefined;
     const key = clientKey(request.headers.get('CF-Connecting-IP')) ?? (isMcp ? 'mcp:unknown' : undefined);
-    const limit = key ? await checkBudgets(env, key) : undefined;
+    const isSnowTile = pathname.startsWith(snowCoverApi + '/') && pathname.endsWith('.png');
+    const limit = key ? await checkBudgets(env, key, isSnowTile) : undefined;
     let surface: Surface = isMcp ? 'mcp' : 'web';
     let response: Response;
-    if (limit === 'requests' || limit === 'reads') {
+    if (limit && limit !== 'reads-shadow') {
       surface = 'limit';
-      response = isMcp ? tooManyRequests() : await errorResponse(env, request, 429);
+      if (pathname === snowCoverApi || pathname.startsWith(snowCoverApi + '/')) {
+        response = Response.json(
+          { error: 'Too many requests.' },
+          {
+            status: 429,
+            headers: {
+              'Access-Control-Allow-Origin': '*',
+              'Access-Control-Expose-Headers': 'Retry-After',
+              'Cache-Control': 'no-store',
+              'Retry-After': String(limitPeriodSeconds),
+            },
+          },
+        );
+      } else response = isMcp ? tooManyRequests() : await errorResponse(env, request, 429);
     } else {
       if (isMcp) {
         // Loading the MCP app takes tens of milliseconds of CPU. A tool call then reads the

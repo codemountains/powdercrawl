@@ -124,7 +124,7 @@
     },
     {
       "id": 15, "type": "timeseries", "title": "Requests over a budget by client",
-      "description": "Requests that found a Worker budget used up: answered with 429 for the request budget (requests) or the D1 read budget (reads), or served over the read budget while READ_LIMIT_MODE is shadow (reads-shadow). Zone WAF blocks never reach the Worker.",
+      "description": "The Worker returns 429 when a client exhausts its site request (requests), snow map tile (tiles) or D1 read (reads) budget. With READ_LIMIT_MODE set to shadow it serves requests over the read budget (reads-shadow). Zone WAF blocks never reach the Worker.",
       "gridPos": { "x": 0, "y": 38, "w": 24, "h": 8 },
       "datasource": ${jsonencode(loki)}, "targets": ${jsonencode(targets.limits)},
       "fieldConfig": { "defaults": { "unit": "short", "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "stacking": { "mode": "normal" } } }, "overrides": [] }

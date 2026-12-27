@@ -26,6 +26,10 @@ export function privacyPage(lang: Locale): Page {
         heading: t('観測所の検索と位置情報', 'Station searches and location'),
         paragraphs: [
           t(
+            '衛星積雪域の照会では、選んだ地点の座標を Powdercrawl に送ります。共有する地図のURLにも座標が含まれます。NASA に照会地点を送ることはありません。',
+            'Satellite snow cover queries send the selected coordinates to Powdercrawl. Shared map URLs include these coordinates. Powdercrawl does not send them to NASA.',
+          ),
+          t(
             'トップページの検索候補は、ブラウザが観測所の索引を読み込んで絞り込みます。候補を選ぶとその観測所のページが開きます。検索フォームを送信すると、検索語がURLに含まれ、Powdercrawl に届きます。',
             'Your browser loads a station index to suggest matches as you type on the homepage. Selecting a suggestion opens the station page. Submitting the search form sends the search term to Powdercrawl as part of the URL.',
           ),

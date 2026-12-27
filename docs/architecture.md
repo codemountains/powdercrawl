@@ -10,6 +10,12 @@ flowchart LR
   WIS[WIS 2.0 Global Cache, JMA radiosonde BUFR] -->|Cron| Ingest
   Ingest -->|original CSV and BUFR files| R2[(R2: raw files)]
   Ingest -->|normalized rows| D1[(D1)]
+  NASA[NASA NSIDC DAAC] -->|GitHub Actions| VIIRS[Daily satellite conversion]
+  VIIRS --> Snow[R2: native pixels and map tiles]
+  Snow --> Cover[Satellite snow cover]
+  Cover --> Web
+  Cover --> MCP
+  Cover --> API[Map tiles and JSON]
   D1 --> Query[packages/snow-data/src/query]
   Query --> Web[Web: HTML and Markdown]
   Query --> MCP["MCP: /mcp"]
@@ -33,7 +39,8 @@ flowchart LR
 | Choice | Reason |
 | --- | --- |
 | Cloudflare Workers, D1, R2 (Workers Paid in production, Workers Free in staging) | One deployable unit for collection and serving, within the included usage of each environment's plan for the expected load. [`infra/cloudflare-plans.json`](../infra/cloudflare-plans.json) records each environment's Workers plan, the zone plan, and the limits that alerts, the release budget and the WAF rules use. The release decision depends on measuring that load; see [Operations](operations.md#release-measurements). |
-| TypeScript everywhere | Parsing, calculation, and serving share one implementation in `packages/snow-data`. |
+| Python in GitHub Actions for satellite conversion | HDF5 decoding and reprojection run once per daily product. Keeping the native bytes separate from display tiles lets a point query read one pixel without decoding a raster. A shared index makes a new day visible only after all its files arrive. |
+| TypeScript in the Workers | Parsing, calculation, and serving share one implementation in `packages/snow-data`. |
 | D1 read replication for serving, through one D1 session per request | The primary is in Asia-Pacific, and most uncached requests come from North America, where each D1 round trip to the primary takes about 190 ms. Requests read from a nearby replica. The publication revision is read from the primary, and data cached under it is read from the position of that read or later, so a lagging replica cannot store older data under a newer key. A replica can stop answering while the primary stays healthy, so a [read that waits too long](../packages/snow-data/src/query/query.ts) also goes to the primary and the first success is served. Ingestion writes and reads through the primary without a session. |
 | [Forecast cache](../apps/worker/src/forecast/cache.ts) in Workers KV | A forecast can be reused across Cloudflare locations and response formats. Observation publications do not invalidate it. A private digest and model ID let single-model and comparison requests reuse the same series. Separate requests preserve each model’s grid and retrieval time. [Availability hints](../apps/worker/src/forecast/updates.ts) trigger refresh after propagation, with an age limit per model because KV and the provider can both lag. |
 | Raw files in R2, normalized rows in D1 | Lets an interrupted job resume or a correction be reprocessed without fetching the source file again. |
@@ -71,6 +78,7 @@ The code is the source of truth. Look here, not in prose:
 | Mountain names, locations and elevations | [Pinned MountainSet JP release](../data/mountains/source-versions.json), [import and validation](../scripts/mountains/master.ts), [maintenance procedure](operations.md#maintain-the-mountain-master) |
 | Representative points inside ski areas | [Master and boundary decisions](../scripts/ski-resorts/master.ts), [terminal selection](../scripts/ski-resorts/endpoints.ts), [map features](../scripts/ski-resorts/terrain-map.ts), [boundary review page](../scripts/ski-resorts/boundaries/client.js), [master workflow](operations.md#build-the-resort-master) |
 | Resort catalog and lift terminals | [Input schema](../scripts/ski-resorts/catalog.ts), [route identity](../scripts/ski-resorts/match.ts), [snapshot reconciliation](../scripts/ski-resorts/survey.ts), [endpoint selection](../scripts/ski-resorts/generate.ts), [review tool](../scripts/ski-resorts/review.ts), [lift review procedure](operations.md#review-lift-terminals) |
+| Satellite snow cover | [Daily workflow](../.github/workflows/viirs.yml), [Earthdata](../scripts/viirs/earthdata.py), [day selection](../scripts/viirs/update.py), [conversion](../scripts/viirs/convert.py), [publication](../scripts/viirs/publish.mjs), [point lookup](../apps/worker/src/viirs/service.ts), [API](../apps/worker/src/viirs/api.ts), [shared map](../apps/worker/public/viirs/map.js), [Web page](../apps/worker/src/web/pages/snow-cover.ts), [MCP App](../apps/worker/src/mcp/snow-cover.ts) |
 | Avalanche display and area lookup | [Private fetch](../apps/heartbeat/src/avalanche.ts), [regional selection](../apps/worker/src/avalanche/service.ts), [shared view](../apps/worker/src/avalanche/card.ts), [Web page](../apps/worker/src/web/pages/avalanche.ts), [MCP App](../apps/worker/src/mcp/avalanche.ts) |
 | Forecast requests and model output | [Provider](../apps/worker/src/forecast/provider.ts), [shared service](../apps/worker/src/forecast/service.ts), [citation pages](../apps/worker/src/web/pages/forecast.ts) |
 | MCP tools: names, inputs, outputs, descriptions | [Observations](../apps/worker/src/mcp/tools.ts), [schemas](../apps/worker/src/mcp/schemas.ts), [forecasts](../apps/worker/src/mcp/forecast.ts) |

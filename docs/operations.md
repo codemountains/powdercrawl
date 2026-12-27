@@ -83,6 +83,25 @@ For Terraform in `infra/`, run `nix develop .#infra`. It provides HashiCorp's re
 
 The workflows run their steps in the same shells: Node.js jobs in the default shell and Terraform jobs in the infra shell, so CI uses the versions from `flake.lock` and the flake. Dependabot proposes `flake.lock` updates, and the [Nix workflow](../.github/workflows/nix.yml) checks the flake and runs the tests on the other systems. To update manually, run `nix flake update`, then run `nix flake check` and the tests in the new shell.
 
+## Publish satellite snow cover
+
+1. Use an [Earthdata Login](https://urs.earthdata.nasa.gov/) with access to NASA NSIDC DAAC Earthdata Cloud. Authorize the application by opening a [VJ110A1F file](https://nsidc.org/data/vj110a1f/versions/2) while signed in.
+2. In the target GitHub environment, set `EARTHDATA_TOKEN` and rotate it [before expiration](https://urs.earthdata.nasa.gov/documentation/for_users/user_token). Alternatively configure `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` for automatic token acquisition. A configured token takes precedence. The [publisher](../scripts/viirs/publish.mjs) uses the same Cloudflare environment secrets and [remote bindings](../scripts/backfill/platform.mjs) as the JMA backfill.
+3. Run [Update VIIRS snow cover](../.github/workflows/viirs.yml) on main with staging selected. Check the returned dates at `/api/snow-cover`, open `/snow-cover`, select a point and switch days. Compare the same coordinates and date with `show_snow_cover` in a connected ChatGPT client. Verify the map and the observation date. Use the production environment for scheduled updates.
+
+   The ChatGPT iframe cannot use a staging Access session. For a staging map test, in addition to the [public MCP path](#first-time-setup), it needs anonymous GET access to `/viirs/*`, `/api/snow-cover` and `/api/snow-cover/*`. Keep the rest of staging protected. If those paths must remain private, verify the text and structured results on staging and test the embedded map on the public deployment.
+4. If the freshness check fails after publication, check the latest date at `/api/snow-cover` and compare it with the complete days in the Earthdata catalog. The map already serves the latest verified set. For failures before publication, check Earthdata credentials, CMR availability, and R2 permissions, then rerun the workflow. To pause satellite writes, disable this workflow in Actions separately from Worker ingestion.
+
+For local conversion, set the Earthdata variables in your shell or use existing granules with `--input`. The output directory mirrors the R2 keys. Use Python 3.13 and keep downloaded files and credentials out of version control.
+
+```sh
+python3.13 -m venv .tmp/viirs-venv
+.tmp/viirs-venv/bin/python -m pip install -r scripts/viirs/requirements.txt
+.tmp/viirs-venv/bin/python -B -m unittest discover -s scripts/viirs
+.tmp/viirs-venv/bin/python -B scripts/viirs/update.py --output .tmp/viirs-local
+VIIRS_LOCAL_ROOT=.tmp/viirs-local npm run test:browser
+```
+
 ## Recovery and data controls
 
 Normal collection, retries, and gap filling are automatic. Step in only in these cases:
@@ -222,6 +241,8 @@ After the first deploy to an empty D1 database, observation checks may fail unti
 ### Worker budgets
 
 [`rate-limit.ts`](../apps/worker/src/rate-limit.ts) gives each client a request budget (`REQUEST_LIMIT`) and a D1 read budget (`READ_LIMIT`). In the [Wrangler configuration](../wrangler.jsonc), `ratelimits` sets their sizes, and `READ_LIMIT_MODE` decides what happens when the read budget runs out. `shadow` serves the request and only logs it. `enforce` refuses it like the request budget.
+
+For reports of missing satellite tiles, check the `tiles` series in **Requests over a budget by client**. Map tiles have a separate `SNOW_TILE_LIMIT` because a single pan or zoom can request many images. Point queries and date lookups still use the site request budget.
 
 Start a new or smaller read budget in `shadow`:
 

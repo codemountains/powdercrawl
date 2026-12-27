@@ -26,6 +26,12 @@ Only weather stations, such as meteorological observatories, report weather and 
 
 Beyond its [non-goals](product.md#out-of-scope), Powdercrawl omits JMA's climatological normals, ratios to normal, all-time records, analyzed snow depth or snowfall, and surface pressure.
 
+## Satellite snow cover
+
+Riggs, G. A. and D. K. Hall (2021). [VIIRS/JPSS1 CGF Snow Cover Daily L3 Global 375m SIN Grid, Version 2](https://doi.org/10.5067/2YJ7GZPW2NNB). Japan subset, NOAA-20 (VJ110A1F). NASA National Snow and Ice Data Center Distributed Active Archive Center. Each response identifies the product date and retrieval time.
+
+The [Earthdata collection record](https://cmr.earthdata.nasa.gov/search/collections.umm_json?short_name=VJ110A1F) allows reuse with attribution under the [NSIDC citation policy](https://nsidc.org/about/data-use-and-copyright). See the [product guide](https://nsidc.org/sites/default/files/documents/user-guide/multi_vnp10a1f-v002-userguide.pdf) for the sinusoidal grid, cloud gap filling and flags. The [public guide](https://powdercrawl.com/en/methodology#snow-cover) explains the dates and limitations of each pixel.
+
 ## Mountain locations
 
 Powdercrawl uses a [pinned release](../data/mountains/source-versions.json) of [MountainSet JP](https://github.com/codemountains/mountainset-jp/releases). Each release's `metadata.json` lists the source editions and evidence for additional names. See the [mountain data license and credits](../data/mountains/LICENSE).

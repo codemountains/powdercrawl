@@ -42,6 +42,10 @@ export function termsPage(lang: Locale, avalanche = false): Page {
       id: 'reuse',
       heading: t('数値の再利用と出典の示し方', 'Reusing figures and crediting sources'),
       paragraphs: [
+        t(
+          '衛星積雪域の再利用時は、NASA NSIDC DAAC の引用方針に従い、Riggs and Hall (2021)、VIIRS/JPSS1 CGF Snow Cover Daily L3 Global 375m SIN Grid, Version 2、日本域、対象日、取得日と DOI を示してください。地図の投影変換と積雪判定は Powdercrawl が行っています。',
+          'When reusing satellite snow cover, follow the NASA NSIDC DAAC citation policy. Cite Riggs and Hall (2021), VIIRS/JPSS1 CGF Snow Cover Daily L3 Global 375m SIN Grid, Version 2, Japan subset, with product date, access date and DOI. Powdercrawl reprojects the map and classifies the pixels.',
+        ),
         ...(avalanche
           ? [
               t(
@@ -68,6 +72,8 @@ export function termsPage(lang: Locale, avalanche = false): Page {
         ),
       ],
       links: [
+        link('NASA NSIDC DAAC · VJ110A1F Version 2', 'https://doi.org/10.5067/2YJ7GZPW2NNB'),
+        link(t('NSIDC の引用方針', 'NSIDC citation policy'), 'https://nsidc.org/about/data-use-and-copyright'),
         link('Open-Meteo', 'https://open-meteo.com/'),
         link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'),
         link(t('Open-Meteo のライセンス（英語）', 'Open-Meteo licence'), 'https://open-meteo.com/en/licence'),

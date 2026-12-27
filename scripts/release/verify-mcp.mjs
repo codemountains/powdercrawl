@@ -37,6 +37,7 @@ const baseInputs = {
     'lang',
   ],
   get_nearby_snow: ['query', 'place_id', 'point', 'period_hours', 'radius_km', 'limit', 'offset', 'lang'],
+  show_snow_cover: ['latitude', 'longitude', 'date', 'lang'],
   get_statistics: ['station_id', 'hours', 'lang'],
   get_rankings: Object.keys(rankArgs),
   compare_stations: ['station_ids', 'period_hours', 'lang'],
@@ -192,9 +193,9 @@ export async function verifyMcp(ctx) {
     tools.map((tool) => tool.name).sort(),
   );
   for (const tool of tools) {
-    if (tool.name === 'show_avalanche_danger') {
-      ctx.check('The JAN app advertises resources', true, !!client.getServerCapabilities()?.resources);
-      ctx.check('The JAN app has a UI resource', true, tool._meta?.ui?.resourceUri?.startsWith('ui://'));
+    if (tool.name === 'show_avalanche_danger' || tool.name === 'show_snow_cover') {
+      ctx.check(tool.name + ' advertises resources', true, !!client.getServerCapabilities()?.resources);
+      ctx.check(tool.name + ' has a UI resource', true, tool._meta?.ui?.resourceUri?.startsWith('ui://'));
     }
     if (tool.name === 'refresh_avalanche_danger')
       ctx.check('The JAN refresh tool is app-only', ['app'], tool._meta?.ui?.visibility);

@@ -9,6 +9,7 @@ import { comparePlacesTool, registerComparePlaces } from './compare-places';
 import { forecastTool, registerForecast } from './forecast';
 import { serverInfo } from './info';
 import { cacheJsonSchema } from './schema-cache';
+import { registerSnowCover, snowCoverTool } from './snow-cover';
 import { type RegisterTool, registerTools, type ToolConfig, toolUpdate } from './tools';
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -65,6 +66,7 @@ function enabledTools(forecast: boolean, app: boolean) {
   let enabled = features.get(key);
   if (!enabled) {
     const names = new Set(definedTools().map(([name]) => name));
+    names.add(snowCoverTool);
     if (forecast) names.add(forecastTool).add(comparePlacesTool);
     if (app) names.add(avalancheTool).add(refreshAvalancheTool);
     enabled = { names, notice: updates(names) };
@@ -147,6 +149,7 @@ export function serverFor(
   }
 
   for (const tool of definedTools()) registerTool(...tool);
+  registerSnowCover(server, env, origin, notice, record);
   if (env.FORECAST_ENABLED === 'true') {
     const req = request ?? new Request(new URL('/mcp', origin));
     registerForecast(server, env, origin, req, ctx, notice);

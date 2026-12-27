@@ -29,6 +29,7 @@ import {
   type Page,
   rankingPath,
   type Section,
+  snowCoverPath,
   snowfallTotalsPath,
   statusPageUrl,
   translator,
@@ -46,6 +47,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
   const l = (ja: string, en: string, target: string) => link(t(ja, en), localPath(target, lang));
   const rankings = l('過去24時間の降雪量ランキング', '24-hour snowfall ranking', rankingPath);
   const stations = l('観測所一覧', 'Station directory', '/stations');
+  const snowCover = l('衛星積雪域マップ', 'Satellite snow cover map', snowCoverPath);
   const destinations = l('山・スキー場から探す', 'Search by mountain or ski resort', nearbySnowPath);
   const skiResorts = l('スキー場一覧', 'Ski resorts', '/ski-resorts');
   const mountains = l('山一覧', 'Mountains', '/mountains');
@@ -134,7 +136,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
           {
             heading: stationSearch.label,
             paragraphs: [stationSearch.headline.join(' '), stationSearch.descriptionPhrases.join('')],
-            links: [stations, destinations, ...(avalanche ? [avalanche] : [])],
+            links: [stations, destinations, snowCover, ...(avalanche ? [avalanche] : [])],
           },
           { heading: faq.heading },
           ...faq.groups.flatMap<Section>((group) => [
@@ -604,6 +606,13 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                   ),
                 ],
                 [
+                  'show_snow_cover',
+                  t(
+                    '北海道から長野県南部までのスキー場が多い地域を中心に積雪域を表示する。「全国表示」で日本全体を確認できる。緯度 latitude と経度 longitude を指定するとその格子の積雪判定と観測日を返す。date は対象日（UTC、YYYY-MM-DD）で、既定は最新の配信日。',
+                    'The map opens on ski regions from Hokkaido to southern Nagano. Select Show Japan for the full country. Supply latitude and longitude together for a pixel determination and observation date. Use date (YYYY-MM-DD, UTC) to select a daily product. Defaults to the latest available day.',
+                  ),
+                ],
+                [
                   'get_weather_forecast',
                   t(
                     '山やスキー場の place_id、または緯度・経度と任意の標高（m）で、Open-Meteo の毎時予報と日別降雪量を取得する。スキー場の point は上部（upper、既定）か麓（base）を指定する。forecast_days は日本時間の今日から1〜7日間（既定3日）。models でモデル、hourly で毎時の項目を選ぶ',
@@ -644,7 +653,13 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Compare Open-Meteo’s JMA Seamless and ECMWF IFS snowfall forecasts for tomorrow morning at 36.7° N, 137.83° E, elevation 1,800 m.',
               ),
             ],
-            links: [stations, rankings, upperAir, l('予報の見方', 'Reading forecasts', '/methodology#forecast')],
+            links: [
+              stations,
+              rankings,
+              upperAir,
+              snowCover,
+              l('予報の見方', 'Reading forecasts', '/methodology#forecast'),
+            ],
           },
           {
             heading: t('接続できない場合', 'If you cannot connect'),
@@ -948,6 +963,25 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                   ' days and shows gaps at the hours when readings are missing.',
               ),
             ],
+          },
+          {
+            id: 'snow-cover',
+            heading: t('衛星から見た積雪域', 'Satellite snow cover'),
+            paragraphs: [
+              t(
+                'NASA NSIDC DAAC が配信する NOAA-20 の VIIRS 日次データ（VJ110A1F Version 2、公称375 m）を使います。地図は表示用に投影を変えています。地点の判定は指定した座標を含む元の格子で行います。小さな雪面や樹林下の雪は見えにくく、湖の氷や雲を雪と誤認することがあります。',
+                'The map uses NOAA-20 VIIRS daily data from NASA NSIDC DAAC (VJ110A1F Version 2, nominal 375 m). We reproject the map for display and query the original grid cell for a point. Small snow patches and snow under trees may be missed. Clouds and lake ice can resemble snow.',
+              ),
+              t(
+                '正規化積雪指数（CGF_NDSI_Snow_Cover）の格納値が1〜100なら積雪あり、0なら積雪なしと判定します。水域、雲、欠測などは判定不能です。数値から積雪の面積割合、積雪深、降雪量は分かりません。',
+                'We report snow for scaled CGF_NDSI_Snow_Cover values of 1–100 and no snow for 0. Water, cloud, missing and other flags leave snow cover unknown. The index gives no snow fraction, depth or snowfall amount.',
+              ),
+              t(
+                '衛星データはUTCの日付です。雲や観測の抜けを過去の観測で補う場合があります。対象日から Cloud_Persistence（0〜254日）を引いた日が観測日です。0なら対象日の観測、255なら観測日不明です。取得日は Powdercrawl がファイルを取得した日です。',
+                'Satellite dates are UTC. NASA may use an earlier observation to fill clouds or gaps. Subtract Cloud_Persistence (0–254 days) from the product date to find the observation date. Zero means the same day and 255 means unknown age. The retrieval date is when Powdercrawl fetched the files.',
+              ),
+            ],
+            links: [snowCover, link('NASA NSIDC DAAC · VJ110A1F Version 2', 'https://doi.org/10.5067/2YJ7GZPW2NNB')],
           },
           {
             id: 'forecast',

@@ -16,6 +16,7 @@ import {
   localPath,
   rankingOverviewLimit,
   rankingPath,
+  snowCoverPath,
   snowfallRankingPath,
   snowfallTotalsPath,
   stationPath,
@@ -40,7 +41,7 @@ const sitemapNamespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
 // A sitemap may only list URLs under its own directory, so every child stays at the site root.
 const sitemaps = new Map<string, (data: SnowData) => Promise<string[]>>([
-  ['/sitemap-pages.xml', async () => [...guidePaths, '/stations', '/regions', '/rankings']],
+  ['/sitemap-pages.xml', async () => [...guidePaths, '/stations', '/regions', '/rankings', snowCoverPath]],
   [
     '/sitemap-upper-air.xml',
     async () => ['/upper-air', ...upperAirStations.map((station) => '/upper-air/' + station.wmoId)],
@@ -104,6 +105,7 @@ export async function discovery(
       '',
       '## Data',
       '',
+      `- [Satellite snow cover](${origin}/en/snow-cover.md) — call show_snow_cover or GET /api/snow-cover with optional latitude and longitude together and date (YYYY-MM-DD, UTC). Cite NASA NSIDC DAAC VJ110A1F V2, the product date and pixel observation date. Snow cover does not measure depth or snowfall. Null means unknown.`,
       ...(avalancheWeb
         ? [
             `- [Backcountry avalanche information](${origin}/en/avalanche) — ${avalancheApp ? 'Call show_avalanche_danger for each request. Share the link and any returned issue and expiry times in JST. ' : ''}Direct readers to the current display. Do not copy ratings, summarize JAN bulletins or assess slope safety.`,
@@ -262,16 +264,16 @@ export async function serverCard(request: Request, avalancheApp = false) {
     name: 'com.powdercrawl/powdercrawl',
     version: serverInfo.version,
     title: serverInfo.name,
-    description:
-      'Compare snow, weather and upper-air observations in Japan with hourly and daily forecasts.' +
-      (avalancheApp ? ' Find Japan Avalanche Network bulletins for backcountry regions.' : ''),
+    description: avalancheApp
+      ? 'Japan snow and weather observations, satellite snow cover, forecasts and JAN avalanche bulletins.'
+      : 'Explore satellite snow cover, snowfall, upper-air observations and weather forecasts in Japan.',
     websiteUrl: origin + localPath('/docs/mcp', 'en'),
     repository: { url: 'https://github.com/codemountains/powdercrawl', source: 'github' },
     icons: [{ src: origin + '/powdercrawl-icon.png', mimeType: 'image/png', sizes: ['256x256'] }],
     remotes: [{ type: 'streamable-http', url: endpoint, supportedProtocolVersions: protocolVersions }],
     serverInfo,
     transport: { type: 'streamable-http', endpoint },
-    capabilities: capabilities(avalancheApp),
+    capabilities,
   };
   const body = JSON.stringify(card);
   const type = request.headers.get('Accept')?.toLowerCase().includes(serverCardType)

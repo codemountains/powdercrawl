@@ -38,6 +38,12 @@
         "test_cases": {
           "positive": [
             {
+              "description": "Inspect the latest satellite snow cover and the observation date at a point.",
+              "prompt": "日本の衛星積雪域マップを表示して。北緯36.7度、東経137.83度に雪はある？ いつの観測かも教えて。",
+              "tools_triggered": "show_snow_cover",
+              "expected_behavior": "Pass latitude 36.7 and longitude 137.83. Link to the map in url and cite NASA VIIRS, the source and DOI. Report point.snow for the nominal 375 m cell. Give the product date and point.observedDate in UTC. Explain any delay indicated by point.cloudPersistenceDays. Keep unknown values unknown and avoid inferring snow depth or fresh snowfall."
+            },
+            {
               "description": "Compare a mountain with both ends of a ski resort.",
               "prompt": "白馬岳と白馬八方尾根スキー場の上部・麓の周辺で直近24時間の降雪量と明日8時の気温・風速予報を比べて。",
               "tools_triggered": "get_nearby_snow, compare_places",

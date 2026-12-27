@@ -96,10 +96,8 @@ test('only an enabled avalanche app advertises tools, a static view and matching
     const uri = app._meta.ui.resourceUri;
     assert.match(uri, /^ui:\/\//);
     const { resources } = (await rpc(env, 'resources/list', {}, version)).result;
-    assert.deepEqual(
-      resources.map((resource: { uri: string }) => resource.uri),
-      [uri],
-    );
+    const cover = tools.find((tool: { name: string }) => tool.name === 'show_snow_cover')._meta.ui.resourceUri;
+    assert.deepEqual(resources.map((resource: { uri: string }) => resource.uri).sort(), [uri, cover].sort());
     const { contents } = (await rpc(env, 'resources/read', { uri }, version)).result;
     assert.equal(contents[0].mimeType, 'text/html;profile=mcp-app');
     assert.deepEqual(contents[0]._meta.ui.csp, { connectDomains: [], resourceDomains: [] });
@@ -126,7 +124,12 @@ test('only an enabled avalanche app advertises tools, a static view and matching
       assert.ok((await rpc(disabled, 'resources/read', { uri }, version)).error);
       for (const tool of [search, refresh]) assert.ok((await call(disabled, tool, {}, version)).error);
       const off = await (await web.request(origin + '/mcp/server-card', {}, disabled, ctx)).json();
-      assert.ok(!off.capabilities.resources);
+      assert.ok(off.capabilities.resources);
+      const remaining = (await rpc(disabled, 'resources/list', {}, version)).result.resources;
+      assert.deepEqual(
+        remaining.map((resource: { uri: string }) => resource.uri),
+        [cover],
+      );
     }
   }
   assert.equal(upstream.mock.callCount(), 0);

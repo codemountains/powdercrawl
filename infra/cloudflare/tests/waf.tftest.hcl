@@ -41,15 +41,40 @@ run "preview_public_rules" {
 
   assert {
     condition = (
-      cloudflare_ruleset.custom.rules[3].ref == "powdercrawl_unverified_bot_challenge" &&
+      cloudflare_ruleset.custom.rules[3].ref == "powdercrawl_forecast_crawler_block" &&
       cloudflare_ruleset.custom.rules[3].enabled &&
-      cloudflare_ruleset.custom.rules[3].action == "managed_challenge" &&
-      startswith(cloudflare_ruleset.custom.rules[3].expression, "http.host in {\"powdercrawl.com\" ${jsonencode(var.waf_verify_hostname)}}\nand not cf.client.bot\n") &&
-      strcontains(cloudflare_ruleset.custom.rules[3].expression, "http.request.uri.path strict wildcard \"/en/stations*\"") &&
-      strcontains(cloudflare_ruleset.custom.rules[3].expression, "http.request.uri.path strict wildcard \"/forecast*\"") &&
-      strcontains(cloudflare_ruleset.custom.rules[3].expression, "http.request.uri.path strict wildcard \"/en/forecast*\"") &&
-      strcontains(cloudflare_ruleset.custom.rules[3].expression, "http.user_agent wildcard \"*crawler*\"") &&
-      strcontains(cloudflare_ruleset.custom.rules[3].expression, "ip.src.asnum in {24940 ")
+      cloudflare_ruleset.custom.rules[3].action == "block" &&
+      startswith(cloudflare_ruleset.custom.rules[3].expression, "http.host in {\"powdercrawl.com\" ${jsonencode(var.waf_verify_hostname)}}\nand ${local.forecast_path}\nand not (${local.forecast_assistant})\nand (\n  cf.client.bot\n") &&
+      toset(local.forecast_paths) == toset(["/forecast", "/forecast.md", "/ja/forecast", "/ja/forecast.md", "/en/forecast", "/en/forecast.md"]) &&
+      alltrue([for marker in ["meta-externalagent", "meta-webindexer", "meta-externalads", "bot", "crawl", "spider", "slurp"] :
+        strcontains(cloudflare_ruleset.custom.rules[3].expression, "http.user_agent wildcard \"*${marker}*\"")
+      ])
+    )
+    error_message = "Block verified bots and self-declared crawlers on exact forecast routes before the data challenge."
+  }
+
+  assert {
+    condition = (
+      startswith(local.forecast_assistant, "cf.verified_bot_category eq \"AI Assistant\"") &&
+      alltrue([for agent in ["ChatGPT-User", "Claude-User", "Perplexity-User", "ExaUser", "meta-externalfetcher", "openai-mcp"] :
+        strcontains(local.forecast_assistant, "or http.user_agent wildcard \"*${agent}*\"")
+      ]) &&
+      strcontains(cloudflare_ruleset.custom.rules[4].expression, "and not (${local.forecast_path} and (${local.forecast_assistant}))")
+    )
+    error_message = "User-directed AI fetches must also avoid the hosting network and crawler challenge on forecasts only."
+  }
+
+  assert {
+    condition = (
+      cloudflare_ruleset.custom.rules[4].ref == "powdercrawl_unverified_bot_challenge" &&
+      cloudflare_ruleset.custom.rules[4].enabled &&
+      cloudflare_ruleset.custom.rules[4].action == "managed_challenge" &&
+      startswith(cloudflare_ruleset.custom.rules[4].expression, "http.host in {\"powdercrawl.com\" ${jsonencode(var.waf_verify_hostname)}}\nand not cf.client.bot\n") &&
+      strcontains(cloudflare_ruleset.custom.rules[4].expression, "http.request.uri.path strict wildcard \"/en/stations*\"") &&
+      strcontains(cloudflare_ruleset.custom.rules[4].expression, "http.request.uri.path strict wildcard \"/forecast*\"") &&
+      strcontains(cloudflare_ruleset.custom.rules[4].expression, "http.request.uri.path strict wildcard \"/en/forecast*\"") &&
+      strcontains(cloudflare_ruleset.custom.rules[4].expression, "http.user_agent wildcard \"*crawler*\"") &&
+      strcontains(cloudflare_ruleset.custom.rules[4].expression, "ip.src.asnum in {24940 ")
     )
     error_message = "Challenge unverified bots and hosting networks only on data pages of the hosts in rollout."
   }
@@ -57,7 +82,7 @@ run "preview_public_rules" {
   assert {
     condition = alltrue([
       for excluded in ["\"/mcp", "\"/\"", "robots", "well-known", "*crawl*"] :
-      !strcontains(cloudflare_ruleset.custom.rules[3].expression, excluded)
+      !strcontains(cloudflare_ruleset.custom.rules[4].expression, excluded)
     ])
     error_message = "Keep the home page, MCP, discovery files and the release probes out of the bot challenge."
   }

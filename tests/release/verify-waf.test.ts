@@ -13,6 +13,7 @@ const challenge = () => new Response('Just a moment...', { status: 403, headers:
 function verification(
   rateResponse: (samples: number, recovered: boolean) => Response,
   botDataResponse: () => Response = challenge,
+  forecastResponse = (assistant: boolean) => new Response(null, { status: assistant ? 406 : 403 }),
 ) {
   let samples = 0;
   let recovered = false;
@@ -37,6 +38,10 @@ function verification(
     if (url.pathname === '/stations') {
       assert.match(headers.get('User-Agent') ?? '', /bot/);
       return botDataResponse();
+    }
+    if (url.pathname === '/forecast') {
+      assert.equal(headers.get('Accept'), 'application/json');
+      return forecastResponse(headers.get('User-Agent')?.startsWith('ExaUser/') === true);
     }
     if (url.pathname === '/mcp') {
       assert.equal(init.method, 'POST');
@@ -83,6 +88,20 @@ test('WAF probe requires the zone challenge for an unverified bot on a data page
   );
   await assert.rejects(probe.run(), /challenge for a self-declared bot on a data page, received HTTP 404/);
   assert.equal(probe.samples(), 0);
+});
+
+test('WAF probe distinguishes forecast blocks from challenges and requires user-directed access', async () => {
+  for (const assistant of [false, true]) {
+    const probe = verification(
+      () => assert.fail('Forecast checks must precede rate limiting'),
+      challenge,
+      (user) => (user === assistant ? challenge() : new Response(null, { status: 403 })),
+    );
+    await assert.rejects(
+      probe.run(),
+      new RegExp(`Expected HTTP ${assistant ? 406 : 403} without a challenge on /forecast`),
+    );
+  }
 });
 
 test('WAF probe rejects a Worker rate limit without passing it off as a WAF block', async () => {

@@ -1,21 +1,15 @@
+import { existsSync } from 'node:fs';
 import { appendFile, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 
-async function readSkill(root) {
-  try {
-    return await readFile(resolve(root, 'plugins/powdercrawl/skills/powdercrawl/SKILL.md'), 'utf8');
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    // Pull request base commits from before the plugin moved keep the skill here.
-    return readFile(resolve(root, 'plugins/chatgpt/powdercrawl/skills/powdercrawl/SKILL.md'), 'utf8');
-  }
-}
+const skillPath = 'plugins/chatgpt/skills/powdercrawl/SKILL.md';
+const skillPathBeforeSplit = 'plugins/powdercrawl/skills/powdercrawl/SKILL.md';
 
-export async function snapshot(root) {
+export async function snapshot(root, skillFile = skillPath) {
   const { serverFor } = await import(resolve(root, 'apps/worker/src/mcp/server.ts'));
-  const skill = await readSkill(root);
+  const skill = await readFile(resolve(root, skillFile), 'utf8');
   const client = new Client({ name: 'tool-review', version: '1' });
   const config = JSON.parse(await readFile(resolve(root, 'wrangler.jsonc'), 'utf8'));
   // Deployments turn the avalanche tools on through GitHub variables. Always review them.
@@ -108,7 +102,9 @@ export function review(base, current) {
 }
 
 if (import.meta.main) {
-  const { lines, warnings } = review(await snapshot(process.argv[2]), await snapshot('.'));
+  const base = process.argv[2];
+  const baseSkill = existsSync(resolve(base, skillPath)) ? skillPath : skillPathBeforeSplit;
+  const { lines, warnings } = review(await snapshot(base, baseSkill), await snapshot('.'));
   const summary = ['## MCP tools/list', ''];
   if (lines.length) {
     summary.push(

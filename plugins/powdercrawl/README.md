@@ -1,6 +1,6 @@
 # Powdercrawl
 
-Find your next powder day in Japan. This plugin connects your AI assistant to [Powdercrawl](https://powdercrawl.com/en), a free snow data service, and includes a skill that tells the assistant which tool answers which question.
+Find your next powder day in Japan. This plugin connects your AI assistant to Powdercrawl, a free snow data service, and includes a skill that tells the assistant which tool answers which question.
 
 With it, your assistant can:
 
@@ -25,21 +25,20 @@ Ask in English or Japanese.
 
 You do not need an account or an API key. All tools are read-only.
 
-- **Claude Code.** The Powdercrawl MCP server loads with the plugin. Run `/mcp` to check the connection.
+- **Claude Code.** The Powdercrawl MCP server loads with the plugin.
 - **Claude chat and Cowork.** Open the plugin's page and connect Powdercrawl under **Connectors**.
-- **Other clients.** Follow the [connection guide](https://powdercrawl.com/en/docs/mcp).
 
-The plugin contains the skill and the address of the MCP server, `https://powdercrawl.com/mcp`.
+The plugin contains the skill and the address of the Powdercrawl MCP server.
 
-Clients that support MCP Apps can display current avalanche danger ratings. In other clients, the assistant can show when JAN issued the current bulletin and when it expires (JST). Follow the link in the answer to see the ratings for all three elevation bands or [search on the web](https://powdercrawl.com/en/avalanche).
+Clients that support MCP Apps can display current avalanche danger ratings. In other clients, the assistant can show when JAN issued the current bulletin and when it expires (JST). Follow the link in the answer to see the ratings for all three elevation bands or search on the Powdercrawl website.
 
 ## Data sources
 
-- **Observations.** The [Japan Meteorological Agency](https://www.jma.go.jp/) (JMA) supplies station and weather balloon observations. Powdercrawl calculates some figures from them, such as rankings and changes in snow depth.
-- **Forecasts.** [Open-Meteo](https://open-meteo.com/) supplies forecasts under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Powdercrawl passes on each model's values unchanged.
+- **Observations.** The Japan Meteorological Agency (JMA) supplies station and weather balloon observations. Powdercrawl calculates some figures from them, such as rankings and changes in snow depth.
+- **Forecasts.** Open-Meteo supplies forecasts under CC BY 4.0. Powdercrawl passes on each model's values unchanged.
 - **Avalanche information.** Japan Avalanche Network (JAN) ratings describe regional backcountry conditions at the time of issue. They are for viewing only and do not cover individual slopes or ski resort terrain. Follow the link beside the ratings to read the full JAN bulletin.
 
-The [terms of use](https://powdercrawl.com/en/terms#reuse) explain how to credit observations and forecasts. Stations are often far below the upper slopes, and Powdercrawl does not assess avalanche risk or slope safety, or report lift operations. Check local conditions before you go.
+The terms of use explain how to credit observations and forecasts. Stations are often far below the upper slopes, and Powdercrawl does not assess avalanche risk or slope safety, or report lift operations. Check local conditions before you go.
 
 ## What is sent where
 
@@ -47,12 +46,12 @@ The [terms of use](https://powdercrawl.com/en/terms#reuse) explain how to credit
 - **To Open-Meteo.** For a forecast, Powdercrawl sends the coordinates, any selected elevation, the forecast period, models, and weather variables. When you select a mountain or resort, Powdercrawl uses its registered coordinates and elevation. Forecast links contain the place ID and any upper or base selection, or your explicit coordinates and elevation. Avoid private locations such as your home.
 - **In logs.** Cloudflare hosts the server. Execution logs include the connecting IP address, an approximate location inferred from it, the request time, the client type, and the name of the tool, but not the tool inputs. Copies of the logs go to Grafana Cloud for monitoring.
 
-The [privacy policy](https://powdercrawl.com/en/privacy) has the full details.
+The privacy policy has the full details.
 
 ## Support
 
-Email [contact@powdercrawl.com](mailto:contact@powdercrawl.com), or open an issue on [GitHub](https://github.com/codemountains/powdercrawl/issues).
+Use the support link on this plugin's listing, or open an issue in the plugin's GitHub repository.
 
 ## License
 
-This plugin is licensed under the [Apache License 2.0](https://github.com/codemountains/powdercrawl/blob/main/LICENSE). The Powdercrawl name and logos are not covered by the license, except for use as attribution. See [Licensing](https://github.com/codemountains/powdercrawl/blob/main/docs/product.md#licensing).
+This plugin is licensed under the Apache License 2.0. The Powdercrawl name and logos are not covered by the license, except for use as attribution. The repository's product document has the details.

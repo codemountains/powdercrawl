@@ -27,7 +27,7 @@ await writeFile(new URL('../../apps/worker/public/_headers', import.meta.url), s
 await syncOpenAIAppsChallenge(publicDir, process.env.OPENAI_APPS_CHALLENGE);
 await writeSecurityTxt(publicDir);
 await cp(
-  new URL('../../plugins/powdercrawl/skills/powdercrawl/SKILL.md', import.meta.url),
+  new URL('../../plugins/chatgpt/skills/powdercrawl/SKILL.md', import.meta.url),
   new URL('../../apps/worker/public/agent-onboarding/SKILL.md', import.meta.url),
 );
 await writeAgentSkillsIndex(publicDir, [

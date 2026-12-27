@@ -71,10 +71,12 @@ function band(value: unknown): Band {
   throw new Error('Invalid JAN rating.');
 }
 
+export const janTimePattern = /^\d{4}-\d{2}-\d{2}T[012]\d:\d{2}(?::\d{2}(?:\.\d+)?)?\+09:00$/;
+
 function jstTime(value: string) {
   const time = Date.parse(value);
   if (
-    !/^\d{4}-\d{2}-\d{2}T[012]\d:\d{2}(?::\d{2}(?:\.\d+)?)?\+09:00$/.test(value) ||
+    !janTimePattern.test(value) ||
     !Number.isFinite(time) ||
     new Date(time + JST).toISOString().slice(0, 10) !== value.slice(0, 10)
   )

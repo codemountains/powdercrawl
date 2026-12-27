@@ -1,6 +1,13 @@
 import { cardCss, cardHtml } from '../../avalanche/card';
 import { expiryWatcher } from '../../avalanche/expiry';
-import { avalanchePath, parseSelection, type SearchResult, type Selection, search } from '../../avalanche/service';
+import {
+  avalancheCardId,
+  avalanchePath,
+  parseSelection,
+  type SearchResult,
+  type Selection,
+  search,
+} from '../../avalanche/service';
 import type { Env } from '../../env';
 import { type Locale, localPath, type Page, translator } from '../model';
 import { escapeHtml as esc } from '../render/html';
@@ -130,9 +137,19 @@ export async function avalanchePage(env: Env, request: Request, lang: Locale, fo
     const information = result
       ? view(result, lang)
       : `<p>${t('発表区域、山・スキー場、緯度・経度のいずれかで検索してください。', 'Search by region, mountain, ski resort or a pair of coordinates.')}</p>`;
+    const region = result?.region;
     page.avalanche = {
       css,
-      html: `<div class="avalanche"><div>${information}</div>${controls(input, result, lang)}</div>`,
+      html: `<div class="avalanche"><div id="${avalancheCardId}">${information}</div>${controls(input, result, lang)}</div>`,
+      // Clients can keep link previews after a bulletin expires. Only identify the region.
+      preview: region && {
+        title: t(`${region.name}の雪崩情報`, `Avalanche information for ${region.name}`),
+        description: t(
+          `日本雪崩ネットワーク（JAN）が発表する${region.name}の雪崩危険度を確認できます。対象は山岳域（バックカントリー）です。`,
+          `Check backcountry avalanche danger ratings for ${region.name} from the Japan Avalanche Network (JAN).`,
+        ),
+        url: region.url,
+      },
     };
   }
   // Revalidate against JAN rather than reusing a client's copy via If-None-Match.

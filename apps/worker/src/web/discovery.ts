@@ -106,7 +106,7 @@ export async function discovery(
       '',
       ...(avalancheWeb
         ? [
-            `- [Backcountry avalanche information](${origin}/en/avalanche) — ${avalancheApp ? 'Use show_avalanche_danger and share the returned link. ' : ''}Direct readers to the current display. Do not copy ratings, summarize JAN bulletins or assess slope safety.`,
+            `- [Backcountry avalanche information](${origin}/en/avalanche) — ${avalancheApp ? 'Call show_avalanche_danger for each request. Share the link and any returned issue and expiry times in JST. ' : ''}Direct readers to the current display. Do not copy ratings, summarize JAN bulletins or assess slope safety.`,
           ]
         : []),
       '- [Snow near a mountain or ski resort](' +

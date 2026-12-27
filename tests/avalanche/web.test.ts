@@ -144,6 +144,35 @@ test('only active HTML shows JAN ratings, labels, notices, credits, links and ti
   }
 });
 
+test('the card anchor survives expiry and link previews identify only the resolved region', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now });
+  for (const [path, region] of [
+    ['/avalanche', 'テスト山域'],
+    ['/en/avalanche', 'Test Range'],
+  ]) {
+    const preview = async (params: string) => {
+      const html = await (await query(path + params)).text();
+      assert.equal(html.match(/id="avalanche-card"/g)?.length, 1);
+      assert.ok(html.includes(`<link rel="canonical" href="${origin + path}">`));
+      return html.match(/<meta property="og:[^>]*>/g)?.join('\n') ?? '';
+    };
+    t.mock.timers.setTime(now);
+    const home = await preview('');
+    assert.doesNotMatch(home, /テスト山域|Test Range/);
+    assert.equal(await preview('?latitude=36.7&longitude=137.5'), home);
+    const regionPreview = await preview('?region=demo');
+    for (const field of ['title', 'description']) {
+      assert.match(regionPreview, new RegExp(`og:${field}" content="[^"]*${region}`));
+    }
+    assert.ok(regionPreview.includes(`property="og:url" content="${origin + path}?region=demo"`));
+    assert.doesNotMatch(regionPreview, /07:00|22:00|2026-12-25|警戒|Considerable|#f7941e|nadare\.jp/);
+    assert.equal(await preview('?latitude=36.7&longitude=137.75'), regionPreview);
+    assert.equal(await preview('?query=白馬岳'), regionPreview);
+    t.mock.timers.tick(60_000);
+    assert.equal(await preview('?region=demo'), regionPreview);
+  }
+});
+
 test('expired ratings and data failures are never treated as No Rating', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: now + 60000 });
   const path = '/en/avalanche?region=demo';

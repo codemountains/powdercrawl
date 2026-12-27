@@ -8,6 +8,7 @@ import { containingAreas } from './geometry';
 import { areas, type Bulletin, type Region, ratings } from './provider';
 
 export const avalanchePath = '/avalanche';
+export const avalancheCardId = 'avalanche-card';
 
 export interface Selection {
   region?: string;

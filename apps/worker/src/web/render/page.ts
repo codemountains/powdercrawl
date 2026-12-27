@@ -126,10 +126,11 @@ export function renderPage(
   const description = escapeHtml(page.description);
   const imageUrl = escapeHtml(url.origin + '/powdercrawl-og.png');
   const imageAlt = t('雪の結晶のアイコンと「Powdercrawl」の文字', 'Snowflake icon beside the word Powdercrawl');
+  const preview = page.avalanche?.preview;
   const socialMeta = `<meta property="og:type" content="website">
-    <meta property="og:title" content="${title}">
-    <meta property="og:description" content="${description}">
-    <meta property="og:url" content="${escapeHtml(canonical)}">
+    <meta property="og:title" content="${preview ? escapeHtml(preview.title + ' | Powdercrawl') : title}">
+    <meta property="og:description" content="${preview ? escapeHtml(preview.description) : description}">
+    <meta property="og:url" content="${escapeHtml(preview?.url ?? canonical)}">
     <meta property="og:image" content="${imageUrl}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">

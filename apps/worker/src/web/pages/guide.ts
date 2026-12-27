@@ -608,8 +608,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 [
                   'show_snow_cover',
                   t(
-                    '衛星積雪域の全国地図を表示する。緯度 latitude と経度 longitude を指定するとその格子の積雪判定と観測日を返す。date は対象日（UTC、YYYY-MM-DD）で、既定は最新の配信日。',
-                    'Show the satellite snow cover map of Japan. Supply latitude and longitude together for a pixel determination and observation date. Use date (YYYY-MM-DD, UTC) to select a daily product. Defaults to the latest available day.',
+                    '北海道から長野県南部までのスキー場が多い地域を中心に積雪域を表示する。「全国表示」で日本全体を確認できる。緯度 latitude と経度 longitude を指定するとその格子の積雪判定と観測日を返す。date は対象日（UTC、YYYY-MM-DD）で、既定は最新の配信日。',
+                    'The map opens on ski regions from Hokkaido to southern Nagano. Select Show Japan for the full country. Supply latitude and longitude together for a pixel determination and observation date. Use date (YYYY-MM-DD, UTC) to select a daily product. Defaults to the latest available day.',
                   ),
                 ],
                 [

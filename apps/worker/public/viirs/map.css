@@ -4,6 +4,7 @@
   font-variant-numeric: tabular-nums;
   margin-top: 1rem;
   isolation: isolate;
+  container-type: inline-size;
 }
 .viirs[data-app] {
   margin-top: 0;
@@ -46,6 +47,7 @@
   background: #c6dfeb;
   color-scheme: light;
   height: clamp(23rem, 57svh, 42rem);
+  max-height: 100cqi;
   border-radius: 0.85rem;
   overflow: hidden;
 }

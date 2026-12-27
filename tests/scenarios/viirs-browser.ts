@@ -198,34 +198,40 @@ test('missing VIIRS tiles are gray with a warning while valid transparent tiles 
   assert.deepEqual(errors, []);
 });
 
-test('the 350px MCP App fits both ends of Japan on first load and after Show Japan', async (t) => {
-  const { page } = await openViews(t, env, { lang: 'en' }, 350);
-  await page.goto(origin + '/host');
-  const view = page.frameLocator('iframe');
-  const canvas = view.locator('.viirs-map[aria-busy="false"] canvas');
-  const { width, height } = await canvas.evaluate((el) => el.getBoundingClientRect().toJSON());
-  async function latitude(y: number) {
-    const [response] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/api/snow-cover?date=') && r.ok()),
-      canvas.click({ position: { x: Math.floor(width / 2), y } }),
+test('350px Web and MCP maps open from Hokkaido to southern Nagano and expand to all of Japan', async (t) => {
+  const { page, output, errors } = await openViews(t, env, { lang: 'en' }, 350);
+  await page.setViewportSize({ width: 350, height: 850 });
+  for (const app of [false, true]) {
+    await page.goto(app ? origin + '/host' : output.structuredContent.url);
+    const view = app ? page.frameLocator('iframe') : page;
+    const canvas = view.locator('.viirs-map[aria-busy="false"] canvas');
+    const { width, height } = await canvas.evaluate((el) => el.getBoundingClientRect().toJSON());
+    // Probe the center line, away from the zoom and scale controls.
+    async function point(y: number) {
+      const [response] = await Promise.all([
+        page.waitForResponse((r) => r.url().includes('/api/snow-cover?date=') && r.ok()),
+        canvas.click({ position: { x: Math.floor(width / 2), y } }),
+      ]);
+      return (await response.json()).point;
+    }
+    const north = await point(height * 0.01);
+    const south = await point(height * 0.99);
+    assert.ok(Math.abs(north.longitude - 140.4) < 0.1);
+    assert.ok(north.latitude > 45.53);
+    assert.ok(south.latitude > 34 && south.latitude < 35.2);
+
+    await view.getByRole('button', { name: 'Show Japan' }).click();
+    // The national bounds are nearly square in Mercator. Allow for extra space on a tall phone.
+    const inset = Math.max(14, Math.round((height - width) / 2) + 16);
+    assert.ok((await point(inset)).latitude > 45.53);
+    assert.ok((await point(height - inset)).latitude < 20.42);
+    await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith('/2/3/1.png') && r.ok()),
+      view.getByRole('button', { name: 'Zoom out' }).click(),
     ]);
-    return (await response.json()).point.latitude;
+    assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(Buffer.from('7cb5f5ff', 'hex')));
   }
-  async function checkExtent() {
-    // Probe just inside the map's padded bounds, past Cape Soya and Okinotorishima.
-    assert.ok((await latitude(14)) > 45.53);
-    assert.ok((await latitude(height - 14)) < 20.42);
-  }
-  await checkExtent();
-  const zoomIn = view.getByRole('button', { name: 'Zoom in' });
-  await Promise.all([page.waitForResponse((r) => r.url().includes('/4/') && r.ok()), zoomIn.click()]);
-  await view.getByRole('button', { name: 'Show Japan' }).click();
-  await checkExtent();
-  await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/2/3/1.png') && r.ok()),
-    view.getByRole('button', { name: 'Zoom out' }).click(),
-  ]);
-  assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(Buffer.from('7cb5f5ff', 'hex')));
+  assert.deepEqual(errors, []);
 });
 
 test('Web and the sandboxed MCP App render the same interactive VIIRS tiles and point dates', async (t) => {

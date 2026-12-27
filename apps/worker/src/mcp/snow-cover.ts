@@ -57,7 +57,7 @@ export function registerSnowCover(
       title: 'Show satellite snow cover in Japan',
       description: [
         'Show the NASA NOAA-20 VIIRS snow cover map for Japan (VJ110A1F Version 2, nominal 375 m).',
-        'Pass both latitude and longitude to check a grid cell. Omit both for the national map. Use date (YYYY-MM-DD, UTC) or omit for the latest product.',
+        'Pass both latitude and longitude to check a grid cell. Omit both to start with the ski regions from Hokkaido to Nagano. Show Japan opens the nationwide view. Use date (YYYY-MM-DD, UTC) or omit for the latest product.',
         'Cite source, doi, url and product date. Report point.observedDate separately. A positive cloudPersistenceDays means a previous observation was used.',
         'Keep null values unknown. Snow cover indicates presence only. Never infer depth, snowfall or slope safety from NDSI.',
       ].join(' '),

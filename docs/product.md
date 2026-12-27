@@ -38,7 +38,7 @@ Typical questions:
 - **Data, not opinions.** No subjective ratings.
 - **Preserve forecasts.** Calculate metrics from observations. Relay external forecasts without changing their values, units, times, missing data or meaning. Leave each model’s output separate.
 - **AI as the interface.** Interpretation, analysis, and visualization belong to the AI client.
-- **Minimal UI.** Most pages use text and tables. The satellite map shows the extent of snow between stations and separates same-day detections from older observations.
+- **Minimal UI.** Most pages use text and tables. The satellite map shows the extent of snow between stations and separates same-day detections from older observations. Prioritize snowy regions with many ski resorts in the opening view so riders can compare destinations at a glance. Keep nationwide coverage within easy reach.
 - **Open access.** No sign-up or login.
 - **Recent data only.** Keep weather observations in a rolling window.
 - **Single source of truth.** HTML, Markdown, and MCP share one query layer and return the same numbers.

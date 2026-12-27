@@ -10,9 +10,10 @@ const result = root.querySelector('.viirs-result');
 const warning = root.querySelector('.viirs-warning');
 const unavailable = document.querySelector('.viirs-unavailable');
 const canvas = root.querySelector('.viirs-map');
-const bounds = [122, 20, 154, 46];
+const japanBounds = [122, 20, 154, 46];
+// Keep the same frame from northern Hokkaido through southern Nagano when comparing days.
+const skiRegionBounds = [134.6, 34.8, 146.2, 45.8];
 const minZoom = 2;
-const nationalView = { padding: 12, animate: false };
 const t = (ja, en) => (root.lang === 'en' ? en : ja);
 const failedTiles = new Set();
 let map, pin, current, pending;
@@ -43,7 +44,7 @@ function style(date) {
       cover: {
         type: 'raster',
         tiles: ['viirs://' + date + '/{z}/{x}/{y}.png'],
-        bounds,
+        bounds: japanBounds,
         tileSize: 512,
         minzoom: minZoom,
         maxzoom: 9,
@@ -65,7 +66,21 @@ function style(date) {
 async function labels(view) {
   const stations = await fetch(origin + '/viirs/stations.json').then((response) => response.json());
   if (map !== view) return;
-  const cities = ['札幌', '東京', '大阪', '福岡', '那覇', '仙台', '新潟', '青森', '釧路', '広島', '金沢', '鹿児島'];
+  const cities = [
+    '札幌',
+    '東京',
+    '長野',
+    '大阪',
+    '福岡',
+    '那覇',
+    '仙台',
+    '新潟',
+    '青森',
+    '釧路',
+    '広島',
+    '金沢',
+    '鹿児島',
+  ];
   const rank = (name) => (cities.includes(name) ? cities.indexOf(name) : cities.length);
   stations.sort(([a], [b]) => rank(a) - rank(b));
   const markers = [];
@@ -81,7 +96,7 @@ async function labels(view) {
       if (x < width / 2 + 4 || x > canvas.clientWidth - width / 2 - 4 || y < 6 || y > canvas.clientHeight - 24)
         continue;
       if (x + width / 2 > canvas.clientWidth - 52 && y < 90) continue;
-      if (x - width / 2 < 110 && y > canvas.clientHeight - 54) continue;
+      if (x + width / 2 > canvas.clientWidth - 110 && y > canvas.clientHeight - 54) continue;
       if (points.some((p) => Math.abs(x - p.x) < (width + p.width) / 2 + 20 && Math.abs(y - p.y) < 45)) continue;
       points.push({ x, y, width });
       const element = document.createElement('span');
@@ -165,7 +180,7 @@ function render(data, initial = false) {
     map = new LibreMap({
       container: canvas,
       style: style(date),
-      ...(point ? { center: [point.longitude, point.latitude], zoom: 9 } : { bounds, fitBoundsOptions: nationalView }),
+      ...(point ? { center: [point.longitude, point.latitude], zoom: 9 } : { bounds: skiRegionBounds }),
       renderWorldCopies: false,
       dragRotate: false,
       maxPitch: 0,
@@ -180,14 +195,14 @@ function render(data, initial = false) {
     });
     map.touchZoomRotate.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }));
-    map.addControl(new ScaleControl());
+    map.addControl(new ScaleControl(), 'bottom-right');
     map.on('dataloading', () => canvas.setAttribute('aria-busy', 'true'));
     map.on('idle', () => {
       canvas.setAttribute('aria-busy', 'false');
       canvas.removeAttribute('data-switching');
     });
     function inspect({ lat, lng }) {
-      if (lng < bounds[0] || lat < bounds[1] || lng > bounds[2] || lat > bounds[3]) {
+      if (lng < japanBounds[0] || lat < japanBounds[1] || lng > japanBounds[2] || lat > japanBounds[3]) {
         warn(t('日本域の範囲内を選んでください。', 'Select a point within the Japan coverage area.'));
         return;
       }
@@ -343,7 +358,7 @@ async function mount(data, showLatest = false) {
 }
 
 select.addEventListener('change', () => void load(select.value, current.point));
-reset.addEventListener('click', () => map.fitBounds(bounds, nationalView));
+reset.addEventListener('click', () => map.fitBounds(japanBounds, { padding: 12, animate: false }));
 
 function connectApp() {
   const protocolVersion = '2026-01-26';

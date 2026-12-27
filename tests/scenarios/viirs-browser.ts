@@ -198,6 +198,73 @@ test('missing VIIRS tiles are gray with a warning while valid transparent tiles 
   assert.deepEqual(errors, []);
 });
 
+test('the missing tile warning follows the visible zoom level, including cached tiles', async (t) => {
+  // Start at the center of Show Japan so zooming back in returns to the same tile.
+  const { page, output, errors } = await openViews(t, env, { latitude: 33.98427, longitude: 138, lang: 'en' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let requests = 0;
+  await page.route('**/9/452/204.png', (route) => {
+    requests++;
+    return route.fulfill({ status: 404 });
+  });
+  await page.goto(output.structuredContent.url);
+  const canvas = page.locator('.viirs-map[aria-busy="false"] canvas');
+  async function checkVisibleTiles(missing: boolean) {
+    const pixels = PNG.sync.read(await canvas.screenshot()).data;
+    assert.ok(pixels.includes(Buffer.from('7cb5f5ff', 'hex')));
+    assert.equal(pixels.includes(Buffer.from('acb2b5ff', 'hex')), missing);
+    assert.equal(await page.locator('.viirs-warning').isVisible(), missing);
+  }
+  await checkVisibleTiles(true);
+  await page.getByRole('button', { name: 'Show Japan' }).click();
+  await page.getByText('Sapporo', { exact: true }).waitFor();
+  await checkVisibleTiles(false);
+  await page.getByRole('button', { name: 'Zoom in' }).click({ clickCount: 6 });
+  await checkVisibleTiles(true);
+  assert.equal(requests, 1);
+  assert.deepEqual(errors, []);
+});
+
+test('a stalled tile during a date change hides the old map until timeout, then shows a gap', async (t) => {
+  const { page, errors } = await openViews(t, env, args);
+  // Trigger the tile deadline after checking the loading state, without waiting ten seconds.
+  await page.addInitScript(() => {
+    const timeout = AbortSignal.timeout;
+    AbortSignal.timeout = (ms) => {
+      if (ms !== 10000) return timeout(ms);
+      const controller = new AbortController();
+      window.addEventListener('tile-timeout', () => controller.abort(new DOMException('Timeout', 'TimeoutError')), {
+        once: true,
+      });
+      return controller.signal;
+    };
+  });
+  const stalled = origin + '/api/snow-cover/' + dates[1] + '/9/452/199.png';
+  await page.route(stalled, () => {});
+  await page.goto(origin + '/host');
+  const view = page.frameLocator('iframe');
+  const ready = view.locator('.viirs-map[aria-busy="false"] canvas');
+  const loading = view.locator('.viirs-loading');
+  assert.ok(PNG.sync.read(await ready.screenshot()).data.includes(Buffer.from('7cb5f5ff', 'hex')));
+  await Promise.all([
+    page.waitForRequest(stalled),
+    page.waitForEvent('requestfinished', (r) => r.url().endsWith('/9/451/199.png')),
+    view.locator('.viirs-tools select').selectOption(dates[1]),
+  ]);
+  await loading.waitFor();
+  assert.equal(await loading.innerText(), 'Loading…');
+  assert.ok(!(await view.locator('.viirs-map canvas').isVisible()));
+  await view.locator('html').dispatchEvent('tile-timeout');
+  await ready.waitFor();
+  assert.ok(!(await loading.isVisible()));
+  await view.getByText(/gray as missing data/).waitFor();
+  const pixels = PNG.sync.read(await ready.screenshot()).data;
+  assert.ok(pixels.includes(Buffer.from('acb2b5ff', 'hex')));
+  assert.ok(pixels.includes(Buffer.from('f6f5ecff', 'hex')));
+  assert.ok(!pixels.includes(Buffer.from('7cb5f5ff', 'hex')));
+  assert.deepEqual(errors, []);
+});
+
 test('350px Web and MCP maps open from Hokkaido to southern Nagano and expand to all of Japan', async (t) => {
   const { page, output, errors } = await openViews(t, env, { lang: 'en' }, 350);
   await page.setViewportSize({ width: 350, height: 850 });

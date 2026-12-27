@@ -13,9 +13,10 @@ const canvas = root.querySelector('.viirs-map');
 const japanBounds = [122, 20, 154, 46];
 // Keep the same frame from northern Hokkaido through southern Nagano when comparing days.
 const skiRegionBounds = [134.6, 34.8, 146.2, 45.8];
-const minZoom = 2;
+const tileGrid = { tileSize: 512, minzoom: 2, maxzoom: 9 };
 const t = (ja, en) => (root.lang === 'en' ? en : ja);
 const failedTiles = new Set();
+let warningMessage = '';
 let map, pin, current, pending;
 
 // MapLibre treats HTTP 404 as a sparse pyramid and silently tries parent tiles.
@@ -23,15 +24,17 @@ let map, pin, current, pending;
 addProtocol('viirs', async ({ url }, { signal }) => {
   const path = url.slice('viirs://'.length);
   try {
-    const response = await fetch(api + '/' + path, { signal });
+    const response = await fetch(api + '/' + path, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+    });
     if (!response.ok) throw new Error('Tile unavailable');
     const data = await createImageBitmap(await response.blob());
-    if (!signal.aborted && failedTiles.delete(path)) warn('');
+    if (!signal.aborted && failedTiles.delete(path)) updateWarning();
     return { data, cacheControl: response.headers.get('Cache-Control') };
   } catch (error) {
     if (signal.aborted || !path.startsWith(current?.date + '/')) throw error;
     failedTiles.add(path);
-    warn('');
+    updateWarning();
     const missing = new ImageData(Uint8ClampedArray.of(0xac, 0xb2, 0xb5, 255), 1, 1);
     return { data: await createImageBitmap(missing), cacheControl: 'max-age=60' };
   }
@@ -45,9 +48,7 @@ function style(date) {
         type: 'raster',
         tiles: ['viirs://' + date + '/{z}/{x}/{y}.png'],
         bounds: japanBounds,
-        tileSize: 512,
-        minzoom: minZoom,
-        maxzoom: 9,
+        ...tileGrid,
       },
     },
     layers: [
@@ -111,14 +112,26 @@ async function labels(view) {
 }
 
 function warn(message) {
-  const missing = failedTiles.size
+  warningMessage = message;
+  updateWarning();
+}
+
+function updateWarning() {
+  // MapLibre can reuse a cached gray tile when the user returns to the same view.
+  const visibleFailure =
+    failedTiles.size &&
+    map
+      .coveringTiles({ ...tileGrid, roundZoom: true })
+      .some(({ canonical: { z, x, y } }) => failedTiles.has(`${current.date}/${z}/${x}/${y}.png`));
+  const missing = visibleFailure
     ? t(
         '取得できなかった地図タイルを灰色の欠測として表示しています。',
         'Map tiles that could not be loaded are shown in gray as missing data.',
       )
     : '';
-  warning.hidden = !message && !missing;
-  warning.textContent = [missing, message].filter(Boolean).join(' ');
+  const text = [missing, warningMessage].filter(Boolean).join(' ');
+  warning.hidden = !text;
+  if (warning.textContent !== text) warning.textContent = text;
 }
 
 function describe(point) {
@@ -184,7 +197,7 @@ function render(data, initial = false) {
       renderWorldCopies: false,
       dragRotate: false,
       maxPitch: 0,
-      minZoom,
+      minZoom: tileGrid.minzoom,
       maxZoom: 13,
       attributionControl: false,
       locale: {
@@ -196,10 +209,17 @@ function render(data, initial = false) {
     map.touchZoomRotate.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }));
     map.addControl(new ScaleControl(), 'bottom-right');
+    const loading = document.createElement('div');
+    loading.className = 'viirs-loading';
+    loading.setAttribute('role', 'status');
+    loading.textContent = t('読み込み中…', 'Loading…');
+    map.getCanvasContainer().append(loading);
     map.on('dataloading', () => canvas.setAttribute('aria-busy', 'true'));
+    map.on('moveend', updateWarning);
     map.on('idle', () => {
       canvas.setAttribute('aria-busy', 'false');
       canvas.removeAttribute('data-switching');
+      updateWarning();
     });
     function inspect({ lat, lng }) {
       if (lng < japanBounds[0] || lat < japanBounds[1] || lng > japanBounds[2] || lat > japanBounds[3]) {
@@ -264,9 +284,14 @@ async function load(date, point) {
   pending?.abort();
   const controller = new AbortController();
   pending = controller;
-  if (current.date !== date) root.setAttribute('aria-busy', 'true');
-  result.hidden = false;
-  result.textContent = t('読み込み中…', 'Loading…');
+  if (current.date !== date) {
+    root.setAttribute('aria-busy', 'true');
+    result.hidden = true;
+  } else {
+    root.removeAttribute('aria-busy');
+    result.hidden = false;
+    result.textContent = t('読み込み中…', 'Loading…');
+  }
   try {
     const data = await query(date, point, controller.signal);
     if (!controller.signal.aborted) render(data);

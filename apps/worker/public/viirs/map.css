@@ -154,6 +154,22 @@
 .viirs-map[data-switching] {
   visibility: hidden;
 }
+.viirs-loading {
+  display: none;
+}
+.viirs[aria-busy] .viirs-loading,
+.viirs-map[data-switching] .viirs-loading {
+  display: grid;
+  visibility: visible;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  border-radius: 0.85rem;
+  background: #e7f1f6;
+  color: #233d49;
+  font-size: 0.875rem;
+  pointer-events: none;
+}
 .viirs-unavailable button {
   display: block;
   margin-top: 0.6rem;

@@ -5,6 +5,11 @@ import type { Env } from '../../apps/worker/src/env';
 import worker from '../../apps/worker/src/index';
 import { chargeReads, checkBudgets, clientKey } from '../../apps/worker/src/rate-limit';
 
+type Environment = { name: string; ratelimits: { name: string; simple: { limit: number; period: number } }[] };
+const config: Environment & { env: Record<string, Environment> } = JSON.parse(
+  readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'),
+);
+
 function budgets(requests: boolean, reads: boolean, mode?: string) {
   const calls: Array<{ budget: string } & RateLimitOptions> = [];
   const binding = (budget: string, success: boolean) => ({
@@ -73,6 +78,49 @@ test('a served request pays one read unit per ten rows, including the unit the c
   }
 });
 
+test('snow map traffic cannot exhaust site or D1 limits, and its own limit still applies', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  const { env, calls } = budgets(true, true, 'enforce');
+  const key = '192.0.2.1';
+  const ctx = { waitUntil() {} } as unknown as ExecutionContext;
+  const get = (path: string) =>
+    worker.fetch(new Request('https://powder.example' + path, { headers: { 'CF-Connecting-IP': key } }), env, ctx);
+  const day = { date: '2026-12-26', retrievedAt: '2026-12-27T00:00:00Z', tiles: { h29v05: 'source.h5' } };
+  const capacity = config.env.production.ratelimits.find((limit) => limit.name === 'SNOW_TILE_LIMIT')!.simple.limit;
+  assert.ok(capacity >= 152, 'A minute of panning and zooming requested 152 distinct tiles');
+  let tiles = 0;
+  Object.assign(env, {
+    SNOW_TILE_LIMIT: {
+      async limit(options: RateLimitOptions) {
+        assert.deepEqual(options, { key });
+        return { success: ++tiles <= capacity };
+      },
+    },
+    RAW: {
+      async get(name: string) {
+        if (name.endsWith('index.json')) return Response.json({ days: [day] });
+        if (name.endsWith('.bin')) return new Response(Uint8Array.of(53, 15));
+        return { body: Uint8Array.of(137, 80, 78, 71), httpEtag: '"tile"' };
+      },
+    },
+  });
+  const tile = '/api/snow-cover/2026-12-26/9/451/199.png';
+  for (let i = 0; i < capacity; i++) assert.equal((await get(tile)).status, 200);
+  const denied = await get(tile);
+  assert.equal(denied.status, 429);
+  assert.equal(denied.headers.get('retry-after'), '60');
+  assert.equal(denied.headers.get('access-control-allow-origin'), '*');
+  assert.equal(denied.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(calls, []);
+  const point = await get('/api/snow-cover?latitude=36.7&longitude=137.83');
+  assert.equal(point.status, 200);
+  assert.equal((await point.json()).point.ndsi, 53);
+  assert.deepEqual(calls, [
+    { budget: 'requests', key },
+    { budget: 'reads', key },
+  ]);
+});
+
 test('a refused client is told to retry after the period of all client limits in every environment', async () => {
   const refuse = { limit: async () => ({ success: false }) };
   const env = { DB: {}, REQUEST_LIMIT: refuse, READ_LIMIT: refuse } as unknown as Env;
@@ -91,12 +139,12 @@ test('a refused client is told to retry after the period of all client limits in
   assert.equal(api.headers.get('access-control-allow-origin'), '*');
   assert.ok((await api.json()).error);
 
-  type Environment = { name: string; ratelimits: { name: string; simple: { period: number } }[] };
-  const config: Environment & { env: Record<string, Environment> } = JSON.parse(
-    readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'),
-  );
   for (const { name, ratelimits } of [config, ...Object.values(config.env)]) {
     const periods = Object.fromEntries(ratelimits.map((limit) => [limit.name, limit.simple.period]));
-    assert.deepEqual(periods, { REQUEST_LIMIT: wait, READ_LIMIT: wait, FORECAST_LIMIT: wait }, name);
+    assert.deepEqual(
+      periods,
+      { REQUEST_LIMIT: wait, READ_LIMIT: wait, FORECAST_LIMIT: wait, SNOW_TILE_LIMIT: wait },
+      name,
+    );
   }
 });

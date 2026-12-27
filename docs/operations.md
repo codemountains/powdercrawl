@@ -90,7 +90,7 @@ The workflows run their steps in the same shells: Node.js jobs in the default sh
 3. Run [Update VIIRS snow cover](../.github/workflows/viirs.yml) on main with staging selected. Check the returned dates at `/api/snow-cover`, open `/snow-cover`, select a point and switch days. Compare the same coordinates and date with `show_snow_cover` in a connected ChatGPT client. Verify the map and the observation date. Use the production environment for scheduled updates.
 
    The ChatGPT iframe cannot use a staging Access session. For a staging map test, in addition to the [public MCP path](#first-time-setup), it needs anonymous GET access to `/viirs/*`, `/api/snow-cover` and `/api/snow-cover/*`. Keep the rest of staging protected. If those paths must remain private, verify the text and structured results on staging and test the embedded map on the public deployment.
-4. On failure, check Earthdata credentials, CMR availability, and R2 permissions, then rerun the workflow. Check the latest product date after recovery. To pause satellite writes, disable this workflow in Actions separately from Worker ingestion.
+4. If the freshness check fails after publication, check the latest date at `/api/snow-cover` and compare it with the complete days in the Earthdata catalog. The map already serves the latest verified set. For failures before publication, check Earthdata credentials, CMR availability, and R2 permissions, then rerun the workflow. To pause satellite writes, disable this workflow in Actions separately from Worker ingestion.
 
 For local conversion, set the Earthdata variables in your shell or use existing granules with `--input`. The output directory mirrors the R2 keys. Use Python 3.13 and keep downloaded files and credentials out of version control.
 
@@ -241,6 +241,8 @@ After the first deploy to an empty D1 database, observation checks may fail unti
 ### Worker budgets
 
 [`rate-limit.ts`](../apps/worker/src/rate-limit.ts) gives each client a request budget (`REQUEST_LIMIT`) and a D1 read budget (`READ_LIMIT`). In the [Wrangler configuration](../wrangler.jsonc), `ratelimits` sets their sizes, and `READ_LIMIT_MODE` decides what happens when the read budget runs out. `shadow` serves the request and only logs it. `enforce` refuses it like the request budget.
+
+For reports of missing satellite tiles, check the `tiles` series in **Requests over a budget by client**. Map tiles have a separate `SNOW_TILE_LIMIT` because a single pan or zoom can request many images. Point queries and date lookups still use the site request budget.
 
 Start a new or smaller read budget in `shadow`:
 

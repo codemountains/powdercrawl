@@ -22,7 +22,9 @@ export function clientKey(address: string | null): string | undefined {
   return groups.slice(0, 4).join(':') + '::/64';
 }
 
-export async function checkBudgets(env: Env, key: string): Promise<Limit | undefined> {
+export async function checkBudgets(env: Env, key: string, tile = false): Promise<Limit | undefined> {
+  // One map gesture can load many R2 tiles. They use neither D1 nor the site request budget.
+  if (tile) return (await env.SNOW_TILE_LIMIT.limit({ key })).success ? undefined : 'tiles';
   const [requests, reads] = await Promise.all([env.REQUEST_LIMIT.limit({ key }), env.READ_LIMIT.limit({ key })]);
   if (!requests.success) return 'requests';
   if (!reads.success) return env.READ_LIMIT_MODE === 'enforce' ? 'reads' : 'reads-shadow';

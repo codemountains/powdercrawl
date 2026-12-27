@@ -8,7 +8,7 @@ import { RequestInputError } from '@powdercrawl/snow-data/query/filters';
 
 export type Surface = 'web' | 'mcp' | 'limit';
 export type CacheStatus = 'hit' | 'miss' | 'bypass';
-export type Limit = 'requests' | 'reads' | 'reads-shadow';
+export type Limit = 'requests' | 'tiles' | 'reads' | 'reads-shadow';
 
 const clientFamilies = [
   ['googlebot', /Googlebot|Google-InspectionTool|GoogleOther|Storebot-Google|AdsBot-Google/i],

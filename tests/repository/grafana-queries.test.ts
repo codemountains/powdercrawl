@@ -102,6 +102,28 @@ test('the AMeDAS weather alert measures the newest stored hour and ignores futur
   assert.ok(current > 1 && current < 2, String(current));
 });
 
+test('the forecast alert counts fractional reservations and clears at UTC midnight before the next request', async (t) => {
+  const db = await database(t, (name) => name === '0025_forecast_budget.sql');
+  const sql = readFileSync(new URL('../../infra/grafana/queries/forecast-budget.sql', import.meta.url), 'utf8');
+  const usage = (limit: number) => db.prepare(sql).bind(String(limit)).first<number>('used_pct');
+  const set = db.prepare(
+    "UPDATE forecast_budget SET minute_at = unixepoch('now', 'start of day') * 1000 + ?1, day_calls = ?2",
+  );
+  assert.equal(await usage(8000), 0);
+  await set.bind(-60000, 7999.4).run();
+  assert.equal(await usage(8000), 0);
+  await set.bind(0, 6399.9).run();
+  assert.equal(await usage(8000), 79.99875);
+  await set.bind(0, 6400).run();
+  assert.equal(await usage(8000), 80);
+  await set.bind(0, 7999.4).run();
+  assert.equal(await usage(8000), 99.9925);
+  await set.bind(0, 640).run();
+  assert.equal(await usage(800), 80);
+  await db.prepare('DELETE FROM forecast_budget').run();
+  assert.equal(await usage(800), null);
+});
+
 test('the AI budget alert watches client families the Worker assigns and leaves out every release check', async (t) => {
   const alerts = readFileSync(new URL('../../infra/grafana/alerts.tf', import.meta.url), 'utf8');
   const expr = /ai_limit_log_targets = \{[\s\S]*?expr = "(.*)"/.exec(alerts)![1].replaceAll('\\"', '"');

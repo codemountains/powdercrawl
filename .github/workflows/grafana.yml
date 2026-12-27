@@ -2,6 +2,7 @@ name: Grafana
 on:
   pull_request:
     paths:
+      - apps/worker/src/forecast/limits.json
       - infra/grafana/**
       - flake.nix
       - flake.lock

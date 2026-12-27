@@ -1,4 +1,5 @@
 import { DAY, HOUR } from '@powdercrawl/snow-data/jma/source';
+import limits from './limits.json' with { type: 'json' };
 
 // Reserve before fetching. A failed fetch may still count at the provider, so reservations are final.
 // Staging and production have separate databases and share the Open-Meteo request limits.
@@ -6,7 +7,7 @@ export async function reserveForecast(db: D1Database, now: number, calls: number
   if (!Number.isFinite(calls) || !Number.isSafeInteger(calls * 10) || calls < 1) {
     throw new RangeError('Expected forecast calls in tenths, at least one.');
   }
-  const limits = production ? [240, 2000, 8000, 248_000] : [40, 400, 800, 24_800];
+  const limit = production ? limits.production : limits.staging;
   const date = new Date(now);
   const minute = Math.floor(now / 60_000) * 60_000;
   const hour = Math.floor(now / HOUR) * HOUR;
@@ -27,7 +28,7 @@ export async function reserveForecast(db: D1Database, now: number, calls: number
       AND (minute_at < ?2 OR hour_calls + ?5 <= ?7)
       AND (minute_at < ?3 OR day_calls + ?5 <= ?8)
       AND (minute_at < ?4 OR month_calls + ?5 <= ?9)`)
-    .bind(minute, hour, day, month, calls, ...limits)
+    .bind(minute, hour, day, month, calls, limit.minute, limit.hour, limit.day, limit.month)
     .run();
   return { allowed: meta.changes === 1, rowsRead: meta.rows_read, rowsWritten: meta.rows_written };
 }

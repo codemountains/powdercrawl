@@ -38,7 +38,7 @@ Typical questions:
 - **Data, not opinions.** No subjective ratings.
 - **Preserve forecasts.** Calculate metrics from observations. Relay external forecasts without changing their values, units, times, missing data or meaning. Leave each model’s output separate.
 - **AI as the interface.** Interpretation, analysis, and visualization belong to the AI client.
-- **Minimal UI.** Pages for people are text and tables, with no charts or dashboards.
+- **Minimal UI.** Most pages use text and tables. The satellite map shows the extent of snow between stations and separates same-day detections from older observations.
 - **Open access.** No sign-up or login.
 - **Recent data only.** Keep weather observations in a rolling window.
 - **Single source of truth.** HTML, Markdown, and MCP share one query layer and return the same numbers.
@@ -57,7 +57,7 @@ The official name is **Powdercrawl**.
 
 **Web.** Every observation and weather forecast page works without JavaScript and has a Markdown twin, available by appending `.md` or sending `Accept: text/markdown`. Pages use semantic HTML tables, JSON-LD, `llms.txt`, `sitemap.xml`, and `robots.txt`, and allow AI crawlers. `robots.txt` declares [Content Signals](https://contentsignals.org/) that permit search, AI input, and AI training, because reach in AI answers matters more than page views. It turns away SemrushBot, DataForSeoBot, MJ12bot and SERankingBacklinksBot, which crawl every page for SEO analysis and serve none of these uses. URLs are permanent: the site serves the latest data and recent history at fixed URLs and does not generate a page per date. Pages for arbitrary search conditions are not indexed. Markdown, JSON-LD, and `llms.txt` help, but nothing guarantees that a page will be cited.
 
-**MCP.** The server needs no authentication and is read-only. AI clients can cite observations using their observation time or reporting date, quality information, source, and matching web page. Clients render observations and forecasts themselves. The [JAN avalanche display](data-sources.md#avalanche-information) is an exception. Its required presentation and expiry make a dedicated view necessary. Markdown and clients without MCP Apps link to that view so that a saved answer cannot repeat an outdated rating. The [issue and expiry times](../apps/worker/src/mcp/avalanche.ts) help readers of a saved chat tell when to check again.
+**MCP.** The server needs no authentication and is read-only. AI clients can cite observations using their observation time or reporting date, quality information, source, and matching web page. Clients can render the data themselves. The satellite tool also offers a map in MCP Apps while keeping the same values in text and structured data. The [JAN avalanche display](data-sources.md#avalanche-information) is an exception. Its required presentation and expiry make a dedicated view necessary. Markdown and clients without MCP Apps link to that view so that a saved answer cannot repeat an outdated rating. The [issue and expiry times](../apps/worker/src/mcp/avalanche.ts) help readers of a saved chat tell when to check again.
 
 **Search and rankings.** Compare stations only at a common reference time. Rank by the metric value alone, give equal values the same rank, exclude missing, stale, and low-quality readings, and report how many stations were ranked and excluded. Use no weighting or scores. A recent-snowfall search can only show that snow fell, not that it is still falling.
 
@@ -89,9 +89,9 @@ The following are deliberate non-goals:
 - Long-term archives, past-season data, and year-over-year comparisons
 - Creating, adjusting or blending forecasts, including calculating new snowfall totals from forecast values
 - Powder scores, snow quality ratings, rideability ratings, and custom anomaly detection
-- Interactive maps, charts, and dashboards
+- Interactive maps beyond satellite snow cover, charts, and dashboards
 - Powdercrawl's own LLM or chat
-- A public REST API for developers, SDKs, or a CLI
+- A general-purpose REST API beyond the snow cover endpoints, SDKs, or a CLI
 - Accounts, favorites, notifications, ads, and paid plans
 - Designing for features that are not yet planned
 
@@ -124,5 +124,6 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 | OpenAI, Claude, and Muse logos on the connect button | Owned by their respective rights holders. See [asset sources](../apps/worker/public/clients/LICENSE.txt). |
 | GitHub Invertocat linking to the repository | Owned by GitHub. See [GitHub’s logo guidelines](https://brand.github.com/foundations/logo). |
 | `cursor.svg` in `apps/worker/public/clients` (Lobe Icons) | MIT (`LICENSE.txt` in the same folder). The mark belongs to its owner. |
+| MapLibre GL JS for the satellite map | [BSD-3-Clause](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt), bundled with its [static assets](../scripts/build/viirs-map.mjs) |
 | Geist in `apps/worker/public/fonts` | SIL Open Font License 1.1 (`Geist-OFL.txt`) |
 | `apps/worker/public/pagefind`, generated at build time | MIT (`LICENSE.txt` is added at build time) |

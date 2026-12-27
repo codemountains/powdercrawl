@@ -85,6 +85,11 @@ test('a refused client is told to retry after the period of all client limits in
   };
   const wait = await retryAfter(new Request('https://powder.example/stations/48141', { headers }));
   assert.equal(await retryAfter(new Request('https://powder.example/mcp', { method: 'POST', headers })), wait);
+  const api = await worker.fetch(new Request('https://powder.example/api/snow-cover', { headers }), env, ctx);
+  assert.equal(api.status, 429);
+  assert.equal(Number(api.headers.get('retry-after')), wait);
+  assert.equal(api.headers.get('access-control-allow-origin'), '*');
+  assert.ok((await api.json()).error);
 
   type Environment = { name: string; ratelimits: { name: string; simple: { period: number } }[] };
   const config: Environment & { env: Record<string, Environment> } = JSON.parse(

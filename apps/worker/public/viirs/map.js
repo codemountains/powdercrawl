@@ -1,0 +1,309 @@
+import { Map as LibreMap, Marker, NavigationControl, ScaleControl } from './maplibre/maplibre-gl.mjs';
+
+const root = document.querySelector('.viirs');
+const app = root.hasAttribute('data-app');
+const origin = new URL(import.meta.url).origin;
+const api = origin + '/api/snow-cover';
+const select = root.querySelector('select');
+const reset = root.querySelector('button');
+const result = root.querySelector('.viirs-result');
+const warning = root.querySelector('.viirs-warning');
+const unavailable = document.querySelector('.viirs-unavailable');
+const canvas = root.querySelector('.viirs-map');
+const bounds = [122, 20, 154, 46];
+const nationalView = { padding: 12, animate: false };
+const t = (ja, en) => (root.lang === 'en' ? en : ja);
+let map, pin, current, pending;
+
+function style(date) {
+  return {
+    version: 8,
+    sources: {
+      cover: {
+        type: 'raster',
+        tiles: [api + '/' + date + '/{z}/{x}/{y}.png'],
+        bounds,
+        tileSize: 512,
+        minzoom: 3,
+        maxzoom: 9,
+      },
+    },
+    layers: [
+      { id: 'water', type: 'background', paint: { 'background-color': '#c6dfeb' } },
+      {
+        id: 'cover',
+        source: 'cover',
+        type: 'raster',
+        paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
+      },
+    ],
+  };
+}
+
+// DOM labels work without a glyph server or a vector tile worker in the host sandbox.
+async function labels(view) {
+  const stations = await fetch(origin + '/viirs/stations.json').then((response) => response.json());
+  if (map !== view) return;
+  const cities = ['札幌', '東京', '大阪', '福岡', '那覇', '仙台', '新潟', '青森', '釧路', '広島', '金沢', '鹿児島'];
+  const rank = (name) => (cities.includes(name) ? cities.indexOf(name) : cities.length);
+  stations.sort(([a], [b]) => rank(a) - rank(b));
+  const markers = [];
+  function draw() {
+    for (const marker of markers) marker.remove();
+    markers.length = 0;
+    const extent = view.getBounds();
+    const points = [];
+    for (const [ja, en, lon, lat] of stations) {
+      if (!extent.contains([lon, lat]) || (view.getZoom() < 6 && !cities.includes(ja))) continue;
+      const { x, y } = view.project([lon, lat]);
+      const width = t(ja.length * 13, en.length * 8);
+      if (x < width / 2 + 4 || x > canvas.clientWidth - width / 2 - 4 || y < 6 || y > canvas.clientHeight - 24)
+        continue;
+      if (x + width / 2 > canvas.clientWidth - 52 && y < 90) continue;
+      if (x - width / 2 < 110 && y > canvas.clientHeight - 54) continue;
+      if (points.some((p) => Math.abs(x - p.x) < (width + p.width) / 2 + 20 && Math.abs(y - p.y) < 45)) continue;
+      points.push({ x, y, width });
+      const element = document.createElement('span');
+      element.className = 'viirs-location';
+      element.textContent = t(ja, en);
+      element.setAttribute('aria-hidden', 'true');
+      markers.push(new Marker({ element, anchor: 'top', offset: [0, -3] }).setLngLat([lon, lat]).addTo(view));
+    }
+  }
+  draw();
+  view.on('moveend', draw);
+}
+
+function warn(message) {
+  warning.hidden = !message;
+  warning.textContent = message;
+}
+
+function describe(point) {
+  if (!point)
+    return t(
+      '地図上の地点を選ぶと、積雪の有無と観測日を確認できます。',
+      'Select a point to check snow cover and observation date.',
+    );
+  const { code, snow, latitude, longitude, ndsi, observedDate, cloudPersistenceDays: days } = point;
+  const coordinates = latitude.toFixed(5) + '°N, ' + longitude.toFixed(5) + '°E';
+  if (snow === null) {
+    const reason = code === 239 ? t('海', 'Ocean') : code === 237 ? t('湖', 'Lake') : t('欠測', 'No data');
+    return [coordinates, reason, t('積雪判定なし', 'No snow determination')].join(' · ');
+  }
+  const when = observedDate
+    ? t('観測日 ', 'Observed ') + observedDate + ' UTC'
+    : t('観測日不明', 'Observation date unknown');
+  const age =
+    days === null
+      ? ''
+      : days === 0
+        ? t('（対象日）', ' (same day)')
+        : t(`（対象日の${days}日前）`, ` (${days}d earlier)`);
+  return [coordinates, snow ? t('積雪あり', 'Snow') : t('積雪なし', 'No snow'), 'NDSI ' + ndsi, when + age].join(' · ');
+}
+
+function render(data, initial = false) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(data?.date) || !data.dates?.includes(data.date)) return;
+  const { date, point } = data;
+  const url = new URL(data.url);
+  if (url.origin !== origin) return;
+  warn('');
+  if (app) {
+    const link = document.querySelector('footer a');
+    link.textContent = t('Powdercrawl で開く', 'Open on Powdercrawl');
+    link.href = url.href;
+    document.querySelector('footer output').textContent = '';
+  }
+  if (initial) {
+    root.hidden = false;
+    root.querySelector('label span').textContent = t('対象日 (UTC)', 'Date (UTC)');
+    reset.textContent = t('全国表示', 'Show Japan');
+    root.querySelector('.viirs-today').textContent = t('積雪（当日観測）', 'Snow · same day');
+    root.querySelector('.viirs-earlier').textContent = t('積雪（過去・観測日不明）', 'Snow · earlier or undated');
+    root.querySelector('.viirs-clear').textContent = t('積雪なし', 'No snow');
+    root.querySelector('.viirs-water').textContent = t('海・湖', 'Water');
+    root.querySelector('.viirs-missing').textContent = t('欠測', 'No data');
+    root.querySelector('.viirs-credit a').title = data.source;
+    map = new LibreMap({
+      container: canvas,
+      style: style(date),
+      ...(point ? { center: [point.longitude, point.latitude], zoom: 9 } : { bounds, fitBoundsOptions: nationalView }),
+      renderWorldCopies: false,
+      dragRotate: false,
+      maxPitch: 0,
+      minZoom: 3,
+      maxZoom: 13,
+      attributionControl: false,
+      locale: {
+        'Map.Title': t('衛星積雪域マップ', 'Satellite snow cover'),
+        'NavigationControl.ZoomIn': t('拡大', 'Zoom in'),
+        'NavigationControl.ZoomOut': t('縮小', 'Zoom out'),
+      },
+    });
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new NavigationControl({ showCompass: false }));
+    map.addControl(new ScaleControl());
+    map.on('dataloading', () => canvas.setAttribute('aria-busy', 'true'));
+    map.on('idle', () => canvas.setAttribute('aria-busy', 'false'));
+    function inspect({ lat, lng }) {
+      if (lng < bounds[0] || lat < bounds[1] || lng > bounds[2] || lat > bounds[3]) {
+        warn(t('日本域の範囲内を選んでください。', 'Select a point within the Japan coverage area.'));
+        return;
+      }
+      void load(select.value, { latitude: lat, longitude: lng });
+    }
+    map.on('click', ({ lngLat }) => inspect(lngLat));
+    map.getCanvas().addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') inspect(map.getCenter());
+    });
+    map.on('error', ({ sourceId }) => {
+      if (sourceId === 'cover') warn(t('一部の地図を読み込めませんでした。', 'Some map tiles could not be loaded.'));
+    });
+    void labels(map).catch(() => warn(t('地名を読み込めませんでした。', 'Place labels could not be loaded.')));
+    const marker = document.createElement('div');
+    marker.className = 'viirs-pin';
+    pin = new Marker({ element: marker });
+    for (const fallback of document.querySelectorAll('.viirs-fallback')) fallback.hidden = true;
+  } else if (current.date !== date) {
+    // Never mix cached tiles from different product dates.
+    map.setStyle(style(date), { diff: false });
+  }
+  current = data;
+  select.replaceChildren(...data.dates.map((day) => new Option(day, day, false, date === day)));
+  if (point) pin.setLngLat([point.longitude, point.latitude]).addTo(map);
+  else pin.remove();
+  result.textContent = describe(point);
+  result.hidden = !app && !point;
+  root.querySelector('.viirs-credit span').textContent =
+    t(' · 取得日 ', ' · Accessed ') + data.retrievedAt.slice(0, 10) + t(' UTC · 地名は気象庁', ' UTC · JMA labels');
+  if (!app && !initial) {
+    history.replaceState(null, '', url);
+    for (const link of document.querySelectorAll('.site-language, .data-format a, link[type="text/markdown"]')) {
+      const target = new URL(link.href);
+      target.search = url.search;
+      link.href = target.href;
+    }
+  }
+}
+
+async function load(date, point) {
+  pending?.abort();
+  const controller = new AbortController();
+  pending = controller;
+  const params = new URLSearchParams({ date, lang: root.lang });
+  if (point) {
+    params.set('latitude', point.latitude);
+    params.set('longitude', point.longitude);
+  }
+  if (current.date !== date) root.setAttribute('aria-busy', 'true');
+  result.hidden = false;
+  result.textContent = t('読み込み中…', 'Loading…');
+  try {
+    const response = await fetch(api + '?' + params, {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+    });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (!controller.signal.aborted) render(data);
+  } catch {
+    if (controller.signal.aborted) return;
+    select.value = current.date;
+    result.textContent = describe(current.point);
+    result.hidden = !app && !current.point;
+    warn(t('データを取得できませんでした。もう一度お試しください。', 'Data unavailable. Please try again.'));
+  } finally {
+    if (pending === controller) root.removeAttribute('aria-busy');
+  }
+}
+
+function mount(data) {
+  pending?.abort();
+  map?.remove();
+  map = undefined;
+  root.hidden = true;
+  unavailable.hidden = true;
+  if (!data) return;
+  root.lang = data.lang === 'en' ? 'en' : 'ja';
+  document.documentElement.lang = root.lang;
+  try {
+    render(data, true);
+  } catch {
+    root.hidden = true;
+    unavailable.hidden = false;
+    unavailable.textContent = t(
+      '地図を表示できません。地図には WebGL 2 対応のブラウザが必要です。',
+      'The map could not load. Use a browser with WebGL 2 enabled.',
+    );
+    if (app)
+      unavailable.textContent +=
+        ' ' + data.date + ' UTC · NASA VIIRS VJ110A1F V2' + (data.point ? ' · ' + describe(data.point) : '');
+  }
+}
+
+select.addEventListener('change', () => void load(select.value, current.point));
+reset.addEventListener('click', () => map.fitBounds(bounds, nationalView));
+
+function connectApp() {
+  const protocolVersion = '2026-01-26';
+  let target = '*';
+  let capabilities;
+  let id = 1;
+  const send = (message) => parent.postMessage({ jsonrpc: '2.0', ...message }, target);
+  const resize = new ResizeObserver(() =>
+    send({
+      method: 'ui/notifications/size-changed',
+      params: { width: document.body.offsetWidth, height: document.body.offsetHeight },
+    }),
+  );
+  function receive({ source, origin, data }) {
+    if (source !== parent || (target !== '*' && target !== origin) || data?.jsonrpc !== '2.0') return;
+    if (!capabilities) {
+      if (
+        data.id !== 1 ||
+        data.method ||
+        data.result?.protocolVersion !== protocolVersion ||
+        !data.result.hostCapabilities
+      )
+        return;
+      capabilities = data.result.hostCapabilities;
+      if (origin && origin !== 'null') target = origin;
+      send({ method: 'ui/notifications/initialized' });
+      resize.observe(document.body);
+    } else if (data.method === 'ui/notifications/tool-result') {
+      mount(data.params?.structuredContent);
+    } else if (data.method === 'ui/notifications/tool-cancelled' || data.method === 'ui/resource-teardown') {
+      mount();
+      if (data.method === 'ui/resource-teardown') {
+        removeEventListener('message', receive);
+        resize.disconnect();
+        send({ id: data.id, result: {} });
+      }
+    } else if (data.method === 'ping') send({ id: data.id, result: {} });
+    else if (!data.method && data.id === id && data.result && !data.result.isError) {
+      document.querySelector('footer output').textContent = '';
+    }
+  }
+  addEventListener('message', receive);
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a');
+    if (!link) return;
+    document.querySelector('footer output').textContent = link.href;
+    if (capabilities?.openLinks) {
+      event.preventDefault();
+      send({ id: ++id, method: 'ui/open-link', params: { url: link.href } });
+    }
+  });
+  send({
+    id,
+    method: 'ui/initialize',
+    params: {
+      protocolVersion,
+      appInfo: { name: 'Powdercrawl', version: '1.0.0' },
+      appCapabilities: {},
+    },
+  });
+}
+
+if (app) connectApp();
+else mount(JSON.parse(document.querySelector('#viirs-initial').textContent));

@@ -44,6 +44,7 @@ function renderMain(page: Page, lang: Locale, closing: Closing) {
     (rest ? '<p class="data-description">' + escapeHtml(rest) + '</p>' : '') +
     context +
     views +
+    (page.snowCoverMap ?? '') +
     (page.avalanche?.html ?? '') +
     '<div class="data-sections">' +
     sections +

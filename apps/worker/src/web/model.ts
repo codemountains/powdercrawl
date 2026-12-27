@@ -32,6 +32,8 @@ export function localPath(path: string, lang: Locale) {
 }
 
 export const forecastPath = '/forecast';
+export const snowCoverPath = '/snow-cover';
+export const snowCoverApi = '/api/snow-cover';
 export const forecastLicenseUrl = 'https://creativecommons.org/licenses/by/4.0/';
 
 type ForecastPoint = Pick<ForecastInput, 'latitude' | 'longitude' | 'elevation'> | Place;
@@ -297,6 +299,7 @@ export interface Closing {
 
 export interface Page {
   title: string;
+  snowCoverMap?: string;
   description: string;
   lead?: string;
   sections: Section[];

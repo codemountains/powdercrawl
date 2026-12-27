@@ -1,6 +1,6 @@
 ---
 name: powdercrawl
-description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check upper-air temperature, height and wind from radiosondes. Compare nearby snow, hourly forecasts and daily snowfall totals from Open-Meteo across mountains and ski resorts in Japan. Find links to regional backcountry avalanche bulletins.
+description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Map NASA VIIRS satellite snow cover and check the observation date at a point. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check upper-air temperature, height and wind from radiosondes. Compare nearby snow, hourly forecasts and daily snowfall totals from Open-Meteo across mountains and ski resorts in Japan. Find links to regional backcountry avalanche bulletins.
 ---
 
 # Powdercrawl
@@ -24,6 +24,7 @@ Use only tools and arguments your connection exposes, even when following the ex
 
 | What the user wants to know | How to look it up |
 | --- | --- |
+| Where does the satellite detect snow? | Call `show_snow_cover` with `{"lang":"en"}` for Japan or add `latitude` and `longitude` for one grid cell. Omit `date` for the latest map or use a YYYY-MM-DD product date from `dates`. Cite NASA VIIRS, `source`, `doi`, `url` and `date`. Report `point.snow` and `point.observedDate` separately. A positive `cloudPersistenceDays` means the product used an earlier observation. Preserve unknowns. Never infer snow depth, fresh snowfall, percent cover or slope safety from NDSI. |
 | What do the models forecast for tomorrow morning? | Call `get_weather_forecast` for one location, e.g. `{"latitude":36.7,"longitude":137.83,"elevation":1800,"forecast_days":2,"models":["jma_seamless","ecmwf_ifs"],"hourly":["snowfall","temperature_2m"],"lang":"en"}`. Use the instructions below to read and cite each model. |
 | Which station serves this area? | Call `search_stations` with a place name or station number. Use `region` to narrow the search. Check the station name and prefecture, then pass its `id` to the next tool. |
 | How much snow is there near a ski resort or mountain? | Call `get_nearby_snow` with a registered name such as `{"query":"白馬岳","lang":"en"}`. For ski resorts, use the Japanese name. For mountains, readings, aliases and romanizations also work. If the result lists candidates, ask the user to choose a place, even if only one partial match appears. Then repeat with the selected `place_id` in place of `query`. |

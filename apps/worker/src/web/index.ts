@@ -10,7 +10,14 @@ import { limitPeriodSeconds } from '../rate-limit';
 import { cacheKey, cacheQuery, edgeCacheControl, pageCacheScope } from './cache';
 import { apiCatalogPath, ardManifest, ardPaths, discovery, isSitemap, serverCard, serverCardPaths } from './discovery';
 import { conditional } from './http';
-import { forecastPath, localPath, matchSnowfallRanking, snowfallRankingPath } from './model';
+import {
+  forecastPath,
+  localPath,
+  matchSnowfallRanking,
+  snowCoverApi,
+  snowCoverPath,
+  snowfallRankingPath,
+} from './model';
 import { guide } from './pages/guide';
 import { errorResponse, pageResponse, requestView } from './respond';
 import { dataPage } from './routes';
@@ -48,6 +55,11 @@ export function createWebApp() {
   }
   for (const path of serverCardPaths) app.get(path, (c) => serverCard(c.req.raw, appEnabled(c.env)));
   for (const path of ardPaths) app.get(path, (c) => ardManifest(c.req.raw));
+  app.use(snowCoverApi + '/*', cors({ origin: '*', allowMethods: ['GET'], exposeHeaders: ['ETag'] }));
+  app.get(snowCoverApi + '/*', async (c) => {
+    const { snowCoverResponse } = await import('../viirs/api');
+    return snowCoverResponse(c.req.raw, c.env, (task) => c.executionCtx.waitUntil(task));
+  });
   app.get('*', async (c) => {
     const url = new URL(c.req.url);
     const { lang, path, explicitMd, format } = requestView(url, c.req.header('Accept') ?? null);
@@ -82,6 +94,15 @@ export function createWebApp() {
     }
     if (format) record.format = format;
     if (!format) return errorResponse(c.env, c.req.raw, 406);
+
+    if (path === snowCoverPath || path === '/ja' + snowCoverPath) {
+      if (path !== snowCoverPath) {
+        url.pathname = snowCoverPath + (explicitMd ? '.md' : '');
+        return c.redirect(url.href, 308);
+      }
+      const { snowCoverPage } = await import('./pages/snow-cover');
+      return snowCoverPage(c.env, c.req.raw, lang, format);
+    }
 
     if (path === avalanchePath || path === '/ja' + avalanchePath) {
       if (!webEnabled(c.env)) return errorResponse(c.env, c.req.raw, 404);

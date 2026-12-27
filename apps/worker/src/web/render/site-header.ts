@@ -1,4 +1,4 @@
-import { type Locale, localPath, matchSnowfallRanking, snowfallTotalsPath, translator } from '../model';
+import { type Locale, localPath, matchSnowfallRanking, snowCoverPath, snowfallTotalsPath, translator } from '../model';
 import { escapeHtml } from './html';
 import { icon } from './icons';
 
@@ -27,6 +27,7 @@ export function renderSiteHeader(lang: Locale, path: string, alternate: string, 
   ];
   const others: NavigationItem[] = [
     { label: t('ランキング', 'Rankings'), route: '/rankings' },
+    { label: t('積雪域', 'Snow cover'), route: snowCoverPath },
     { label: t('高層観測', 'Upper air'), route: '/upper-air' },
     ...(avalancheRoute ? [{ label: t('雪崩情報', 'Avalanche info'), route: avalancheRoute }] : []),
     { label: t('使い方', 'Guide'), route: '/docs' },

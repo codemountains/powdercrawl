@@ -386,8 +386,11 @@ test('methodology separates observations, calculations and forecasts in both for
       assert.equal(response.status, 200);
       const body = await response.text();
       const chapters = body.split(extension ? /^## .+$/m : /<h2>[^<]+<\/h2>/);
-      assert.equal(chapters.length, 4, prefix + '/methodology' + extension);
-      const [, official, service, forecasts] = chapters;
+      assert.equal(chapters.length, 5, prefix + '/methodology' + extension);
+      const [, official, service, satellite, forecasts] = chapters;
+      assert.match(satellite, /VJ110A1F/);
+      assert.match(satellite, /Cloud\\?_Persistence/);
+      assert.match(satellite, /10\.5067\/2YJ7GZPW2NNB/);
       const subheading = extension ? /^### /m : /<h3>/;
       assert.match(official, subheading);
       assert.match(service, subheading);
@@ -601,7 +604,7 @@ test('the header groups the places in one menu before the other links, and leave
   for (const prefix of ['', '/en']) {
     const html = await (await get(prefix || '/')).text();
     const places = ['/ski-resorts', '/mountains', '/stations', '/regions'];
-    const others = ['/rankings', '/upper-air', '/docs'];
+    const others = ['/rankings', '/snow-cover', '/upper-air', '/docs'];
     const hrefs = (markup = '') => Array.from(markup.matchAll(/<a href="([^"]*)"/g), ([, href]) => href);
     const menu = html.match(/<details class="site-places">([\s\S]*?)<\/details>/)?.[1];
     assert.deepEqual(
@@ -839,7 +842,7 @@ test('the sitemap index lists each fixed localized URL once, in the sitemap for 
     }
   }
   const expected: Record<string, string[]> = {
-    '/sitemap-pages.xml': [...guidePaths, '/stations', '/regions', '/rankings'],
+    '/sitemap-pages.xml': [...guidePaths, '/stations', '/regions', '/rankings', '/snow-cover'],
     '/sitemap-upper-air.xml': ['/upper-air', '/upper-air/47412', '/upper-air/47991'],
     '/sitemap-places.xml': ['/ski-resorts', '/mountains', '/mountains/hokkaido', '/mountains/okinawa'],
     '/sitemap-regions.xml': ['/regions/nagano', '/regions/koshin', '/regions/tokai', '/regions/okinawa'],

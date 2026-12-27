@@ -1,0 +1,76 @@
+name: Update VIIRS snow cover
+on:
+  schedule:
+    - cron: "37 10 * * *" # 19:37 JST, after the previous UTC day's typical release
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 保存先
+        type: choice
+        required: true
+        default: staging
+        options: [staging, production]
+  pull_request:
+    paths:
+      - .github/workflows/viirs.yml
+      - scripts/viirs/**
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - &install
+        run: "python -m pip install --only-binary=:all: -r scripts/viirs/requirements.txt"
+      - &tests
+        run: python -B -m unittest discover -s scripts/viirs
+
+  publish:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.environment == 'staging' || inputs.environment == 'production')
+    environment: ${{ inputs.environment || 'production' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency: viirs-${{ inputs.environment || 'production' }}
+    steps:
+      - *checkout
+      - *python
+      - *install
+      - *tests
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - run: npm ci
+        shell: &nix nix develop --command bash --noprofile --norc -eo pipefail {0}
+      - name: Read existing product dates from R2
+        shell: *nix
+        env: &cloudflare
+          TARGET: ${{ inputs.environment || 'production' }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          STAGING_HOSTNAME: ${{ inputs.environment == 'staging' && secrets.STAGING_HOSTNAME || '' }}
+          CLOUDFLARE_ACCESS_CLIENT_ID: ${{ inputs.environment == 'staging' && secrets.STAGING_ACCESS_CLIENT_ID || '' }}
+          CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ inputs.environment == 'staging' && secrets.STAGING_ACCESS_CLIENT_SECRET || '' }}
+        run: |
+          if [[ "$TARGET" == "staging" ]]; then
+            bash scripts/release/mask-staging-hostname.sh
+          fi
+          node scripts/viirs/publish.mjs prepare .tmp/viirs
+      - name: Fetch, convert and verify complete daily products
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+          EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}
+          EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
+        run: python -B scripts/viirs/update.py --output .tmp/viirs
+      - name: Publish verified daily products to R2
+        shell: *nix
+        env: *cloudflare
+        run: node scripts/viirs/publish.mjs publish .tmp/viirs

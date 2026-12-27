@@ -72,6 +72,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `search_stations` | Stations matching a name, reading, address, or station number |
 | `list_regions` | Regions, prefectures, and areas accepted by the `region` argument |
 | `find_nearby_stations` | Stations near a coordinate, sorted by distance |
+| `show_snow_cover` | NASA VIIRS satellite snow cover across Japan, optionally with the observation date and snow detection at a point |
 | `get_nearby_snow` | Snow depth and snowfall at nearby JMA stations for a mountain or ski resort, or matching places to choose from |
 | `get_latest_observations` | The latest snow, precipitation, temperature, wind, and weather at a station |
 | `get_observation_history` | Hourly or daily history for one station |
@@ -99,6 +100,12 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 - Where can I read the current avalanche bulletin for this mountain?
 
 ### Read the data without MCP
+
+The [satellite map](https://powdercrawl.com/en/snow-cover) is also available in MCP Apps. For JSON, request `/api/snow-cover` for the available UTC dates. Optionally select a `date` (YYYY-MM-DD) and pass `latitude` and `longitude` together for a point. Check the pixel's observation date before citing a result. See [Metrics and quality](https://powdercrawl.com/en/methodology#snow-cover).
+
+```sh
+curl "https://powdercrawl.com/api/snow-cover?latitude=36.7&longitude=137.83&lang=en"
+```
 
 Every data page has a Markdown version. Append `.md` to the path:
 

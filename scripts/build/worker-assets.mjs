@@ -5,6 +5,7 @@ import { syncOpenAIAppsChallenge } from './openai-apps-challenge.mjs';
 import { securityTxtPath, writeSecurityTxt } from './security-txt.mjs';
 import './place-search.mjs';
 import './station-search.mjs';
+import './viirs-map.mjs';
 
 const publicDir = fileURLToPath(new URL('../../apps/worker/public/', import.meta.url));
 // Static assets are served before the Worker can attach its response headers.
@@ -20,6 +21,9 @@ const staticHeaders = [
   agentSkillsIndexPath,
   '  Access-Control-Allow-Origin: *',
   '/agent-onboarding/SKILL.md',
+  '  Access-Control-Allow-Origin: *',
+  // The MCP App imports the same map modules as the website from a sandboxed iframe.
+  '/viirs/*',
   '  Access-Control-Allow-Origin: *',
 ];
 if (!process.argv.includes('--production')) staticHeaders.push('/*', '  X-Robots-Tag: noindex, follow');

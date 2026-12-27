@@ -1,0 +1,164 @@
+.viirs {
+  color: var(--ink, light-dark(#262626, #e5edf2));
+  font: 0.875rem / 1.5 var(--display, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  margin-top: 1rem;
+  isolation: isolate;
+}
+.viirs[data-app] {
+  margin-top: 0;
+  padding: 0.5rem;
+}
+.viirs .viirs-tools,
+.viirs .viirs-tools label,
+.viirs-key,
+.viirs-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.viirs .viirs-tools {
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+}
+.viirs .viirs-tools label {
+  font-weight: 500;
+  margin: 0;
+}
+.viirs-tools select,
+.viirs .viirs-tools button {
+  padding: 0 0.7rem;
+  font: inherit;
+  font-weight: 500;
+  height: 2.375rem;
+  color: var(--deep, light-dark(#0b3a4a, #deeff5));
+  border: 1px solid var(--control-border, light-dark(#bad0d9, #42535f));
+  background: var(--surface, light-dark(white, #172129));
+  border-radius: 0.65rem;
+  cursor: pointer;
+}
+.viirs .viirs-tools button:hover,
+.viirs-tools select:hover {
+  background: var(--ice, light-dark(#f3f9fb, #182b35));
+}
+.viirs-map {
+  background: #c6dfeb;
+  color-scheme: light;
+  height: clamp(23rem, 57svh, 42rem);
+  border-radius: 0.85rem;
+  overflow: hidden;
+}
+.viirs[data-app] .viirs-map {
+  height: clamp(19rem, 84vw, 27rem);
+}
+.viirs .maplibregl-ctrl-group button {
+  width: 2.25rem;
+  height: 2.25rem;
+  background: white;
+  border: none;
+  padding: 0;
+}
+.viirs .maplibregl-ctrl-group button:hover {
+  background: #edf8fc;
+}
+.viirs .maplibregl-ctrl-scale {
+  border-color: #305263;
+  color: #233d49;
+}
+.viirs-location {
+  pointer-events: none;
+  color: #142e41;
+  font:
+    600 12px / 1.4 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px white,
+    1px 1px 1px white,
+    -1px -1px 1px white,
+    -1px 1px 1px white,
+    1px -1px 1px white;
+}
+.viirs-location::before {
+  content: "";
+  display: block;
+  width: 5px;
+  height: 5px;
+  margin: auto;
+  border: 1px solid white;
+  border-radius: 50%;
+  background: currentColor;
+}
+.viirs-pin {
+  width: 14px;
+  height: 14px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-sizing: border-box;
+  box-shadow:
+    0 0 0 2px #853316,
+    0 2px 4px #092b3d66;
+  background: #e0531b;
+  pointer-events: none;
+  z-index: 1;
+}
+.viirs-key {
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
+  gap: 0.35rem 1rem;
+  font-size: 0.8rem;
+}
+.viirs-key li {
+  gap: 0.35rem;
+}
+.viirs-key li::before {
+  content: "";
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 0.2rem;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px #07384922;
+}
+.viirs-today {
+  --swatch: #0076c0;
+}
+.viirs-earlier {
+  --swatch: #7cb5f5;
+}
+.viirs-clear {
+  --swatch: #f6f5ec;
+}
+.viirs-water {
+  --swatch: #c6dfeb;
+}
+.viirs-missing {
+  --swatch: #acb2b5;
+}
+.viirs-result,
+.viirs-unavailable,
+.viirs-warning {
+  margin: 0.75rem 0;
+  padding: 0.7rem 0.9rem;
+  background: var(--ice, light-dark(#f3f9fb, #182b35));
+  border-radius: 0.65rem;
+  text-wrap: pretty;
+}
+.viirs[data-app] .viirs-tools {
+  font-size: 0.8125rem;
+}
+.viirs[aria-busy] .viirs-map {
+  opacity: 0.5;
+}
+.viirs-warning {
+  background: light-dark(#fff0df, #42190a);
+}
+.viirs-credit {
+  font-size: 0.765625rem;
+  color: var(--muted, light-dark(#62666a, #a6b5bf));
+}
+.viirs-credit a {
+  color: inherit;
+  text-underline-offset: 0.21em;
+}

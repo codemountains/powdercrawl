@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict';
+import { open, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { chromium } from 'playwright-core';
+import { PNG } from 'pngjs';
+import type { Env } from '../../apps/worker/src/env';
+import { createMcpApp } from '../../apps/worker/src/mcp';
+import { createWebApp } from '../../apps/worker/src/web';
+
+const origin = 'https://powder.example';
+const dates = ['2026-12-26', '2026-12-25'];
+const days = dates.map((date) => ({ date, retrievedAt: date + 'T23:00:00Z', tiles: { h29v05: 'test.h5' } }));
+const args = { latitude: 36.7, longitude: 137.83, lang: 'en' };
+
+function solidTile(color: number) {
+  const png = new PNG({ width: 512, height: 512 });
+  for (let i = 0; i < png.data.length; i += 4) png.data.writeUInt32BE(color, i);
+  return PNG.sync.write(png);
+}
+
+const snow = solidTile(0x7cb5f5ff);
+const land = solidTile(0xf6f5ecff);
+const env = {
+  RAW: {
+    async get(key: string) {
+      if (key.endsWith('index.json')) return Response.json({ days });
+      const latest = key.includes(dates[0]);
+      if (key.endsWith('.bin')) return new Response(Uint8Array.from(latest ? [46, 2] : [0, 0]));
+      return { body: latest ? snow : land, httpEtag: '"test"' };
+    },
+  },
+  MCP_USAGE: { writeDataPoint() {} },
+} as unknown as Env;
+
+async function openViews(t: TestContext, env: Env, selection: Record<string, unknown>, width = 350) {
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
+  t.after(() => browser.close());
+  const web = createWebApp();
+  const mcp = createMcpApp();
+  const client = new Client({ name: 'test', version: '1' });
+  t.after(() => client.close());
+  const ctx = { waitUntil() {} } as unknown as ExecutionContext;
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL('/mcp', origin), {
+      fetch: (url, init) => mcp.request(String(url), init, env, ctx),
+    }),
+  );
+  const tool = (await client.listTools()).tools.find((item) => item.name === 'show_snow_cover');
+  const resource = await client.readResource({ uri: tool._meta.ui.resourceUri });
+  const call = (params: Record<string, unknown>) =>
+    client.callTool({ name: tool.name, arguments: params }, { toolDefinition: tool });
+  const output = await call(selection);
+  assert.ok(!output.isError);
+  const page = await browser.newPage({ viewport: { width: 1100, height: 850 } });
+  page.setDefaultTimeout(8000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/frame')
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: resource.contents[0].text });
+    if (url.pathname === '/host')
+      return route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: `<script>
+      addEventListener('message', ({source, data}) => {
+        const send = message => source.postMessage({jsonrpc: '2.0', ...message}, '*');
+        if (data.method === 'ui/initialize') send({id:data.id,result:{protocolVersion:'2026-01-26',hostCapabilities:{openLinks:{}}}});
+        if (data.method === 'ui/notifications/initialized') send({method:'ui/notifications/tool-result',params:${JSON.stringify(output)}});
+        if (data.method === 'ui/open-link') {
+          document.querySelector('output').textContent = data.params.url;
+          send({id: data.id, result: {}});
+        }
+      });
+      </script><iframe sandbox="allow-scripts" style="width:${width}px;height:800px;border:0" src="/frame"></iframe><output></output>`,
+      });
+    if (
+      /^\/(?:viirs\/(?:maplibre\/)?|fonts\/|clients\/)?[\w.-]+\.(?:css|m?js|woff2|json|svg|png|ico)$/.test(url.pathname)
+    ) {
+      return route.fulfill({
+        path: 'apps/worker/public' + url.pathname,
+        headers: { 'access-control-allow-origin': '*' },
+      });
+    }
+    const response = await web.request(url.href, {}, env, ctx);
+    return route.fulfill({
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: Buffer.from(await response.arrayBuffer()),
+    });
+  });
+  return { page, output, errors, call, web };
+}
+
+test('Web and the sandboxed MCP App render the same interactive VIIRS tiles and point dates', async (t) => {
+  const { page, output, errors } = await openViews(t, env, args);
+  for (const app of [false, true]) {
+    await page.goto(app ? origin + '/host' : output.structuredContent.url);
+    const view = app ? page.frameLocator('iframe') : page;
+    const map = view.locator('.viirs-map');
+    const result = view.locator('.viirs-result');
+    const pin = view.locator('.viirs-pin');
+    await pin.waitFor();
+    assert.match(await result.innerText(), /NDSI 46 · Observed 2026-12-24 UTC/);
+    const checkTile = async (rgb: number) => {
+      for (let i = 0; i < 15; i++) {
+        const image = PNG.sync.read(await map.screenshot());
+        if (image.data.includes(Buffer.from([rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255]))) return;
+      }
+      assert.fail('Tile was not drawn: ' + rgb.toString(16) + ' ' + errors.join(', '));
+    };
+    await checkTile(0x7cb5f5);
+    await view.locator('.viirs-tools select').selectOption(dates[1]);
+    await view.getByText(/NDSI 0 · Observed 2026-12-25 UTC/).waitFor();
+    await checkTile(0xf6f5ec);
+    await Promise.all([
+      page.waitForResponse((response) => response.url().includes('/api/snow-cover?date=') && response.ok()),
+      map.locator('canvas').click({ position: { x: 105, y: 120 } }),
+    ]);
+    await view.getByText(/NDSI 0 · Observed 2026-12-25 UTC/).waitFor();
+    assert.ok(!(await result.innerText()).includes('36.70000'));
+    const scale = map.locator('.maplibregl-ctrl-scale');
+    const before = await scale.innerText();
+    await map.getByRole('button', { name: 'Zoom out' }).click();
+    await scale.filter({ hasNotText: before }).waitFor();
+    if (app) {
+      assert.ok(await view.locator('body').evaluate((el) => el.scrollWidth <= el.clientWidth));
+      await view.locator('footer a').click();
+      assert.match(await page.locator('output').innerText(), /date=2026-12-25&latitude=/);
+    } else {
+      const search = new URL(page.url()).search;
+      assert.match(search, /date=2026-12-25&latitude=/);
+      assert.ok((await page.locator('.data-format a').getAttribute('href'))?.endsWith(search));
+    }
+    await view.getByRole('button', { name: 'Show Japan' }).click();
+    await view.getByText('Sapporo', { exact: true }).waitFor();
+    await checkTile(0xf6f5ec);
+  }
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return type.startsWith('webgl') ? null : get.call(this, type, ...rest);
+    };
+  });
+  for (const app of [false, true]) {
+    await page.goto(app ? origin + '/host' : output.structuredContent.url);
+    const view = app ? page.frameLocator('iframe') : page;
+    await view.getByText(/WebGL 2/).waitFor();
+    if (app) {
+      assert.match(await view.locator('.viirs-unavailable').innerText(), /NDSI 46 · Observed 2026-12-24 UTC/);
+      assert.equal(await view.locator('footer a').getAttribute('href'), output.structuredContent.url);
+    } else {
+      assert.ok(await view.locator('.viirs-fallback form').isVisible());
+    }
+  }
+  assert.deepEqual(errors, []);
+});
+
+// Use the local tree written by scripts/viirs/update.py --output. No network access or R2 writes.
+const local = process.env.VIIRS_LOCAL_ROOT;
+if (local)
+  test('local NASA granules agree with MCP, the API and both rendered maps', async (t) => {
+    const localEnv = {
+      RAW: {
+        async get(key: string, options?: { range: { offset: number; length: number } }) {
+          const path = join(local, key);
+          const range = options?.range;
+          if (range) {
+            const file = await open(path);
+            try {
+              const { buffer, bytesRead } = await file.read(Buffer.alloc(range.length), 0, range.length, range.offset);
+              return new Response(buffer.subarray(0, bytesRead));
+            } finally {
+              await file.close();
+            }
+          }
+          const body = await readFile(path);
+          if (key.endsWith('.json')) return new Response(body);
+          return { body, httpEtag: '"local"' };
+        },
+      },
+      MCP_USAGE: { writeDataPoint() {} },
+    } as unknown as Env;
+    // Hakuba pixel center used by the publisher's independent check.
+    const selection = { latitude: 36.75483991938462, longitude: 137.7802276611328, lang: 'ja' };
+    const { page, output, errors, call, web } = await openViews(t, localEnv, selection, 500);
+    const latest = output.structuredContent;
+    for (const date of latest.dates) {
+      const result = (await call({ ...selection, date })).structuredContent;
+      const url = new URL(result.url);
+      url.pathname = '/api/snow-cover';
+      assert.deepEqual(await (await web.request(url.href, {}, localEnv)).json(), result);
+      const grid = await readFile(join(local, 'viirs/v1', date, 'h29v05.bin'));
+      const offset = (973 * 3000 + 116) * 2;
+      assert.equal(result.point.code, grid[offset]);
+      const days = grid[offset] <= 100 && grid[offset + 1] < 255 ? grid[offset + 1] : null;
+      assert.equal(result.point.cloudPersistenceDays, days);
+      assert.equal(
+        result.point.observedDate,
+        days === null ? null : new Date(Date.parse(date) - days * 86400000).toISOString().slice(0, 10),
+      );
+      t.diagnostic(JSON.stringify({ date, point: result.point }));
+    }
+    for (const app of [false, true]) {
+      await page.goto(app ? origin + '/host' : latest.url);
+      const view = app ? page.frameLocator('iframe') : page;
+      const ready = view.locator('.viirs-map[aria-busy="false"]');
+      await ready.waitFor();
+      if (latest.point.ndsi !== null)
+        assert.match(await view.locator('.viirs-result').innerText(), new RegExp('NDSI ' + latest.point.ndsi + '\\b'));
+      if (app) await view.locator('body').screenshot({ path: '.tmp/viirs-real-hakuba.png' });
+      const pin = view.locator('.viirs-pin');
+      const previous = await pin.getAttribute('style');
+      await view.locator('.viirs-map canvas').press('ArrowRight');
+      await view.locator(`.viirs-pin[style="${previous}"]`).waitFor({ state: 'detached' });
+      await view.getByRole('button', { name: '全国表示' }).click();
+      await view.getByText('札幌', { exact: true }).waitFor();
+      await ready.waitFor();
+      assert.ok(!(await view.locator('.viirs-warning').isVisible()));
+      const data = PNG.sync.read(await ready.screenshot()).data;
+      assert.ok(
+        [0xf6f5ecff, 0x0076c0ff, 0x7cb5f5ff].some((color) =>
+          data.includes(Buffer.from(color.toString(16).padStart(8, '0'), 'hex')),
+        ),
+      );
+      if (app) await view.locator('body').screenshot({ path: '.tmp/viirs-real-app.png' });
+      else await page.screenshot({ path: '.tmp/viirs-real-web.png', fullPage: true });
+      for (const date of latest.dates.slice(1)) {
+        const switched = page.waitForResponse(
+          (response) => response.url().includes('/api/snow-cover/' + date + '/') && response.ok(),
+        );
+        await view.locator('.viirs-tools select').selectOption(date);
+        await switched;
+        await ready.waitFor();
+        assert.ok(!(await view.locator('.viirs-warning').isVisible()));
+      }
+    }
+    await page.goto(origin + '/snow-cover');
+    await page.getByText('札幌', { exact: true }).waitFor();
+    assert.equal(await page.locator('.viirs-pin').count(), 0);
+    assert.equal(await page.locator('.viirs-tools select').inputValue(), latest.date);
+    assert.deepEqual(errors, []);
+  });

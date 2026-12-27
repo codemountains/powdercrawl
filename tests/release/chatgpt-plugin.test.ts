@@ -125,16 +125,17 @@ test('the CLI writes each package to its own output path', (t) => {
   }
 
   const appId = 'asdk_app_fixture';
+  const { version } = JSON.parse(readFileSync(sources['plugin.json'], 'utf8'));
   const env = { ...process.env };
   delete env.POWDERCRAWL_URL;
   const outputDir = join(root, 'plugins', 'dist', 'chatgpt');
   for (const [args, filename, expected] of [
-    [[], 'powdercrawl.zip', buildPluginArchive(undefined, 'production')],
-    [['--staging'], 'powdercrawl-staging.zip', buildPluginArchive(undefined, 'staging', staging)],
-    [['--app-id', appId], 'powdercrawl-staging-personal.zip', buildPluginArchive(appId, undefined, staging)],
+    [[], `powdercrawl-${version}.zip`, buildPluginArchive(undefined, 'production')],
+    [['--staging'], `powdercrawl-staging-${version}.zip`, buildPluginArchive(undefined, 'staging', staging)],
+    [['--app-id', appId], `powdercrawl-staging-personal-${version}.zip`, buildPluginArchive(appId, undefined, staging)],
     [
       ['--staging', '--app-id', appId],
-      'powdercrawl-staging-personal.zip',
+      `powdercrawl-staging-personal-${version}.zip`,
       buildPluginArchive(appId, undefined, staging),
     ],
   ] as const) {
@@ -151,8 +152,8 @@ test('the CLI writes each package to its own output path', (t) => {
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /POWDERCRAWL_URL/);
   assert.deepEqual(readdirSync(outputDir).sort(), [
-    'powdercrawl-staging-personal.zip',
-    'powdercrawl-staging.zip',
-    'powdercrawl.zip',
+    `powdercrawl-${version}.zip`,
+    `powdercrawl-staging-${version}.zip`,
+    `powdercrawl-staging-personal-${version}.zip`,
   ]);
 });

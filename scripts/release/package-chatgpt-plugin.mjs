@@ -77,7 +77,8 @@ if (import.meta.main) {
   const appId = options['app-id'];
   const environment = options.staging || appId ? 'staging' : 'production';
   const name = environment === 'staging' ? 'powdercrawl-staging' : 'powdercrawl';
-  const filename = name + (appId ? '-personal.zip' : '.zip');
+  const { version } = JSON.parse(readFileSync(new URL('../../plugins/chatgpt/plugin.json', import.meta.url), 'utf8'));
+  const filename = name + (appId ? '-personal' : '') + '-' + version + '.zip';
   const output = new URL(filename, directory);
   const temporary = new URL(filename + '.' + process.pid + '.tmp', directory);
   mkdirSync(directory, { recursive: true });

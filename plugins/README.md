@@ -27,7 +27,7 @@ These files always point to production. [`scripts/release/package-chatgpt-plugin
 npm run package:chatgpt
 ```
 
-The command writes `plugins/dist/chatgpt/powdercrawl.zip`. The ZIP contains only the files that the packaging script lists, so the README and the Claude files stay out of it. For staging packages, domain verification, uploading, and the manual check, see [Operations](../docs/operations.md#chatgpt-plugin).
+The command writes `plugins/dist/chatgpt/powdercrawl-<version>.zip`, using the `version` in `chatgpt/plugin.json`. The ZIP contains only the files that the packaging script lists, so the README and the Claude files stay out of it. For staging packages, domain verification, uploading, and the manual check, see [Operations](../docs/operations.md#chatgpt-plugin).
 
 ## Release the Claude plugin
 

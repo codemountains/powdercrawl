@@ -1,4 +1,5 @@
 import { addProtocol, Map as LibreMap, Marker, NavigationControl, ScaleControl } from './maplibre/maplibre-gl.mjs';
+import { colors, missingTile, snowTile } from './palette.js';
 import { setupSearch } from './search.js';
 
 const root = document.querySelector('.viirs');
@@ -11,6 +12,11 @@ const result = root.querySelector('.viirs-result');
 const warning = root.querySelector('.viirs-warning');
 const unavailable = document.querySelector('.viirs-unavailable');
 const canvas = root.querySelector('.viirs-map');
+canvas.style.backgroundColor = colors.water;
+for (const [name, color] of Object.entries(colors)) {
+  root.querySelector('.viirs-' + name).style.setProperty('--swatch', color);
+}
+
 const japanBounds = [122, 20, 154, 46];
 // Keep the same frame from northern Hokkaido through southern Nagano when comparing days.
 const skiRegionBounds = [134.6, 34.8, 146.2, 45.8];
@@ -35,15 +41,14 @@ addProtocol('viirs', async ({ url }, { signal }) => {
       signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
     });
     if (!response.ok) throw new Error('Tile unavailable');
-    const data = await createImageBitmap(await response.blob());
+    const data = await snowTile(await response.arrayBuffer());
     if (!signal.aborted && failedTiles.delete(path)) updateWarning();
     return { data, cacheControl: response.headers.get('Cache-Control') };
   } catch (error) {
     if (signal.aborted || !path.startsWith(current?.date + '/')) throw error;
     failedTiles.add(path);
     updateWarning();
-    const missing = new ImageData(Uint8ClampedArray.of(0xac, 0xb2, 0xb5, 255), 1, 1);
-    return { data: await createImageBitmap(missing), cacheControl: 'max-age=60' };
+    return { data: await createImageBitmap(missingTile), cacheControl: 'max-age=60' };
   }
 });
 
@@ -59,7 +64,7 @@ function style(date) {
       },
     },
     layers: [
-      { id: 'water', type: 'background', paint: { 'background-color': '#c6dfeb' } },
+      { id: 'water', type: 'background', paint: { 'background-color': colors.water } },
       {
         id: 'cover',
         source: 'cover',

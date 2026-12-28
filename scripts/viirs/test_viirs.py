@@ -40,7 +40,11 @@ class ConversionTests(unittest.TestCase):
             with (root / "h29v05.bin").open("rb") as binary:
                 binary.seek((1047 * 3000 + 629) * 2)
                 self.assertEqual(binary.read(4), bytes([62, 3, 255, 255]))
-            with Image.open(root / "9/454/200.png") as png:
+            tile = root / "9/454/200.png"
+            # The browser replaces the six-color PLTE directly after IHDR.
+            self.assertEqual(tile.read_bytes()[33:59], (18).to_bytes(4) + b"PLTE" + convert.PALETTE)
+            with Image.open(tile) as png:
+                self.assertEqual(png.info["transparency"], 0)
                 image = png.convert("RGBA")
                 self.assertEqual(image.size, (512, 512))
                 self.assertEqual(image.getpixel((180, 80)), (124, 181, 245, 255))

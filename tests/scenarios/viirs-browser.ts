@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
+import { crc32, deflateSync } from 'node:zlib';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { chromium } from 'playwright-core';
 import { PNG } from 'pngjs';
@@ -14,14 +15,31 @@ const dates = ['2026-12-26', '2026-12-25'];
 const days = dates.map((date) => ({ date, retrievedAt: date + 'T23:00:00Z', tiles: { h29v05: 'test.h5' } }));
 const args = { latitude: 36.7, longitude: 137.83, lang: 'en' };
 
-function solidTile(color: number) {
-  const png = new PNG({ width: 512, height: 512 });
-  for (let i = 0; i < png.data.length; i += 4) png.data.writeUInt32BE(color, i);
-  return PNG.sync.write(png);
+const palette = { water: '041427', clear: '2c4e40', today: 'ffffff', earlier: '0b9de2', missing: '716e70' };
+const rgba = (rgb: string) => Buffer.from(rgb + 'ff', 'hex');
+
+// Match convert.py's 4-bit indexed tiles, with one or more classes in repeating vertical bands.
+function indexedTile(...indices: number[]) {
+  function chunk(type: string, bytes: Buffer) {
+    const data = Buffer.concat([Buffer.alloc(4), Buffer.from(type), bytes, Buffer.alloc(4)]);
+    data.writeUInt32BE(bytes.length);
+    data.writeUInt32BE(crc32(data.subarray(4, -4)), data.length - 4);
+    return data;
+  }
+  const row = Buffer.alloc(257); // One filter byte, then two pixels of the same class per byte.
+  for (let x = 0; x < 256; x++) row[x + 1] = indices[x % indices.length] * 0x11;
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', Buffer.from('00000200000002000403000000', 'hex')),
+    chunk('PLTE', Buffer.from('000000c6dfebf6f5ec0076c07cb5f5acb2b5', 'hex')),
+    chunk('tRNS', Buffer.from([0])),
+    chunk('IDAT', deflateSync(Buffer.alloc(512 * row.length, row))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }
 
-const snow = solidTile(0x7cb5f5ff);
-const land = solidTile(0xf6f5ecff);
+const snow = indexedTile(4);
+const land = indexedTile(2);
 const env = {
   RAW: {
     async get(key: string) {
@@ -169,8 +187,31 @@ test('the MCP App retries a failed publication check and clears the map on inval
   assert.deepEqual(errors, []);
 });
 
+test('Web and MCP draw each snow cover class in its legend color', async (t) => {
+  const { page, output, errors } = await openViews(t, env, args);
+  const bands = indexedTile(1, 2, 3, 4, 5);
+  await page.route('**/api/snow-cover/**/*.png', (route) =>
+    route.fulfill({ body: bands, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } }),
+  );
+  for (const app of [false, true]) {
+    await page.goto(app ? origin + '/host' : output.structuredContent.url);
+    const view = app ? page.frameLocator('iframe') : page;
+    const canvas = view.locator('.viirs-map[aria-busy="false"] canvas');
+    // At the selected point's native zoom the five bands are two pixels wide each.
+    const colors = Object.values(palette).flatMap((color) => [rgba(color), rgba(color)]);
+    assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(Buffer.concat(colors)));
+    for (const [name, color] of Object.entries(palette)) {
+      const swatch = await view
+        .locator('.viirs-' + name)
+        .evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
+      assert.equal(swatch, 'rgb(' + rgba(color).subarray(0, 3).join(', ') + ')', name);
+    }
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('missing VIIRS tiles are gray with a warning while valid transparent tiles show ocean', async (t) => {
-  const ocean = solidTile(0);
+  const ocean = indexedTile(0);
   const missing = {
     ...env,
     RAW: {
@@ -188,12 +229,12 @@ test('missing VIIRS tiles are gray with a warning while valid transparent tiles 
     const warning = view.locator('.viirs-warning');
     await canvas.waitFor();
     assert.match(await warning.innerText(), /gray as missing data/);
-    assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(Buffer.from('acb2b5ff', 'hex')));
+    assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(rgba(palette.missing)));
     await view.locator('.viirs-tools select').selectOption(dates[1]);
     await view.getByText(/NDSI 0/).waitFor();
     await canvas.waitFor();
     assert.ok(!(await warning.isVisible()));
-    assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(Buffer.from('c6dfebff', 'hex')));
+    assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(rgba(palette.water)));
   }
   assert.deepEqual(errors, []);
 });
@@ -211,8 +252,8 @@ test('the missing tile warning follows the visible zoom level, including cached 
   const canvas = page.locator('.viirs-map[aria-busy="false"] canvas');
   async function checkVisibleTiles(missing: boolean) {
     const pixels = PNG.sync.read(await canvas.screenshot()).data;
-    assert.ok(pixels.includes(Buffer.from('7cb5f5ff', 'hex')));
-    assert.equal(pixels.includes(Buffer.from('acb2b5ff', 'hex')), missing);
+    assert.ok(pixels.includes(rgba(palette.earlier)));
+    assert.equal(pixels.includes(rgba(palette.missing)), missing);
     assert.equal(await page.locator('.viirs-warning').isVisible(), missing);
   }
   await checkVisibleTiles(true);
@@ -245,7 +286,7 @@ test('a stalled tile during a date change hides the old map until timeout, then 
   const view = page.frameLocator('iframe');
   const ready = view.locator('.viirs-map[aria-busy="false"] canvas');
   const loading = view.locator('.viirs-loading');
-  assert.ok(PNG.sync.read(await ready.screenshot()).data.includes(Buffer.from('7cb5f5ff', 'hex')));
+  assert.ok(PNG.sync.read(await ready.screenshot()).data.includes(rgba(palette.earlier)));
   await Promise.all([
     page.waitForRequest(stalled),
     page.waitForEvent('requestfinished', (r) => r.url().endsWith('/9/451/199.png')),
@@ -259,9 +300,9 @@ test('a stalled tile during a date change hides the old map until timeout, then 
   assert.ok(!(await loading.isVisible()));
   await view.getByText(/gray as missing data/).waitFor();
   const pixels = PNG.sync.read(await ready.screenshot()).data;
-  assert.ok(pixels.includes(Buffer.from('acb2b5ff', 'hex')));
-  assert.ok(pixels.includes(Buffer.from('f6f5ecff', 'hex')));
-  assert.ok(!pixels.includes(Buffer.from('7cb5f5ff', 'hex')));
+  assert.ok(pixels.includes(rgba(palette.missing)));
+  assert.ok(pixels.includes(rgba(palette.clear)));
+  assert.ok(!pixels.includes(rgba(palette.earlier)));
   assert.deepEqual(errors, []);
 });
 
@@ -296,7 +337,7 @@ test('350px Web and MCP maps open from Hokkaido to southern Nagano and expand to
       page.waitForResponse((r) => r.url().endsWith('/2/3/1.png') && r.ok()),
       view.getByRole('button', { name: 'Zoom out' }).click(),
     ]);
-    assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(Buffer.from('7cb5f5ff', 'hex')));
+    assert.ok(PNG.sync.read(await canvas.screenshot()).data.includes(rgba(palette.earlier)));
   }
   assert.deepEqual(errors, []);
 });
@@ -417,17 +458,17 @@ test('Web and the sandboxed MCP App render the same interactive VIIRS tiles and 
     const pin = view.locator('.viirs-pin');
     await pin.waitFor();
     assert.match(await result.innerText(), /NDSI 46 · Observed 2026-12-24 UTC/);
-    const checkTile = async (rgb: number) => {
+    const checkTile = async (rgb: string) => {
       for (let i = 0; i < 15; i++) {
         const image = PNG.sync.read(await map.screenshot());
-        if (image.data.includes(Buffer.from([rgb >> 16, (rgb >> 8) & 255, rgb & 255, 255]))) return;
+        if (image.data.includes(rgba(rgb))) return;
       }
-      assert.fail('Tile was not drawn: ' + rgb.toString(16) + ' ' + errors.join(', '));
+      assert.fail('Tile was not drawn: ' + rgb + ' ' + errors.join(', '));
     };
-    await checkTile(0x7cb5f5);
+    await checkTile(palette.earlier);
     await view.locator('.viirs-tools select').selectOption(dates[1]);
     await view.getByText(/NDSI 0 · Observed 2026-12-25 UTC/).waitFor();
-    await checkTile(0xf6f5ec);
+    await checkTile(palette.clear);
     await Promise.all([
       page.waitForResponse((response) => response.url().includes('/api/snow-cover?date=') && response.ok()),
       map.locator('canvas').click({ position: { x: 105, y: 120 } }),
@@ -449,7 +490,7 @@ test('Web and the sandboxed MCP App render the same interactive VIIRS tiles and 
     }
     await view.getByRole('button', { name: 'Show Japan' }).click();
     await view.getByText('Sapporo', { exact: true }).waitFor();
-    await checkTile(0xf6f5ec);
+    await checkTile(palette.clear);
   }
   await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;
@@ -532,12 +573,8 @@ if (local)
       await view.getByText('札幌', { exact: true }).waitFor();
       await ready.waitFor();
       assert.ok(!(await view.locator('.viirs-warning').isVisible()));
-      const data = PNG.sync.read(await ready.screenshot()).data;
-      assert.ok(
-        [0xf6f5ecff, 0x0076c0ff, 0x7cb5f5ff].some((color) =>
-          data.includes(Buffer.from(color.toString(16).padStart(8, '0'), 'hex')),
-        ),
-      );
+      const data = PNG.sync.read(await ready.locator('canvas').screenshot()).data;
+      assert.ok([palette.clear, palette.today, palette.earlier].some((color) => data.includes(rgba(color))));
       if (app) await view.locator('body').screenshot({ path: '.tmp/viirs-real-app.png' });
       else await page.screenshot({ path: '.tmp/viirs-real-web.png', fullPage: true });
       for (const date of latest.dates.slice(1)) {

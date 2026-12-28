@@ -7,6 +7,7 @@ dist/
 apps/worker/public/pagefind/
 apps/worker/public/viirs/maplibre/
 apps/worker/public/viirs/stations.json
+apps/worker/public/viirs/places.json
 packages/snow-data/src/query/place-index.json
 apps/worker/public/_headers
 apps/worker/public/agent-onboarding/SKILL.md

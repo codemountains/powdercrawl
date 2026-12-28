@@ -1,4 +1,5 @@
 import { addProtocol, Map as LibreMap, Marker, NavigationControl, ScaleControl } from './maplibre/maplibre-gl.mjs';
+import { setupSearch } from './search.js';
 
 const root = document.querySelector('.viirs');
 const app = root.hasAttribute('data-app');
@@ -14,10 +15,16 @@ const japanBounds = [122, 20, 154, 46];
 // Keep the same frame from northern Hokkaido through southern Nagano when comparing days.
 const skiRegionBounds = [134.6, 34.8, 146.2, 45.8];
 const tileGrid = { tileSize: 512, minzoom: 2, maxzoom: 9 };
+const pointZoom = 9;
 const t = (ja, en) => (root.lang === 'en' ? en : ja);
 const failedTiles = new Set();
 let warningMessage = '';
-let map, pin, current, pending;
+let map, pin, current, pending, selectedPoint;
+
+const resetSearch = setupSearch(root.querySelector('.viirs-search'), t, (point) => {
+  map.jumpTo({ center: [point.longitude, point.latitude], zoom: pointZoom });
+  void load(select.value, point);
+});
 
 // MapLibre treats HTTP 404 as a sparse pyramid and silently tries parent tiles.
 // Only a valid transparent PNG should reveal the ocean background.
@@ -141,7 +148,8 @@ function describe(point) {
       'Select a point to check snow cover and observation date.',
     );
   const { code, snow, latitude, longitude, ndsi, observedDate, cloudPersistenceDays: days } = point;
-  const coordinates = latitude.toFixed(5) + '°N, ' + longitude.toFixed(5) + '°E';
+  const coordinates =
+    (point.label ? point.label + ' · ' : '') + latitude.toFixed(5) + '°N, ' + longitude.toFixed(5) + '°E';
   if (snow === null) {
     const reason = code === 239 ? t('海', 'Ocean') : code === 237 ? t('湖', 'Lake') : t('欠測', 'No data');
     return [coordinates, reason, t('積雪判定なし', 'No snow determination')].join(' · ');
@@ -193,7 +201,7 @@ function render(data, initial = false) {
     map = new LibreMap({
       container: canvas,
       style: style(date),
-      ...(point ? { center: [point.longitude, point.latitude], zoom: 9 } : { bounds: skiRegionBounds }),
+      ...(point ? { center: [point.longitude, point.latitude], zoom: pointZoom } : { bounds: skiRegionBounds }),
       renderWorldCopies: false,
       dragRotate: false,
       maxPitch: 0,
@@ -246,13 +254,14 @@ function render(data, initial = false) {
     map.setStyle(style(date), { diff: false });
   }
   current = data;
+  selectedPoint = point;
   select.replaceChildren(...data.dates.map((day) => new Option(day, day, false, date === day)));
   if (point) pin.setLngLat([point.longitude, point.latitude]).addTo(map);
   else pin.remove();
   result.textContent = describe(point);
   result.hidden = !app && !point;
   root.querySelector('.viirs-credit span').textContent =
-    t(' · 取得日 ', ' · Accessed ') + data.retrievedAt.slice(0, 10) + t(' UTC · 地名は気象庁', ' UTC · JMA labels');
+    t(' · 取得日 ', ' · Accessed ') + data.retrievedAt.slice(0, 10) + t(' UTC · 観測所は気象庁', ' UTC · JMA stations');
   if (!app && !initial) {
     history.replaceState(null, '', url);
     for (const link of document.querySelectorAll('.site-language, .data-format a, link[type="text/markdown"]')) {
@@ -282,6 +291,8 @@ async function query(date, point, signal) {
 
 async function load(date, point) {
   pending?.abort();
+  // A date change can arrive before the requested point has finished loading.
+  selectedPoint = point;
   const controller = new AbortController();
   pending = controller;
   if (current.date !== date) {
@@ -294,9 +305,12 @@ async function load(date, point) {
   }
   try {
     const data = await query(date, point, controller.signal);
-    if (!controller.signal.aborted) render(data);
+    if (controller.signal.aborted) return;
+    if (point?.label) data.point.label = point.label;
+    render(data);
   } catch {
     if (controller.signal.aborted) return;
+    selectedPoint = current.point;
     select.value = current.date;
     result.textContent = describe(current.point);
     result.hidden = !app && !current.point;
@@ -323,8 +337,9 @@ async function mount(data, showLatest = false) {
   root.removeAttribute('aria-busy');
   canvas.removeAttribute('data-switching');
   unavailable.hidden = true;
+  root.lang = data?.lang === 'en' ? 'en' : 'ja';
+  resetSearch();
   if (!data) return;
-  root.lang = data.lang === 'en' ? 'en' : 'ja';
   document.documentElement.lang = root.lang;
   if (app) {
     document.querySelector('footer output').textContent = '';
@@ -382,7 +397,7 @@ async function mount(data, showLatest = false) {
   }
 }
 
-select.addEventListener('change', () => void load(select.value, current.point));
+select.addEventListener('change', () => void load(select.value, selectedPoint));
 reset.addEventListener('click', () => map.fitBounds(japanBounds, { padding: 12, animate: false }));
 
 function connectApp() {

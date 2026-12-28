@@ -301,6 +301,112 @@ test('350px Web and MCP maps open from Hokkaido to southern Nagano and expand to
   assert.deepEqual(errors, []);
 });
 
+test('Web and MCP map searches center the selected station, ski resort or mountain on the chosen date', async (t) => {
+  const { page, errors } = await openViews(t, env, { lang: 'en' });
+  let catalogs = 0;
+  page.on('request', (request) => {
+    if (request.url() === origin + '/viirs/places.json') catalogs++;
+  });
+  for (const app of [false, true]) {
+    const before = catalogs;
+    await page.goto(origin + (app ? '/host' : '/snow-cover'));
+    const view = app ? page.frameLocator('iframe') : page;
+    const search = view.locator('.viirs-tools input[role="combobox"]');
+    const map = view.locator('.viirs-map[aria-busy="false"]');
+    const pin = view.locator('.viirs-pin');
+    await map.waitFor();
+    assert.equal(catalogs, before);
+
+    await search.fill('白馬岳');
+    await view.getByRole('option', { name: /白馬岳/ }).waitFor();
+    await search.press('Escape');
+    assert.equal(await search.getAttribute('aria-expanded'), 'false');
+    assert.equal(await pin.count(), 0);
+    await view.locator('.viirs-tools select').selectOption(dates[1]);
+    await map.waitFor();
+
+    async function checkPoint(latitude: number, longitude: number) {
+      const coordinates = latitude.toFixed(5) + '°N, ' + longitude.toFixed(5) + '°E';
+      const result = view.locator('.viirs-result').filter({ hasText: coordinates });
+      assert.match(await result.innerText(), /NDSI 0/);
+      assert.equal(await search.getAttribute('aria-expanded'), 'false');
+      const url = new URL(app ? await view.locator('footer a').getAttribute('href') : page.url());
+      assert.equal(url.searchParams.get('date'), dates[1]);
+      assert.equal(Number(url.searchParams.get('latitude')).toFixed(5), latitude.toFixed(5));
+      assert.equal(Number(url.searchParams.get('longitude')).toFixed(5), longitude.toFixed(5));
+      await map.waitFor();
+      const frame = await map.boundingBox();
+      const marker = await pin.boundingBox();
+      assert.ok(Math.abs(marker.x + marker.width / 2 - (frame.x + frame.width / 2)) < 2);
+      assert.ok(Math.abs(marker.y + marker.height / 2 - (frame.y + frame.height / 2)) < 2);
+    }
+
+    await search.fill(app ? 'hakuba' : 'はくば');
+    const station = view.getByRole('option', { name: app ? /Station/i : /観測所/ });
+    assert.match(await station.innerText(), app ? /Hakuba/ : /白馬/);
+    await search.press('ArrowDown');
+    assert.equal(await station.getAttribute('aria-selected'), 'true');
+    await search.press('Enter');
+    await checkPoint(36.69833, 137.86167);
+
+    await search.fill('八方尾根');
+    const resort = view.getByRole('option', { name: /白馬八方尾根スキー場/ });
+    assert.match(await resort.innerText(), app ? /Ski resort/i : /上部/);
+    assert.ok(await view.locator('body').evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await resort.click();
+    await checkPoint(36.696971, 137.799283);
+
+    await search.fill('白馬乗鞍岳');
+    const mountain = view.getByRole('option', { name: /乗鞍岳/ });
+    assert.match(await mountain.innerText(), app ? /Mountain/i : /山/);
+    await mountain.click();
+    await checkPoint(36.788274, 137.799157);
+    assert.equal(catalogs, before + 1);
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('map search retries a failed catalog, waits for IME input and keeps the latest selection', async (t) => {
+  const { page, errors } = await openViews(t, env, args);
+  await page.setViewportSize({ width: 350, height: 840 });
+  await page.route('**/viirs/places.json', (route) => route.abort(), { times: 1 });
+  await page.goto(origin + '/snow-cover');
+  const search = page.getByRole('combobox', { name: /観測所/ });
+  await search.fill('富士山');
+  await page.getByText(/候補を読み込めません/).waitFor();
+  await search.fill('該当なし');
+  await page.getByText(/見つかりません/).waitFor();
+  await search.dispatchEvent('compositionstart');
+  await search.fill('高尾山');
+  await search.press('Enter');
+  assert.equal(await search.getAttribute('aria-expanded'), 'false');
+  await search.dispatchEvent('compositionend');
+  const twins = page.getByRole('option', { name: /高尾山.*和歌山県.*941 m/ });
+  await twins.first().waitFor();
+  assert.equal(new Set(await twins.allTextContents()).size, 2);
+  assert.equal(await page.locator('.viirs-pin').count(), 0);
+
+  // Switch dates while the original point request is still in flight.
+  await page.route('**/api/snow-cover?date=' + dates[0] + '&*', () => {}, { times: 1 });
+  await search.fill('白馬');
+  await Promise.all([
+    page.waitForRequest((request) => request.url().includes('latitude=36.696971')),
+    page.getByRole('option', { name: /白馬八方尾根スキー場/ }).click(),
+  ]);
+  await page.locator('.viirs-tools select').selectOption(dates[1]);
+  await page
+    .locator('.viirs-result')
+    .filter({ hasText: /白馬八方尾根スキー場.*上部.*NDSI 0/ })
+    .waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('date'), dates[1]);
+  await page.locator('.viirs-map canvas').click({ position: { x: 80, y: 110 } });
+  await page
+    .locator('.viirs-result')
+    .filter({ hasText: /NDSI 0/, hasNotText: /白馬/ })
+    .waitFor();
+  assert.deepEqual(errors, []);
+});
+
 test('Web and the sandboxed MCP App render the same interactive VIIRS tiles and point dates', async (t) => {
   const { page, output, errors } = await openViews(t, env, args);
   for (const app of [false, true]) {

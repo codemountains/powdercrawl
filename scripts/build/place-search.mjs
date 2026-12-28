@@ -6,13 +6,13 @@ import { prefectures } from '../shared/prefectures.ts';
 const input = (file) => readFileSync(new URL('../../data/' + file, import.meta.url), 'utf8');
 const master = (name) => parse(input(name + '/master.csv'), { columns: true, bom: true });
 const municipalities = JSON.parse(input('ski-resorts/municipalities.json'));
-const records = new Map();
+export const records = new Map();
 
 function add(id, spellings, prefectureIds, detail) {
   if (records.has(id)) throw Error('Duplicate place ID: ' + id);
   const names = [detail[0], ...spellings].filter(Boolean).map(normalizeAreaInput);
   // Normalization folds whitespace to spaces. A tab keeps a match inside one spelling.
-  records.set(id, { names: [...new Set(names)].join('\t'), prefectureIds, detail: JSON.stringify(detail) });
+  records.set(id, { names: [...new Set(names)].join('\t'), prefectureIds, detail });
 }
 
 function position(row, prefix = '') {
@@ -50,7 +50,7 @@ const index = {
   ids: ids.join('\n'),
   names: ids.map((id) => records.get(id).names).join('\n'),
   prefectures: ids.map((id) => records.get(id).prefectureIds).join('\n'),
-  details: ids.map((id) => records.get(id).detail).join('\n'),
+  details: ids.map((id) => JSON.stringify(records.get(id).detail)).join('\n'),
 };
 const content = JSON.stringify(index);
 if (!existsSync(output) || readFileSync(output, 'utf8') !== content) writeFileSync(output, content);

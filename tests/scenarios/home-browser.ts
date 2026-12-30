@@ -254,17 +254,17 @@ test('GETTING STARTED isotherms follow the site theme over the device setting', 
   assert.deepEqual(await tiles(), light);
 });
 
-for (const { reducedMotion, behavior, animation, falling } of [
-  { reducedMotion: 'no-preference', behavior: 'move by default', animation: 'headline-shimmer', falling: true },
-  { reducedMotion: 'reduce', behavior: 'stay still with reduced motion', animation: 'none', falling: false },
+for (const { reducedMotion, behavior, falling } of [
+  { reducedMotion: 'no-preference', behavior: 'moves by default', falling: true },
+  { reducedMotion: 'reduce', behavior: 'stays still with reduced motion', falling: false },
 ] as const) {
-  test(`hero headline gradient and snow on the mountains ${behavior}`, async (t) => {
+  test(`the headline stays still and snow on the mountains ${behavior}`, async (t) => {
     const page = await browser.newPage({ reducedMotion });
     t.after(() => page.close());
     await serveHome(page);
     await page.goto(origin);
     const name = await page.locator('.headline-line em').evaluate((element) => getComputedStyle(element).animationName);
-    assert.equal(name, animation);
+    assert.equal(name, 'none');
 
     const scene = page.locator('.hero-scene.is-drawn');
     await scene.waitFor();

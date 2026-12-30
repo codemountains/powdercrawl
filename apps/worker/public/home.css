@@ -158,18 +158,18 @@ main {
   margin: 0 auto;
   padding-inline: 1rem;
 }
-/* All section labels share one style. This blue keeps 4.5:1 contrast for small text even on the hero sky. */
 .hero-label,
 .section-label {
   display: block;
   margin-bottom: 0.625rem;
+}
+.section-label {
   color: var(--label);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.075em;
 }
-.hero-label,
 .hero-copy h1,
 .section-heading {
   font-family: var(--display);
@@ -650,7 +650,6 @@ main {
   .hero-copy {
     padding-inline: 0.9rem;
   }
-  .hero-label,
   .section-label {
     font-size: 0.75rem;
   }

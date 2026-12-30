@@ -59,14 +59,7 @@
   width: calc(var(--cm) * 0.5%);
   height: 0.875rem;
   border-radius: 2px;
-  background:
-    repeating-radial-gradient(
-      ellipse 5rem 3rem at 20% 240%,
-      transparent 0 0.7rem,
-      light-dark(#6b6e7338, #acc9dc50) 0.75rem,
-      transparent 0.8rem
-    ),
-    linear-gradient(to right, light-dark(#e8ebed, #334959), light-dark(#d9dbe0, #4e697d));
+  background: light-dark(#d9dbe0, #4e697d);
 }
 .depth-bar strong {
   position: absolute;

@@ -96,6 +96,42 @@ test('at 22:00 JST only the absence of a bulletin is cached for five page loads'
   assert.equal(upstream.mock.callCount(), 4);
 });
 
+test('a bulletin delivered early leaves other regions available and appears at its issue time', async (t) => {
+  const demo = sample.ratings[0];
+  const issued = Date.parse(demo.avalanche_information.announced_at);
+  t.mock.timers.enable({ apis: ['Date'], now: issued - 10 * 60_000 });
+  const { store, upstream, env } = cacheFixture(t);
+  env.AVALANCHE_REGION_CODES = 'demo,early';
+  const other = {
+    ...demo,
+    avalanche_information: {
+      ...demo.avalanche_information,
+      announced_at: demo.avalanche_information.announced_at.replace('T07', 'T06'),
+    },
+  };
+  const early = { ...demo, code: 'early' };
+  upstream.mock.mockImplementation(async () => Response.json([other, early]));
+  const load = async (params: string) => {
+    const response = await app.request('https://powder.example/en/avalanche' + params, {}, env);
+    assert.equal(response.status, 200);
+    return response.text();
+  };
+  assert.match(await load(''), /region=early/);
+  assert.match(await load('?region=demo'), /Considerable/);
+  const withheld = await load('?region=early');
+  assert.match(withheld, /No current bulletin/);
+  assert.doesNotMatch(withheld, /Considerable|jan-current/);
+  assert.equal(upstream.mock.callCount(), 1);
+  // The usual 15 minutes would keep the absence of this bulletin five minutes past its issue time.
+  const [entry] = store.values();
+  assert.equal(entry.expiration, issued / 1000);
+  assert.deepEqual(JSON.parse(entry.value).value, [other, { ...early, avalanche_information: null }]);
+  t.mock.timers.tick(10 * 60_000);
+  assert.match(await load('?region=early'), /Considerable/);
+  assert.equal(upstream.mock.callCount(), 2);
+  assert.equal([...store.values()][0].expiration, issued / 1000 + 900);
+});
+
 test('five web searches cache only approved ratings despite a malformed unapproved bulletin', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now });
   const { store, upstream, env } = cacheFixture(t);

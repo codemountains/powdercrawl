@@ -27,21 +27,17 @@ function expiration(source: Source, headers: Headers, now: number, deadline: num
   const age = Number(headers.get('Age') ?? 0);
   if (!Number.isSafeInteger(age) || age < 0) return 0;
   const end = now + (seconds - age) * 1000;
-  // KV takes an absolute Unix timestamp in whole seconds. Never round up past 22:00 JST.
+  // KV takes an absolute Unix timestamp in whole seconds. Never round up past the deadline.
   return Math.floor(Math.min(end, deadline) / 1000);
 }
 
 function validate(source: Source, value: object, now: number, approved: ReadonlySet<string>) {
   if (source === 'areas') return parseAreas(value) && { value, deadline: Infinity };
-  const regions = parseRatings(value, now, approved);
-  if (!regions || regions.length !== approved.size) return null;
-  // parseRatings strips expired bulletins. A list of region names with no ratings can
-  // keep its normal TTL. Any remaining bulletin caps the entire entry at its own deadline.
-  let deadline = Infinity;
-  for (const { avalanche_information: bulletin } of regions) {
-    if (bulletin) deadline = Math.min(deadline, Date.parse(bulletin.expires_at));
-  }
-  return { value: regions, deadline };
+  const ratings = parseRatings(value, now, approved);
+  if (!ratings || ratings.regions.length !== approved.size) return null;
+  // parseRatings strips expired and not yet issued bulletins. The next issue or expiry caps the
+  // entire entry. A list of region names with neither can keep its normal TTL.
+  return { value: ratings.regions, deadline: ratings.deadline };
 }
 
 export async function relayAvalanche(

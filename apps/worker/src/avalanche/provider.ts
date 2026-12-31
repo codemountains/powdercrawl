@@ -84,18 +84,18 @@ function jstTime(value: string) {
   return time;
 }
 
-function bulletin(value: unknown, now: number): Bulletin | null {
-  if (value === null) return null;
+// until is when the visible state next changes: at issue for an early bulletin, at expiry for a current one.
+function bulletin(value: unknown, now: number): { current: Bulletin | null; until: number } {
+  if (value === null) return { current: null, until: Infinity };
   if (!record(value)) throw new Error('Invalid JAN bulletin.');
   const { announced_at, expires_at, url_ja, url_en } = value;
   if (typeof announced_at !== 'string' || typeof expires_at !== 'string') throw new Error('Missing JAN timestamp.');
   const issued = jstTime(announced_at);
   const expires = jstTime(expires_at);
-  if (expires !== jstDayStart(issued) + 22 * HOUR || issued >= expires || issued > now)
-    throw new Error('Invalid JAN validity period.');
-  if (now >= expires) return null;
+  if (expires !== jstDayStart(issued) + 22 * HOUR || issued >= expires) throw new Error('Invalid JAN validity period.');
+  if (now >= expires) return { current: null, until: Infinity };
   if (!isDetailUrl(url_ja) || !isDetailUrl(url_en)) throw new Error('Invalid JAN detail link.');
-  return {
+  const current = {
     announced_at,
     expires_at,
     url_ja,
@@ -104,14 +104,22 @@ function bulletin(value: unknown, now: number): Bulletin | null {
     treeline: band(value.treeline),
     below_treeline: band(value.below_treeline),
   };
+  // JAN can deliver a bulletin before its issue time. Withhold it without failing the other regions.
+  return issued > now ? { current: null, until: issued } : { current, until: expires };
 }
 
-export function parseRatings(payload: unknown, now: number, approved?: ReadonlySet<string>): Region[] | null {
+/** The regions as of now, and the earliest time a bulletin in the payload is issued or expires. */
+export function parseRatings(
+  payload: unknown,
+  now: number,
+  approved?: ReadonlySet<string>,
+): { regions: Region[]; deadline: number } | null {
   try {
     // Accept a bare array or an envelope containing a single list of regions.
     const list = record(payload) && Object.keys(payload).length === 1 ? Object.values(payload)[0] : payload;
     if (!Array.isArray(list) || !list.length || !Number.isFinite(now)) return null;
     const regions: Region[] = [];
+    let deadline = Infinity;
     const seen = new Set<string>();
     for (const row of list) {
       if (!record(row)) return null;
@@ -127,9 +135,11 @@ export function parseRatings(payload: unknown, now: number, approved?: ReadonlyS
       )
         return null;
       seen.add(id);
-      regions.push({ code: id, name_ja, name_en, avalanche_information: bulletin(row.avalanche_information, now) });
+      const { current, until } = bulletin(row.avalanche_information, now);
+      deadline = Math.min(deadline, until);
+      regions.push({ code: id, name_ja, name_en, avalanche_information: current });
     }
-    return regions;
+    return { regions, deadline };
   } catch {
     return null;
   }
@@ -138,7 +148,7 @@ export function parseRatings(payload: unknown, now: number, approved?: ReadonlyS
 export async function ratings(env: Env, now: number, approved?: ReadonlySet<string>): Promise<Region[] | null> {
   try {
     const payload = await env.HEARTBEAT.avalanche('ratings', approved && [...approved]);
-    return parseRatings(payload, now, approved);
+    return parseRatings(payload, now, approved)?.regions ?? null;
   } catch {
     return null;
   }

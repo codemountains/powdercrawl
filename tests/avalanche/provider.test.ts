@@ -110,7 +110,6 @@ test('JAN stops showing ratings at 22:00 JST and distinguishes missing bulletins
   assert.deepEqual(await ratings(env, expires), without);
   assert.deepEqual(await ratings(env, expires + 12 * 3600000), without);
   assert.deepEqual(await ratings(provider(without), now), without);
-  assert.equal(await ratings(env, now - 1), null);
   const unavailable = {
     HEARTBEAT: {
       avalanche: async () => {
@@ -120,6 +119,26 @@ test('JAN stops showing ratings at 22:00 JST and distinguishes missing bulletins
   } as unknown as Env;
   assert.equal(await ratings(unavailable, now), null);
   assert.equal(await areas(unavailable), null);
+});
+
+test('a bulletin delivered before its issue time is withheld without hiding other regions', async () => {
+  const issued = Date.parse(bulletin.announced_at);
+  const early = { ...region, code: 'early' };
+  const other = {
+    ...region,
+    avalanche_information: { ...bulletin, announced_at: bulletin.announced_at.replace('T07', 'T06') },
+  };
+  const env = provider([early, other]);
+  assert.deepEqual(await ratings(env, issued - 1), [{ ...early, avalanche_information: null }, other]);
+  assert.deepEqual(await ratings(env, issued), [early, other]);
+  for (const invalid of [
+    { expires_at: '2026-12-24T23:00:00+09:00' },
+    { url_ja: 'http://nadare.jp/example' },
+    { alpine: { level: 0, color: '#ffffff' } },
+  ]) {
+    const malformed = { ...early, avalanche_information: { ...bulletin, ...invalid } };
+    assert.equal(await ratings(provider([malformed, other]), issued - 1), null);
+  }
 });
 
 test('invalid dates, links, colors, levels, missing fields and ambiguous codes fail closed', async () => {

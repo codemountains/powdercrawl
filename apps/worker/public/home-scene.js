@@ -1,6 +1,6 @@
 const container = document.querySelector('.hero-scene');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const lightText = ['.hero-label', '.headline-line em'].flatMap((selector) => document.querySelector(selector) ?? []);
+const lightText = document.querySelector('.headline-line em');
 
 const eye = { y: 132, z: 40 };
 const lookDown = Math.tan((13 * Math.PI) / 180);
@@ -494,29 +494,20 @@ async function start() {
     Object.assign(land, { width, height });
   }
 
-  // Finds the box around the light text, from its line boxes rather than its elements, which can be wider.
   function measureLightText(height) {
     const scale = canvas.height / height;
     soft = 140 * scale;
-    const frame = container.getBoundingClientRect();
-    const boxes = lightText.map((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return range.getBoundingClientRect();
-    });
-    if (!boxes.length) {
+    if (!lightText) {
       copy = [-1e4, -1e4, 0, 0];
       return;
     }
-    const left = Math.min(...boxes.map((box) => box.left)) - frame.left;
-    const right = Math.max(...boxes.map((box) => box.right)) - frame.left;
-    const top = Math.min(...boxes.map((box) => box.top)) - frame.top;
-    const bottom = Math.max(...boxes.map((box) => box.bottom)) - frame.top;
+    const frame = container.getBoundingClientRect();
+    const box = lightText.getBoundingClientRect();
     copy = [
-      ((left + right) / 2) * scale,
-      (height - (top + bottom) / 2) * scale,
-      ((right - left) / 2) * scale,
-      ((bottom - top) / 2) * scale,
+      (box.left - frame.left + box.width / 2) * scale,
+      (height - (box.top - frame.top + box.height / 2)) * scale,
+      (box.width / 2) * scale,
+      (box.height / 2) * scale,
     ];
   }
 

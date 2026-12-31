@@ -125,7 +125,7 @@ main {
 .landing-hero {
   position: relative;
   isolation: isolate;
-  padding-block: clamp(8.8125rem, 9.09vw + 3.085rem, 9.625rem) clamp(3rem, 6vw, 5rem);
+  padding-block: clamp(10.8125rem, 9.09vw + 5.085rem, 11.625rem) clamp(3rem, 6vw, 5rem);
   text-align: center;
 }
 .landing-hero .hero-scene {
@@ -642,7 +642,7 @@ main {
     padding-block: 1.25rem;
   }
   .landing-hero {
-    padding: 1.75rem 0 3rem;
+    padding: 3.75rem 0 3rem;
   }
   .hero-copy {
     padding-inline: 0.9rem;

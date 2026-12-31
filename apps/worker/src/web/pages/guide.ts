@@ -615,8 +615,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 [
                   'get_weather_forecast',
                   t(
-                    '山やスキー場の place_id、または緯度・経度と任意の標高（m）で、Open-Meteo の毎時予報と日別降雪量を取得する。スキー場の point は上部（upper、既定）か麓（base）を指定する。forecast_days は日本時間の今日から1〜7日間（既定3日）。models でモデル、hourly で毎時の項目を選ぶ',
-                    'Get hourly forecasts and daily snowfall totals from Open-Meteo by mountain or ski resort place_id, or by coordinates and optional elevation in metres. For resorts choose upper (default) or base. Set forecast_days to 1–7 days starting today in JST (default 3). Use models to pick forecast models and hourly to select hourly variables.',
+                    '山やスキー場の place_id、または緯度・経度と任意の標高（m）で、Open-Meteo の毎時予報と日別降雪量を取得する。スキー場の point は上部（upper、既定）か麓（base）を指定する。forecast_days は日本時間の今日から1〜7日間（既定3日）。models でモデル、hourly で毎時の項目を選ぶ。上空の気温は hourly に temperature_850hPa、temperature_700hPa、temperature_500hPa を指定する',
+                    'Get hourly forecasts and daily snowfall totals from Open-Meteo by mountain or ski resort place_id, or by coordinates and optional elevation in metres. For resorts choose upper (default) or base. Set forecast_days to 1–7 days starting today in JST (default 3). Use models to pick forecast models and hourly to select hourly variables. For temperatures aloft, explicitly select temperature_850hPa, temperature_700hPa and temperature_500hPa.',
                   ),
                 ],
                 [
@@ -998,6 +998,10 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               t(
                 '予報の対象時刻は日本時間です。たとえば9時の降雪量（cm）と降水量（mm）は直前の1時間分、積雪深（m）は9時時点の予報です。観測所の積雪深は cm で示します。',
                 'Forecast times are in JST. At 09:00, snowfall (cm) and precipitation (mm) cover the preceding hour. Forecast snow depth (m) refers to 09:00 itself. Station snow depth uses cm.',
+              ),
+              t(
+                '上空の気温予報（℃）は、各時刻に気圧が850、700、500 hPaとなる高さでの気温です。高さの目安はそれぞれ約1,500 m、約3,000 m、約5,600 mで、場所や時刻によって変わります。寒気の流入を調べるときは、同じモデル、同じ気圧面で気温の推移を見てください。',
+                'Temperatures aloft (°C) apply at the forecast hour. The 850, 700 and 500 hPa levels are roughly 1,500, 3,000 and 5,600 m above sea level, respectively. Their heights vary with location and time. To look for incoming cold air, follow the temperature at the same pressure level over time within each model.',
               ),
               t(
                 '取得時刻は Powdercrawl が各モデルの予報を受け取った時刻です。モデルごとに予報を一時保存して更新するため、取得時刻が異なることがあります。同じリンクを開いても、予報が更新されると値が変わることがあります。',

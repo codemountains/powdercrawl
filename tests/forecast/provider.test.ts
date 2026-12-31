@@ -21,14 +21,15 @@ const single = (model: Model, params: object = {}): ModelInput => ({
 
 test('one bounded forecast request has a stable key and preserves exact coordinates and omitted elevation', () => {
   const defaults = parseInput(point);
-  assert.deepEqual(defaults, { ...point, forecast_days: 3, models, hourly });
+  assert.deepEqual(defaults, { ...point, forecast_days: 3, models, hourly: hourly.slice(0, 10) });
+  assert.ok(defaults.hourly.every((variable) => !variable.endsWith('hPa')));
   const reversed = parseInput({
     ...point,
     elevation: undefined,
     models: models.toReversed(),
     hourly: hourly.toReversed(),
   });
-  assert.equal(JSON.stringify(defaults), JSON.stringify(reversed));
+  assert.equal(JSON.stringify(parseInput({ ...point, hourly })), JSON.stringify(reversed));
   for (const bad of [
     null,
     [],
@@ -48,6 +49,7 @@ test('one bounded forecast request has a stable key and preserves exact coordina
     { ...point, models: ['jma_seamless', 'jma_seamless'] },
     { ...point, models: [] },
     { ...point, hourly: ['snowfall', 'snowfall'] },
+    { ...point, hourly: ['temperature_925hPa'] },
     { ...point, hourly: ['unknown'] },
     { ...point, models: ['best_match'] },
   ]) {
@@ -56,10 +58,13 @@ test('one bounded forecast request has a stable key and preserves exact coordina
 });
 
 test('a response keeps every time, unit, value and unsupported series from the provider', async () => {
-  const input = single('jma_seamless', { elevation: 1800, forecast_days: 7 });
+  const input = single('jma_seamless', { elevation: 1800, forecast_days: 7, hourly });
   const original = forecastFixture(input, now);
   original.hourly.snowfall[0] = 2.67;
   original.hourly.temperature_2m[0] = -8.2;
+  original.hourly.temperature_850hPa[0] = -9.4;
+  original.hourly.temperature_700hPa[0] = -18.3;
+  original.hourly.temperature_500hPa[0] = -35.1;
   const forecast = await fetchForecast(
     input,
     async (url, init) => {

@@ -1,5 +1,5 @@
 import { type Place, type PlaceKind, type SnowData, snowfallHours } from '@powdercrawl/snow-data/query';
-import type { ForecastInput } from '../forecast/provider';
+import { type ForecastInput, pressureTemperatures } from '../forecast/provider.ts';
 
 export type Locale = 'ja' | 'en';
 
@@ -38,12 +38,23 @@ export const forecastLicenseUrl = 'https://creativecommons.org/licenses/by/4.0/'
 
 type ForecastPoint = Pick<ForecastInput, 'latitude' | 'longitude' | 'elevation'> | Place;
 
-export function forecastPointLink(origin: string, lang: Locale, input: ForecastPoint): Link {
-  return {
-    label: translator(lang)('周辺のモデル別予報を見る（Open-Meteo）', 'View nearby forecasts by model (Open-Meteo)'),
-    href: forecastPointUrl(origin, lang, input).href,
-    nofollow: true,
-  };
+export function forecastPointLinks(origin: string, lang: Locale, input: ForecastPoint): Link[] {
+  const t = translator(lang);
+  const point = forecastPointUrl(origin, lang, input);
+  const aloft = new URL(point);
+  aloft.searchParams.set('hourly', pressureTemperatures.join(','));
+  return [
+    {
+      label: t('周辺のモデル別予報を見る（Open-Meteo）', 'View nearby forecasts by model (Open-Meteo)'),
+      href: point.href,
+      nofollow: true,
+    },
+    {
+      label: t('上空の気温予報（850・700・500 hPa）', 'Temperature forecasts at 850, 700 and 500 hPa'),
+      href: aloft.href,
+      nofollow: true,
+    },
+  ];
 }
 
 function forecastPointUrl(origin: string, lang: Locale, input: ForecastPoint) {
@@ -209,7 +220,7 @@ export type Table = {
   rowHeader?: number;
   visibleColumns?: number;
 } & (
-  | { presentation?: 'latest' | 'hourly' | 'daily'; rows: Cell[][] }
+  | { presentation?: 'latest' | 'hourly' | 'daily' | 'pressure'; rows: Cell[][] }
   | {
       presentation: 'ranking';
       periodHours: number;

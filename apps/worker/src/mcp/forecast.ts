@@ -22,7 +22,13 @@ export const forecastSelection = z.strictObject({
     .describe('Elevation in metres for Open-Meteo. Omit for its terrain elevation.'),
   forecast_days: z.int().min(limits.forecast_days[0]).max(limits.forecast_days[1]),
   models: z.array(z.enum(models)).min(1).max(models.length),
-  hourly: z.array(z.enum(hourly)).min(1).max(hourly.length),
+  hourly: z
+    .array(z.enum(hourly))
+    .min(1)
+    .max(hourly.length)
+    .describe(
+      'Explicitly select temperature_850hPa, temperature_700hPa or temperature_500hPa for forecasts aloft. Pressure levels vary in height.',
+    ),
 });
 const inputSchema = cacheJsonSchema(
   forecastSelection.partial().extend({
@@ -79,7 +85,7 @@ export const forecastGuidance =
 const description = [
   forecastGuidance,
   'Get hourly forecasts and daily snowfall around a search point in or near Japan. Pass either a place_id from get_nearby_snow (point only for a ski resort) or latitude and longitude with optional elevation. Flag estimated points. Coordinates and optional elevation go to Open-Meteo. The citation URL includes your location selection.',
-  'Choose 1–7 days starting today JST (default 3). Omit models or hourly for all options. Use data.hourly.time and data.hourly_units.',
+  'Choose 1–7 days starting today JST (default 3). Omit models for all models. Omitting hourly returns all variables except pressure-level temperatures. Use data.hourly.time and data.hourly_units.',
   'Always use data.daily.snowfall_sum for daily totals, with data.daily.time (JST) and data.daily_units. Preserve negative values. Keep null unavailable. Multiple models use variable_model keys such as snowfall_sum_ecmwf_ifs.',
   'Cite each model with its forecast date or time, data.modelMetadata[model].fetchedAt, url, Open-Meteo source and CC BY 4.0 licenseUrl. Distinguish each model’s grid in data.modelMetadata from the requested point. The summary uses the first grid and oldest retrieval. For measured snow use observation tools.',
 ].join(' ');

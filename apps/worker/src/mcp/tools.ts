@@ -24,6 +24,7 @@ import {
 } from '@powdercrawl/snow-data/query';
 import { comparisonWindowHours, historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
 import * as z from 'zod';
+import { pressureTemperatures } from '../forecast/provider';
 import {
   availableBound,
   citation,
@@ -188,7 +189,7 @@ function selectElements(row: HistoryRow, elements: HistoryElement[]) {
 
 // Clients can retain an older tools/list and skill independently of the server version.
 export const toolUpdate = {
-  toolsRevision: '2026-12-27.1',
+  toolsRevision: '2026-12-31.1',
   addedOutputs: {
     show_avalanche_danger: ['announcedAt', 'expiresAt'],
     get_weather_forecast: ['data.modelMetadata', 'data.daily', 'data.daily_units', 'place', 'placeSources'],
@@ -208,6 +209,7 @@ export const toolUpdate = {
     get_observation_history: ['from_jst', 'to_jst', 'elements'],
   },
   historyElements,
+  addedForecastHourly: pressureTemperatures,
   note: 'If a needed tool or input is missing, the plugin or connector may have an older tool list.',
 };
 

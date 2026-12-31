@@ -8,11 +8,12 @@ import { localWorker } from '../support/local-worker.mjs';
 export async function verifyForecast(origin) {
   const name = 'get_weather_forecast';
   const point = { latitude: 36.701, longitude: 137.83, elevation: 1800 };
+  const temperatures = ['temperature_850hPa', 'temperature_700hPa', 'temperature_500hPa'];
   const input = {
     ...point,
     forecast_days: 1,
     models: ['jma_seamless', 'ecmwf_ifs'],
-    hourly: ['snowfall', 'snow_depth'],
+    hourly: ['snowfall', 'snow_depth', ...temperatures],
   };
   const now = Date.parse('2026-12-22T12:00:00+09:00');
   function fixture(model, elevation) {
@@ -21,6 +22,11 @@ export async function verifyForecast(origin) {
       data.latitude = 36.73;
       data.longitude = 137.91;
       data.hourly.snowfall[2] = 3.25;
+    }
+    if (model === 'jma_seamless') {
+      data.hourly.temperature_850hPa[2] = -9;
+      data.hourly.temperature_700hPa[2] = -18;
+      data.hourly.temperature_500hPa[2] = -36;
     }
     return { ...data, generationtime_ms: 0.15, timezone_abbreviation: 'GMT+9' };
   }
@@ -53,7 +59,8 @@ export async function verifyForecast(origin) {
     );
     const { tools } = await client.listTools();
     for (const toolName of [name, 'compare_places']) {
-      const { description } = tools.find((tool) => tool.name === toolName);
+      const { description, inputSchema } = tools.find((tool) => tool.name === toolName);
+      for (const variable of temperatures) assert.ok(inputSchema.properties.hourly.items.enum.includes(variable));
       assert.match(description, /surrounding area/);
       assert.match(description, /official JMA forecast/);
       assert.match(description, /Do not blend models, adjust values using observations or fill gaps/);
@@ -71,7 +78,9 @@ export async function verifyForecast(origin) {
     assert.ok(!result.isError, JSON.stringify(result.content));
     const forecast = result.structuredContent;
     assert.deepEqual(JSON.parse(result.content[0].text), forecast);
-    const updates = JSON.parse(result.content[1].text).addedOutputs[name];
+    const notice = JSON.parse(result.content[1].text);
+    assert.deepEqual(notice.addedForecastHourly, temperatures);
+    const updates = notice.addedOutputs[name];
     assert.ok(updates.includes('data.daily') && updates.includes('data.daily_units'));
     assert.deepEqual(forecast.request, input);
     const { modelMetadata } = forecast.data;
@@ -115,6 +124,7 @@ export async function verifyForecast(origin) {
     assert.equal(await calls(), 2);
     const url = new URL(forecast.url);
     assert.equal(url.pathname, '/en/forecast');
+    assert.equal(url.searchParams.get('hourly'), input.hourly.join(','));
     for (const path of ['/forecast', '/en/forecast.md']) {
       url.pathname = path;
       const page = await runtime.dispatchFetch(url.href);
@@ -221,6 +231,7 @@ export async function verifyForecast(origin) {
     assert.ok(
       markdown.includes('View nearby forecasts by model (Open-Meteo)](' + origin + '/en/forecast?' + base + ')'),
     );
+    assert.ok(markdown.includes(origin + '/en/forecast?' + base + '&hourly=' + temperatures.join('%2C')));
     const mountain = await runtime.dispatchFetch(origin + '/observations/nearby-snow?place_id=mountain-000465');
     assert.ok((await mountain.text()).includes('href="' + origin + '/forecast?place_id=mountain-000465"'));
     const candidates = await runtime.dispatchFetch(origin + '/observations/nearby-snow.md?q=八方尾根');

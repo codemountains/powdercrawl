@@ -16,12 +16,17 @@ const modelNames: Record<Model, string> = {
   icon_seamless: 'ICON Seamless',
 };
 
-const labels: Record<Variable, [string, string]> = {
+type ForecastSection = Section & { id: string; heading: string };
+
+const labels: Record<Variable, [string, string] | { pressure: string }> = {
   snowfall: ['1時間降雪量', '1-hour snowfall'],
   snow_depth: ['積雪深', 'Snow depth'],
   precipitation: ['1時間降水量', '1-hour precipitation'],
   rain: ['1時間雨量', '1-hour rain'],
   temperature_2m: ['気温（地上2 m）', 'Air temperature at 2 m'],
+  temperature_850hPa: { pressure: '850 hPa' },
+  temperature_700hPa: { pressure: '700 hPa' },
+  temperature_500hPa: { pressure: '500 hPa' },
   wet_bulb_temperature_2m: ['湿球温度（地上2 m）', 'Wet-bulb temperature at 2 m'],
   wind_speed_10m: ['風速（地上10 m）', 'Wind speed at 10 m'],
   wind_direction_10m: ['風向（地上10 m）', 'Wind direction at 10 m'],
@@ -52,12 +57,25 @@ export function forecastQuery(query: URLSearchParams, lang: Locale) {
 export function forecastView({ data, request, fetchedAt, source }: Forecast, lang: Locale, place?: Place): Page {
   const t = translator(lang);
   const multiple = request.models.length > 1;
+  const columns = request.hourly.map((variable) => labels[variable]);
+  const aloftOnly = columns.every((label) => 'pressure' in label);
+  const names = columns.map((label) => {
+    if (!('pressure' in label)) return t(...label);
+    if (aloftOnly) return label.pressure;
+    return t('気温（' + label.pressure + '）', 'Air temperature at ' + label.pressure);
+  });
+  const pressureNote = columns.some((label) => 'pressure' in label)
+    ? t(
+        '寒気の流入を調べるには、モデルごとに同じ気圧面の気温を時系列で比較してください。気圧面の高度は場所や時刻によって変わります。',
+        ' To check for incoming cold air, track temperatures over time at the same pressure level in each model. The height of each level varies by location and time.',
+      )
+    : '';
   const grid = t('応答の格子中心（緯度・経度）', 'Returned grid center (latitude, longitude)');
   const elevation = t('応答の標高', 'Returned elevation');
   const retrieved = t('取得時刻', 'Retrieved');
   const dailyTitle = t('日別降雪量', 'Daily snowfall totals');
   const dailyKeys = request.models.map((model) => seriesKey(request, model, dailyVariable));
-  const daily: Section = {
+  const daily: ForecastSection = {
     id: 'daily',
     heading: dailyTitle,
     paragraphs: [
@@ -77,14 +95,48 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
       ]),
     },
   };
+  const hourly = request.models.map((model): ForecastSection => {
+    const keys = request.hourly.map((variable) => seriesKey(request, model, variable));
+    const metadata = multiple ? data.modelMetadata[model] : undefined;
+    return {
+      id: model,
+      heading: modelNames[model],
+      paragraphs: metadata
+        ? [
+            `${grid} ${metadata.latitude}, ${metadata.longitude} · ${elevation} ${metadata.elevation} m · ${retrieved} ${jstTime(metadata.fetchedAt)} JST`,
+          ]
+        : undefined,
+      table: {
+        presentation: aloftOnly ? 'pressure' : undefined,
+        headers: [
+          aloftOnly ? t('日時（JST）', 'Time (JST)') : t('予報対象日時（JST）', 'Forecast time (JST)'),
+          ...keys.map((key, i) => {
+            const unit = data.hourly_units[key];
+            return names[i] + (unit === 'undefined' ? '' : ' (' + unit + ')');
+          }),
+        ],
+        rows: data.hourly.time.map((time, i) => [
+          { kind: 'time', iso: time + '+09:00', label: time.replace('T', ' ') },
+          ...keys.map((key) => String(data.hourly[key][i] ?? '—')),
+        ]),
+      },
+    };
+  });
+  const tables = aloftOnly ? [...hourly, daily] : [daily, ...hourly];
   return {
-    title: place
-      ? t(place.name + '周辺のモデル別予報', 'Model forecasts near ' + place.name)
-      : t('指定座標周辺のモデル別予報', 'Model forecasts near the requested coordinates'),
-    description: t(
-      'Open-Meteo が提供する数値予報モデル別の値をそのまま掲載しています。表の「—」は値がないことを示します。',
-      'Powdercrawl displays each model’s forecast as supplied by Open-Meteo. A dash (—) marks an unavailable value.',
-    ),
+    title: aloftOnly
+      ? t(
+          '上空の気温予報（' + (place?.name ?? '指定座標') + '周辺）',
+          'Upper-air temperature forecasts near ' + (place?.name ?? 'the requested coordinates'),
+        )
+      : place
+        ? t(place.name + '周辺のモデル別予報', 'Model forecasts near ' + place.name)
+        : t('指定座標周辺のモデル別予報', 'Model forecasts near the requested coordinates'),
+    description:
+      t(
+        'Open-Meteo が提供する数値予報モデル別の値をそのまま掲載しています。表の「—」は値がないことを示します。',
+        'Powdercrawl displays each model’s forecast as supplied by Open-Meteo. A dash (—) marks an unavailable value.',
+      ) + pressureNote,
     dataView: {
       facts: [
         ...(place
@@ -121,36 +173,10 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
         { label: t('出典', 'Source'), value: link('Open-Meteo', source) },
         { label: t('ライセンス', 'License'), value: link('CC BY 4.0', forecastLicenseUrl) },
       ],
-      navigation: [link(dailyTitle, '#daily'), ...request.models.map((model) => link(modelNames[model], '#' + model))],
+      navigation: tables.map(({ heading, id }) => link(heading, '#' + id)),
     },
     sections: [
-      daily,
-      ...request.models.map((model): Section => {
-        const keys = request.hourly.map((variable) => seriesKey(request, model, variable));
-        const metadata = multiple ? data.modelMetadata[model] : undefined;
-        return {
-          id: model,
-          heading: modelNames[model],
-          paragraphs: metadata
-            ? [
-                `${grid} ${metadata.latitude}, ${metadata.longitude} · ${elevation} ${metadata.elevation} m · ${retrieved} ${jstTime(metadata.fetchedAt)} JST`,
-              ]
-            : undefined,
-          table: {
-            headers: [
-              t('予報対象日時（JST）', 'Forecast time (JST)'),
-              ...keys.map((key, i) => {
-                const unit = data.hourly_units[key];
-                return t(...labels[request.hourly[i]]) + (unit === 'undefined' ? '' : ' (' + unit + ')');
-              }),
-            ],
-            rows: data.hourly.time.map((time, i) => [
-              { kind: 'time', iso: time + '+09:00', label: time.replace('T', ' ') },
-              ...keys.map((key) => String(data.hourly[key][i] ?? '—')),
-            ]),
-          },
-        };
-      }),
+      ...tables,
       {
         heading: t('予報値について', 'About these forecasts'),
         paragraphs: [

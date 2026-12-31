@@ -38,6 +38,12 @@
         "test_cases": {
           "positive": [
             {
+              "description": "Check for incoming cold air in hourly forecasts at three pressure levels.",
+              "prompt": "北緯36.7度、東経137.83度付近で、明日の9時から21時にかけて寒気が入るか見たい。JMAとGFSの850、700、500 hPaの気温予報を比べて。",
+              "tools_triggered": "get_weather_forecast",
+              "expected_behavior": "Request two days at the supplied coordinates with jma_seamless and gfs_seamless and hourly temperature_850hPa, temperature_700hPa and temperature_500hPa. Compare the same pressure level over time for each model separately from 09:00 to 21:00 JST tomorrow. Distinguish missing values from zero and pressure levels from fixed altitudes. Cite the forecast URL, grid and retrieval time per model, Open-Meteo and CC BY 4.0."
+            },
+            {
               "description": "Inspect the latest satellite snow cover and the observation date at a point.",
               "prompt": "日本の衛星積雪域マップを表示して。北緯36.7度、東経137.83度に雪はある？ いつの観測かも教えて。",
               "tools_triggered": "show_snow_cover",

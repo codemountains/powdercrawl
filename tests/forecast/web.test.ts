@@ -134,7 +134,7 @@ test('each forecast model keeps the upstream units, JST hours, zero and missing 
   assert.ok(md.includes('| 2026-12-22 01:00 | — | — |'));
   assert.ok(md.includes('| Forecast time (JST) | 1-hour snowfall (cm) | Snow depth (m) |'));
   assert.ok(md.includes('| 2026-12-22 02:00 | 1.2 | 0.728 |'));
-  assert.doesNotMatch(md, /undefined/);
+  assert.doesNotMatch(md, /undefined|pressure level/);
 
   const ja = new URL(forecastUrl(origin, 'ja', request));
   const html = renderPage(forecastView(result, 'ja'), forecastPath, ja, 'ja', false);
@@ -154,13 +154,75 @@ test('each forecast model keeps the upstream units, JST hours, zero and missing 
   assert.match(html, /<time datetime="2026-12-22T02:00\+09:00">2026-12-22 02:00<\/time>/);
   assert.ok(html.includes('<td>1.2</td><td>0.728</td>'));
   assert.ok(html.includes('1時間降雪量 (cm)'));
-  assert.doesNotMatch(html, /気象庁.*観測データを編集・加工|undefined/);
+  assert.doesNotMatch(html, /気象庁.*観測データを編集・加工|undefined|気圧面/);
+});
+
+test('pressure-only links lead with hourly temperatures and keep the daily totals accessible', () => {
+  const request = parseInput({
+    ...point,
+    models: ['jma_seamless'],
+    hourly: ['temperature_850hPa', 'temperature_700hPa', 'temperature_500hPa'],
+  });
+  const data = { ...forecastFixture(request, Date.parse(fetchedAt)), modelMetadata: {} };
+  const result = { request, data, fetchedAt, source: 'https://open-meteo.com/' };
+  for (const lang of ['ja', 'en'] as const) {
+    const page = forecastView(result, lang);
+    assert.match(page.title, lang === 'ja' ? /上空の気温予報/ : /Upper-air temperature forecasts/);
+    assert.deepEqual(
+      page.dataView?.navigation?.map((item) => item.href),
+      ['#jma_seamless', '#daily'],
+    );
+    assert.equal(page.sections[0].id, 'jma_seamless');
+    assert.deepEqual(page.sections[0].table?.headers.slice(1), ['850 hPa (°C)', '700 hPa (°C)', '500 hPa (°C)']);
+    assert.equal(page.sections[1].id, 'daily');
+  }
+});
+
+test('hourly tables distinguish surface and pressure-level temperatures for each model', () => {
+  const request = parseInput({
+    ...point,
+    models: ['jma_seamless', 'ecmwf_ifs', 'gfs_seamless'],
+    hourly: ['temperature_2m', 'temperature_850hPa', 'temperature_700hPa', 'temperature_500hPa'],
+    forecast_days: 1,
+  });
+  const data = { ...forecastFixture(request, Date.parse(fetchedAt)), modelMetadata: {} };
+  data.hourly.temperature_850hPa_jma_seamless[0] = -6.5;
+  data.hourly.temperature_700hPa_jma_seamless[0] = null;
+  data.hourly.temperature_500hPa_jma_seamless[0] = -33;
+  data.hourly.temperature_850hPa_gfs_seamless[0] = -7;
+  data.hourly.temperature_700hPa_gfs_seamless[0] = -18;
+  data.hourly.temperature_500hPa_gfs_seamless[0] = -36;
+  const result = { request, data, fetchedAt, source: 'https://open-meteo.com/' };
+  const en = new URL(forecastUrl(origin, 'en', request));
+  assert.deepEqual(forecastQuery(en.searchParams, 'en'), { input: request });
+  const md = renderPage(forecastView(result, 'en'), forecastPath, en, 'en', true);
+  assert.ok(md.includes('same pressure level in each model'));
+  const [, daily, jma, ecmwf, gfs] = md.split(/^## /m);
+  assert.ok(daily.includes('| 2026-12-22 | -0.02 | 0 | — |'));
+  assert.ok(jma.includes('| 2026-12-22 00:00 | 0 | -6.5 | — | -33 |'));
+  assert.ok(ecmwf.includes('| 2026-12-22 00:00 | 0 | — | — | — |'));
+  assert.doesNotMatch(ecmwf, /undefined/);
+  assert.ok(gfs.includes('| 2026-12-22 00:00 | 0 | -7 | -18 | -36 |'));
+  const ja = new URL(forecastUrl(origin, 'ja', request));
+  const html = renderPage(forecastView(result, 'ja'), forecastPath, ja, 'ja', false);
+  assert.ok(html.includes('気圧面の高度は場所や時刻によって変わります'));
+  for (const pressure of [850, 700, 500]) {
+    assert.ok(md.includes('Air temperature at ' + pressure + ' hPa (°C)'));
+    assert.ok(html.includes('気温（' + pressure + ' hPa） (°C)'));
+  }
+  assert.ok(html.includes('<td>0</td><td>-6.5</td><td>—</td><td>-33</td>'));
 });
 
 test('one model uses unsuffixed fields and keeps a specified elevation of zero', () => {
-  const request = parseInput({ ...point, elevation: 0, models: ['ecmwf_ifs'], hourly: ['temperature_2m'] });
+  const request = parseInput({
+    ...point,
+    elevation: 0,
+    models: ['icon_seamless'],
+    hourly: ['temperature_2m', 'temperature_850hPa'],
+  });
   const data = { ...forecastFixture(request, Date.parse(fetchedAt)), modelMetadata: {} };
   data.hourly.temperature_2m[2] = -12.5;
+  data.hourly.temperature_850hPa[2] = -16;
   const page = forecastView({ request, data, source: 'https://open-meteo.com/', fetchedAt }, 'ja');
   const md = renderPage(page, forecastPath, new URL(forecastUrl(origin, 'ja', request)), 'ja', true);
   assert.ok(md.includes('指定標高: 0 m'));
@@ -168,12 +230,12 @@ test('one model uses unsuffixed fields and keeps a specified elevation of zero',
   assert.ok(md.includes('応答の標高: 0 m'));
   assert.ok(md.includes('取得時刻: 2026-12-22 06:32:01 JST'));
   assert.equal(page.sections[1].paragraphs, undefined);
-  assert.ok(md.includes('| 予報対象日（JST） | ECMWF IFS (cm) |'));
-  assert.ok(md.includes('| 2026-12-22 | 0 |'));
+  assert.ok(md.includes('| 予報対象日（JST） | ICON Seamless (cm) |'));
+  assert.ok(md.includes('| 2026-12-22 | 3.89 |'));
   assert.ok(md.includes('| 2026-12-23 | 1.23 |'));
-  assert.ok(md.includes('## ECMWF IFS'));
-  assert.ok(md.includes('気温（地上2 m） (°C)'));
-  assert.ok(md.includes('| 2026-12-22 02:00 | -12.5 |'));
+  assert.ok(md.includes('## ICON Seamless'));
+  assert.ok(md.includes('| 気温（地上2 m） (°C) | 気温（850 hPa） (°C) |'));
+  assert.ok(md.includes('| 2026-12-22 02:00 | -12.5 | -16 |'));
 });
 
 test('a forecast link with campaign parameters redirects to the same forecast without them', async () => {

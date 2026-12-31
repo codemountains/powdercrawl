@@ -1634,12 +1634,16 @@ test('station details link to the forecast at the station coordinates and elevat
     const path = origin + prefix + '/stations/48141';
     const target = origin + prefix + '/forecast?latitude=36.7012345&longitude=137.86&elevation=0';
     const label = prefix ? 'View nearby forecasts by model (Open-Meteo)' : '周辺のモデル別予報を見る（Open-Meteo）';
+    const aloft = target + '&hourly=temperature_850hPa%2Ctemperature_700hPa%2Ctemperature_500hPa';
+    const aloftLabel = prefix ? 'Temperature forecasts at 850, 700 and 500 hPa' : '上空の気温予報（850・700・500 hPa）';
     const env = { DB: {}, FORECAST_ENABLED: 'true' };
     const html = await (await app.request(path, {}, env)).text();
     const views = html.match(/<nav class="data-views"[^>]*>(.*?)<\/nav>/)?.[1];
     assert.ok(views?.includes(`<a href="${escapeHtml(target)}" rel="nofollow">${label}</a>`));
+    assert.ok(views?.includes(`<a href="${escapeHtml(aloft)}" rel="nofollow">${aloftLabel}</a>`));
     const md = await (await app.request(path + '.md', {}, env)).text();
     assert.ok(md.includes(`[${label}](${target})`));
+    assert.ok(md.includes(`[${aloftLabel}](${aloft})`));
     const disabled = await app.request(path, {}, { ...env, FORECAST_ENABLED: 'false' });
     assert.equal(disabled.status, 200);
     assert.doesNotMatch(await disabled.text(), /\/forecast\?/);

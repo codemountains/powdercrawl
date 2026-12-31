@@ -18,7 +18,7 @@ import { coverage, type DisplayMetric, dataFormat, type MetricKind, qualityLabel
 import {
   type Cell,
   elementControls,
-  forecastPointLink,
+  forecastPointLinks,
   type Link,
   type Locale,
   link,
@@ -719,7 +719,7 @@ export async function stationLatestPage(ctx: PageContext, id: string): Promise<P
   );
   const views = navigation(s);
   if (ctx.forecastEnabled) {
-    views.push(forecastPointLink(ctx.url.origin, ctx.lang, s));
+    views.push(...forecastPointLinks(ctx.url.origin, ctx.lang, s));
   }
   return {
     title: snow

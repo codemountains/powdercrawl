@@ -3,7 +3,8 @@ import { formatJstHour, jstTimestamp } from '@powdercrawl/snow-data/query/hourly
 import { readBounded } from '../ingest/shared/fetch.ts';
 
 export const models = ['jma_seamless', 'ecmwf_ifs', 'gfs_seamless', 'icon_seamless'] as const;
-export const hourly = [
+// Keep omitted selections compatible with clients that cached the previous request.hourly schema.
+const defaultHourly = [
   'snowfall',
   'snow_depth',
   'precipitation',
@@ -15,6 +16,8 @@ export const hourly = [
   'wind_gusts_10m',
   'freezing_level_height',
 ] as const;
+export const pressureTemperatures = ['temperature_850hPa', 'temperature_700hPa', 'temperature_500hPa'] as const;
+export const hourly = [...defaultHourly, ...pressureTemperatures] as const;
 export type Model = (typeof models)[number];
 export type Variable = (typeof hourly)[number];
 export const dailyVariable = 'snowfall_sum';
@@ -121,7 +124,7 @@ export function parseInput(input: unknown): ForecastInput {
     ...(input.elevation === undefined ? {} : { elevation: within('elevation', input.elevation) }),
     forecast_days: days,
     models: selection('models', input.models, models),
-    hourly: selection('hourly', input.hourly, hourly),
+    hourly: input.hourly === undefined ? [...defaultHourly] : selection('hourly', input.hourly, hourly),
   };
 }
 
@@ -145,6 +148,9 @@ const units: Record<Variable, string> = {
   wind_direction_10m: '°',
   wind_gusts_10m: 'm/s',
   freezing_level_height: 'm',
+  temperature_850hPa: '°C',
+  temperature_700hPa: '°C',
+  temperature_500hPa: '°C',
 };
 
 function validValues(values: unknown, length: number): values is (number | null)[] {
@@ -210,8 +216,11 @@ export function validData(data: unknown, input: ModelInput, now: number): data i
 }
 
 export class UpstreamError extends Error {
-  constructor(readonly status?: number) {
+  readonly status?: number;
+
+  constructor(status?: number) {
     super('Open-Meteo forecast unavailable.');
+    this.status = status;
   }
 }
 

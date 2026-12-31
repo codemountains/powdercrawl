@@ -122,16 +122,23 @@ export async function verifyPlaceComparison(origin) {
     await compare(five, 'ja', 0);
     const before = calls.length;
     rejectElevation = 1829;
+    const hourly = ['temperature_850hPa', 'temperature_700hPa', 'temperature_500hPa'];
     const partial = await call({
       places: [mountain, happo, base],
       models: ['jma_seamless'],
-      hourly: ['snowfall'],
+      hourly,
       radius_km: 1,
     });
     assert.deepEqual(
       partial.structuredContent.places.map((p) => p.forecast.status),
       ['ok', 'rate_limited', 'skipped'],
     );
+    const { forecast } = partial.structuredContent.places[0];
+    assert.equal(new URL(forecast.url).searchParams.get('hourly'), hourly.join(','));
+    for (const variable of hourly) {
+      assert.equal(forecast.data.hourly_units[variable], '°C');
+      assert.deepEqual(forecast.data.hourly[variable].slice(0, 2), [0, null]);
+    }
     assert.deepEqual(partial.structuredContent.rows, []);
     assert.equal(calls.length - before, 2);
   } finally {

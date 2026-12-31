@@ -64,7 +64,11 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
           '</tr>',
       )
       .join('');
-    const tableClass = latest ? ' class="latest-readings"' : '';
+    const tableClass = latest
+      ? ' class="latest-readings"'
+      : section.table.presentation === 'pressure'
+        ? ' class="pressure-temperatures"'
+        : '';
     table =
       '<div class="scroll" tabindex="0" role="region" aria-label="' +
       title +

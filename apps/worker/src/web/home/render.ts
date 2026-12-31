@@ -77,7 +77,6 @@ export function renderHome(home: HomeContent, lang: Locale) {
     <div class="landing-hero">
       <div class="hero-scene" aria-hidden="true"></div>
       <div class="hero-copy">
-        <span class="hero-label" lang="en">AI-READY SNOW DATA</span>
         <h1 lang="en"><span class="headline-line">${escapeHtml(home.titleLines[0])}<em>${escapeHtml(home.titleLines[1])}</em></span> <span class="headline-line">Explore fresh snowfall across Japan.</span></h1>
         <p class="hero-description wrap-phrases">${description}</p>
       </div>

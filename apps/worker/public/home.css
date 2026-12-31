@@ -158,12 +158,9 @@ main {
   margin: 0 auto;
   padding-inline: 1rem;
 }
-.hero-label,
 .section-label {
   display: block;
   margin-bottom: 0.625rem;
-}
-.section-label {
   color: var(--label);
   font-size: 0.875rem;
   font-weight: 600;

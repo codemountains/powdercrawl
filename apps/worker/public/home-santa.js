@@ -151,7 +151,7 @@ export function paintSanta(gl, texture, night) {
 export function findLane(hero) {
   const { top } = hero.getBoundingClientRect();
   const edge = (selector, side) => document.querySelector(selector).getBoundingClientRect()[side] - top;
-  const above = edge('.hero-label', 'top');
+  const above = edge('.hero-copy h1', 'top');
   return above >= 90 ? [0, above] : [edge('.hero-description', 'bottom'), edge('.hero-actions', 'top')];
 }
 

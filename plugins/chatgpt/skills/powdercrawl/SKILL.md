@@ -1,6 +1,6 @@
 ---
 name: powdercrawl
-description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Map NASA VIIRS satellite snow cover and check the observation date at a point. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check upper-air temperature, height and wind from radiosondes. Compare nearby snow, hourly forecasts and daily snowfall totals from Open-Meteo across mountains and ski resorts in Japan. Find links to regional backcountry avalanche bulletins.
+description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Animate analyzed snowfall, forecasts, wind and temperatures aloft. Map NASA VIIRS satellite snow cover and check the observation date at a point. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check upper-air temperature, height and wind from radiosondes. Compare nearby snow, hourly forecasts and daily snowfall totals from Open-Meteo across mountains and ski resorts in Japan. Find links to regional backcountry avalanche bulletins.
 ---
 
 # Powdercrawl
@@ -44,6 +44,7 @@ Use only tools and arguments your connection exposes, even when following the ex
 
 | What the user wants to know | How to look it up |
 | --- | --- |
+| How are snowfall and wind moving across the mountains? | Use `show_weather_map` with e.g. `{"latitude":36.7,"longitude":137.83,"wind":true,"temperature":850,"lang":"en"}`. Share its `url`. Use the model selector to compare the same time. |
 | Where does the satellite detect snow? | Call `show_snow_cover` with `{"lang":"en"}` for Japan or add `latitude` and `longitude` for one grid cell. Omit `date` for the latest map or use a YYYY-MM-DD product date from `dates`. Cite NASA VIIRS, `source`, `doi`, `url` and `date`. Report `point.snow` and `point.observedDate` separately. A positive `cloudPersistenceDays` means the product used an earlier observation. Preserve unknowns. Never infer snow depth, fresh snowfall, percent cover or slope safety from NDSI. |
 | What do the models forecast for tomorrow morning? | Call `get_weather_forecast` for one location, e.g. `{"latitude":36.7,"longitude":137.83,"elevation":1800,"forecast_days":2,"hourly":["snowfall","temperature_2m"],"lang":"en"}`. Use the instructions below to read and cite each model. |
 | Do the forecasts show colder air moving in tomorrow? | For `get_weather_forecast` or `compare_places`, explicitly select the requested pressure levels in `hourly`, e.g. `["temperature_850hPa","temperature_700hPa","temperature_500hPa"]`. Compare each level over time within each model. Pressure levels vary in height. Keep missing values unknown and never substitute a temperature at 2 m or a balloon observation. |
@@ -84,6 +85,12 @@ Resolve names with `get_nearby_snow` as above. Use one nearest station per point
 - For an overnight window set `from_jst` and optionally `to_jst` using the night rules above. Match by station ID in `totals.rows`, cite the totals URL and actual period, and report coverage and quality. Explain `totalsError` if present. Keep unpublished hours, missing values and zero distinct.
 - Read each `places[].forecast` with status `ok` as below, matching JST dates and hours across places. Identify unavailable, skipped, rate-limited or date-changed points. Keep the other results. Do not retry a quota refusal.
 - On older connections without `compare_places`, compare distinct station IDs with `compare_stations` (one shared station needs only one reading) or `get_snowfall_totals` for a time window. Call `get_weather_forecast` once per point with matching options. If place IDs are unsupported, pass the resolved coordinates and available elevation.
+
+## Read the weather map
+
+- Distinguish JMA analyzed three-hour snowfall (cm) from station observations. Past wind and temperatures aloft come from MSM initial states. Check the time available for each layer.
+- For forecasts, select one `model` (`icon`, `ifs`, `gfs` or `msm`). The map shows snowfall water equivalent (mm) for the stated interval. Keep this distinct from snow depth and point snowfall forecasts in cm. MSM only offers total precipitation, wind and temperatures. Never infer snowfall from total precipitation.
+- Cite the selected time, model run, source and link. Use the returned metadata to describe availability. Use the point tools for numerical forecasts near a destination.
 
 ## Read and cite forecasts
 

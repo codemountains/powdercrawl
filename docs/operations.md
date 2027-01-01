@@ -83,6 +83,12 @@ For Terraform in `infra/`, run `nix develop .#infra`. It provides HashiCorp's re
 
 The workflows run their steps in the same shells: Node.js jobs in the default shell and Terraform jobs in the infra shell, so CI uses the versions from `flake.lock` and the flake. Dependabot proposes `flake.lock` updates, and the [Nix workflow](../.github/workflows/nix.yml) checks the flake and runs the tests on the other systems. To update manually, run `nix flake update`, then run `nix flake check` and the tests in the new shell.
 
+## Publish weather map grids
+
+1. Run [Update weather map grids](../.github/workflows/weather-map.yml) on main with staging selected. The [publisher](../scripts/weather-map/publish.mjs) uses the existing Cloudflare credentials for that environment. The public weather inputs require no additional secrets.
+2. Inspect the update log for new frames, transfer size and missing models. Open `/forecast/map` and switch models at a common forecast hour. Verify the change of units at the last JMA analysis, the wind direction and the pressure level. Compare with `show_weather_map` in a connected client. An embedded map needs public read access to `/weather-map/*`, the shared MapLibre assets under `/viirs/*`, `/api/weather-map` and `/api/weather-map/*`.
+3. If a forecast is missing, compare the run and valid times in `/api/weather-map` with the [upstream inventories](data-sources.md#weather-map). Check the workflow for failed range requests and R2 writes. Rerun it for the affected environment after recovery. For missing analysis tiles check JMA’s current publication times. Disable the workflow in Actions to pause scheduled grid updates independently of Worker ingestion.
+
 ## Publish satellite snow cover
 
 1. Use an [Earthdata Login](https://urs.earthdata.nasa.gov/) with access to NASA NSIDC DAAC Earthdata Cloud. Authorize the application by opening a [VJ110A1F file](https://nsidc.org/data/vj110a1f/versions/2) while signed in.

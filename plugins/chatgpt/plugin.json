@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "description": "Look up snow near mountains and ski resorts in Japan, check station weather and compare Open-Meteo forecasts.",
   "author": {
     "name": "Kazuno Fukuda",
@@ -15,7 +15,7 @@
         "displayName": "Powdercrawl",
         "developerName": "codemountains",
         "shortDescription": "Explore powder snow in Japan",
-        "longDescription": "Find your next powder day in Japan. Compare nearby snowfall and forecasts across mountains and ski resorts, or check the upper area and base of one resort. See how much snow fell overnight at Japan Meteorological Agency stations and what each weather model predicts for tomorrow. No account needed.",
+        "longDescription": "Find your next powder day in Japan. Compare nearby snowfall and forecasts across mountains and ski resorts, or check the upper area and base of one resort. See how much snow fell overnight at Japan Meteorological Agency stations and what each weather model predicts for tomorrow. Follow snowfall and wind across Japan on an interactive map. No account needed.",
         "category": "Data & Analytics",
         "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",
@@ -37,6 +37,12 @@
         ],
         "test_cases": {
           "positive": [
+            {
+              "description": "Play the snowfall map across the analysis and forecast boundary.",
+              "prompt": "白馬周辺（北緯36.7度、東経137.83度）の降雪域の移り変わりを、風と850 hPaの寒気を重ねた地図で見せて。",
+              "tools_triggered": "show_weather_map",
+              "expected_behavior": "Open the map at the requested coordinates with wind enabled and temperature 850. Link to the returned URL and identify the sources. Distinguish JMA three-hour analyzed snowfall in cm from forecast snowfall water equivalent in mm. Preserve the time interval and missing fields."
+            },
             {
               "description": "Check for incoming cold air in hourly forecasts at three pressure levels.",
               "prompt": "北緯36.7度、東経137.83度付近で、明日の9時から21時にかけて寒気が入るか見たい。JMAとGFSの850、700、500 hPaの気温予報を比べて。",
@@ -146,11 +152,11 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Forecast comparisons now include JMA Seamless, ECMWF IFS, GFS Seamless and ICON Seamless by default. See where the models agree and how much they differ at each destination, or ask for specific models.",
+        "release_notes": "Follow snowfall across Japan on an interactive map. Play recent JMA analyses and switch between model forecasts with wind and temperature overlays. The map labels the change from snowfall depth to water equivalent and identifies layers unavailable for a model or hour.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",
-            "description": "次のパウダーデイを見つけよう。山やスキー場を選んで、周辺の降雪量と地点ごとの予報を比較できます。同じスキー場の上部と麓の比較にも対応。昨晩の降雪量は気象庁の観測所ごとに、明日の予報は気象モデルごとに確認できます。登録は不要です。"
+            "description": "次のパウダーデイを見つけよう。山やスキー場を選んで、周辺の降雪量と地点ごとの予報を比較できます。同じスキー場の上部と麓の比較にも対応。昨晩の降雪量は気象庁の観測所ごとに、明日の予報は気象モデルごとに確認できます。地図では降雪域の移り変わりを、風や上空の気温と重ねて確認できます。登録は不要です。"
           }
         }
       }

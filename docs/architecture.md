@@ -16,6 +16,12 @@ flowchart LR
   Cover --> Web
   Cover --> MCP
   Cover --> API[Map tiles and JSON]
+  AWS[Open-Meteo on AWS] -->|GitHub Actions| Grids[R2: regional forecast grids]
+  Grids --> Map[Weather map]
+  JMA -->|analyzed snowfall tiles| Map
+  Map --> Web
+  Map --> MCP
+  Map --> API
   D1 --> Query[packages/snow-data/src/query]
   Query --> Web[Web: HTML and Markdown]
   Query --> MCP["MCP: /mcp"]
@@ -55,6 +61,8 @@ flowchart LR
 | Pagefind for station suggestions | The index is built at deploy time from the station master in the migrations and served as static assets. Search needs no D1 reads. |
 | WebGL 2 without a library for the home hero scene | The scene draws everything with its own few shaders, so a 3D library would add over 100 KB of compressed script and gain nothing. Like the other browser scripts, it needs no build step. |
 
+The weather map shares regional grids across viewers. Extracting them once per model run keeps map playback independent of the point forecast quota and avoids sending global datasets to the browser. The publisher switches the index after all referenced files are available so a failed transfer leaves the previous map usable.
+
 ## Where things are defined
 
 The code is the source of truth. Look here, not in prose:
@@ -78,6 +86,7 @@ The code is the source of truth. Look here, not in prose:
 | Mountain names, locations and elevations | [Pinned MountainSet JP release](../data/mountains/source-versions.json), [import and validation](../scripts/mountains/master.ts), [maintenance procedure](operations.md#maintain-the-mountain-master) |
 | Representative points inside ski areas | [Master and boundary decisions](../scripts/ski-resorts/master.ts), [terminal selection](../scripts/ski-resorts/endpoints.ts), [map features](../scripts/ski-resorts/terrain-map.ts), [boundary review page](../scripts/ski-resorts/boundaries/client.js), [master workflow](operations.md#build-the-resort-master) |
 | Resort catalog and lift terminals | [Input schema](../scripts/ski-resorts/catalog.ts), [route identity](../scripts/ski-resorts/match.ts), [snapshot reconciliation](../scripts/ski-resorts/survey.ts), [endpoint selection](../scripts/ski-resorts/generate.ts), [review tool](../scripts/ski-resorts/review.ts), [lift review procedure](operations.md#review-lift-terminals) |
+| Weather map | [Update workflow](../.github/workflows/weather-map.yml), [grid extraction](../scripts/weather-map/update.py), [publication](../scripts/weather-map/publish.mjs), [shared service](../apps/worker/src/weather-map/), [map](../apps/worker/public/weather-map/), [MCP App](../apps/worker/src/mcp/weather-map.ts) |
 | Satellite snow cover | [Daily workflow](../.github/workflows/viirs.yml), [Earthdata](../scripts/viirs/earthdata.py), [day selection](../scripts/viirs/update.py), [conversion](../scripts/viirs/convert.py), [publication](../scripts/viirs/publish.mjs), [point lookup](../apps/worker/src/viirs/service.ts), [API](../apps/worker/src/viirs/api.ts), [shared map](../apps/worker/public/viirs/map.js), [Web page](../apps/worker/src/web/pages/snow-cover.ts), [MCP App](../apps/worker/src/mcp/snow-cover.ts) |
 | Avalanche display and area lookup | [Private fetch](../apps/heartbeat/src/avalanche.ts), [regional selection](../apps/worker/src/avalanche/service.ts), [shared view](../apps/worker/src/avalanche/card.ts), [Web page](../apps/worker/src/web/pages/avalanche.ts), [MCP App](../apps/worker/src/mcp/avalanche.ts) |
 | Forecast requests and model output | [Provider](../apps/worker/src/forecast/provider.ts), [shared service](../apps/worker/src/forecast/service.ts), [citation pages](../apps/worker/src/web/pages/forecast.ts) |

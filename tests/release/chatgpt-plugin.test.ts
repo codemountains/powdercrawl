@@ -75,6 +75,12 @@ for (const [environment, origin, displayName] of [
       ),
     );
     assert.match(skill, /get_nearby_snow/);
+    assert.match(skill, /show_weather_map/);
+    assert.ok(
+      openai.review.test_cases.positive.some(
+        (example: { tools_triggered: string }) => example.tools_triggered === 'show_weather_map',
+      ),
+    );
     assert.match(skill, /show_snow_cover/);
     assert.ok(
       openai.review.test_cases.positive.some(

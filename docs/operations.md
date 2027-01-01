@@ -249,7 +249,7 @@ After the first deploy to an empty D1 database, observation checks may fail unti
 
 [`rate-limit.ts`](../apps/worker/src/rate-limit.ts) gives each client a request budget (`REQUEST_LIMIT`) and a D1 read budget (`READ_LIMIT`). In the [Wrangler configuration](../wrangler.jsonc), `ratelimits` sets their sizes, and `READ_LIMIT_MODE` decides what happens when the read budget runs out. `shadow` serves the request and only logs it. `enforce` refuses it like the request budget.
 
-For reports of missing satellite tiles, check the `tiles` series in **Requests over a budget by client**. Map tiles have a separate `SNOW_TILE_LIMIT` because a single pan or zoom can request many images. Point queries and date lookups still use the site request budget.
+For missing map data, check **Requests over a budget by client**. Look for `tiles` (`SNOW_TILE_LIMIT`) for satellite tiles or `weather-map` (`WEATHER_MAP_LIMIT`) for weather map playback. The maps have separate budgets so that scrubbing through an animation cannot exhaust the satellite tile allowance. Point queries and date lookups still use the site request budget.
 
 Start a new or smaller read budget in `shadow`:
 

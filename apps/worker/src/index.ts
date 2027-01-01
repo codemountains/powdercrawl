@@ -24,10 +24,7 @@ export default {
     const isMcp = pathname === '/mcp';
     const mcpColdStart = isMcp ? !mcp : undefined;
     const key = clientKey(request.headers.get('CF-Connecting-IP')) ?? (isMcp ? 'mcp:unknown' : undefined);
-    const isMapAsset =
-      (pathname.startsWith(snowCoverApi + '/') && pathname.endsWith('.png')) ||
-      pathname.startsWith(weatherMapApi + '/');
-    const limit = key ? await checkBudgets(env, key, isMapAsset) : undefined;
+    const limit = key ? await checkBudgets(env, key, pathname) : undefined;
     let surface: Surface = isMcp ? 'mcp' : 'web';
     let response: Response;
     if (limit && limit !== 'reads-shadow') {

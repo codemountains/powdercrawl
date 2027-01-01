@@ -207,23 +207,31 @@ test('requests over a budget are summarized with the budget they used up', async
   const headers = { 'CF-Connecting-IP': '203.0.113.77' };
   const send = (env: Env, path: string, method = 'GET') =>
     worker.fetch(new Request('https://powder.example' + path, { method, headers }), env, ctx);
-  const requests = { DB: {}, REQUEST_LIMIT: deny, READ_LIMIT: allow, SNOW_TILE_LIMIT: deny } as unknown as Env;
+  const requests = {
+    DB: {},
+    REQUEST_LIMIT: deny,
+    READ_LIMIT: allow,
+    SNOW_TILE_LIMIT: deny,
+    WEATHER_MAP_LIMIT: deny,
+  } as unknown as Env;
   const reads = { DB: {}, REQUEST_LIMIT: allow, READ_LIMIT: deny, READ_LIMIT_MODE: 'enforce' } as unknown as Env;
   const shadow = { DB: await database(t), REQUEST_LIMIT: allow, READ_LIMIT: deny, READ_LIMIT_MODE: 'shadow' };
   const statuses = [
     (await send(requests, '/stations/48141')).status,
     (await send(requests, '/mcp', 'POST')).status,
     (await send(requests, '/api/snow-cover/2026-12-26/2/3/1.png')).status,
+    (await send(requests, '/api/weather-map/icon/2026122600/2026122603-surface.bin')).status,
     (await send(reads, '/stations/48141')).status,
     (await send(shadow as unknown as Env, '/stations')).status,
   ];
-  assert.deepEqual(statuses, [429, 429, 429, 429, 200]);
+  assert.deepEqual(statuses, [429, 429, 429, 429, 429, 200]);
   assert.deepEqual(
     logs.of('request').map(({ surface, route, status, limit }) => ({ surface, route, status, limit })),
     [
       { surface: 'limit', route: '/stations/:id', status: 429, limit: 'requests' },
       { surface: 'limit', route: '/mcp', status: 429, limit: 'requests' },
       { surface: 'limit', route: '/api/snow-cover/:date/:z/:x/:y.png', status: 429, limit: 'tiles' },
+      { surface: 'limit', route: '/api/weather-map/:model/:run/:frame.bin', status: 429, limit: 'weather-map' },
       { surface: 'limit', route: '/stations/:id', status: 429, limit: 'reads' },
       { surface: 'web', route: '/stations', status: 200, limit: 'reads-shadow' },
     ],

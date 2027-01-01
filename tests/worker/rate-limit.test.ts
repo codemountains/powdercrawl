@@ -78,7 +78,7 @@ test('a served request pays one read unit per ten rows, including the unit the c
   }
 });
 
-test('snow map traffic cannot exhaust site or D1 limits, and its own limit still applies', async (t) => {
+test('satellite tiles, weather playback and the site have independent per-client budgets', async (t) => {
   t.mock.method(console, 'log', () => {});
   const { env, calls } = budgets(true, true, 'enforce');
   const key = '192.0.2.1';
@@ -88,8 +88,21 @@ test('snow map traffic cannot exhaust site or D1 limits, and its own limit still
   const day = { date: '2026-12-26', retrievedAt: '2026-12-27T00:00:00Z', tiles: { h29v05: 'source.h5' } };
   const capacity = config.env.production.ratelimits.find((limit) => limit.name === 'SNOW_TILE_LIMIT')!.simple.limit;
   assert.ok(capacity >= 152, 'A minute of panning and zooming requested 152 distinct tiles');
+  const weatherCapacity = config.env.production.ratelimits.find((limit) => limit.name === 'WEATHER_MAP_LIMIT')!.simple
+    .limit;
+  // Two viewers on one IP replayed the previous day at two locations with 674 requests.
+  // Allow two passes including 48 forecast hours with surface and upper grids per viewer.
+  assert.ok(weatherCapacity >= 2 * (674 + 2 * 48 * 2));
   let tiles = 0;
+  let weather = 0;
   Object.assign(env, {
+    FORECAST_ENABLED: 'true',
+    WEATHER_MAP_LIMIT: {
+      async limit(options: RateLimitOptions) {
+        assert.deepEqual(options, { key });
+        return { success: ++weather <= weatherCapacity };
+      },
+    },
     SNOW_TILE_LIMIT: {
       async limit(options: RateLimitOptions) {
         assert.deepEqual(options, { key });
@@ -111,16 +124,24 @@ test('snow map traffic cannot exhaust site or D1 limits, and its own limit still
   assert.equal(denied.headers.get('retry-after'), '60');
   assert.equal(denied.headers.get('access-control-allow-origin'), '*');
   assert.equal(denied.headers.get('cache-control'), 'no-store');
+  const grid = '/api/weather-map/ifs/2026122600/2026122603-surface.bin';
+  assert.equal((await get(grid)).status, 200);
+  assert.equal(weather, 1);
+  weather = weatherCapacity - 1;
+  assert.equal((await get(grid)).status, 200);
   for (const path of [
     '/api/weather-map/snow/2026122600/8/225/99.png',
     '/api/weather-map/snow/2026122600/mask.geojson',
-    '/api/weather-map/ifs/2026122600/2026122603-surface.bin',
+    grid,
+    '/api/weather-map/ifs/2026122600/2026122603-upper.bin',
   ]) {
     const response = await get(path);
     assert.equal(response.status, 429);
     assert.equal(response.headers.get('access-control-allow-origin'), '*');
     assert.equal(response.headers.get('retry-after'), '60');
   }
+  assert.equal(weather, weatherCapacity + 4);
+  assert.equal(tiles, capacity + 1);
   assert.deepEqual(calls, []);
   const point = await get('/api/snow-cover?latitude=36.7&longitude=137.83');
   assert.equal(point.status, 200);
@@ -148,12 +169,13 @@ test('a refused client is told to retry after the period of all client limits in
   assert.equal(Number(api.headers.get('retry-after')), wait);
   assert.equal(api.headers.get('access-control-allow-origin'), '*');
   assert.ok((await api.json()).error);
+  assert.equal(await retryAfter(new Request('https://powder.example/api/weather-map', { headers })), wait);
 
   for (const { name, ratelimits } of [config, ...Object.values(config.env)]) {
     const periods = Object.fromEntries(ratelimits.map((limit) => [limit.name, limit.simple.period]));
     assert.deepEqual(
       periods,
-      { REQUEST_LIMIT: wait, READ_LIMIT: wait, FORECAST_LIMIT: wait, SNOW_TILE_LIMIT: wait },
+      { REQUEST_LIMIT: wait, READ_LIMIT: wait, FORECAST_LIMIT: wait, SNOW_TILE_LIMIT: wait, WEATHER_MAP_LIMIT: wait },
       name,
     );
   }

@@ -1,5 +1,6 @@
 import type { Env } from './env';
 import type { Limit } from './observability';
+import { snowCoverApi, weatherMapApi } from './web/model';
 
 export const limitPeriodSeconds = 60;
 
@@ -22,9 +23,13 @@ export function clientKey(address: string | null): string | undefined {
   return groups.slice(0, 4).join(':') + '::/64';
 }
 
-export async function checkBudgets(env: Env, key: string, tile = false): Promise<Limit | undefined> {
-  // Panning or playing a map loads many tiles and frames without reading D1.
-  if (tile) return (await env.SNOW_TILE_LIMIT.limit({ key })).success ? undefined : 'tiles';
+export async function checkBudgets(env: Env, key: string, pathname = ''): Promise<Limit | undefined> {
+  // A weather animation loads many more files than a satellite pan. Keep the
+  // two budgets separate and charge index lookups to the site as usual.
+  if (pathname.startsWith(weatherMapApi + '/'))
+    return (await env.WEATHER_MAP_LIMIT.limit({ key })).success ? undefined : 'weather-map';
+  if (pathname.startsWith(snowCoverApi + '/') && pathname.endsWith('.png'))
+    return (await env.SNOW_TILE_LIMIT.limit({ key })).success ? undefined : 'tiles';
   const [requests, reads] = await Promise.all([env.REQUEST_LIMIT.limit({ key }), env.READ_LIMIT.limit({ key })]);
   if (!requests.success) return 'requests';
   if (!reads.success) return env.READ_LIMIT_MODE === 'enforce' ? 'reads' : 'reads-shadow';

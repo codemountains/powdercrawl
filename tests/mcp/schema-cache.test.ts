@@ -131,6 +131,7 @@ test('cached capability notices only announce enabled tools that the model can c
       assert.equal(notice.addedTools.includes('compare_places'), forecast);
       assert.equal(Object.hasOwn(notice.addedInputs, 'get_weather_forecast'), forecast);
       assert.equal(Object.hasOwn(notice.addedOutputs, 'get_weather_forecast'), forecast);
+      assert.deepEqual(notice.defaultForecastModels, forecast ? toolUpdate.defaultForecastModels : undefined);
       assert.equal(Object.hasOwn(notice, 'addedForecastHourly'), forecast);
       assert.deepEqual(notice.addedInputs.get_observation_history, toolUpdate.addedInputs.get_observation_history);
     }

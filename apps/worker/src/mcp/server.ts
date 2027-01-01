@@ -23,6 +23,7 @@ function updates(names: ReadonlySet<string>) {
     addedTools: toolUpdate.addedTools.filter((name) => names.has(name)),
     addedInputs: fields(toolUpdate.addedInputs),
     addedOutputs: fields(toolUpdate.addedOutputs),
+    defaultForecastModels: names.has(forecastTool) ? toolUpdate.defaultForecastModels : undefined,
     addedForecastHourly: names.has(forecastTool) ? toolUpdate.addedForecastHourly : undefined,
   };
   return { type: 'text' as const, text: JSON.stringify(notice) };

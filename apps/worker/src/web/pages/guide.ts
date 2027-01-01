@@ -649,8 +649,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 'Which stations in Aomori Prefecture have at least 100 cm of snow on the ground?',
               ),
               t(
-                '北緯36.7度、東経137.83度、標高1,800 mで、明朝の降雪予報を Open-Meteo の JMA Seamless と ECMWF IFS で比べて。',
-                'Compare Open-Meteo’s JMA Seamless and ECMWF IFS snowfall forecasts for tomorrow morning at 36.7° N, 137.83° E, elevation 1,800 m.',
+                '北緯36.7度、東経137.83度、標高1,800 m付近で、明朝の1時間ごとの降雪量をモデル別に教えて。予報にどれくらい差がある？',
+                'How much snow does each model forecast per hour tomorrow morning near 36.7° N, 137.83° E at 1,800 m? Do they agree?',
               ),
             ],
             links: [

@@ -111,6 +111,16 @@ test('snow map traffic cannot exhaust site or D1 limits, and its own limit still
   assert.equal(denied.headers.get('retry-after'), '60');
   assert.equal(denied.headers.get('access-control-allow-origin'), '*');
   assert.equal(denied.headers.get('cache-control'), 'no-store');
+  for (const path of [
+    '/api/weather-map/snow/2026122600/8/225/99.png',
+    '/api/weather-map/snow/2026122600/mask.geojson',
+    '/api/weather-map/ifs/2026122600/2026122603-surface.bin',
+  ]) {
+    const response = await get(path);
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get('access-control-allow-origin'), '*');
+    assert.equal(response.headers.get('retry-after'), '60');
+  }
   assert.deepEqual(calls, []);
   const point = await get('/api/snow-cover?latitude=36.7&longitude=137.83');
   assert.equal(point.status, 200);

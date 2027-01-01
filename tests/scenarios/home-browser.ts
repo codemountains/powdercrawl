@@ -32,7 +32,11 @@ async function serveHome(page: Page, siteOrigin = origin) {
   await page.route(siteOrigin + '/**', async (route) => {
     const url = new URL(route.request().url());
     if (['/', '/en', '/docs', '/en/docs'].includes(url.pathname)) {
-      const response = await app.request(url.href, {}, { DB: {}, AVALANCHE_WEB_ENABLED: 'true', ...agentUrls });
+      const response = await app.request(
+        url.href,
+        {},
+        { DB: {}, AVALANCHE_WEB_ENABLED: 'true', FORECAST_ENABLED: 'true', ...agentUrls },
+      );
       assert.equal(response.status, 200);
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: await response.text() });
     }

@@ -44,12 +44,16 @@ export function privacyPage(lang: Locale): Page {
         heading: t('予報の照会と位置情報', 'Forecast queries and location'),
         paragraphs: [
           t(
-            '予報の取得時に、Powdercrawl は指定された緯度・経度、標高（指定時）、予報日数、モデル、気象項目をスイスの OpenMeteo GmbH が運営する Open-Meteo に送ります。同じ条件の照会に応じるため、Open-Meteo が返した格子座標と標高を含む予報データを一時的に保存します。この標高は利用者が指定した値の場合があります。',
-            'To fetch a forecast, Powdercrawl sends the coordinates, optional elevation, forecast period, models and weather variables to Open-Meteo, operated by OpenMeteo GmbH in Switzerland. For repeat queries, Powdercrawl temporarily stores the forecast, including the grid coordinates and elevation returned by Open-Meteo. This elevation may be the value you supplied.',
+            '地点予報の取得時に、Powdercrawl は指定された緯度・経度、標高（指定時）、予報日数、モデル、気象項目をスイスの OpenMeteo GmbH が運営する Open-Meteo に送ります。同じ条件の照会に応じるため、Open-Meteo が返した格子座標と標高を含む予報データを一時的に保存します。この標高は利用者が指定した値の場合があります。',
+            'To fetch a point forecast, Powdercrawl sends the coordinates, optional elevation, forecast period, models and weather variables to Open-Meteo, operated by OpenMeteo GmbH in Switzerland. For repeat queries, Powdercrawl temporarily stores the forecast, including the grid coordinates and elevation returned by Open-Meteo. This elevation may be the value you supplied.',
           ),
           t(
             '山やスキー場を選んだ場合は、登録された座標と標高を使い、地点名やIDは Open-Meteo に送りません。予報ページのURLやMCPの引用リンクには、地点IDと上部・麓の選択、または直接入力した座標と標高が含まれます。自宅などの個人的な位置情報は避け、目的地の座標を使ってください。',
             'When you select a mountain or ski resort, Powdercrawl sends its registered coordinates and elevation to Open-Meteo and keeps its name and ID local. Forecast links include the place ID and any upper or base selection, or the coordinates and elevation you entered. Anyone you share a link with can see these details. Use destination coordinates and avoid private locations such as your home.',
+          ),
+          t(
+            '降雪・風の地図には、日本周辺の予報データをあらかじめ取得して使います。地形の表示中は、ブラウザが国土地理院に地図画像をリクエストします。接続元のIPアドレスと表示範囲に対応するタイル番号が国土地理院に伝わります。',
+            'Powdercrawl fetches regional forecasts in advance for the snowfall and wind map. When terrain is visible, your browser requests map images from the Geospatial Information Authority of Japan. It receives your IP address and the tile identifiers for the area in view.',
           ),
         ],
         links: [
@@ -180,6 +184,10 @@ export function privacyPage(lang: Locale): Page {
           t(
             'この方針を改定する際は、このページに変更内容と適用日を掲載します。',
             'When this policy changes, Powdercrawl will publish the changes and their effective date on this page.',
+          ),
+          t(
+            '降雪・風の地図の提供開始日から、地形の表示時に国土地理院に送られる情報について追加します。',
+            'From the launch of the snowfall and wind map, this policy covers information sent to the Geospatial Information Authority of Japan for terrain images.',
           ),
           t(
             '予報の提供開始日から、Open-Meteo への座標・標高などの送信、一時保存、引用リンクへの位置情報の記載について追加します。',

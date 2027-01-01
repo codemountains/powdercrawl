@@ -6,7 +6,7 @@ import { logError, logRequest, requestRecord, rowsReadBy, type Surface } from '.
 import { chargeReads, checkBudgets, clientKey, limitPeriodSeconds, tooManyRequests } from './rate-limit';
 import { createWebApp } from './web';
 import { forgetRevision, prefetchRevision } from './web/cache';
-import { snowCoverApi } from './web/model';
+import { snowCoverApi, weatherMapApi } from './web/model';
 import { errorResponse } from './web/respond';
 import { routeName } from './web/route-name';
 
@@ -24,13 +24,20 @@ export default {
     const isMcp = pathname === '/mcp';
     const mcpColdStart = isMcp ? !mcp : undefined;
     const key = clientKey(request.headers.get('CF-Connecting-IP')) ?? (isMcp ? 'mcp:unknown' : undefined);
-    const isSnowTile = pathname.startsWith(snowCoverApi + '/') && pathname.endsWith('.png');
-    const limit = key ? await checkBudgets(env, key, isSnowTile) : undefined;
+    const isMapAsset =
+      (pathname.startsWith(snowCoverApi + '/') && pathname.endsWith('.png')) ||
+      pathname.startsWith(weatherMapApi + '/');
+    const limit = key ? await checkBudgets(env, key, isMapAsset) : undefined;
     let surface: Surface = isMcp ? 'mcp' : 'web';
     let response: Response;
     if (limit && limit !== 'reads-shadow') {
       surface = 'limit';
-      if (pathname === snowCoverApi || pathname.startsWith(snowCoverApi + '/')) {
+      if (
+        pathname === snowCoverApi ||
+        pathname.startsWith(snowCoverApi + '/') ||
+        pathname === weatherMapApi ||
+        pathname.startsWith(weatherMapApi + '/')
+      ) {
         response = Response.json(
           { error: 'Too many requests.' },
           {

@@ -6,7 +6,7 @@ import {
   snowfallHours,
 } from '@powdercrawl/snow-data/query';
 import { historyLimitHours } from '@powdercrawl/snow-data/query/hourly-time';
-import { forecastPath, type Locale, localPath, type Page, type PageContext } from './model';
+import { forecastPath, type Locale, localPath, type Page, type PageContext, weatherMapPath } from './model';
 import { rankingPage, regionPage, regionsPage } from './pages/area';
 import { nearbySnowPage } from './pages/nearby-snow';
 import {
@@ -160,6 +160,6 @@ export function markdownPath(path: string, lang: Locale) {
 }
 
 export function canonicalPageUrl(path: string, url: URL, lang: Locale) {
-  const queryDefinesView = path === forecastPath || findRoute(path)?.route.queryDefinesView;
+  const queryDefinesView = path === forecastPath || path === weatherMapPath || findRoute(path)?.route.queryDefinesView;
   return url.origin + localPath(path, lang) + (queryDefinesView ? url.search : '');
 }

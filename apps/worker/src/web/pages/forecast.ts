@@ -190,7 +190,7 @@ export function forecastView({ data, request, fetchedAt, source }: Forecast, lan
   };
 }
 
-function isForecastCrawler(agent: string | null) {
+export function isForecastCrawler(agent: string | null) {
   if (!agent) return false;
   // Some user-directed fetchers share a logging family with a crawler or link to a crawler help page.
   if (/\b(?:Perplexity-User|ExaUser|meta-externalfetcher)\b/i.test(agent)) return false;

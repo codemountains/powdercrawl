@@ -38,6 +38,7 @@ const baseInputs = {
   ],
   get_nearby_snow: ['query', 'place_id', 'point', 'period_hours', 'radius_km', 'limit', 'offset', 'lang'],
   show_snow_cover: ['latitude', 'longitude', 'date', 'lang'],
+  show_weather_map: ['model', 'layer', 'wind', 'temperature', 'latitude', 'longitude', 'time', 'lang'],
   get_statistics: ['station_id', 'hours', 'lang'],
   get_rankings: Object.keys(rankArgs),
   compare_stations: ['station_ids', 'period_hours', 'lang'],
@@ -193,7 +194,7 @@ export async function verifyMcp(ctx) {
     tools.map((tool) => tool.name).sort(),
   );
   for (const tool of tools) {
-    if (tool.name === 'show_avalanche_danger' || tool.name === 'show_snow_cover') {
+    if (['show_avalanche_danger', 'show_snow_cover', 'show_weather_map'].includes(tool.name)) {
       ctx.check(tool.name + ' advertises resources', true, !!client.getServerCapabilities()?.resources);
       ctx.check(tool.name + ' has a UI resource', true, tool._meta?.ui?.resourceUri?.startsWith('ui://'));
     }
@@ -760,6 +761,7 @@ export async function verifyInvalid(ctx) {
   await expectToolError(ctx, 'get_latest_observations', { station_id: missingId }, /Station not found/);
   // Check availability and validation without submitting a location to the provider on every probe.
   await expectToolError(ctx, 'get_weather_forecast', { latitude: 91, longitude: 138 }, /latitude/i);
+  await expectToolError(ctx, 'show_weather_map', { temperature: 500 }, /temperature/i);
   await expectToolError(
     ctx,
     'find_nearby_stations',

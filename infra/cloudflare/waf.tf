@@ -24,8 +24,12 @@ locals {
   bot_challenge_hosts = ["powdercrawl.com", var.waf_verify_hostname]
 
   forecast_hosts = ["powdercrawl.com", var.waf_verify_hostname]
-  forecast_paths = ["/forecast", "/forecast.md", "/ja/forecast", "/ja/forecast.md", "/en/forecast", "/en/forecast.md"]
-  forecast_path  = "http.request.uri.path in {${join(" ", [for path in local.forecast_paths : jsonencode(path)])}}"
+  forecast_paths = flatten([
+    for prefix in ["", "/ja", "/en"] : [
+      "${prefix}/forecast", "${prefix}/forecast.md", "${prefix}/forecast/map", "${prefix}/forecast/map.md"
+    ]
+  ])
+  forecast_path = "http.request.uri.path in {${join(" ", [for path in local.forecast_paths : jsonencode(path)])}}"
 
   # Keep the Worker exceptions in web/pages/forecast.ts even for unverified
   # assistants whose user agents contain a crawler help URL.

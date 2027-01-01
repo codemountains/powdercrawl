@@ -23,7 +23,7 @@ export function clientKey(address: string | null): string | undefined {
 }
 
 export async function checkBudgets(env: Env, key: string, tile = false): Promise<Limit | undefined> {
-  // One map gesture can load many R2 tiles. They use neither D1 nor the site request budget.
+  // Panning or playing a map loads many tiles and frames without reading D1.
   if (tile) return (await env.SNOW_TILE_LIMIT.limit({ key })).success ? undefined : 'tiles';
   const [requests, reads] = await Promise.all([env.REQUEST_LIMIT.limit({ key }), env.READ_LIMIT.limit({ key })]);
   if (!requests.success) return 'requests';

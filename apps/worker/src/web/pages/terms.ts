@@ -43,6 +43,10 @@ export function termsPage(lang: Locale, avalanche = false): Page {
       heading: t('数値の再利用と出典の示し方', 'Reusing figures and crediting sources'),
       paragraphs: [
         t(
+          '降雪・風の地図は、気象庁「今後の雪」と Open-Meteo の格子データを Powdercrawl が地図用に加工し、地理院タイルに重ねています。再利用時は表示した各レイヤーの出典と加工内容を明記し、元のページにリンクしてください。',
+          'Powdercrawl adapts JMA snowfall analysis and Open-Meteo grids for display over GSI terrain tiles. When reusing the map, credit the sources of the visible layers, link to the originals and describe the processing.',
+        ),
+        t(
           '衛星積雪域の再利用時は、NASA NSIDC DAAC の引用方針に従い、Riggs and Hall (2021)、VIIRS/JPSS1 CGF Snow Cover Daily L3 Global 375m SIN Grid, Version 2、日本域、対象日、取得日と DOI を示してください。地図の投影変換と積雪判定は Powdercrawl が行っています。',
           'When reusing satellite snow cover, follow the NASA NSIDC DAAC citation policy. Cite Riggs and Hall (2021), VIIRS/JPSS1 CGF Snow Cover Daily L3 Global 375m SIN Grid, Version 2, Japan subset, with product date, access date and DOI. Powdercrawl reprojects the map and classifies the pixels.',
         ),

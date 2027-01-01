@@ -941,6 +941,13 @@ test('the language link fits beside navigation in both header layouts', async (t
         .locator('.site-header-frame > :visible')
         .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
       assert.equal(boxes.length, 3);
+      if (!mobile) {
+        const links = page.locator('.site-desktop-nav > a');
+        assert.ok(
+          await links.evaluateAll((items) => new Set(items.map((el) => el.getBoundingClientRect().top)).size === 1),
+          'desktop navigation stays on one line',
+        );
+      }
       assert.ok(boxes[0].right <= boxes[1].left && boxes[1].right <= boxes[2].left && boxes[2].right <= width);
     }
   }

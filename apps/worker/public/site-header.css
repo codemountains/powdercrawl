@@ -154,16 +154,13 @@
 
 /* Leave room for both maps and avalanche information on narrow desktop screens. */
 @media (min-width: 52rem) and (max-width: 63.99rem) {
-  .site-header .site-header-frame {
-    padding-inline: 1rem;
-    column-gap: 0.5rem;
-  }
   .site-header .site-desktop-nav {
     gap: 0.125rem;
   }
   .site-header .site-desktop-nav > a,
+  .site-header-actions a,
   .site-places summary {
-    padding-inline: 0.25rem;
+    padding-inline: 0.1875rem;
     font-size: 0.8125rem;
   }
 }

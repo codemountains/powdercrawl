@@ -241,6 +241,8 @@ function mount(map, index, boundary, selection, signal, reset) {
     playing = false,
     ready = false;
   let timer, animation, request, current, prefetch;
+  // MSM's precipitation fallback should not overwrite a rider's layer choice.
+  let preferredLayer = selection.layer;
   let names = [],
     alerts = [],
     terrainError = false;
@@ -356,7 +358,7 @@ function mount(map, index, boundary, selection, signal, reset) {
     const { past, time, surface, upper, snow } = frames(slot);
     const msm = model.value === 'msm';
     layer.querySelector('[value=snow]').disabled = msm;
-    if (msm) layer.value = 'precipitation';
+    layer.value = msm ? 'precipitation' : preferredLayer;
     const amount = layer.value;
     const isotherm = temperature.value ? 't' + temperature.value : '';
     root.setAttribute('aria-busy', 'true');
@@ -516,7 +518,11 @@ function mount(map, index, boundary, selection, signal, reset) {
     seek.valueAsNumber = index.analysis.length ? latest : (next(latest) ?? latest);
     select();
   };
-  for (const input of [model, layer, temperature, wind]) input.onchange = select;
+  for (const input of [model, temperature, wind]) input.onchange = select;
+  layer.onchange = () => {
+    if (model.value !== 'msm') preferredLayer = layer.value;
+    select();
+  };
   function toggleRelief() {
     if (map.getStyle() && map.getLayer('land'))
       map.setLayoutProperty('land', 'visibility', relief.checked ? 'visible' : 'none');

@@ -107,9 +107,21 @@ test('web and sandboxed weather maps change units, retain the selected hour and 
       assert.equal(await slider.inputValue(), '25');
       assert.equal(await choose.inputValue(), model);
     }
-    await view.locator('select[name=layer]').selectOption('precipitation');
-    await ready.waitFor();
+    const layer = view.locator('select[name=layer]');
+    assert.equal(await layer.inputValue(), 'precipitation');
     assert.match(await metric.innerText(), /precipitation/i);
+    await choose.selectOption('icon');
+    await ready.waitFor();
+    assert.equal(await layer.inputValue(), 'snow');
+    assert.match(await metric.innerText(), /snow water equivalent/i);
+    await layer.selectOption('precipitation');
+    await ready.waitFor();
+    for (const model of ['msm', 'ifs']) {
+      await choose.selectOption(model);
+      await ready.waitFor();
+      assert.equal(await layer.inputValue(), 'precipitation');
+      assert.equal(await slider.inputValue(), '25');
+    }
     await view.locator('select[name=temperature]').selectOption('700');
     await view.locator('input[name=wind]').uncheck();
     await view.locator('input[name=relief]').uncheck();

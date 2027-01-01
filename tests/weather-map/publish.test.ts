@@ -27,13 +27,16 @@ function surface(hour: string) {
 async function setup(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), 'weather-map-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const current = { retrievedAt: run, frames: [surface('08')] };
+  let current = { retrievedAt: run, frames: [surface('08')] };
   const bucket = {
     get: async (key: string) => {
       assert.equal(key, index);
       return { etag: 'first', json: async () => current, text: async () => JSON.stringify(current) };
     },
-    put: t.mock.fn(async (key: string, data: unknown, options?: unknown) => ({ key, data, options })),
+    put: t.mock.fn(async (key: string, data: unknown, options?: unknown) => {
+      if (key === index) current = JSON.parse(String(data));
+      return { key, data, options };
+    }),
     list: t.mock.fn(async () => ({ objects: [] })),
     delete: t.mock.fn(),
   };
@@ -73,6 +76,28 @@ test('publish only new grids, switch the manifest last, and prune only expired w
     bucket.delete.mock.calls.map((c) => c.arguments[0]),
     [[expired]],
   );
+});
+
+test('keep the previous run through a delayed switch and prune it on the following publication', async (t) => {
+  const { root, bucket, manifest } = await setup(t);
+  const previous = prefix + surface('08').path;
+  const replacement = {
+    ...surface('08'),
+    run: '2027-01-01T06:00:00Z',
+    path: 'icon/2027010106/2027010108-surface.bin',
+  };
+  await mkdir(join(root, 'icon/2027010106'));
+  await writeFile(join(root, replacement.path), gzipSync(Buffer.alloc(64)));
+  bucket.list.mock.mockImplementation(async () => ({ objects: [{ key: previous, uploaded: new Date(run) }] }));
+
+  await manifest([replacement], '2027-01-01T06:05:00Z');
+  await publish(bucket, root);
+  assert.equal(bucket.delete.mock.callCount(), 0);
+
+  await manifest([replacement], '2027-01-01T07:05:00Z');
+  await publish(bucket, root);
+  assert.equal(bucket.delete.mock.callCount(), 1);
+  assert.deepEqual(bucket.delete.mock.calls[0].arguments[0], [previous]);
 });
 
 test('retain the published index on stale, changed, incomplete and concurrent updates', async (t) => {

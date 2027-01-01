@@ -31,7 +31,7 @@ async function upload(bucket, root, frame) {
 }
 
 async function prune(bucket, keep, now) {
-  // Allow open maps to finish playing after a run changes, and keep concurrent uploads.
+  // Leave recent uploads alone in case another publication is in progress.
   const cutoff = now - 6 * 3600_000;
   let cursor;
   do {
@@ -56,7 +56,8 @@ export async function publish(bucket, root) {
   const old = prior && weatherMapIndex.parse(await prior.json());
   assert.ok(!old || Date.parse(old.retrievedAt) <= Date.parse(next.retrievedAt), 'Stale weather map update');
   const existing = new Map(old?.frames.map((f) => [f.path, f]));
-  const keep = new Set();
+  // Open maps still use the previous index, even if its grids are already six hours old.
+  const keep = new Set(old?.frames.map((f) => prefix + f.path));
   const added = [];
   for (const frame of next.frames) {
     const key = prefix + frame.path;

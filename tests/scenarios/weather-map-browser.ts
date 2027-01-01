@@ -70,7 +70,7 @@ async function openWeather(t: TestContext) {
   await views.page.route('https://cyberjapandata.gsi.go.jp/**', (route) =>
     route.fulfill({ body: tile, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } }),
   );
-  return views;
+  return { ...views, analysis };
 }
 
 test('web and sandboxed weather maps change units, retain the selected hour and distinguish MSM precipitation', async (t) => {
@@ -85,6 +85,10 @@ test('web and sandboxed weather maps change units, retain the selected hour and 
     const slider = view.locator('input[name=time]');
     assert.match(await metric.innerText(), /cm/);
     assert.equal(await slider.inputValue(), '24');
+    if (app) {
+      const url = new URL(await view.locator('footer a').getAttribute('href'));
+      assert.equal(url.searchParams.get('time'), time(0));
+    }
     const field = view.locator('.weather-field');
     const coversMap = () =>
       field.evaluate((canvas) => {
@@ -129,6 +133,119 @@ test('web and sandboxed weather maps change units, retain the selected hour and 
     await metric.filter({ hasText: /cm/ }).waitFor();
     assert.equal(await slider.inputValue(), '24');
   }
+  assert.deepEqual(errors, []);
+});
+
+test('an unpinned weather map follows new analyses on reload and explicit hours stay pinned', async (t) => {
+  const { page, errors, analysis } = await openWeather(t);
+  const newest = analysis.pop();
+  const ready = page.locator('.weather-map[aria-busy="false"]');
+  const caption = page.locator('.weather-caption time');
+  const selected = () => new URL(page.url()).searchParams.get('time');
+  await page.goto(origin + '/en/forecast/map');
+  await ready.waitFor();
+  assert.equal(selected(), null);
+  assert.equal(await caption.getAttribute('datetime'), time(-1));
+  await page.locator('select[name=model]').selectOption('ifs');
+  await ready.waitFor();
+  assert.equal(selected(), null);
+  analysis.push(newest);
+  await page.reload();
+  await ready.waitFor();
+  assert.equal(await caption.getAttribute('datetime'), time(0));
+  assert.equal(await page.locator('select[name=model]').inputValue(), 'ifs');
+  await page.locator('input[name=time]').press('ArrowLeft');
+  await ready.waitFor();
+  assert.equal(selected(), time(-1));
+  await page.reload();
+  await ready.waitFor();
+  assert.equal(await caption.getAttribute('datetime'), time(-1));
+  await page.locator('.weather-latest').click();
+  await ready.waitFor();
+  assert.equal(selected(), null);
+  for (const link of await page.locator('.site-language, .data-format a').all())
+    assert.equal(new URL(await link.evaluate((el) => el.href)).searchParams.has('time'), false);
+  assert.deepEqual(errors, []);
+});
+
+test('scrubbing skips intermediate downloads and a history limit cannot block rendering', async (t) => {
+  const { page, output, errors } = await openWeather(t);
+  await page.clock.install();
+  await page.goto(output.structuredContent.url);
+  const ready = page.locator('.weather-map[aria-busy="false"]');
+  await ready.waitFor();
+  const paths = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith('/api/weather-map/')) paths.push(url.pathname);
+  });
+  await page.locator('input[name=time]').evaluate((slider) => {
+    const replace = history.replaceState;
+    history.replaceState = () => {
+      history.replaceState = replace;
+      throw new DOMException('Too many history updates', 'SecurityError');
+    };
+    for (const slot of [23, 25, 26, 23, 25, 26, 27]) {
+      slider.valueAsNumber = slot;
+      slider.dispatchEvent(new Event('input'));
+    }
+  });
+  await ready.waitFor();
+  assert.deepEqual(
+    paths.map((path) => path.split('/').at(-1)).sort(),
+    ['surface', 'upper'].map((grid) => compactHour(time(3)) + '-' + grid + '.bin'),
+  );
+  assert.equal(await page.locator('.weather-caption time').getAttribute('datetime'), time(3));
+  assert.equal(await page.locator('.weather-loading').isHidden(), true);
+  assert.match(await page.locator('.weather-info').innerText(), /10 m wind/);
+  await page.clock.fastForward(11000);
+  assert.equal(new URL(page.url()).searchParams.get('time'), time(3));
+  assert.deepEqual(errors, []);
+});
+
+test('failed weather files pause playback and retry at the same hour without reporting a gap', async (t) => {
+  const { page, output, errors } = await openWeather(t);
+  await page.goto(output.structuredContent.url);
+  const ready = page.locator('.weather-map[aria-busy="false"]');
+  const warning = page.locator('.weather-warning');
+  const retry = warning.getByRole('button', { name: 'Retry' });
+  const slider = page.locator('input[name=time]');
+  await ready.waitFor();
+  const failures = [429, 503, 404, 0];
+  await page.route(
+    '**/*-surface.bin',
+    (route) => {
+      const status = failures.shift();
+      return status ? route.fulfill({ status }) : route.abort('internetdisconnected');
+    },
+    { times: failures.length },
+  );
+  await page.locator('.weather-play').click();
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await retry.waitFor();
+    await ready.waitFor();
+    assert.equal(await slider.inputValue(), '25');
+    assert.equal(await page.locator('.weather-play').getAttribute('aria-pressed'), 'false');
+    assert.match(await warning.innerText(), /Could not load forecast data/);
+    assert.doesNotMatch(await warning.innerText(), /No forecast|Wind unavailable/);
+    await retry.click();
+  }
+  await ready.waitFor();
+  assert.equal(await warning.isHidden(), true);
+  assert.match(await page.locator('.weather-info').innerText(), /10 m wind/);
+  await page.route('**/*-upper.bin', (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await slider.press('ArrowRight');
+  await retry.waitFor();
+  assert.match(await warning.innerText(), /Could not load temperatures aloft/);
+  assert.match(await page.locator('.weather-info').innerText(), /10 m wind/);
+  await retry.click();
+  await ready.waitFor();
+  assert.equal(await warning.isHidden(), true);
+  assert.match(await page.locator('.weather-info').innerText(), /850 hPa/);
+  await slider.press('End');
+  await ready.waitFor();
+  assert.match(await warning.innerText(), /No forecast amount/);
+  assert.equal(await retry.count(), 0);
   assert.deepEqual(errors, []);
 });
 

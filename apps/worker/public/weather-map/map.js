@@ -139,19 +139,19 @@ function createMap(selection) {
   return map;
 }
 
-function message(text, button, action) {
-  status.replaceChildren(text);
-  status.hidden = !text;
+function message(text, button, action, container = status) {
+  container.replaceChildren(text);
+  container.hidden = !text;
   if (!action) return;
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.textContent = button;
   retry.onclick = action;
-  status.append(retry);
+  container.append(retry);
 }
 
 let session;
-async function show(selection, reset = false) {
+async function show(selection, followLatest = !app && !new URL(location.href).searchParams.has('time')) {
   session?.abort();
   root.hidden = true;
   message('');
@@ -190,14 +190,14 @@ async function show(selection, reset = false) {
       message(
         t('地図データを取得できません。', 'Map data unavailable.'),
         t('再試行', 'Retry'),
-        () => void show(selection, reset),
+        () => void show(selection, followLatest),
       );
     return;
   }
   if (signal.aborted) return;
   const boundary = index.analysis.length ? Date.parse(index.analysis.at(-1)) : Math.floor(Date.now() / hour) * hour;
   const slot = (Date.parse(selection.time) - boundary) / hour + latest;
-  if (!reset && (!Number.isInteger(slot) || slot < 0 || slot > last)) {
+  if (!followLatest && (!Number.isInteger(slot) || slot < 0 || slot > last)) {
     message(
       t('この時刻は公開範囲外です。', 'This time is no longer available.'),
       t('最新を表示', 'Show latest'),
@@ -213,7 +213,7 @@ async function show(selection, reset = false) {
   wind.checked = selection.wind;
   relief.checked = true;
   speed.value = '1';
-  seek.value = String(reset ? latest : slot);
+  seek.value = String(followLatest ? latest : slot);
   root.hidden = false;
   let map;
   try {
@@ -223,10 +223,10 @@ async function show(selection, reset = false) {
     message(t('地図には WebGL 2 対応のブラウザが必要です。', 'Use a browser with WebGL 2 enabled to view the map.'));
     return;
   }
-  mount(map, index, boundary, selection, signal, reset);
+  mount(map, index, boundary, selection, signal, followLatest);
 }
 
-function mount(map, index, boundary, selection, signal, reset) {
+function mount(map, index, boundary, selection, signal, followLatest) {
   const at = (slot) => new Date(boundary + (slot - latest) * hour).toISOString().replace('.000Z', 'Z');
   const ticks = [0, latest, last];
   find('ticks').replaceChildren(
@@ -245,15 +245,14 @@ function mount(map, index, boundary, selection, signal, reset) {
   let preferredLayer = selection.layer;
   let names = [],
     alerts = [],
+    retryable = false,
     terrainError = false;
   const files = new Map();
   const particles = [];
   function warn() {
     const messages = [...alerts];
     if (terrainError && relief.checked) messages.push(t('背景の地形を取得できません。', 'Terrain unavailable.'));
-    const warning = find('warning');
-    warning.hidden = !messages.length;
-    warning.textContent = messages.join(' ');
+    message(messages.join(' '), t('再試行', 'Retry'), retryable ? select : undefined, find('warning'));
   }
 
   // Keep only a handful of frames in memory. Do not keep a failed or
@@ -325,9 +324,24 @@ function mount(map, index, boundary, selection, signal, reset) {
     animation = requestAnimationFrame(tick);
   }
 
-  function updateLinks(time) {
+  function replaceUrl(url, cancel, retry = true) {
+    if (cancel.aborted || location.href === url.href) return;
+    try {
+      history.replaceState(null, '', url);
+    } catch (error) {
+      if (error.name !== 'SecurityError') throw error;
+      // WebKit temporarily limits history updates. Render now, then retry
+      // once after the limit window only if this is still the selected frame.
+      if (retry) setTimeout(() => replaceUrl(url, cancel, false), 10000);
+    }
+  }
+
+  function updateLinks(time, cancel) {
     const url = new URL(selection.url);
-    url.searchParams.set('time', time);
+    // A bookmarked latest view should still follow new analyses. MCP citations
+    // and explicit time links always identify the hour that was requested.
+    if (!app && followLatest) url.searchParams.delete('time');
+    else url.searchParams.set('time', time);
     url.searchParams.set('model', model.value);
     url.searchParams.set('layer', layer.value);
     url.searchParams.set('wind', String(wind.checked));
@@ -338,7 +352,7 @@ function mount(map, index, boundary, selection, signal, reset) {
       link.href = url.href;
       link.textContent = t('Powdercrawl で開く', 'Open on Powdercrawl');
     } else {
-      history.replaceState(null, '', url);
+      replaceUrl(url, cancel);
       for (const link of document.querySelectorAll('.site-language, .data-format a, link[type="text/markdown"]')) {
         const target = new URL(link.href);
         target.search = url.search;
@@ -347,7 +361,7 @@ function mount(map, index, boundary, selection, signal, reset) {
     }
   }
 
-  async function load(prepared) {
+  async function load(prepared, scrubbing = false) {
     if (signal.aborted) return;
     clearTimeout(timer);
     prefetch?.abort();
@@ -365,8 +379,16 @@ function mount(map, index, boundary, selection, signal, reset) {
     ready = false;
     if (!prepared) {
       find('loading').hidden = false;
-      current = undefined;
-      paint();
+      if (current) {
+        current = undefined;
+        paint();
+      }
+      // A drag can cross dozens of hours. Wait for it to settle before
+      // requesting a screenful of tiles or updating the browser history.
+      if (scrubbing) {
+        await new Promise((done) => setTimeout(done, 150));
+        if (cancel.aborted) return;
+      }
     }
     const [analysis, lower, aloft] = prepared ?? (await download(slot, cancel));
     if (cancel.aborted) return;
@@ -385,19 +407,31 @@ function mount(map, index, boundary, selection, signal, reset) {
         ? t(surface.step + '時間' + metric + '（mm）', metric + ' (' + surface.step + ' h, mm)')
         : metric + ' (mm)';
     legend(past);
-    updateLinks(time);
+    updateLinks(time, cancel);
     const hasWind = wind.checked && lower?.u && lower?.v;
     const hasTemperature = isotherm && aloft?.[isotherm];
     const showAmount = !past && surface?.step && lower?.[amount];
+    const failedSurface = surface && (!past || wind.checked) && !lower;
+    const failedUpper = upper && isotherm && !aloft;
+    const failedAnalysis = analysis && (!analysis.mask || analysis.tiles.some((tile) => tile.bitmap === undefined));
+    retryable = Boolean(failedSurface || failedUpper || failedAnalysis);
+    if (retryable) playing = false;
     if (!index.analysis.length)
       alerts.push(t('気象庁の解析降雪量を取得できません。', 'JMA snowfall analyses are unavailable.'));
     if (!runs.has(model.value)) alerts.push(t('選択したモデルの予報はありません。', 'No forecasts for this model.'));
     if (past && index.analysis.length && !snow)
       alerts.push(t('この時刻の解析降雪量はありません。', 'No snow analysis for this hour.'));
-    if (analysis && (!analysis.mask || analysis.tiles.some((tile) => tile.bitmap === undefined)))
+    if (failedAnalysis)
       alerts.push(
         t('解析画像または欠測範囲を一部取得できません。', 'Some snow tiles or the no-data mask are unavailable.'),
       );
+    if (failedSurface)
+      alerts.push(
+        past
+          ? t('風のデータを読み込めませんでした。', 'Could not load wind data.')
+          : t('予報データを読み込めませんでした。', 'Could not load forecast data.'),
+      );
+    if (failedUpper) alerts.push(t('上空の気温を読み込めませんでした。', 'Could not load temperatures aloft.'));
     if (msm)
       alerts.push(
         t(
@@ -405,7 +439,7 @@ function mount(map, index, boundary, selection, signal, reset) {
           'MSM provides total precipitation without a separate snowfall field.',
         ),
       );
-    if (!past && runs.has(model.value) && !showAmount)
+    if (!past && runs.has(model.value) && !failedSurface && !showAmount)
       alerts.push(t('この時刻の予報値はありません。', 'No forecast amount for this hour.'));
     if (past && (wind.checked || isotherm) && !surface && !upper) {
       alerts.push(
@@ -415,8 +449,9 @@ function mount(map, index, boundary, selection, signal, reset) {
         ),
       );
     } else {
-      if (wind.checked && !hasWind) alerts.push(t('風のデータなし。', 'Wind unavailable.'));
-      if (isotherm && !hasTemperature) alerts.push(t('上空の気温データなし。', 'Temperature unavailable.'));
+      if (wind.checked && !failedSurface && !hasWind) alerts.push(t('風のデータなし。', 'Wind unavailable.'));
+      if (isotherm && !failedUpper && !hasTemperature)
+        alerts.push(t('上空の気温データなし。', 'Temperature unavailable.'));
     }
     const info = [];
     const run = surface?.run ?? upper?.run;
@@ -495,19 +530,23 @@ function mount(map, index, boundary, selection, signal, reset) {
       void pending.then((prepared) => {
         if (cancel.aborted) return;
         seek.valueAsNumber = slot;
+        followLatest = slot === latest;
         void load(prepared);
       });
     }, 950 / Number(speed.value));
   }
-  function select() {
+  function select(event) {
     playing = false;
     schedule();
-    void load();
+    const scrubbing = event?.target === seek;
+    if (scrubbing) followLatest = seek.valueAsNumber === latest;
+    void load(undefined, scrubbing);
   }
   play.onclick = () => {
     playing = !playing;
     if (playing && next(seek.valueAsNumber) === undefined) {
       seek.valueAsNumber = next(-1) ?? latest;
+      followLatest = seek.valueAsNumber === latest;
       void load();
     }
     schedule();
@@ -515,6 +554,7 @@ function mount(map, index, boundary, selection, signal, reset) {
   seek.oninput = select;
   speed.onchange = schedule;
   find('latest').onclick = () => {
+    followLatest = true;
     seek.valueAsNumber = index.analysis.length ? latest : (next(latest) ?? latest);
     select();
   };
@@ -564,7 +604,7 @@ function mount(map, index, boundary, selection, signal, reset) {
     map.remove();
     files.clear();
   });
-  if (reset && !index.analysis.length) seek.valueAsNumber = next(latest) ?? latest;
+  if (followLatest && !index.analysis.length) seek.valueAsNumber = next(latest) ?? latest;
   schedule();
   void load();
   void fetch(origin + '/viirs/stations.json', { signal })

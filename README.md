@@ -96,7 +96,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 - How much snow fell each hour at Hakuba over the last three hours?
 - Compare snowfall at Hakuba and Myoko over the past 12 hours.
 - How did the 850 hPa temperature change over Sapporo in the last three days?
-- How much snow do JMA and ECMWF forecast for each hour tomorrow morning near 36.7° N, 137.83° E at 1,800 m?
+- How much snow does each model forecast per hour tomorrow morning near 36.7° N, 137.83° E at 1,800 m? Do they agree?
 - Where can I read the current avalanche bulletin for this mountain?
 
 ### Read the data without MCP

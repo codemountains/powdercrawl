@@ -30,7 +30,7 @@ export async function comparisonForecasts(
   const inputs = places.map((place) =>
     forecastAtPlace(place, {
       forecast_days: options.forecast_days ?? 2,
-      models: options.models ?? ['jma_seamless', 'ecmwf_ifs'],
+      models: options.models,
       hourly: options.hourly ?? ['snowfall', 'temperature_2m', 'wind_speed_10m'],
     }),
   );

@@ -30,9 +30,14 @@ export async function verifyPlaceComparison(origin) {
   );
   const client = new Client({ name: 'place-comparison', version: '1.0' });
   try {
+    let clientIp = '192.0.2.1';
     await client.connect(
       new StreamableHTTPClientTransport(new URL('/mcp', origin), {
-        fetch: (url, init) => runtime.dispatchFetch(url.toString(), init),
+        fetch(url, init) {
+          const headers = new Headers(init.headers);
+          headers.set('cf-connecting-ip', clientIp);
+          return runtime.dispatchFetch(url.toString(), { ...init, headers });
+        },
       }),
     );
     const { tools } = await client.listTools();
@@ -79,6 +84,8 @@ export async function verifyPlaceComparison(origin) {
       assert.ok(!result.isError, JSON.stringify(result.content));
       const data = result.structuredContent;
       assert.deepEqual(JSON.parse(result.content[0].text), data);
+      const models = ['jma_seamless', 'ecmwf_ifs', 'gfs_seamless', 'icon_seamless'];
+      assert.deepEqual(JSON.parse(result.content[1].text).defaultForecastModels, models);
       assert.equal(calls.length - before, expectedCalls);
       assert.equal(data.places.length, places.length);
       for (const [i, p] of data.places.entries()) {
@@ -88,10 +95,13 @@ export async function verifyPlaceComparison(origin) {
         const url = new URL(p.forecast.url);
         assert.equal(url.pathname, lang === 'en' ? '/en/forecast' : '/forecast');
         assert.equal(url.searchParams.get('place_id'), p.id);
+        assert.equal(url.searchParams.get('models'), models.join(','));
         assert.equal(url.searchParams.get('point'), p.kind === 'mountain' ? null : p.point);
         assert.equal(p.forecast.data.hourly.time[32], '2026-12-23T08:00');
         assert.deepEqual(p.forecast.data.daily.snowfall_sum_jma_seamless, [-0.02, 1.23]);
         assert.deepEqual(p.forecast.data.hourly.snowfall_ecmwf_ifs.slice(0, 2), [0, null]);
+        assert.deepEqual(p.forecast.data.daily.snowfall_sum_gfs_seamless, [null, 1.23]);
+        assert.deepEqual(p.forecast.data.daily.snowfall_sum_icon_seamless, [3.89, 1.23]);
       }
       console.log(
         'compare_places fixture',
@@ -104,16 +114,17 @@ export async function verifyPlaceComparison(origin) {
       );
       return data;
     }
-    const three = await compare(resorts, 'ja', 6);
+    const three = await compare(resorts, 'ja', 12);
     assert.deepEqual(
       three.rows.map((r) => r.station.id),
       ['54841'],
     );
     assert.equal(three.totals.rows[0].snowfall.value, 12);
     await compare(resorts, 'en', 0);
-    // Use a different location set with no cached forecast selection.
+    // Give the second cold comparison its own client budget.
+    clientIp = '192.0.2.2';
     const five = [mountain, happo, { ...happo, point: 'base' }, base, { place_id: 'mountain-000470' }];
-    const fiveResult = await compare(five, 'en', 10);
+    const fiveResult = await compare(five, 'en', 20);
     assert.deepEqual(
       fiveResult.places.map((p) => p.stationId),
       ['48141', '48141', '48141', '54841', '48141'],

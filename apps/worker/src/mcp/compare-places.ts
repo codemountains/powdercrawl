@@ -76,9 +76,9 @@ const description = [
   `Compare ${minComparePlaces}–${maxComparePlaces} mountain and ski resort points in Japan. Resolve names with get_nearby_snow first. You can compare upper and base at the same resort.`,
   'Each place links to its nearest snow station, if any. Report distance, elevation, estimated points, common observedAt, quality and URLs. Shared station readings are not slope or summit measurements.',
   'Use rows for rolling snowfall and snow depth. For overnight snowfall also pass from_jst and optionally to_jst as in get_snowfall_totals. Cite totals.start, end, coverage and url. Never replace gaps with zero.',
-  `Forecasts default to 2 days, JMA Seamless and ECMWF IFS, hourly snowfall, temperature and wind speed. Places × models × hourly variables × days must be at most ${maxComparisonSeriesDays}.`,
+  `Forecasts default to 2 days of hourly snowfall, temperature and wind speed. Places × models × hourly variables × days must be at most ${maxComparisonSeriesDays}.`,
   forecastGuidance,
-  'Compare matching JST times per model. Cite each forecast URL, modelMetadata grid, elevation and retrieval time, Open-Meteo and licenseUrl. Use daily snowfall_sum as supplied. Report non-ok status, never substitute a forecast.',
+  'Cite each forecast URL, modelMetadata grid, elevation and retrieval time, Open-Meteo and licenseUrl. Use daily snowfall_sum as supplied. Report non-ok status, never substitute a forecast.',
 ].join(' ');
 
 export function registerComparePlaces(

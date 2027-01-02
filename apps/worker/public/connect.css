@@ -102,7 +102,7 @@
   color: light-dark(#656565, var(--muted));
 }
 .client-card strong {
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 600;
   line-height: 1.45;
 }

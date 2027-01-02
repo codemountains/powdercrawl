@@ -17,7 +17,8 @@ const defaultHourly = [
   'freezing_level_height',
 ] as const;
 export const pressureTemperatures = ['temperature_850hPa', 'temperature_700hPa', 'temperature_500hPa'] as const;
-export const hourly = [...defaultHourly, ...pressureTemperatures] as const;
+export const cloudCoverVariables = ['cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'] as const;
+export const hourly = [...defaultHourly, ...pressureTemperatures, ...cloudCoverVariables] as const;
 export type Model = (typeof models)[number];
 export type Variable = (typeof hourly)[number];
 export const dailyVariable = 'snowfall_sum';
@@ -151,6 +152,10 @@ const units: Record<Variable, string> = {
   temperature_850hPa: '°C',
   temperature_700hPa: '°C',
   temperature_500hPa: '°C',
+  cloud_cover: '%',
+  cloud_cover_low: '%',
+  cloud_cover_mid: '%',
+  cloud_cover_high: '%',
 };
 
 function validValues(values: unknown, length: number): values is (number | null)[] {

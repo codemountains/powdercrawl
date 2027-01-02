@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Env } from '../../apps/worker/src/env';
 import { cachedForecast } from '../../apps/worker/src/forecast/cache';
-import { fetchForecast, type Model, models, parseInput } from '../../apps/worker/src/forecast/provider';
+import {
+  cloudCoverVariables,
+  fetchForecast,
+  type Model,
+  models,
+  parseInput,
+} from '../../apps/worker/src/forecast/provider';
 import { requestRecord } from '../../apps/worker/src/observability';
 import { fakeD1 } from '../support/database';
 import { forecastFixture } from '../support/forecast';
@@ -91,6 +97,23 @@ test('each model shares one cache entry across selections without leaking the re
   for (const change of [{ latitude: 36.7 }, { elevation: 0 }, { forecast_days: 2 }, { hourly: ['snowfall'] }]) {
     assert.deepEqual((await run(now + hour, { ...point, ...change })).loads, models);
   }
+});
+
+test('cloud cover cache entries depend on the selected layers, not their order', async () => {
+  const { run, reservations } = setup();
+  const { forecast } = await run(now, { ...point, hourly: cloudCoverVariables });
+  for (const model of models) {
+    for (const variable of cloudCoverVariables) {
+      const key = `${variable}_${model}` as const;
+      assert.equal(forecast.data.hourly_units[key], '%');
+      assert.deepEqual(forecast.data.hourly[key].slice(0, 3), [null, 0, 100]);
+    }
+  }
+  const reordered = await run(now, { ...point, hourly: cloudCoverVariables.toReversed() });
+  assert.equal(reordered.status, 'hit');
+  assert.deepEqual(reordered.forecast, forecast);
+  assert.equal((await run(now, { ...point, hourly: ['cloud_cover', 'cloud_cover_low'] })).status, 'miss');
+  assert.deepEqual(reservations, [4, 4]);
 });
 
 test('JMA expires after three hours, the others after six, and every model expires at midnight JST', async () => {

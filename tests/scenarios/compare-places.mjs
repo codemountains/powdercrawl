@@ -6,13 +6,14 @@ import { localWorker } from '../support/local-worker.mjs';
 export async function verifyPlaceComparison(origin) {
   const now = Date.parse('2026-12-22T12:00:00+09:00');
   const calls = [];
-  let rejectElevation;
+  let failure = () => undefined;
   const { runtime, db } = await localWorker(
     (request) => {
       const query = new URL(request.url).searchParams;
       const elevation = Number(query.get('elevation'));
       calls.push(elevation);
-      if (elevation === rejectElevation) return new Response(null, { status: 429 });
+      const status = failure(elevation);
+      if (status) return new Response(null, { status });
       return Response.json(
         forecastFixture(
           {
@@ -63,6 +64,7 @@ export async function verifyPlaceComparison(origin) {
     assert.equal((await call({ places: mixed, include_forecast: false, hourly: ['snowfall'] })).isError, true);
     const onlySnow = await call({ places: mixed, include_forecast: false });
     assert.ok(onlySnow.structuredContent?.places.every((p) => !p.forecast));
+    assert.equal(onlySnow.content.length, 2);
     assert.equal(calls.length, 0);
 
     const window = { from_jst: '2026-12-21T21:00', to_jst: '2026-12-22T09:00' };
@@ -83,6 +85,7 @@ export async function verifyPlaceComparison(origin) {
       const elapsedMs = Math.round(performance.now() - start);
       assert.ok(!result.isError, JSON.stringify(result.content));
       const data = result.structuredContent;
+      assert.equal(result.content.length, 2);
       assert.deepEqual(JSON.parse(result.content[0].text), data);
       const models = ['jma_seamless', 'ecmwf_ifs', 'gfs_seamless', 'icon_seamless'];
       assert.deepEqual(JSON.parse(result.content[1].text).defaultForecastModels, models);
@@ -91,6 +94,7 @@ export async function verifyPlaceComparison(origin) {
       for (const [i, p] of data.places.entries()) {
         assert.equal(p.id, places[i].place_id);
         assert.equal(p.forecast.status, 'ok');
+        assert.deepEqual(p.forecast.request.hourly, ['snowfall', 'temperature_2m', 'wind_speed_10m']);
         assert.equal(p.elevation, p.forecast.request.elevation);
         const url = new URL(p.forecast.url);
         assert.equal(url.pathname, lang === 'en' ? '/en/forecast' : '/forecast');
@@ -132,26 +136,41 @@ export async function verifyPlaceComparison(origin) {
     assert.equal(fiveResult.totals.rows[0].snowfall.quasiNormalCount, 12);
     await compare(five, 'ja', 0);
     const before = calls.length;
-    rejectElevation = 1829;
-    const hourly = ['temperature_850hPa', 'temperature_700hPa', 'temperature_500hPa'];
+    clientIp = '192.0.2.3';
+    failure = (elevation) => (elevation === 1829 ? 429 : undefined);
+    const temperatures = ['temperature_850hPa', 'temperature_700hPa', 'temperature_500hPa'];
+    const hourly = [...temperatures, 'cloud_cover_mid'];
     const partial = await call({
       places: [mountain, happo, base],
       models: ['jma_seamless'],
       hourly,
       radius_km: 1,
+      lang: 'en',
     });
+    assert.equal(partial.content.length, 3);
+    assert.deepEqual(JSON.parse(partial.content[0].text), partial.structuredContent);
+    assert.deepEqual(partial.content[1], onlySnow.content[1]);
+    assert.match(partial.content[2].text, /THE DAY.*blue skies.*visibility.*snow quality/);
     assert.deepEqual(
       partial.structuredContent.places.map((p) => p.forecast.status),
       ['ok', 'rate_limited', 'skipped'],
     );
     const { forecast } = partial.structuredContent.places[0];
     assert.equal(new URL(forecast.url).searchParams.get('hourly'), hourly.join(','));
-    for (const variable of hourly) {
+    for (const variable of temperatures) {
       assert.equal(forecast.data.hourly_units[variable], '°C');
       assert.deepEqual(forecast.data.hourly[variable].slice(0, 2), [0, null]);
     }
     assert.deepEqual(partial.structuredContent.rows, []);
     assert.equal(calls.length - before, 2);
+
+    const both = await call({ places: [mountain, base], models: ['jma_seamless'], hourly, lang: 'en' });
+    assert.ok(both.structuredContent.places.every((p) => p.forecast.status === 'ok'));
+    assert.deepEqual(both.content.slice(1), partial.content.slice(1));
+    failure = () => 503;
+    const failed = await call({ places: [mountain, base], models: ['jma_seamless'], hourly: ['cloud_cover'] });
+    assert.ok(failed.structuredContent.places.every((p) => p.forecast.status === 'unavailable'));
+    assert.equal(failed.content.length, 2);
   } finally {
     await client.close();
     await runtime.dispose();

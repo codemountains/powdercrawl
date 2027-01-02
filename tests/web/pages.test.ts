@@ -263,7 +263,7 @@ test('the footer opens the policies and contact section in both languages and fo
   }
 });
 
-test('llms.txt and both MCP guides link to the same agent skill', async () => {
+test('both MCP guides link to the skill in llms.txt and show how to request cloud cover', async () => {
   const path = '/agent-onboarding/SKILL.md';
   const markdownTarget = '](' + origin + path + ')';
   const llms = await (await get('/llms.txt')).text();
@@ -276,6 +276,10 @@ test('llms.txt and both MCP guides link to the same agent skill', async () => {
     assert.ok(markdown.includes(markdownTarget));
     assert.match(html, /get_weather_forecast/);
     assert.ok(markdown.includes('get\\_weather\\_forecast'));
+    for (const key of ['cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high']) {
+      assert.ok(html.includes(key));
+      assert.ok(markdown.includes(key.replaceAll('_', '\\_')));
+    }
   }
 });
 
@@ -407,6 +411,8 @@ test('methodology separates observations, calculations and forecasts in both for
       assert.doesNotMatch(service, /csv_dl_readme\.html/);
       assert.match(forecasts, /Open-Meteo/);
       assert.match(forecasts, prefix ? /grid location/ : /格子座標/);
+      assert.match(forecasts, prefix ? /Total cloud cover/ : /総雲量/);
+      assert.match(forecasts, /3[–〜]8 km/);
       assert.ok(forecasts.includes('https://creativecommons.org/licenses/by/4.0/'));
     }
   }

@@ -9,6 +9,8 @@ export async function verifyForecast(origin) {
   const name = 'get_weather_forecast';
   const point = { latitude: 36.701, longitude: 137.83, elevation: 1800 };
   const temperatures = ['temperature_850hPa', 'temperature_700hPa', 'temperature_500hPa'];
+  const cloudValues = { cloud_cover: 0, cloud_cover_low: 100, cloud_cover_mid: null, cloud_cover_high: 47.5 };
+  const clouds = Object.keys(cloudValues);
   const input = {
     ...point,
     forecast_days: 1,
@@ -16,14 +18,15 @@ export async function verifyForecast(origin) {
     hourly: ['snowfall', 'snow_depth', ...temperatures],
   };
   const now = Date.parse('2026-12-22T12:00:00+09:00');
-  function fixture(model, elevation) {
-    const data = forecastFixture({ ...input, models: [model], elevation }, now);
+  function fixture(model, elevation, hourly = input.hourly, forecast_days = input.forecast_days) {
+    const data = forecastFixture({ ...input, models: [model], elevation, hourly, forecast_days }, now);
+    for (const [variable, value] of Object.entries(cloudValues)) data.hourly[variable]?.fill(value);
     if (model === 'ecmwf_ifs') {
       data.latitude = 36.73;
       data.longitude = 137.91;
-      data.hourly.snowfall[2] = 3.25;
+      if (data.hourly.snowfall) data.hourly.snowfall[2] = 3.25;
     }
-    if (model === 'jma_seamless') {
+    if (model === 'jma_seamless' && data.hourly.temperature_850hPa) {
       data.hourly.temperature_850hPa[2] = -9;
       data.hourly.temperature_700hPa[2] = -18;
       data.hourly.temperature_500hPa[2] = -36;
@@ -47,7 +50,15 @@ export async function verifyForecast(origin) {
       failIcon = false;
       return new Response('private upstream details', { status: 503 });
     }
-    return Response.json(fixture(model, Number(url.searchParams.get('elevation'))));
+    const query = url.searchParams;
+    return Response.json(
+      fixture(
+        model,
+        Number(query.get('elevation')),
+        query.get('hourly').split(','),
+        Number(query.get('forecast_days')),
+      ),
+    );
   }
   const { runtime, db } = await localWorker(upstream, undefined, { now, upstream: origin, forecastEnabled: true });
   const client = new Client({ name: 'powdercrawl-forecast', version: '1.0' });
@@ -60,7 +71,10 @@ export async function verifyForecast(origin) {
     const { tools } = await client.listTools();
     for (const toolName of [name, 'compare_places']) {
       const { description, inputSchema } = tools.find((tool) => tool.name === toolName);
-      for (const variable of temperatures) assert.ok(inputSchema.properties.hourly.items.enum.includes(variable));
+      for (const variable of [...temperatures, ...clouds])
+        assert.ok(inputSchema.properties.hourly.items.enum.includes(variable));
+      assert.match(description, /THE DAY/);
+      for (const variable of clouds) assert.ok(description.includes(variable));
       assert.match(description, /surrounding area/);
       assert.match(description, /official JMA forecast/);
       assert.match(description, /Do not blend models, adjust values using observations or fill gaps/);
@@ -77,9 +91,10 @@ export async function verifyForecast(origin) {
     const result = await call({ ...input, lang: 'en' });
     assert.ok(!result.isError, JSON.stringify(result.content));
     const forecast = result.structuredContent;
+    assert.equal(result.content.length, 2);
     assert.deepEqual(JSON.parse(result.content[0].text), forecast);
     const notice = JSON.parse(result.content[1].text);
-    assert.deepEqual(notice.addedForecastHourly, temperatures);
+    assert.deepEqual(notice.addedForecastHourly, [...temperatures, ...clouds]);
     const updates = notice.addedOutputs[name];
     assert.ok(updates.includes('data.daily') && updates.includes('data.daily_units'));
     assert.deepEqual(forecast.request, input);
@@ -200,15 +215,25 @@ export async function verifyForecast(origin) {
     }
     assert.equal(requests.length, 3);
     // At a different elevation the first attempt charges all four. Only the failed model needs a retry.
-    const other = { ...extended, elevation: 1900, models: [...extended.models, 'icon_seamless'] };
+    const other = {
+      ...extended,
+      elevation: 1900,
+      models: [...extended.models, 'icon_seamless'],
+      hourly: [...input.hourly, ...clouds],
+    };
     const failed = await call(other);
     assert.ok(failed.isError);
     assert.equal(failed.structuredContent, undefined);
-    assert.doesNotMatch(JSON.stringify(failed.content), /private upstream|36\.701/);
+    assert.doesNotMatch(JSON.stringify(failed.content), /private upstream|36\.701|THE DAY/);
     assert.deepEqual(modelsSince(3), other.models.toSorted());
     assert.equal(await calls(), 7);
     const retry = await call(other);
     assert.ok(!retry.isError, JSON.stringify(retry.content));
+    assert.equal(retry.content.length, 3);
+    assert.deepEqual(JSON.parse(retry.content[0].text), retry.structuredContent);
+    assert.deepEqual(retry.content[1], result.content[1]);
+    assert.equal(retry.content[2].type, 'text');
+    assert.match(retry.content[2].text, /THE DAY（ザ・デイ）.*青空.*視程.*雪質/);
     assert.deepEqual(Object.keys(retry.structuredContent.data.modelMetadata).sort(), other.models.toSorted());
     assert.deepEqual(retry.structuredContent.data.daily, {
       time: ['2026-12-22'],
@@ -217,9 +242,23 @@ export async function verifyForecast(origin) {
       snowfall_sum_gfs_seamless: [null],
       snowfall_sum_icon_seamless: [3.89],
     });
-    const comparison = await runtime.dispatchFetch(retry.structuredContent.url);
+    const citation = new URL(retry.structuredContent.url);
+    assert.equal(citation.searchParams.get('hourly'), other.hourly.join(','));
+    assert.equal(citation.searchParams.get('models'), other.models.join(','));
+    for (const model of other.models) {
+      for (const [variable, value] of Object.entries(cloudValues)) {
+        const key = variable + '_' + model;
+        assert.equal(retry.structuredContent.data.hourly_units[key], '%');
+        assert.equal(retry.structuredContent.data.hourly[key][0], value);
+      }
+    }
+    const comparison = await runtime.dispatchFetch(citation.href);
     assert.equal(comparison.status, 200);
-    assert.ok((await comparison.text()).includes('<td>-0.02</td><td>0</td><td>—</td><td>3.89</td>'));
+    const html = await comparison.text();
+    assert.ok(html.includes('<td>-0.02</td><td>0</td><td>—</td><td>3.89</td>'));
+    assert.ok(html.includes('<td>0</td><td>100</td><td>—</td><td>47.5</td>'));
+    citation.pathname += '.md';
+    assert.ok((await (await runtime.dispatchFetch(citation.href)).text()).includes('| 0 | 100 | — | 47.5 |'));
     assert.deepEqual(modelsSince(7), ['icon_seamless']);
     assert.equal(await calls(), 8);
 
@@ -276,14 +315,25 @@ export async function verifyForecast(origin) {
     assert.equal(requests.length, 10);
     assert.equal(await calls(), 10);
 
+    // Each field alone triggers the same glossary, even for a uniformly clear, overcast or missing series.
+    for (const [variable, value] of Object.entries(cloudValues)) {
+      const one = await call({ ...input, hourly: [variable], models: ['jma_seamless'] });
+      assert.deepEqual(one.structuredContent.data.hourly[variable], Array(24).fill(value));
+      assert.deepEqual(one.content.slice(1), retry.content.slice(1));
+    }
+    const defaults = await call(point);
+    assert.equal(defaults.content.length, 2);
+    assert.equal(defaults.structuredContent.request.hourly.length, 10);
+    assert.equal(defaults.structuredContent.request.forecast_days, 3);
+    assert.deepEqual(defaults.structuredContent.request.models, other.models);
     await db.prepare('UPDATE forecast_budget SET month_calls=24800').run();
     url.searchParams.set('elevation', '2000');
     const limited = await runtime.dispatchFetch(url.href);
     assert.equal(limited.status, 429);
     assert.equal(limited.headers.get('retry-after'), '60');
     assert.deepEqual((await call(input)).structuredContent.data, forecast.data);
-    assert.equal(requests.length, 10);
-    assert.equal(await calls(), 10);
+    assert.equal(requests.length, 18);
+    assert.equal(await calls(), 18.4);
   } finally {
     await client.close();
     await runtime.dispose();

@@ -85,8 +85,8 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `get_rankings` | Snowfall rankings over 3, 6, 12, 24, 48, or 72 hours, nationwide or by region |
 | `get_snowfall_totals` | Snowfall added up between chosen JST hours, ranked or compared |
 | `compare_stations` | Snow depth and snowfall for 2–10 stations at the same time |
-| `get_weather_forecast` | Open-Meteo hourly forecasts and daily snowfall totals by model for a mountain, ski resort point or coordinates with optional elevation. Select temperatures at 850, 700 and 500 hPa with `hourly`. |
-| `compare_places` | Compare nearby station snow and model forecasts, including temperatures aloft, for 2–5 mountains or resort points such as the upper area and base of one resort |
+| `get_weather_forecast` | Open-Meteo hourly forecasts and daily snowfall totals by model for a mountain, ski resort point or coordinates with optional elevation. Use `hourly` to select total and layered cloud cover or temperatures at 850, 700 and 500 hPa. |
+| `compare_places` | Compare nearby station snow and model forecasts, including optional cloud cover and temperatures aloft, for 2–5 mountains or resort points such as the upper area and base of one resort |
 | `show_avalanche_danger` | Matching regions or places, bulletin availability, a web link and, for clients without MCP Apps, the issue and expiry times of a current bulletin |
 | `refresh_avalanche_danger` | **MCP App only.** Refreshes the view with current JAN ratings when available |
 

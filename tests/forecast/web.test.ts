@@ -157,6 +157,35 @@ test('each forecast model keeps the upstream units, JST hours, zero and missing 
   assert.doesNotMatch(html, /気象庁.*観測データを編集・加工|undefined|気圧面/);
 });
 
+test('cloud cover citations keep the model, layers and percentages in both languages and formats', () => {
+  const request = parseInput({
+    ...point,
+    models: ['icon_seamless'],
+    hourly: ['cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'],
+  });
+  const data = { ...forecastFixture(request, Date.parse(fetchedAt)), modelMetadata: {} };
+  data.hourly.cloud_cover[0] = 100;
+  data.hourly.cloud_cover_low[0] = 0;
+  data.hourly.cloud_cover_high[0] = 75.5;
+  for (const lang of ['ja', 'en'] as const) {
+    const url = new URL(forecastUrl(origin, lang, request));
+    assert.deepEqual(forecastQuery(url.searchParams, lang), { input: request });
+    const page = forecastView({ request, data, fetchedAt, source: 'https://open-meteo.com/' }, lang);
+    const html = renderPage(page, forecastPath, url, lang, false);
+    const md = renderPage(page, forecastPath, url, lang, true);
+    const labels =
+      lang === 'ja'
+        ? ['総雲量', '下層雲量', '中層雲量', '上層雲量']
+        : ['Total cloud cover', 'Low cloud cover', 'Mid-level cloud cover', 'High cloud cover'];
+    for (const label of labels) {
+      assert.ok(html.includes(`<th scope="col">${label} (%)</th>`));
+      assert.ok(md.includes(`| ${label} (%) |`));
+    }
+    assert.ok(html.includes('2026-12-22 00:00</time></th><td>100</td><td>0</td><td>—</td><td>75.5</td>'));
+    assert.ok(md.includes('| 2026-12-22 00:00 | 100 | 0 | — | 75.5 |'));
+  }
+});
+
 test('pressure-only links lead with hourly temperatures and keep the daily totals accessible', () => {
   const request = parseInput({
     ...point,

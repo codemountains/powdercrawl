@@ -10,6 +10,7 @@ ski-000005,ニセコHANAZONOリゾート,01,directory,listed,https://weathernews
 ski-000006,ルスツリゾート,01,official,listed,https://rusutsu.com/live-mountain-cams/,公式サイトでライブカメラの掲載を確認,2027-01-02
 ski-000007,びわ湖バレイ,25,official,listed,https://www.biwako-valley.com/w_season/livecamera,公式サイトの冬季カメラ案内,2027-01-02
 ski-000008,かぐらスキー場,15,official,listed,https://live.monitorbox.jp/site/kagura/,田代・かぐらメイン・みつまたの現在画像,2027-01-02
+ski-000010,治部坂高原スキー場,20,area,listed,https://castvision.net/livecamera/,CVNの阿智村・治部坂高原スキー場のライブ配信。リフトとゲレンデ,2027-01-02
 ski-000010,治部坂高原スキー場,20,video,listed,https://www.youtube.com/watch?v=EsprYoIxQbk,飯田ケーブルテレビの治部坂高原スキー場ライブ配信,2027-01-02
 ski-000010,治部坂高原スキー場,20,directory,listed,https://livecam.asia/nagano/achi/jibuzakakougen-ski.html,飯田ケーブルテレビのゲレンデカメラ,2027-01-02
 ski-000010,治部坂高原スキー場,20,directory,listed,https://snolio.ski/ja/resorts/jp-jibuzaka-kogen/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
@@ -26,6 +27,7 @@ ski-000020,朝里川温泉スキー場,01,official,listed,https://asari-ski.com/
 ski-000021,カムイスキーリンクス,01,official,candidate,https://www.kamui-skilinks.com/,カメラの案内あり。閲覧ボタンが無効のため要確認,2027-01-02
 ski-000022,サンタプレゼントパーク マロースゲレンデ,01,official,listed,https://www.asahikawasantapresentpark.com/cont1/main.html,積雪台,2027-01-02
 ski-000025,釧路市国設阿寒湖畔スキー場,01,directory,listed,https://weathernews.jp/ski/spot/31901/,ウェザーニュースのゲレンデカメラ掲載施設,2027-01-02
+ski-000030,マウントレースイスキー場,01,official,listed,https://yubari-resort.co.jp/weather_traffic/,天気・運行状況のライブカメラ。道路越しにリフト乗り場を撮影,2027-01-02
 ski-000030,マウントレースイスキー場,01,directory,listed,https://livecam.asia/hokkaido/yubari/mount-racey-ski-no1.html,ライブカメラDBでゲレンデの配信元を確認,2027-01-02
 ski-000030,マウントレースイスキー場,01,directory,listed,https://snolio.ski/ja/resorts/jp-mount-racey/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
 ski-000035,稚内市こまどりスキー場,01,directory,candidate,https://livecam.asia/hokkaido/wakkanai/komadori-ski.html,ゲレンデ・リフト。公式ページの配信リンクはコメントアウト,2027-01-02
@@ -83,13 +85,13 @@ ski-000176,森吉山阿仁スキー場,05,official,listed,https://www.aniski.jp/
 ski-000177,たざわ湖スキー場,05,official,listed,https://www.tazawako-ski.com/,管理センター前のライブカメラ,2027-01-02
 ski-000178,ジュネス栗駒スキー場,05,official,listed,https://www.jeunesse-ski.com/08_live/,公式サイトでライブカメラの掲載を確認,2027-01-02
 ski-000179,蔵王温泉スキー場,06,area,listed,https://zaomountainresort.com/live-camera/,蔵王温泉の複数ゲレンデのライブカメラ,2027-01-02
-ski-000179,蔵王温泉スキー場,06,directory,listed,https://snolio.ski/ja/resorts/jp-zao-onsen/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
+ski-000179,蔵王温泉スキー場,06,directory,listed,https://snolio.ski/ja/resorts/jp-zao-onsen/livecam/,8画角は蔵王公式の動画IDと一致。横倉の旧動画は配信終了のため調査記録のみ保持,2027-01-02
 ski-000182,米沢スキー場,06,official,listed,https://www.yonezawa-ski.co.jp/,ゲレンデのNCVライブカメラへのリンク,2027-01-02
 ski-000185,湯殿山スキー場,06,official,listed,https://yudonosan.com/,公式サイトのWebカメラへのリンク,2027-01-02
 ski-000186,羽黒山スキー場,06,official,listed,https://www.qkamura.or.jp/haguro/ski/,羽黒山スキー場,2027-01-02
 ski-000190,蔵王猿倉スキー場,06,official,listed,https://www.zao-sarukura.co.jp/,中央ゲレンデの配信,2027-01-02
 ski-000192,天童高原スキー場,06,official,listed,https://tendokogen.or.jp/winter/,公式サイトのLIVE欄に動画を埋め込み,2027-01-02
-ski-000194,花笠高原スキー場,06,official,listed,https://hanagasakougen-ski-resort.jimdofree.com/,花笠高原スキー場のゲレンデ,2027-01-02
+ski-000194,花笠高原スキー場,06,official,listed,https://hanagasakougen-ski-resort.jimdofree.com/,旧公式サイトのカメラ欄。リンク先は配信終了の案内,2027-01-02
 ski-000194,花笠高原スキー場,06,directory,listed,https://livecam.asia/yamagata/obanazawa/hanagasa-kougen-ski.html,ライブカメラDBでゲレンデの配信元を確認,2027-01-02
 ski-000195,月山スキー場,06,official,listed,https://mt-gassan.com/snow/,公式サイトでライブカメラの掲載を確認,2027-01-02
 ski-000199,赤倉温泉スキー場,06,official,listed,https://akakuraonsen-ski.site/#live,最上町のゲレンデ。公式のライブカメラ欄がチャンネルと同じYouTube動画を読み込む,2027-01-02
@@ -153,7 +155,7 @@ ski-000254,古志高原スキー場,15,directory,candidate,https://www.wcmap.net
 ski-000257,ニノックススノーパーク,15,official,listed,https://www.ninox.co.jp/,公式トップのLive Cam欄,2027-01-02
 ski-000263,シャルマン火打スキー場,15,official,listed,https://charmant-hiuchi.jp/,糸魚川観光ガイドがゲレンデのライブ配信先として案内,2027-01-02
 ski-000265,アライマウンテンリゾート,15,directory,listed,https://snolio.ski/ja/resorts/jp-lotte-arai/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
-ski-000265,アライマウンテンリゾート,15,official,candidate,https://www.lottehotel.com/arai-resort/ja/snow/slopes-guide?focus=livecam,ゲレンデガイドのライブカメラ欄。動的表示のため再確認が必要,2027-01-02
+ski-000265,アライマウンテンリゾート,15,official,listed,https://www.lottehotel.com/arai-resort/ja/snow/slopes-guide?focus=livecam,ゲレンデガイドに大毛無山山頂など4画角の動画を表示,2027-01-02
 ski-000267,妙高杉ノ原スキー場,15,official,listed,https://www.princehotels.co.jp/ski/myoko/livecamera/,杉ノ原の公式ライブカメラ,2027-01-02
 ski-000267,妙高杉ノ原スキー場,15,directory,listed,https://livecam.asia/niigata/myoko/myokosuginohara-ski.html,杉ノ原ゴンドラ山頂,2027-01-02
 ski-000267,妙高杉ノ原スキー場,15,directory,listed,https://livecam.asia/niigata/myoko/myokosuginohara-ski2.html,三田原第2高速リフト山頂,2027-01-02
@@ -168,6 +170,7 @@ ski-000275,奥只見丸山スキー場,15,official,listed,https://www.okutadami.
 ski-000278,須原スキー場,15,directory,listed,https://weathernews.jp/ski/spot/35457/,ウェザーニュースのゲレンデカメラ欄,2027-01-02
 ski-000278,須原スキー場,15,directory,listed,https://www.weathernews.jp/onebox/livecam/chubu/niigata/7CDDE907C5A8/,ウェザーニュースの須原スキー場カメラ,2027-01-02
 ski-000281,ムイカスノーリゾート,15,directory,candidate,https://japansnowwatch.com/ja/webcams/muica-snow-resort/,ムイカ掲載ページ。撮影位置未確認,2027-01-02
+ski-000283,五日町スキー場,15,official,listed,http://www.itsukamachi.jp/%E3%83%A9%E3%82%A4%E3%83%96%E3%82%AB%E3%83%A1%E3%83%A9/,五日町スキー場から八海山を望むライブカメラ。画像はリンク切れ,2027-01-02
 ski-000283,五日町スキー場,15,directory,listed,https://livecam.asia/niigata/minamiuonuma/itsukamachi-ski.html,グリーンハウスからゲレンデを撮影,2027-01-02
 ski-000285,六日町八海山スキー場,15,official,listed,https://www.princehotels.co.jp/ski/hakkaisan/winter/access/live_camera/,ロープウェー山頂と山麓ベースキャンプ,2027-01-02
 ski-000285,六日町八海山スキー場,15,directory,listed,https://livecam.asia/niigata/minamiuonuma/hakkaisan-ski.html,ベースキャンプから第1ロマンスリフトを撮影,2027-01-02
@@ -176,6 +179,7 @@ ski-000286,石打丸山スキー場,15,area,listed,https://www.dai1hutte.com/liv
 ski-000286,石打丸山スキー場,15,directory,listed,https://skiday.app/livecam/ishiuchi,SKIDAYの石打丸山カメラ,2027-01-02
 ski-000287,舞子スノーリゾート,15,area,listed,https://www.maiko-kyoukai.com/,舞子観光協会のライブカメラ欄,2027-01-02
 ski-000287,舞子スノーリゾート,15,directory,listed,https://livecam.asia/niigata/minamiuonuma/iijisanso-maiko-snowresort.html,飯士山荘から舞子スノーリゾートを撮影。期間限定,2027-01-02
+ski-000288,胎内スキー場,15,official,listed,https://www.tainairesort.jp/skislope.html,ゲレンデ案内のLIVEカメラに現在の静止画を掲載,2027-01-02
 ski-000288,胎内スキー場,15,directory,listed,https://livecam.asia/niigata/tainai/tainairesort-ski.html,胎内市熱田坂の胎内スキー場カメラ,2027-01-02
 ski-000288,胎内スキー場,15,directory,listed,https://snolio.ski/ja/resorts/jp-tainai/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
 ski-000289,三川・温泉スキー場,15,municipal,listed,https://www.town.aga.niigata.jp/kanko_rekishi/mikawa_onsenski/index.html,三川・温泉スキー場,2027-01-02
@@ -190,7 +194,9 @@ ski-000297,湯沢高原スキー場,15,official,listed,https://www.yuzawakogen.c
 ski-000298,神立スノーリゾート,15,official,listed,https://www.kandatsu.com/live-skislope/,ゲレンデライブカメラ,2027-01-02
 ski-000299,苗場スキー場,15,official,listed,https://live.monitorbox.jp/site/naeba/,苗場スキー場の現在画像一覧,2027-01-02
 ski-000299,苗場スキー場,15,directory,listed,https://skiday.app/livecam/naeba,SKIDAYの苗場カメラ,2027-01-02
+ski-000300,ニュー・グリーンピア津南スキー場,15,official,listed,https://new-greenpia.com/,公式トップのライブカメラにスキー場の静止画を掲載,2027-01-02
 ski-000300,ニュー・グリーンピア津南スキー場,15,directory,listed,https://livecam.asia/niigata/tsunan/new-greenpia-tsunan-ski.html,津南町秋成のスキー場カメラ,2027-01-02
+ski-000301,あわすのスキー場,16,official,listed,https://awasuno.com/winter/,あわすのスキー場のYouTubeチャンネルとライブ配信一覧を案内,2027-01-02
 ski-000301,あわすのスキー場,16,directory,listed,https://snolio.ski/ja/resorts/jp-awasuno/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
 ski-000301,あわすのスキー場,16,directory,listed,https://weathernews.jp/onebox/livecam/chubu/toyama/7CDDE907C41B/,ウェザーニュースのあわすのスキー場カメラ,2027-01-02
 ski-000301,あわすのスキー場,16,directory,listed,https://weathernews.jp/ski/spot/35509/,ウェザーニュースのゲレンデカメラ欄,2027-01-02
@@ -214,6 +220,7 @@ ski-000320,ふじてんスノーリゾート,19,official,listed,https://www.fuji
 ski-000321,戸隠スキー場,20,official,listed,https://www.togakusi.com/ski/livecamera,公式ライブカメラページ,2027-01-02
 ski-000322,Mt.乗鞍スノーリゾート,20,official,listed,https://www.brnorikura.jp/course/,パラダイスコースとかもしかゲレンデ,2027-01-02
 ski-000322,Mt.乗鞍スノーリゾート,20,directory,listed,https://livecamera.xiik.info/nagano-040-0504-2/,レストランやまぼうしからの映像,2027-01-02
+ski-000325,菅平高原スノーリゾート,20,video,listed,https://www.youtube.com/channel/UCHfIys7XElwZhbh-5wnMIBg/streams,菅平サンホテルが配信する裏太郎ファミリーゲレンデのCam2,2027-01-02
 ski-000325,菅平高原スノーリゾート,20,official,listed,https://sugadaira-snowresort.com/gelende/,ゲレンデ案内のライブカメラ欄,2027-01-02
 ski-000325,菅平高原スノーリゾート,20,directory,listed,https://livecam.asia/nagano/ueda/sugadaira-snowresort-schiheil-gelende.html,シーハイルゲレンデ,2027-01-02
 ski-000325,菅平高原スノーリゾート,20,directory,listed,https://www.cametan.com/map/3368.html,菅平サンホテルから裏太郎ファミリーゲレンデを撮影,2027-01-02
@@ -228,8 +235,8 @@ ski-000330,爺ガ岳スキー場,20,official,listed,https://jiigatake.com/geland
 ski-000331,鹿島槍スキー場 ファミリーパーク,20,official,listed,https://www.kashimayari.net/snow/fields/,中央ゲレンデと山頂,2027-01-02
 ski-000331,鹿島槍スキー場 ファミリーパーク,20,directory,listed,https://livecam.asia/nagano/omachi/kashimayari-ski.html,黒沢ゲレンデと第2ペアリフト,2027-01-02
 ski-000332,戸狩温泉スキー場,20,official,listed,https://togari.jp/winter/livecam/,公式冬季ライブカメラ,2027-01-02
-ski-000333,斑尾高原スキー場,20,official,listed,https://www.madarao.jp/ski,センターのライブカメラ,2027-01-02
-ski-000333,斑尾高原スキー場,20,directory,listed,https://livecam.asia/nagano/iiyama/madaraokougen-ski-lift.html,SQリフト山頂,2027-01-02
+ski-000333,斑尾高原スキー場,20,official,listed,https://www.madarao.jp/ski,センターと降雪状況の2画角を掲載,2027-01-02
+ski-000333,斑尾高原スキー場,20,directory,listed,https://livecam.asia/nagano/iiyama/madaraokougen-ski-lift.html,SQリフト山頂の案内だが、画像は川場スキー場のカメラと一致,2027-01-02
 ski-000334,ピラタス蓼科スノーリゾート,20,official,listed,https://www.pilatus.jp/webcams/,公式ライブカメラページ,2027-01-02
 ski-000335,白樺湖ロイヤルヒル,20,directory,listed,https://livecam.asia/nagano/chino/shirakabako-snow-academy.html,白樺湖スノーアカデミーからロイヤルヒルを撮影,2027-01-02
 ski-000336,蓼科東急スキー場,20,official,listed,https://www.tateshina-tokyu.com/livecamera/,蓼科東急ホテルのからまつ池と芝生広場のSKIDAYカメラを掲載,2027-01-02
@@ -244,6 +251,7 @@ ski-000341,シャトレーゼスキーバレー野辺山,20,official,listed,http
 ski-000341,シャトレーゼスキーバレー野辺山,20,directory,listed,https://skiday.app/livecam/nobeyama,SKIDAYのシャトレーゼ野辺山カメラ,2027-01-02
 ski-000342,八千穂高原スキー場,20,official,listed,https://www.yachiho-kogen.com/ski/,公式トップのLIVE CAMERA欄,2027-01-02
 ski-000342,八千穂高原スキー場,20,directory,listed,https://weathernews.jp/ski/spot/34843/,ウェザーニュースのゲレンデカメラ欄,2027-01-02
+ski-000343,しらかば2in1スキー場,20,official,listed,https://whitebirch.co.jp/winter-season/live-camera/,しらかば高原株式会社がプレジャーコースの上部と下部のSKIDAYカメラを掲載,2027-01-03
 ski-000343,しらかば2in1スキー場,20,area,listed,https://tcv21.com/livecamera/live4/,立科町のしらかば2in1カメラ,2027-01-02
 ski-000343,しらかば2in1スキー場,20,directory,listed,https://snolio.ski/ja/resorts/jp-shirakaba2in1/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
 ski-000345,白樺高原国際スキー場,20,official,listed,https://whitebirch.co.jp/winter-season/live-camera/,冬季サイトのライブカメラ,2027-01-02
@@ -276,6 +284,7 @@ ski-000364,白馬乗鞍温泉スキー場,20,directory,listed,https://livecam.as
 ski-000368,よませ温泉スキー場,20,directory,listed,https://livecam.asia/nagano/yamanouchi/forestplaza.html,フォレストプラザからよませ温泉スキー場方面,2027-01-02
 ski-000371,タンネの森オコジョスキー場,20,area,listed,https://www.shigakogen.gr.jp/live/index.html,一の瀬タンネの森オコジョの動画,2027-01-02
 ski-000371,タンネの森オコジョスキー場,20,directory,listed,https://snolio.ski/ja/resorts/jp-tanne-okojo/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
+ski-000373,一の瀬ファミリースキー場,20,area,listed,http://www.shigakogen.gr.jp/live/live_camera_ichinose_ski.php,志賀高原公式の一の瀬ファミリースキー場の様子。ホテルホゥルス志賀高原が提供,2027-01-02
 ski-000373,一の瀬ファミリースキー場,20,area,listed,https://shigakogen.co.jp/livecam/,一の瀬ファミリーのカメラ,2027-01-02
 ski-000373,一の瀬ファミリースキー場,20,directory,listed,https://livecam.asia/nagano/yamanouchi/khuls.html,ホテルホゥルスから一の瀬ファミリーと焼額山を撮影,2027-01-02
 ski-000373,一の瀬ファミリースキー場,20,directory,listed,https://snolio.ski/ja/resorts/jp-ichinose-family/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
@@ -292,19 +301,23 @@ ski-000381,焼額山スキー場,20,official,listed,https://www.princehotels.co.
 ski-000381,焼額山スキー場,20,area,listed,https://www.shigakogen.gr.jp/live/index.html,焼額山スキー場の静止画,2027-01-02
 ski-000382,熊の湯スキー場,20,area,listed,https://www.shigakogen.gr.jp/live/index.html,熊の湯スキー場の動画,2027-01-02
 ski-000382,熊の湯スキー場,20,directory,listed,https://snolio.ski/ja/resorts/jp-kumanoyu/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
+ski-000383,発哺ブナ平スキー場,20,area,listed,https://www.shigakogen.gr.jp/live/live_camera_hoppoonsen.php,志賀高原公式の発哺温泉の様子。西発哺温泉ホテルの提供画像はリンク切れ,2027-01-02
 ski-000383,発哺ブナ平スキー場,20,directory,listed,https://livecam.asia/nagano/yamanouchi/nishihoppo.html,西発哺温泉ホテルから東館山・ブナ平方面,2027-01-02
 ski-000384,竜王スキーパーク,20,official,listed,https://ryuoo.com/winter/,竜王スキーパーク公式のライブカメラ欄,2027-01-02
 ski-000384,竜王スキーパーク,20,directory,listed,https://skiday.app/livecam/ryuoo,SKIDAYの竜王スキーパークカメラ,2027-01-02
+ski-000386,西館山スキー場,20,video,listed,https://www.youtube.com/watch?v=96TRTCrb5GU,山ノ内まちづくり観光局が配信する志賀高原 山の駅のライブ映像,2027-01-02
 ski-000386,西館山スキー場,20,area,listed,https://shigakogen.co.jp/livecam/,山の駅から西館山・東館山を望むカメラ,2027-01-02
 ski-000386,西館山スキー場,20,directory,listed,https://snolio.ski/ja/resorts/jp-nishidateyama/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
 ski-000387,高天ヶ原マンモススキー場,20,area,listed,https://shigakogen.co.jp/livecam/,高天ヶ原マンモスのカメラ,2027-01-02
-ski-000387,高天ヶ原マンモススキー場,20,directory,listed,https://snolio.ski/ja/resorts/jp-takamagahara/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
+ski-000387,高天ヶ原マンモススキー場,20,directory,listed,https://snolio.ski/ja/resorts/jp-takamagahara/livecam/,高天ヶ原の案内だが、画像は神立のポルックスと一致,2027-01-02
+ski-000389,スノーリゾートロマンスの神様,20,municipal,listed,https://www.vill.kijimadaira.lg.jp/webcamera/,高社山麓から見た村の風景。木島平村が掲載する移動カメラの画像,2027-01-03
 ski-000389,スノーリゾートロマンスの神様,20,directory,listed,https://www.livecombs.com/naganoken/kijimadairamura/kijimadaira-ski-gerende/,木島平のゲレンデ静止画,2027-01-02
 ski-000390,野沢温泉スキー場,20,official,listed,https://nozawaski.com/winter/course/livecam_map/,ライブカメラ設置場所マップ,2027-01-02
 ski-000391,タングラムスキーサーカス,20,official,listed,https://www.tangram.jp/ski/livecamera/,ゲレンデと野尻湖テラス,2027-01-02
 ski-000391,タングラムスキーサーカス,20,directory,candidate,https://livecamera.app/spot/tangram-ski-circus,野尻湖テラスなどに配信停止の表示あり,2027-01-02
 ski-000393,いいづなリゾートスキー場,20,official,listed,https://iizunaresort.com/live.html,いいづなリゾート公式のライブカメラ,2027-01-02
 ski-000393,いいづなリゾートスキー場,20,directory,listed,https://livecam.asia/nagano/iizuna/iizuna-resort-ski.html,飯綱町川上のゲレンデカメラ,2027-01-02
+ski-000394,さかえ倶楽部スキー場,20,official,listed,https://sakaeclub.jp/,スキー場公式のライブカメラ案内。栄村が案内するさかえ倶楽部のビューアーと一致,2027-01-02
 ski-000394,さかえ倶楽部スキー場,20,directory,listed,https://livecam.asia/nagano/sakae/sakae-club-ski.html,さかえ倶楽部のゲレンデカメラ。冬季限定,2027-01-02
 ski-000394,さかえ倶楽部スキー場,20,directory,listed,https://snolio.ski/ja/resorts/jp-sakae-club/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
 ski-000395,モンデウスパークスキー場,21,municipal,listed,https://www.city.takayama.lg.jp/shisetsu/1004139/1000043/1018844.html,高山市の施設案内にゲレンデのカメラを掲載,2027-01-02
@@ -324,7 +337,8 @@ ski-000408,高鷲スノーパーク,21,directory,listed,https://snolio.ski/ja/re
 ski-000409,鷲ヶ岳スキー場,21,official,listed,https://ski.washigatake.jp/condition/,最新ゲレンデ情報に鷲ヶ岳のライブカメラ,2027-01-02
 ski-000411,スノーパークYeti,22,directory,listed,https://livecam.asia/shizuoka/susono/yeti-resort.html,スノーパークイエティのカメラ,2027-01-02
 ski-000411,スノーパークYeti,22,directory,listed,https://snolio.ski/ja/resorts/jp-yeti/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
-ski-000412,茶臼山高原スキー場,23,directory,listed,https://ibukiyama1182.sakura.ne.jp/chausuyamalive,茶臼山高原ライブカメラ,2027-01-02
+ski-000412,茶臼山高原スキー場,23,official,listed,https://live.chausuyama.jp/,茶臼山高原の萩太郎山LIVEカメラ。山頂の独立した画角,2027-01-03
+ski-000412,茶臼山高原スキー場,23,directory,listed,https://ibukiyama1182.sakura.ne.jp/chausuyamalive,第一駐車場と雪尺、てんくうの画像配信元。萩太郎山は施設公式を使用,2027-01-02
 ski-000412,茶臼山高原スキー場,23,directory,listed,https://livecam.asia/aichi/toyone/chausuyamakougen-ski-hagitarou.html,茶臼山高原スキー場山頂,2027-01-02
 ski-000412,茶臼山高原スキー場,23,directory,listed,https://livecam.asia/aichi/toyone/chausuyamakougen-ski.html,茶臼山高原スキー場のカメラ,2027-01-02
 ski-000412,茶臼山高原スキー場,23,directory,listed,https://snolio.ski/ja/resorts/jp-chausuyama-kogen/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
@@ -342,6 +356,7 @@ ski-000425,ハイパーボウル東鉢,28,directory,listed,https://livecam.asia/
 ski-000425,ハイパーボウル東鉢,28,directory,listed,https://snolio.ski/ja/resorts/jp-tohachi/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
 ski-000425,ハイパーボウル東鉢,28,official,listed,https://tohachi.jp/,天気と積雪情報のカメラボタンが1号ペアリフト前のYouTubeライブ配信を案内,2027-01-02
 ski-000426,ハチ高原スキー場,28,official,listed,https://www.hachi-hachikita.co.jp/hachi/livecamera.html,ハチ高原の公式ライブカメラ,2027-01-02
+ski-000427,氷ノ山国際スキー場,28,official,listed,https://www.hyounosen.jp/,氷ノ山国際の公式トップにゲレンデのライブ配信を埋め込み,2027-01-02
 ski-000427,氷ノ山国際スキー場,28,directory,listed,https://livecam.asia/hyogo/yabu/hyounosen-kokusai-ski.html,氷ノ山国際スキー場のカメラ,2027-01-02
 ski-000427,氷ノ山国際スキー場,28,directory,listed,https://snolio.ski/ja/resorts/jp-hyonosen/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
 ski-000428,若杉高原おおやスキー場,28,official,listed,https://ooyaski.com/,公式サイトにライブカメラリンク,2027-01-02
@@ -358,6 +373,7 @@ ski-000434,ハチ北高原スキー場,28,official,listed,https://www.hachi-hach
 ski-000435,但馬牧場公園スキー場,28,official,listed,https://www.tajimabokujyo.jp/?page_id=5,ビジターハウスからゲレンデ方面,2027-01-02
 ski-000436,スノーパーク洞川,29,directory,candidate,https://tabide.com/ja/ski-resorts/snow-park-dorogawa/cameras/,洞川のごろごろ茶屋。ゲレンデの画角は未確認,2027-01-02
 ski-000438,わかさ氷ノ山スキー場,31,municipal,listed,https://www.town.wakasa.tottori.jp/soshikikarasagasu/somuka/1/shouboubousai/1002.html,若桜町の氷ノ山スキー場カメラ,2027-01-02
+ski-000439,大山マウンテンリゾート,31,official,listed,https://daisen-mountain.jp/snow-conditions#live-camera,雪情報・ゲレンデ状況のライブ映像欄から大山マウンテンリゾートの配信へリンク,2027-01-02
 ski-000439,大山マウンテンリゾート,31,directory,listed,https://livecam.asia/tottori/daisen-tottori/daisen-mountain-resort.html,大山マウンテンリゾートのライブカメラ,2027-01-02
 ski-000440,大山ますみず高原スノーパーク,31,municipal,listed,https://www.houki-town.jp/ski/camera/,伯耆町の桝水高原カメラ,2027-01-02
 ski-000440,大山ますみず高原スノーパーク,31,directory,listed,https://livecam.asia/tottori/houki/nkt-daisen-masumizukougen-snowpark.html,日本海テレビのますみず高原スノーパークカメラ,2027-01-02
@@ -386,7 +402,7 @@ ski-000349,ヘブンスそのはら,20,video,listed,https://www.youtube.com/chan
 ski-000386,西館山スキー場,20,directory,listed,https://livecam.asia/nagano/yamanouchi/cts-shigakogenyamanoeki.html,山の駅から東館山・西館山方面,2027-01-02
 ski-000448,恩原高原スキー場,33,official,listed,https://www.ombara-kogen.com/ski/,パノラマゲレンデ,2027-01-02
 ski-000460,久万スキーランド,38,official,listed,https://kumax.co.jp/page/condition-sub.php#live-camera,ゲレンデ,2027-01-02
-ski-000299,苗場スキー場,15,official,listed,https://www.princehotels.co.jp/ski/naeba/livecamera/,大斜面ゲレンデ,2027-01-02
+ski-000299,苗場スキー場,15,official,listed,https://www.princehotels.co.jp/ski/naeba/livecamera/,大斜面・ホテル前・筍平の公式カメラ,2027-01-02
 ski-000008,かぐらスキー場,15,official,listed,https://www.princehotels.co.jp/ski/kagura/livecamera/,田代エリア,2027-01-02
 ski-000402,めいほうスキー場,21,official,listed,https://www.meihoski.co.jp/winter/,山頂（第二クワッド山頂）,2027-01-02
 ski-000219,イナワシロ箕輪スキー場,07,official,listed,https://inawashiro-minowa.com/,B線リフト前,2027-01-02

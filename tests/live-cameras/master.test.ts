@@ -99,12 +99,27 @@ test('multiple transports share a view while directional and gauge views stay se
   assert.equal(resort('ski-000002').filter((c) => c.location_ja.includes('エースゴンドラ山頂')).length, 2);
 });
 
-test('conflicting SKIDAY attributions remain one unresolved view per shared image', () => {
-  for (const id of ['869223046912273', '869223047446412']) {
-    const views = master.filter((c) => c.feeds.some((f) => f.media_url.includes('/' + id + '/')));
-    assert.equal(views.length, 1);
-    assert.equal(views[0].status, 'candidate');
-    assert.equal(views[0].resorts.length, 2);
-    assert.ok(views[0].resorts.every((r) => r.relation === 'unknown'));
-  }
+function skidayView(id: string) {
+  const views = master.filter((c) => c.feeds.some((f) => f.media_url.includes('/' + id + '/')));
+  assert.equal(views.length, 1);
+  return views[0];
+}
+
+test('Daikura and Togakushi share one unresolved SKIDAY view', () => {
+  const view = skidayView('869223046912273');
+  assert.equal(view.status, 'candidate');
+  assert.equal(view.resorts.length, 2);
+  assert.ok(view.resorts.every((r) => r.relation === 'unknown'));
+});
+
+test('the Pollux camera and its SKIDAY feed belong only to Kandatsu', () => {
+  const pollux = skidayView('869223047446412');
+  assert.equal(pollux.camera_id, 'cam-000216');
+  assert.equal(pollux.status, 'verified');
+  assert.deepEqual(
+    pollux.resorts.map((r) => [r.resort_id, r.relation]),
+    [['ski-000298', 'on_site']],
+  );
+  assert.equal(pollux.feeds.length, 1);
+  assert.equal(survey.mediaByUrl.get(pollux.feeds[0].media_url)!.resort_id, 'ski-000298');
 });

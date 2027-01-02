@@ -268,6 +268,14 @@ try {
   assert.equal(cameras.place.id, 'ski-000006');
   const board = cameras.cameras.find((c) => c.gauges.some((g) => g.kind === 'new_snow'));
   assert.ok(board.pages[0].url && board.feeds[0].url && board.gauges[0].instructions);
+  const hakubaResorts = await call('get_live_cameras', { query: '白馬' });
+  const goryu = hakubaResorts.candidates.find((c) => c.id === 'ski-000359');
+  assert.ok(goryu);
+  const views = await call('get_live_cameras', { place_id: goryu.id });
+  assert.deepEqual(views.place, goryu);
+  assert.ok(views.cameras.some((c) => c.location === 'ALPS360テラス' && c.feeds.length));
+  assert.ok(!views.cameras.some((c) => c.id === 'cam-000292'));
+  assert.match(views.guidance, /Last-Modified/);
 
   async function formats(url, expected, absent = [], client = undefined) {
     const headers = (accept) => (client ? { accept, 'cf-connecting-ip': client } : { accept });

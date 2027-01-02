@@ -14,6 +14,20 @@ const survey = readSurvey(fileURLToPath(new URL('live-cameras/', data)), resorts
 const views = parseCatalog(read('live-cameras/master.json'), survey);
 const byResort = new Map(resorts.map((r) => [r.resort_id, []]));
 
+// Area names can refer to several resorts. Keep their membership independent of camera availability.
+const aliases = new Map();
+for (const { names, resort_ids: ids } of read('live-cameras/aliases.json')) {
+  if (!names.length || !ids.length || new Set(ids).size !== ids.length) throw Error('Invalid camera search aliases');
+  for (const id of ids) {
+    if (!byResort.has(id)) throw Error('Unknown resort in camera search aliases: ' + id);
+  }
+  for (const name of names) {
+    const key = normalizeAreaInput(name).replaceAll(' ', '');
+    if (!key || aliases.has(key)) throw Error('Empty or duplicate camera search alias: ' + name);
+    aliases.set(key, ids);
+  }
+}
+
 for (const c of views) {
   if (c.status === 'retired') continue;
   for (const r of c.resorts) {
@@ -82,5 +96,5 @@ const places = resorts.map((r) => {
   };
 });
 const output = new URL('../../apps/worker/src/mcp/live-camera-index.json', import.meta.url);
-const content = JSON.stringify({ places, guidance });
+const content = JSON.stringify({ places, aliases: Object.fromEntries(aliases), guidance });
 if (!existsSync(output) || readFileSync(output, 'utf8') !== content) writeFileSync(output, content);

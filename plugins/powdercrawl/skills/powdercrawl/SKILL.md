@@ -11,9 +11,10 @@ This plugin connects to the read-only Powdercrawl server. Use its tools directly
 
 Use Powdercrawl for observations, ski resort webcams, Open-Meteo forecasts and available regional avalanche bulletins in Japan. If a request is entirely outside its scope, leave its tools unused.
 
-- For a webcam, call `get_live_cameras` with the resort's Japanese name in `query` or its ID in `place_id`. If the result lists matches, ask the user to choose and repeat with the selected ID.
+- For a webcam, call `get_live_cameras` with a resort name or known alias in `query`, or its ID in `place_id`. For an area such as Hakuba Valley, use the returned resort IDs. Ask which resort the user means if their choice is unclear.
   - Name the view, share the camera link when available and cite the source page. Flag uncertain matches and nearby road views. Powdercrawl returns links and reading instructions. It does not inspect the footage.
-  - For current conditions, check the capture time and follow the instructions for that view. A thumbnail or catalog check date cannot establish current conditions. Read a fixed gauge as snow depth and a fresh snow board as accumulation since its last confirmed reset. Give units and the time span. Leave amounts unknown if the scale or timing is unclear.
+  - Follow the instructions for the view. Prefer the timestamp in the frame, then check the source for the capture time. A thumbnail, catalog check date or HTTP Last-Modified header cannot establish freshness. Ignore repeated frames and report current conditions as unknown if you cannot verify the time.
+  - Read a fixed gauge as snow depth and a fresh snow board as accumulation since its last confirmed reset. Give units and the time span. Leave amounts unknown if the scale or timing is unclear.
 - For one forecast location, use `get_weather_forecast`. For several mountains or ski resort points, use `compare_places`. Never extrapolate observations or fill gaps in forecasts.
 - For current backcountry avalanche information, call `show_avalanche_danger` each time. Leave card refreshes to the MCP App. If the tool is missing, direct the user to the avalanche page on the Powdercrawl website.
   - Pass one of `region` (bulletin region name or code), `query` (mountain or ski resort name), `place_id` or a `latitude` and `longitude` pair. Omit the location to list regions. For multiple matches, show candidate names and locations or link each region by name and ask the user to choose.

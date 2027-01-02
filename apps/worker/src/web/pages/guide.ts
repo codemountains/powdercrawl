@@ -481,8 +481,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                 [
                   'get_live_cameras',
                   t(
-                    'スキー場名を query、またはスキー場の ID を place_id に指定すると、カメラの掲載元・配信 URL、調査日、雪尺や降雪台の読み方が分かる。映像の取得と解析はクライアント側で行う',
-                    'Pass a ski resort name in query or its ID in place_id for camera links, survey dates and instructions for reading snow gauges. The client checks and interprets the footage.',
+                    'query にスキー場名や登録済みの別名を指定する。白馬などのエリア名で候補が出たら、選んだ ID を place_id に指定する。配信 URL と雪尺の読み方が分かる。映像はクライアント側で取得・解析し、画像内の撮影日時を優先して確認する',
+                    'Pass a resort name or registered alias in query. For an area such as Hakuba Valley, choose a resort and pass its ID in place_id for camera links and gauge instructions. The client checks the footage, giving priority to the timestamp in the image.',
                   ),
                 ],
                 [

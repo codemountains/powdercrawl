@@ -116,7 +116,8 @@ ski-000217,裏磐梯スキー場,ゲレンデ,jpeg,,https://www.urabandai-ski.jp
 ski-000219,イナワシロ箕輪スキー場,ゲレンデ（配信休止の記載あり）,jpeg,,https://www.ski-minowa.jp/upload/camera/webcamimg.jpg,,not_decoded,,,,,,,,,休止・HTML応答。元ページ要確認,https://livecam.asia/fukushima/inawashiro/minowa-ski.html,2027-01-02
 ski-000222,リステルスキーファンタジア,ゲレンデサイド,jpeg,,https://listel-hotels.com/live/liveimage2.jpg,,decoded,60,,,,公式に1分ごとの更新と記載,https://www.listel-inawashiro.jp/snow_season/,,,,https://www.listel-inawashiro.jp/snow_season/,2027-01-02
 ski-000224,絶景・猪苗代スキー場,公式チャンネル,channel_index,YouTube,https://www.youtube.com/channel/UC8AHDeJk9r2ko0f2LWp8h1A,,unverified,,,,,,,,,,https://www.inawashiro-ski.com/livecamera/,2027-01-02
-ski-000227,エーデルワイススキーリゾート,ゲレンデ,jpeg,,https://edelsnow.com/livecamera/now_size.jpg,,decoded,,,,,,,,,静止画を3回取得して画素の変化を確認。元ページ要確認,https://snolio.ski/ja/resorts/jp-edelweiss/livecam/,2027-01-02
+ski-000227,エーデルワイススキーリゾート,ゲレンデ,jpeg,,https://edelsnow.com/livecamera/now.jpg,,decoded,180,,,,公式ページに3分ごとに更新と明記,https://edelsnow.com/live_camera.php,,,上段の画像。公式トップページのnow_size.jpgと同一の画像を確認。,https://edelsnow.com/live_camera.php,2027-01-02
+ski-000227,エーデルワイススキーリゾート,公式ページ下段（撮影方向未確認）,jpeg,,https://camesan06.from.tv/omb3201/secure/data-live/live.jpg,,decoded,,,,,,,,,画像内の時刻は23時02分20秒。夜間で撮影場所を判別できず。,https://edelsnow.com/live_camera.php,2027-01-02
 ski-000228,日光湯元温泉スキー場,奥日光湯元温泉周辺（画角未確認）,jpeg,,https://www.nikkoyumoto.com/livecamera/panacamera.jpg,,decoded,900,,,,公式に15分間隔で更新と記載,https://www.nikkoyumoto.com/live_camera/,,,元ページ要確認,https://www.nikkoyumoto.com/live_camera/,2027-01-02
 ski-000229,ハンターマウンテン塩原,キッズパーク,youtube,YouTube,https://www.youtube.com/watch?v=G-mnIGA9-EQ,,thumbnail_only,,,,,,,,,,https://www.hunter.co.jp/winter/livecamera/,2027-01-02
 ski-000229,ハンターマウンテン塩原,山頂 WALL St.,youtube,YouTube,https://www.youtube.com/watch?v=IKh47o_FlwU,,thumbnail_only,,,,,,,,,,https://www.hunter.co.jp/winter/livecamera/,2027-01-02

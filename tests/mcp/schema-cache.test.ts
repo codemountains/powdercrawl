@@ -4,6 +4,7 @@ import { SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import type { Env } from '../../apps/worker/src/env';
 import worker from '../../apps/worker/src/index';
+import { cameraResult, cameraSelection, liveCamerasTool } from '../../apps/worker/src/mcp/live-cameras';
 import { cacheJsonSchema } from '../../apps/worker/src/mcp/schema-cache';
 import { snowCoverSelection, snowCoverTool } from '../../apps/worker/src/mcp/snow-cover';
 import { type RegisterTool, registerTools, toolUpdate } from '../../apps/worker/src/mcp/tools';
@@ -89,6 +90,10 @@ test('tools/list advertises unchanged tool schemas on every protocol, request af
       outputSchema: outputSchema['~standard'].jsonSchema.output({ target }),
     });
   }) as RegisterTool);
+  expected.set(liveCamerasTool, {
+    inputSchema: cameraSelection['~standard'].jsonSchema.input({ target }),
+    outputSchema: cameraResult['~standard'].jsonSchema.output({ target }),
+  });
   expected.set(snowCoverTool, {
     inputSchema: snowCoverSelection['~standard'].jsonSchema.input({ target }),
     outputSchema: snowCoverSchema['~standard'].jsonSchema.output({ target }),
@@ -125,6 +130,7 @@ test('cached capability notices only announce enabled tools that the model can c
       const notice = JSON.parse(result.content[1].text);
       assert.equal(notice.toolsRevision, toolUpdate.toolsRevision);
       assert.ok(notice.addedTools.includes(snowCoverTool));
+      assert.ok(notice.addedTools.includes(liveCamerasTool));
       assert.equal(notice.addedTools.includes('show_avalanche_danger'), app);
       assert.ok(!notice.addedTools.includes('refresh_avalanche_danger'));
       assert.equal(notice.addedTools.includes('get_weather_forecast'), forecast);
@@ -136,6 +142,46 @@ test('cached capability notices only announce enabled tools that the model can c
       assert.equal(Object.hasOwn(notice, 'addedForecastHourly'), forecast);
       assert.deepEqual(notice.addedInputs.get_observation_history, toolUpdate.addedInputs.get_observation_history);
     }
+  }
+});
+
+test('get_live_cameras works without provider or database access and returns citations in both MCP formats', async (t) => {
+  const { env, points } = fixture();
+  const fetch = t.mock.method(globalThis, 'fetch', () => {
+    throw Error('unexpected external request');
+  });
+  const call = (args: Record<string, unknown>) =>
+    rpc(env, modernVersion, 'tools/call', { name: liveCamerasTool, arguments: args });
+  const byName = await call({ query: ' ルスツリゾート ' });
+  assert.ok(!byName.isError);
+  const result = cameraResult.parse(byName.structuredContent);
+  assert.deepEqual(JSON.parse(byName.content[0].text), result);
+  assert.equal(result.status, 'cameras');
+  assert.equal(result.place?.id, 'ski-000006');
+  const view = result.cameras.find((c) => c.gauges.length)!;
+  assert.equal(view.pages[0].url, 'https://rusutsu.com/live-mountain-cams/');
+  assert.equal(view.feeds[0].url, view.gauges[0].feedUrl);
+  assert.equal(view.feeds[0].format, 'jpeg');
+  assert.equal(view.gauges[0].kind, 'new_snow');
+  assert.match(view.gauges[0].resetJst!, /16時/);
+  assert.match(view.gauges[0].instructions, /リセット/);
+  const byId = await call({ place_id: result.place!.id });
+  assert.deepEqual(byId.structuredContent.cameras, result.cameras);
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.deepEqual(
+    points.map((point) => point.indexes),
+    [[liveCamerasTool], [liveCamerasTool]],
+  );
+  for (const args of [
+    {},
+    { query: '　' },
+    { query: '山', place_id: 'ski-000001' },
+    { place_id: 'mountain-000001' },
+    { place_id: 'ski-000001', offset: 1 },
+    { query: '山', offset: -1 },
+    { url: 'https://example.org' },
+  ]) {
+    assert.equal((await call(args)).isError, true, JSON.stringify(args));
   }
 });
 

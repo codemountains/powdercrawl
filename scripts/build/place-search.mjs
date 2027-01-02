@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { areaByName, normalizeAreaInput } from '@powdercrawl/snow-data/stations/regions';
 import { parse } from 'csv-parse/sync';
 import { prefectures } from '../shared/prefectures.ts';
+import './live-cameras.mjs';
 
 const input = (file) => readFileSync(new URL('../../data/' + file, import.meta.url), 'utf8');
 const master = (name) => parse(input(name + '/master.csv'), { columns: true, bom: true });

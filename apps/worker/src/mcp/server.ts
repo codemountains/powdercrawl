@@ -8,6 +8,7 @@ import { avalancheTool, refreshAvalancheTool, registerAvalanche } from './avalan
 import { comparePlacesTool, registerComparePlaces } from './compare-places';
 import { forecastTool, registerForecast } from './forecast';
 import { serverInfo } from './info';
+import { liveCamerasTool, registerLiveCameras } from './live-cameras';
 import { cacheJsonSchema } from './schema-cache';
 import { registerSnowCover, snowCoverTool } from './snow-cover';
 import { type RegisterTool, registerTools, type ToolConfig, toolUpdate } from './tools';
@@ -69,7 +70,7 @@ function enabledTools(forecast: boolean, app: boolean) {
   let enabled = features.get(key);
   if (!enabled) {
     const names = new Set(definedTools().map(([name]) => name));
-    names.add(snowCoverTool);
+    names.add(snowCoverTool).add(liveCamerasTool);
     if (forecast) names.add(forecastTool).add(comparePlacesTool).add(weatherMapTool);
     if (app) names.add(avalancheTool).add(refreshAvalancheTool);
     enabled = { names, notice: updates(names) };
@@ -152,6 +153,7 @@ export function serverFor(
   }
 
   for (const tool of definedTools()) registerTool(...tool);
+  registerLiveCameras(server, env, notice, record);
   registerSnowCover(server, env, origin, notice, record);
   if (env.FORECAST_ENABLED === 'true') {
     registerWeatherMap(server, env, origin, ctx, notice, record);

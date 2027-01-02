@@ -34,6 +34,7 @@
     "check": "tsc --noEmit",
     "mountains": "node --import tsx scripts/mountains/cli.ts",
     "ski": "node --import tsx scripts/ski-resorts/cli.ts",
+    "cameras": "node --import tsx scripts/live-cameras/cli.ts",
     "lint": "biome check .",
     "format": "biome check --write .",
     "pretest": "npm run build:places",

@@ -130,6 +130,7 @@ export async function discovery(
         '/en/ski-resorts.md) and [mountains by prefecture](' +
         origin +
         '/en/mountains.md) — browse names, elevations and locations. The place_id in each row also works with get_nearby_snow, get_weather_forecast and compare_places.',
+      '- For resort webcams call get_live_cameras with a ski resort name or ski resort place_id. Cite the listing page and check the capture time before interpreting a frame. The tool supplies links and reading instructions.',
       '- [Stations](' +
         origin +
         '/en/stations.md) — find a station by number, name or region. Search with q, for example [Hakuba](' +

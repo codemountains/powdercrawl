@@ -14,7 +14,7 @@ type Detail = [
 
 const idPrefixes: Record<PlaceKind, string> = { mountain: 'mountain-', ski_resort: 'ski-' };
 
-function match(
+export function matchPlaceNames(
   names: string[],
   query: string,
   offset: number,
@@ -114,9 +114,9 @@ export function openPlaceIndex(data: typeof index) {
         names ??= data.names.split('\n');
         const accepts = kind ? ofKind(kind) : () => true;
         const preferResort = point && !kind ? ofKind('ski_resort') : undefined;
-        if (!includeCandidate) return match(names, query, offset, accepts, preferResort);
+        if (!includeCandidate) return matchPlaceNames(names, query, offset, accepts, preferResort);
         const isResort = ofKind('ski_resort');
-        return match(names, query, offset, accepts, preferResort, (i) =>
+        return matchPlaceNames(names, query, offset, accepts, preferResort, (i) =>
           includeCandidate(ids![i], isResort(i) ? 'ski_resort' : 'mountain'),
         );
       }

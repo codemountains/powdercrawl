@@ -75,6 +75,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `show_weather_map` | An interactive timeline of JMA snowfall analyses and model forecasts with wind and temperatures aloft, plus the available times and a [map link](https://powdercrawl.com/en/forecast/map) |
 | `show_snow_cover` | NASA VIIRS satellite snow cover across Japan, optionally with the observation date and snow detection at a point |
 | `get_nearby_snow` | Snow depth and snowfall at nearby JMA stations for a mountain or ski resort, or matching places to choose from |
+| `get_live_cameras` | Ski resort webcam links, survey dates and instructions for checking current frames and reading snow gauges |
 | `get_latest_observations` | The latest snow, precipitation, temperature, wind, and weather at a station |
 | `get_observation_history` | Hourly or daily history for one station |
 | `get_upper_air_observations` | Temperature, humidity, and wind at 850, 700, and 500 hPa across Japan |

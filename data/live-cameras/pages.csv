@@ -36,7 +36,7 @@ ski-000043,富良野スキー場,01,official,listed,https://www.princehotels.co.
 ski-000044,カルルス温泉サンライバスキー場,01,official,listed,https://sanlaiva.com/live-camera,公式サイトでライブカメラの掲載を確認,2027-01-02
 ski-000051,グリーンピア大沼スキー場,01,directory,listed,https://weathernews.jp/ski/spot/31613/,ウェザーニュースのゲレンデカメラ掲載施設,2027-01-02
 ski-000052,八雲町営スキー場,01,municipal,listed,https://www.town.yakumo.lg.jp/soshiki/taiiku/yakumo-ski.html,町がゲレンデの映像配信を案内,2027-01-02
-ski-000052,八雲町営スキー場,01,directory,candidate,https://livecam.asia/hokkaido/yakumo/yakumo-ski.html,町のカメラ掲載記録あり。配信元への接続は未確認,2027-01-02
+ski-000052,八雲町営スキー場,01,directory,candidate,https://livecam.asia/hokkaido/yakumo/yakumo-ski.html,町公式と同じカメラの案内先にリンク,2027-01-02
 ski-000058,ピリカスキー場,01,directory,listed,https://livecam.asia/hokkaido/imakane/pirika-ski.html,ライブカメラDBでゲレンデの配信元を確認,2027-01-02
 ski-000062,ニセコモイワスキーリゾート,01,official,listed,https://niseko-moiwa.jp/,公式サイトでライブカメラの掲載を確認,2027-01-02
 ski-000062,ニセコモイワスキーリゾート,01,directory,listed,https://weathernews.jp/ski/spot/31611/,ウェザーニュースのゲレンデカメラ欄,2027-01-02
@@ -63,11 +63,12 @@ ski-000149,安比高原スキー場,03,official,listed,https://www.appi.co.jp/li
 ski-000149,安比高原スキー場,03,directory,listed,https://weathernews.jp/ski/spot/33301/,ウェザーニュースのゲレンデカメラ欄,2027-01-02
 ski-000150,国見平スキー場,03,official,listed,https://kunimidaira.com/livecam1.html,センターハウス前,2027-01-02
 ski-000150,国見平スキー場,03,official,listed,https://kunimidaira.com/livecam2.html,第2リフト乗り場,2027-01-02
-ski-000151,岩手高原スノーパーク,03,official,candidate,https://iwatekogen.jp/access/,スキー場近くの道路状況（駐車場入口近く）,2027-01-02
+ski-000151,岩手高原スノーパーク,03,official,listed,https://iwatekogen.jp/access/,駐車場入口近くの道路状況として岩手県道路情報提供サービスの長山カメラを案内,2027-01-02
 ski-000153,雫石スキー場,03,official,listed,https://www.princehotels.co.jp/ski/shizukuishi/livecamera/,公式サイトでライブカメラの掲載を確認,2027-01-02
 ski-000156,奥中山高原スキー場,03,official,listed,https://www.okunakayamakogen.jp/live-camera/,公式サイトでライブカメラの掲載を確認,2027-01-02
 ski-000157,スプリングバレー仙台泉スキー場,04,official,listed,https://www.springvalley.co.jp/winter,公式サイトでライブカメラの掲載を確認,2027-01-02
-ski-000158,泉ヶ岳スキー場,04,official,candidate,https://www.izumigatake.info/winter/#live,ゲレンデの映像。閲覧には認証が必要,2027-01-02
+ski-000158,泉ヶ岳スキー場,04,official,listed,https://www.izumigatake.info/winter/#live,現地設置のゲレンデカメラを案内。閲覧には認証が必要,2027-01-02
+ski-000158,泉ヶ岳スキー場,04,area,listed,https://izumiparaclub.web.fc2.com/,仙台泉ヶ岳パラグライダークラブのメニューにライブカメラを掲載。閲覧には認証が必要,2027-01-02
 ski-000158,泉ヶ岳スキー場,04,directory,candidate,https://livecam.asia/miyagi/sendai-izumi/izumigatake-paraglider-school.html,ゲレンデを望むパラグライダースクールの配信。認証あり,2027-01-02
 ski-000159,みやぎ蔵王白石スキー場,04,official,listed,https://www.nposki.com/,公式サイトでライブカメラの掲載を確認,2027-01-02
 ski-000160,オニコウベスキー場,04,official,listed,https://www.onikoube.com/snow/,公式サイトでライブカメラの掲載を確認,2027-01-02
@@ -91,14 +92,16 @@ ski-000192,天童高原スキー場,06,official,listed,https://tendokogen.or.jp/
 ski-000194,花笠高原スキー場,06,official,listed,https://hanagasakougen-ski-resort.jimdofree.com/,花笠高原スキー場のゲレンデ,2027-01-02
 ski-000194,花笠高原スキー場,06,directory,listed,https://livecam.asia/yamagata/obanazawa/hanagasa-kougen-ski.html,ライブカメラDBでゲレンデの配信元を確認,2027-01-02
 ski-000195,月山スキー場,06,official,listed,https://mt-gassan.com/snow/,公式サイトでライブカメラの掲載を確認,2027-01-02
-ski-000199,赤倉温泉スキー場,06,official,candidate,https://akakuraonsen-ski.site/,公式ページに準備中の表示あり,2027-01-02
-ski-000199,赤倉温泉スキー場,06,directory,candidate,https://livecam.asia/yamagata/mogami/yamagata-akakura-onsen-ski.html,公式ページに準備中の表示あり,2027-01-02
+ski-000199,赤倉温泉スキー場,06,official,listed,https://akakuraonsen-ski.site/#live,最上町のゲレンデ。公式のライブカメラ欄がチャンネルと同じYouTube動画を読み込む,2027-01-02
+ski-000199,赤倉温泉スキー場,06,directory,listed,https://livecam.asia/yamagata/mogami/yamagata-akakura-onsen-ski.html,最上町の赤倉温泉スキー場のYouTubeチャンネルを案内,2027-01-02
 ski-000206,あだたら高原スキー場,07,directory,candidate,https://livecam.asia/fukushima/nihonmatsu/adatara-resort.html,休止中と記載,2027-01-02
+ski-000208,グランディ羽鳥湖スキーリゾート,07,area,listed,http://hatoriko.net/camera.html,羽鳥湖高原フォレストから羽鳥湖スキー場方面の眺望。HTTPSは証明書不一致。認証情報付きの埋め込みのため掲載ページのみ,2027-01-02
 ski-000208,グランディ羽鳥湖スキーリゾート,07,directory,candidate,https://livecam.asia/fukushima/tenei/forest-hatorikokougenski.html,羽鳥湖スキー場方面の遠景,2027-01-02
 ski-000212,会津高原だいくらスキー場,07,official,listed,https://daikura.net/,ゲレンデのSKIDAYカメラを埋め込み,2027-01-02
 ski-000212,会津高原だいくらスキー場,07,directory,candidate,https://skiday.app/livecam/daikura,SKIDAYにだいくらの個別ページあり。配信の継続は未確認,2027-01-02
+ski-000213,会津高原南郷スキー場,07,official,listed,https://www.nango-ski.com/,公式のライブカメラ欄にSKIDAYを埋め込み。日中の履歴でゲレンデと滑走者を確認,2027-01-02
 ski-000213,会津高原南郷スキー場,07,directory,listed,https://livecam.asia/fukushima/minamiaizu/aizukougennangou-ski.html,ゲレンデを撮影するカメラの掲載と配信先の案内,2027-01-02
-ski-000213,会津高原南郷スキー場,07,directory,candidate,https://skiday.app/livecam/nango,ライブカメラDBからSKIDAYの個別配信へのリンクを確認,2027-01-02
+ski-000213,会津高原南郷スキー場,07,directory,candidate,https://skiday.app/livecam/nango,南郷の見出しのみ。カメラの表示なし,2027-01-02
 ski-000214,北日光たかつえスキー場,07,directory,listed,https://skiday.app/livecam/takatsue,SKIDAYのたかつえライブカメラ掲載ページ,2027-01-02
 ski-000215,北日光高畑スキー場,07,official,listed,https://www.takahata-ski.net/,公式サイトのライブカメラ配信リンク,2027-01-02
 ski-000216,グランデコスノーリゾート,07,official,listed,https://grandecoresort.co.jp/snow/,山頂ライブカメラ,2027-01-02
@@ -106,13 +109,13 @@ ski-000217,裏磐梯スキー場,07,official,listed,https://www.urabandai-ski.jp
 ski-000219,イナワシロ箕輪スキー場,07,directory,candidate,https://livecam.asia/fukushima/inawashiro/minowa-ski.html,休止中と記載,2027-01-02
 ski-000222,リステルスキーファンタジア,07,official,listed,https://www.listel-inawashiro.jp/snow_season/,ゲレンデサイドのカメラ画像,2027-01-02
 ski-000223,沼尻スキー場,07,directory,listed,https://livecam.asia/fukushima/inawashiro/numajiri-ski.html,ゲレンデを撮影するカメラの掲載と配信先の案内,2027-01-02
-ski-000223,沼尻スキー場,07,directory,candidate,https://skiday.app/livecam/numajiri,ライブカメラDBからSKIDAYの個別配信へのリンクを確認,2027-01-02
+ski-000223,沼尻スキー場,07,directory,candidate,https://skiday.app/livecam/numajiri,沼尻の見出しは表示されるが、読み込み後も個別のカメラ映像なし,2027-01-02
 ski-000224,絶景・猪苗代スキー場,07,official,listed,https://www.inawashiro-ski.com/livecamera/,中央・ミネロ両ゲレンデのカメラ,2027-01-02
 ski-000227,エーデルワイススキーリゾート,09,official,listed,https://edelsnow.com/live_camera.php,公式サイトのライブカメラページに静止画を2枚掲載,2027-01-02
-ski-000228,日光湯元温泉スキー場,09,area,candidate,https://www.nikkoyumoto.com/live_camera/,奥日光湯元温泉の映像。ゲレンデの映り込みは未確認,2027-01-02
+ski-000228,日光湯元温泉スキー場,09,area,listed,https://www.nikkoyumoto.com/live_camera/,奥日光湯元温泉旅館協同組合の温泉街のカメラ。ゲレンデの映り込みは未確認,2027-01-02
 ski-000229,ハンターマウンテン塩原,09,official,listed,https://www.hunter.co.jp/winter/livecamera/,山頂のWALL St.など,2027-01-02
 ski-000229,ハンターマウンテン塩原,09,directory,listed,https://skiday.app/livecam/hunter,SKIDAYのハンターマウンテン専用ページ,2027-01-02
-ski-000230,赤城山第1スキー場,10,area,candidate,https://coji.coji.jp/kimtec/livec/indexs.php,赤城山周辺。ゲレンデの画角は未確認,2027-01-02
+ski-000230,赤城山第1スキー場,10,area,listed,https://coji.coji.jp/kimtec/livec/indexs.php,まえばしライブカメラの赤城山頂2台。白樺牧場と赤城大沼を撮影,2027-01-02
 ski-000231,たんばらスキーパーク,10,official,listed,https://www.tambara.co.jp/livecamera/,たんばら公式ライブカメラ,2027-01-02
 ski-000232,軽井沢スノーパーク,10,official,listed,https://karuizawa-snowpark.com/,公式サイトで天候確認用に設置と案内,2027-01-02
 ski-000233,パルコール嬬恋リゾート,10,directory,listed,https://ultimate-map.com/livecameramap/spot.php?id=c86a696366c,ウェザーニュース配信のパルコール嬬恋カメラを案内,2027-01-02
@@ -145,6 +148,7 @@ ski-000249,水上高原スキーリゾート,10,official,listed,https://www.mina
 ski-000249,水上高原スキーリゾート,10,area,listed,https://gunma-snow.com/livecamera/,群馬県スキー場経営者協会の水上高原スキーリゾート掲載枠,2027-01-02
 ski-000250,群馬みなかみ ほうだいぎスキー場,10,official,listed,https://hodaigi.jp/live-camera/,場内のライブ映像と道路カメラ,2027-01-02
 ski-000250,群馬みなかみ ほうだいぎスキー場,10,area,listed,https://gunma-snow.com/livecamera/,群馬県スキー場経営者協会のほうだいぎ掲載枠,2027-01-02
+ski-000254,古志高原スキー場,15,official,listed,http://koshikogen.com/link/,公式のリンク欄にライブカメラを掲載。現在休止中と明記,2027-01-02
 ski-000254,古志高原スキー場,15,directory,candidate,https://www.wcmap.net/c/11125.html,食堂から山頂方面。休止表示あり,2027-01-02
 ski-000257,ニノックススノーパーク,15,official,listed,https://www.ninox.co.jp/,公式トップのLive Cam欄,2027-01-02
 ski-000263,シャルマン火打スキー場,15,official,listed,https://charmant-hiuchi.jp/,糸魚川観光ガイドがゲレンデのライブ配信先として案内,2027-01-02
@@ -157,7 +161,7 @@ ski-000267,妙高杉ノ原スキー場,15,directory,listed,https://skiday.app/li
 ski-000268,池の平温泉アルペンブリックスキー場,15,official,listed,https://alpenblick-resort.com/livecam,ゲレンデライブカメラと撮影日時を掲載,2027-01-02
 ski-000270,赤倉観光リゾートスキー場,15,directory,listed,https://skiday.app/livecam/akakura-kanko,SKIDAYの赤倉観光リゾートカメラ,2027-01-02
 ski-000270,赤倉観光リゾートスキー場,15,directory,listed,https://snolio.ski/ja/resorts/jp-akayu-kanko/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
-ski-000270,赤倉観光リゾートスキー場,15,official,candidate,https://akr-ski.com/,新赤倉周辺のライブカメラ。ゲレンデの画角は未確認,2027-01-02
+ski-000270,赤倉観光リゾートスキー場,15,official,listed,https://akr-ski.com/,スカイケーブル山頂付近のゲレンデと妙高市の新赤倉周辺カメラを掲載,2027-01-02
 ski-000271,関温泉スキー場,15,directory,listed,https://weathernews.jp/ski/spot/35437/,ウェザーニュースのゲレンデカメラ欄,2027-01-02
 ski-000272,キューピットバレイ,15,official,listed,https://www.yukidaruma-kogen.com/winter/camera.html,冬季サイトのライブカメラ,2027-01-02
 ski-000275,奥只見丸山スキー場,15,official,listed,https://www.okutadami.co.jp/ski/index.html,公式トップのLIVE CAM欄,2027-01-02
@@ -203,7 +207,7 @@ ski-000307,たいらスキー場,16,municipal,listed,https://live.city.nanto.toy
 ski-000307,たいらスキー場,16,municipal,listed,https://www.city.nanto.toyama.jp/soshiki/koryukanko/6/451.html,南砺市の施設案内にスキー場カメラへのリンク,2027-01-02
 ski-000308,タカンボースキー場,16,municipal,listed,https://live.city.nanto.toyama.jp/livecam/index02.jsp,南砺市のタカンボースキー場カメラ,2027-01-02
 ski-000308,タカンボースキー場,16,municipal,listed,https://www.city.nanto.toyama.jp/soshiki/koryukanko/6/452.html,南砺市の施設案内にライブカメラへのリンク,2027-01-02
-ski-000314,九頭竜スキー場,18,directory,candidate,https://www.wcmap.net/c/4429.html,国民休養地レストランからの映像。旧リンクの稼働は要確認,2027-01-02
+ski-000314,九頭竜スキー場,18,directory,candidate,https://www.wcmap.net/c/4429.html,国民休養地レストランからの眺望。大野市の旧リンクはJavaアプレット形式で現行映像は未確認,2027-01-02
 ski-000316,JAM福井勝山マウンテンリゾート,18,official,listed,https://jamresort.jp/2026-27-white-season/,バラエティサイト正面ゲレンデ・山頂など,2027-01-02
 ski-000318,サンメドウズ清里スキー場,19,official,listed,https://www.sunmeadows.co.jp/livecamera/,清里の公式ライブカメラ,2027-01-02
 ski-000320,ふじてんスノーリゾート,19,official,listed,https://www.fujiten.net/slopeguide/condition/,本日のゲレンデ情報にライブカメラ欄,2027-01-02
@@ -213,13 +217,14 @@ ski-000322,Mt.乗鞍スノーリゾート,20,directory,listed,https://livecamera
 ski-000325,菅平高原スノーリゾート,20,official,listed,https://sugadaira-snowresort.com/gelende/,ゲレンデ案内のライブカメラ欄,2027-01-02
 ski-000325,菅平高原スノーリゾート,20,directory,listed,https://livecam.asia/nagano/ueda/sugadaira-snowresort-schiheil-gelende.html,シーハイルゲレンデ,2027-01-02
 ski-000325,菅平高原スノーリゾート,20,directory,listed,https://www.cametan.com/map/3368.html,菅平サンホテルから裏太郎ファミリーゲレンデを撮影,2027-01-02
+ski-000326,ファミリーゲレンデ霧ヶ峰スキー場,20,area,listed,https://live.lcv.ne.jp/cgi-bin/road/movie.php?area_id=1&camera_id=1,LCVの諏訪地域の道路状況で霧ヶ峰の映像を掲載,2027-01-02
 ski-000326,ファミリーゲレンデ霧ヶ峰スキー場,20,directory,candidate,https://livecam.asia/nagano/suwa/lcv-naganokendou40-kirigamine.html,霧ヶ峰スキー場に設置。県道40号と車山方面を撮影,2027-01-02
 ski-000327,REWILD NINJA SNOW HIGHLAND,20,official,listed,https://minenoharakogen.com/gelande/#live-camera,NINJAリフト前,2027-01-02
 ski-000327,REWILD NINJA SNOW HIGHLAND,20,directory,listed,https://livecam.asia/nagano/suzaka/rewild-ninja-snow-highland.html,NINJAリフト前,2027-01-02
-ski-000328,中央道伊那スキーリゾート,20,directory,candidate,https://livecam.asia/nagano/ina/ina-skiresort-inashigaichi.html,伊那スキーリゾート設置。市街地向き,2027-01-02
+ski-000328,中央道伊那スキーリゾート,20,directory,candidate,https://livecam.asia/nagano/ina/ina-skiresort-inashigaichi.html,スキー場から伊那市街地方面。伊那谷ねっとの埋め込みに動画IDがなく現行映像は未確認,2027-01-02
 ski-000330,爺ガ岳スキー場,20,directory,listed,https://livecam.asia/nagano/omachi/jiigatake-ski.html,エコーゲレンデ,2027-01-02
 ski-000330,爺ガ岳スキー場,20,directory,listed,https://weathernews.jp/ski/spot/34888/,ウェザーニュースのゲレンデカメラ欄,2027-01-02
-ski-000330,爺ガ岳スキー場,20,official,candidate,https://jiigatake.com/gelande/,ゲレンデ情報に準備中の表示あり,2027-01-02
+ski-000330,爺ガ岳スキー場,20,official,listed,https://jiigatake.com/gelande/,ゲレンデ情報のライブカメラ欄に公式YouTubeチャンネルを埋め込み,2027-01-02
 ski-000331,鹿島槍スキー場 ファミリーパーク,20,official,listed,https://www.kashimayari.net/snow/fields/,中央ゲレンデと山頂,2027-01-02
 ski-000331,鹿島槍スキー場 ファミリーパーク,20,directory,listed,https://livecam.asia/nagano/omachi/kashimayari-ski.html,黒沢ゲレンデと第2ペアリフト,2027-01-02
 ski-000332,戸狩温泉スキー場,20,official,listed,https://togari.jp/winter/livecam/,公式冬季ライブカメラ,2027-01-02
@@ -227,7 +232,7 @@ ski-000333,斑尾高原スキー場,20,official,listed,https://www.madarao.jp/sk
 ski-000333,斑尾高原スキー場,20,directory,listed,https://livecam.asia/nagano/iiyama/madaraokougen-ski-lift.html,SQリフト山頂,2027-01-02
 ski-000334,ピラタス蓼科スノーリゾート,20,official,listed,https://www.pilatus.jp/webcams/,公式ライブカメラページ,2027-01-02
 ski-000335,白樺湖ロイヤルヒル,20,directory,listed,https://livecam.asia/nagano/chino/shirakabako-snow-academy.html,白樺湖スノーアカデミーからロイヤルヒルを撮影,2027-01-02
-ski-000336,蓼科東急スキー場,20,official,candidate,https://www.tateshina-tokyu.com/livecamera/,リゾート内のからまつ池と芝生広場。ゲレンデの画角は未確認,2027-01-02
+ski-000336,蓼科東急スキー場,20,official,listed,https://www.tateshina-tokyu.com/livecamera/,蓼科東急ホテルのからまつ池と芝生広場のSKIDAYカメラを掲載,2027-01-02
 ski-000337,車山高原SKYPARKスキー場,20,official,listed,https://winter.kurumayama-skypark.com/livecamera,冬季サイトの車山高原ライブカメラ,2027-01-02
 ski-000338,佐久スキーガーデン「パラダ」,20,official,listed,https://www.saku-parada.jp/ski/livecam/,北パラダゲレンデ,2027-01-02
 ski-000339,湯の丸スキー場,20,official,listed,https://yunomaru.co.jp/live-camera/,第2ゲレンデと湯の丸カメラ,2027-01-02
@@ -325,8 +330,9 @@ ski-000412,茶臼山高原スキー場,23,directory,listed,https://livecam.asia/
 ski-000412,茶臼山高原スキー場,23,directory,listed,https://snolio.ski/ja/resorts/jp-chausuyama-kogen/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
 ski-000413,御在所スキー場,24,official,listed,https://www.gozaisho.co.jp/live/camera.htm,御在所ロープウエイ山上公園駅の屋上,2027-01-02
 ski-000414,余呉高原リゾート・ヤップ,25,directory,listed,https://livecam.asia/shiga/nagahama/yogokougen-resort-yap.html,余呉高原リゾートヤップ設置のカメラ,2027-01-02
+ski-000416,Ohana Resort,25,area,listed,https://www.kkr.mlit.go.jp/shiga/live/index.html,国土交通省滋賀国道事務所の「60.県境国境」。国道161号の道路状況,2027-01-02
 ski-000416,Ohana Resort,25,directory,candidate,https://livecam.asia/shiga/takashima/r161-kenzakai.html,国道161号の旧国境高原スノーパーク付近,2027-01-02
-ski-000417,びわこ箱館山スキー場,25,official,candidate,https://www.hakodateyama.com/winter/access/,駐車場料金所前の路面状況。ゲレンデの画角は未確認,2027-01-02
+ski-000417,びわこ箱館山スキー場,25,official,listed,https://www.hakodateyama.com/winter/access/,駐車場料金所前の路面。旧動画の埋め込みとは別にチャンネルのライブ入口を案内,2027-01-02
 ski-000420,グランスノー奥伊吹,25,official,listed,https://www.okuibuki.co.jp/live_camera/,奥伊吹の公式ライブカメラ,2027-01-02
 ski-000421,六甲山スノーパーク,28,official,listed,https://www.rokkosan.com/ski/,公式サイトのライブカメラ欄,2027-01-02
 ski-000422,アップかんなべ,28,official,listed,https://kannabe.co.jp/live_camera,アップかんなべの公式ライブカメラ,2027-01-02
@@ -334,7 +340,7 @@ ski-000423,奥神鍋スキー場,28,official,listed,https://okukan.com/livecamer
 ski-000424,神鍋高原万場スキー場,28,official,listed,https://www.manba-ski.jp/information/,最新ゲレンデ情報のカメラ画像,2027-01-02
 ski-000425,ハイパーボウル東鉢,28,directory,listed,https://livecam.asia/hyogo/yabu/hyperbowl-tohachi.html,ハイパーボウル東鉢設置のカメラ,2027-01-02
 ski-000425,ハイパーボウル東鉢,28,directory,listed,https://snolio.ski/ja/resorts/jp-tohachi/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
-ski-000425,ハイパーボウル東鉢,28,official,candidate,https://tohachi.jp/,公式の天気と積雪情報にカメラ欄あり,2027-01-02
+ski-000425,ハイパーボウル東鉢,28,official,listed,https://tohachi.jp/,天気と積雪情報のカメラボタンが1号ペアリフト前のYouTubeライブ配信を案内,2027-01-02
 ski-000426,ハチ高原スキー場,28,official,listed,https://www.hachi-hachikita.co.jp/hachi/livecamera.html,ハチ高原の公式ライブカメラ,2027-01-02
 ski-000427,氷ノ山国際スキー場,28,directory,listed,https://livecam.asia/hyogo/yabu/hyounosen-kokusai-ski.html,氷ノ山国際スキー場のカメラ,2027-01-02
 ski-000427,氷ノ山国際スキー場,28,directory,listed,https://snolio.ski/ja/resorts/jp-hyonosen/livecam/,SNOLIOの施設別ライブカメラ案内,2027-01-02
@@ -346,8 +352,8 @@ ski-000430,ばんしゅう戸倉スキー場,28,official,candidate,https://bansh
 ski-000431,峰山高原リゾート,28,official,listed,https://mineyama-resort.com/information/,センターハウス前,2027-01-02
 ski-000431,峰山高原リゾート,28,directory,listed,https://weathernews.jp/ski/spot/36313/,ウェザーニュースのゲレンデカメラ欄,2027-01-02
 ski-000432,おじろスキー場,28,official,listed,https://www.ojiro.or.jp/condition/,ゲレンデの積雪状況を確認するためのライブカメラ,2027-01-02
-ski-000433,スカイバレイスキー場,28,municipal,candidate,https://skyvalley-cam.town.mikata-kami.lg.jp/viewer/live/index.html?lang=ja,スカイバレイスキー場。別サイトに調整中の記載あり,2027-01-02
-ski-000433,スカイバレイスキー場,28,directory,candidate,https://livecam.asia/hyogo/kami-hyogo/skyvalley-ski.html,調整中との記載あり,2027-01-02
+ski-000433,スカイバレイスキー場,28,municipal,listed,https://skyvalley-cam.town.mikata-kami.lg.jp/viewer/live/index.html?lang=ja,スキー場公式と香美町が案内する共通のライブビューア,2027-01-02
+ski-000433,スカイバレイスキー場,28,directory,candidate,https://livecam.asia/hyogo/kami-hyogo/skyvalley-ski.html,同じ町のビューアを紹介。調整中との記載があるが町の公開画像を取得できた,2027-01-02
 ski-000434,ハチ北高原スキー場,28,official,listed,https://www.hachi-hachikita.co.jp/hachikita/livecamera.html,ハチ北高原の公式ライブカメラ,2027-01-02
 ski-000435,但馬牧場公園スキー場,28,official,listed,https://www.tajimabokujyo.jp/?page_id=5,ビジターハウスからゲレンデ方面,2027-01-02
 ski-000436,スノーパーク洞川,29,directory,candidate,https://tabide.com/ja/ski-resorts/snow-park-dorogawa/cameras/,洞川のごろごろ茶屋。ゲレンデの画角は未確認,2027-01-02
@@ -355,8 +361,8 @@ ski-000438,わかさ氷ノ山スキー場,31,municipal,listed,https://www.town.w
 ski-000439,大山マウンテンリゾート,31,directory,listed,https://livecam.asia/tottori/daisen-tottori/daisen-mountain-resort.html,大山マウンテンリゾートのライブカメラ,2027-01-02
 ski-000440,大山ますみず高原スノーパーク,31,municipal,listed,https://www.houki-town.jp/ski/camera/,伯耆町の桝水高原カメラ,2027-01-02
 ski-000440,大山ますみず高原スノーパーク,31,directory,listed,https://livecam.asia/tottori/houki/nkt-daisen-masumizukougen-snowpark.html,日本海テレビのますみず高原スノーパークカメラ,2027-01-02
-ski-000441,奥大山スキー場,31,municipal,candidate,https://www.town-kofu.jp/kanko/16/,江府町の奥大山カメラでスキー場全体を選択可。台帳上は休止,2027-01-02
-ski-000442,奥大山鏡ヶ成スキー場,31,area,candidate,https://www.sizenken.biodic.go.jp/about_camera/about.php?no=190,休暇村奥大山の烏ヶ山方面。ゲレンデの映り込みは未確認,2027-01-02
+ski-000441,奥大山スキー場,31,municipal,listed,https://www.town-kofu.jp/kanko/16/,江府町の向き切替式カメラで奥大山スキー場全景を選択可。スキー場は営業休止中,2027-01-02
+ski-000442,奥大山鏡ヶ成スキー場,31,area,candidate,https://www.sizenken.biodic.go.jp/about_camera/about.php?no=190,環境省が休暇村奥大山への設置を明記。最新画像ページの利用案内からリンク,2027-01-02
 ski-000443,三井野原スキー場,32,directory,listed,https://livecam.asia/shimane/okuizumo/miinohara-okunodani.html,奥の谷ゲレンデの冬季映像,2027-01-02
 ski-000444,琴引フォレストパークスキー場,32,official,listed,https://ski.kotobiki.co.jp/,公式サイトのLive Cam欄,2027-01-02
 ski-000445,瑞穂ハイランド,32,official,listed,https://www.mizuhohighland.com/,公式トップからYouTubeのライブ映像へリンク,2027-01-02
@@ -368,10 +374,10 @@ ski-000448,恩原高原スキー場,33,directory,listed,https://livecam.asia/oka
 ski-000451,スノーリゾート猫山,34,directory,candidate,https://www.wcmap.net/c/4938.html,休止との記載あり,2027-01-02
 ski-000453,めがひらスキー場,34,official,listed,https://www.megahira.co.jp/ski/,公式サイトのライブカメラ欄,2027-01-02
 ski-000454,恐羅漢スノーパーク,34,official,listed,https://osorakan.co.jp/winter/live-camera/,カヤバタゲレンデ山頂付近と駐車場など,2027-01-02
-ski-000455,やわたハイランド191リゾート,34,official,candidate,https://yawata191.com/,近隣のカメラを案内。ゲレンデの映り込みは未確認,2027-01-02
+ski-000455,やわたハイランド191リゾート,34,official,listed,https://yawata191.com/,近隣ライブカメラとして広島県の国道191号・八幡を案内,2027-01-02
 ski-000456,ユートピアサイオト,34,official,listed,https://www.saioto.co.jp/information/,公式の最新ゲレンデ情報にカメラ画像,2027-01-02
 ski-000457,芸北高原大佐スキー場,34,official,listed,https://osaski.co.jp/livecamera_load/,公式の大佐ライブカメラと道路カメラ,2027-01-02
-ski-000459,石鎚スキー場,38,official,candidate,https://www.ishizuchi.com/winter/,公式サイトでアクセス道路のカメラを案内,2027-01-02
+ski-000459,石鎚スキー場,38,official,listed,https://www.ishizuchi.com/winter/,駐車場付近のライブカメラとして愛媛県の西条久万線を案内,2027-01-02
 ski-000460,久万スキーランド,38,official,listed,https://kumax.co.jp/,公式サイトのゲレンデライブカメラ,2027-01-02
 ski-000462,くじゅうスキー場,44,official,listed,https://www.kujyuski.co.jp/,公式サイトにライブカメラの再生欄,2027-01-02
 ski-000179,蔵王温泉スキー場,06,video,listed,https://www.youtube.com/@%E8%94%B5%E7%8E%8B%E7%B4%A2%E9%81%93%E5%8D%94%E4%BC%9A/streams,横倉ゲレンデ,2027-01-02
@@ -394,4 +400,9 @@ ski-000036,美唄国設スキー場,01,directory,listed,https://skiday.app/livec
 ski-000022,サンタプレゼントパーク マロースゲレンデ,01,area,listed,https://taisetsu-kamui.jp/features/37574,ゲレンデと降雪台,2027-01-02
 ski-000072,ぴっぷスキー場,01,area,listed,https://taisetsu-kamui.jp/features/37574,ゲレンデ・リフト付近,2027-01-02
 ski-000318,サンメドウズ清里スキー場,19,official,listed,https://www.sunmeadows.co.jp/winter/today/,センターハウスから赤岳方面,2027-01-02
-ski-000442,奥大山鏡ヶ成スキー場,31,area,listed,https://www.sizenken.biodic.go.jp/view_new.php?no=68,環境省の烏ヶ山方面の最新画像。撮影時刻を確認,2027-01-02
+ski-000442,奥大山鏡ヶ成スキー場,31,area,listed,https://www.sizenken.biodic.go.jp/view_new.php?no=68,環境省の休暇村奥大山から烏ヶ山方面の最新画像。20時の画像と16時の雪原を確認。ゲレンデの映り込みは未確認,2027-01-02
+ski-000433,スカイバレイスキー場,28,official,listed,https://skyvalley.jp/,ライブ欄から香美町のスカイバレイスキー場ビューアへリンク,2027-01-02
+ski-000433,スカイバレイスキー場,28,municipal,listed,https://www.town.mikata-kami.lg.jp/live-camera/index.html#skyvalley,香美町がスカイバレイスキー場の画像と向き切替式のビューアを掲載。確認時点で障害の告知なし,2027-01-02
+ski-000436,スノーパーク洞川,29,official,listed,https://zaisanku.weebly.com/spd.html,運営者の洞川財産区がごろごろ茶屋のカメラを案内。ゲレンデの映り込みは未確認,2027-01-02
+ski-000455,やわたハイランド191リゾート,34,municipal,listed,https://www.roadnavi.pref.hiroshima.lg.jp/camera_detail.php?id=32,広島県の国道191号・八幡。北広島町西八幡原、標高766m,2027-01-02
+ski-000459,石鎚スキー場,38,municipal,listed,https://www.pref.ehime.jp/dkanri/details.html?2_42,愛媛県の道路カメラ。観測点2_42は西条久万線（西条市西之川）,2027-01-02

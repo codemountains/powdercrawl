@@ -65,7 +65,10 @@ test('only published image updates establish a cadence, and gauge evidence retai
 });
 
 test('unconfirmed views and listings, page-only cameras and uncataloged resorts remain distinct', async () => {
-  assert.match(await page('place_id=ski-000326'), /候補 · スキー場周辺.*（候補）.*DASH/);
+  assert.match(await page('place_id=ski-000328'), /候補 · スキー場周辺.*（候補）/);
+  const kirigamine = await page('place_id=ski-000326');
+  assert.match(kirigamine, /スキー場周辺.*\[live\.lcv\.ne\.jp\].*\[DASH\]/);
+  assert.doesNotMatch(kirigamine, /livecam\.asia|（候補）/);
   assert.match(await page('place_id=ski-000212', '/en'), /Candidate · Location unconfirmed.*Flagged for review/);
   assert.match(await page('place_id=ski-000020'), /山麓.*\[公式サイト\].*掲載ページで確認.*未確認/);
   const empty = await page('place_id=ski-000269');

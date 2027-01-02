@@ -163,6 +163,8 @@ test('per-feed warnings distinguish survey problems and the source of update int
     assert.match(gap.instructions, lang === 'ja' ? /周期は未確認/ : /cadence is unconfirmed/);
     const stopped = feeds('ski-000068').find((f) => f.checkResult === 'placeholder')!;
     assert.match(stopped.instructions, lang === 'ja' ? /停止表示/ : /placeholder/);
+    const unavailable = feeds('ski-000441').find((f) => f.checkResult === 'empty_response')!;
+    assert.match(unavailable.instructions, lang === 'ja' ? /直接取得できず/ : /Direct access failed/);
     const live = feeds('ski-000068').find((f) => f.access === 'watch_page')!;
     assert.match(live.instructions, lang === 'ja' ? /広告.*録画/ : /ads, replays/);
   }
@@ -186,7 +188,32 @@ test('stream replacements keep the camera ID and exclude ended broadcasts', () =
     yokokura.feeds.map((f) => f.url),
     ['https://www.youtube.com/watch?v=vdtv6XdAyr0'],
   );
-  const minowa = lookup({ place_id: 'ski-000219' }).cameras.flatMap((c) => c.feeds);
-  assert.ok(minowa.some((f) => f.format === 'youtube'));
-  assert.ok(minowa.some((f) => f.checkResult === 'not_decoded' && f.instructions.includes('直接取得できず')));
+  const minowa = lookup({ place_id: 'ski-000219' }).cameras;
+  assert.deepEqual(
+    minowa.map((c) => c.id),
+    ['cam-000422'],
+  );
+  assert.deepEqual(
+    minowa[0].feeds.map((f) => f.url),
+    ['https://www.youtube.com/watch?v=yN52DlwkD5M'],
+  );
+});
+
+test('shared official listings keep separate views without republishing directory links', () => {
+  const { cameras } = lookup({ place_id: 'ski-000270' });
+  assert.deepEqual(
+    cameras.map((c) => [c.id, c.relation]),
+    [
+      ['cam-000184', 'nearby'],
+      ['cam-000185', 'on_site'],
+    ],
+  );
+  for (const camera of cameras) {
+    assert.equal(camera.status, 'verified');
+    assert.deepEqual(
+      camera.pages.map((p) => p.url),
+      ['https://akr-ski.com/'],
+    );
+    assert.equal(camera.feeds[0].format, 'jpeg');
+  }
 });

@@ -82,7 +82,7 @@ cam-000080,安比ゴンドラ山頂駅舎,,verified
 cam-000081,安比リゾートセンター,,verified
 cam-000082,センターハウス前,,verified
 cam-000083,第2リフト乗り場,,verified
-cam-000084,駐車場入口近くの道路,,candidate
+cam-000084,駐車場入口近くの雫石東八幡平線（長山・滝沢方面）,,verified
 cam-000085,ゲレンデ,,verified
 cam-000086,ゲレンデ,,verified
 cam-000087,パラグライダースクールからゲレンデ方面,,candidate
@@ -113,24 +113,24 @@ cam-000111,中央ゲレンデ,,verified
 cam-000112,ゲレンデ 2,,retired
 cam-000113,ゲレンデ 1,,verified
 cam-000114,花笠高原,,candidate
-cam-000115,山形県最上町のゲレンデ（公式に準備中の表示）,,candidate
-cam-000116,羽鳥湖スキー場方面の遠景,,candidate
+cam-000115,山形県最上町のゲレンデ,,verified
+cam-000116,羽鳥湖高原フォレストから羽鳥湖スキー場方面の遠景,,verified
 cam-000117,ゲレンデ・設置先要確認,,candidate
-cam-000118,ゲレンデ,,candidate
+cam-000118,ゲレンデ,,verified
 cam-000119,山頂,,verified
 cam-000120,ゲレンデ,,verified
-cam-000121,ゲレンデ（配信休止の記載あり）,,candidate
+cam-000121,旧ゲレンデカメラ,,retired
 cam-000122,ゲレンデサイド,,verified
 cam-000123,ゲレンデ,,candidate
 cam-000124,中央ゲレンデ,,candidate
 cam-000125,ミネロゲレンデ,,candidate
 cam-000126,ゲレンデ,,verified
-cam-000127,奥日光湯元温泉周辺（画角未確認）,,candidate
+cam-000127,奥日光湯元温泉の温泉街,,verified
 cam-000128,キッズパーク,,verified
 cam-000129,山頂 WALL St.,,verified
 cam-000130,山麓 BROAD WAY,,verified
-cam-000131,赤城山頂周辺 1,,candidate
-cam-000132,赤城山頂周辺 2,,candidate
+cam-000131,赤城山総合観光案内所（白樺牧場）,,verified
+cam-000132,赤城大沼,,verified
 cam-000133,ライブカメラ1,,candidate
 cam-000134,ゲレンデ,,verified
 cam-000135,パルコール嬬恋リゾート,,candidate
@@ -182,8 +182,8 @@ cam-000180,六本木ステーション周辺,,candidate
 cam-000181,降雪状況（SKIDAYのゲレンデトップ）,,verified
 cam-000182,三田原第2高速リフト山頂付近,,verified
 cam-000183,カヤバゲレンデベース,,verified
-cam-000184,新赤倉周辺,,candidate
-cam-000185,アカカン,,candidate
+cam-000184,新赤倉周辺,,verified
+cam-000185,スカイケーブル山頂付近のゲレンデ,1200,verified
 cam-000186,関温泉スキー場,,candidate
 cam-000187,ゲレンデ（SKIDAY）,,candidate
 cam-000188,ゲレンデ（施設配信）,,candidate
@@ -244,12 +244,12 @@ cam-000242,パラダイスコース,,verified
 cam-000243,裏太郎ファミリーゲレンデ（Cam1）,,verified
 cam-000244,シーハイルゲレンデ,,retired
 cam-000245,菅平サンホテルから裏太郎ファミリーゲレンデ（Cam2）,,verified
-cam-000246,県道40号・車山方面,,candidate
+cam-000246,霧ヶ峰の県道40号・車山方面,,verified
 cam-000247,NINJAリフト前,,verified
 cam-000248,伊那市街地方面,,candidate
-cam-000249,エコーゲレンデ（ウェザーニュース）,,candidate
-cam-000250,エコーゲレンデ（YouTube）,,candidate
-cam-000251,爺ガ岳スキー場,,candidate
+cam-000249,エコーゲレンデ（ウェザーニュース）,,verified
+cam-000250,エコーゲレンデ（旧YouTubeチャンネル）,,candidate
+cam-000251,エコーゲレンデ下部から斜面上方（公式YouTube）,,verified
 cam-000252,中央ゲレンデ,,verified
 cam-000253,山頂,,verified
 cam-000254,アーステールリフト付近,,verified
@@ -261,8 +261,8 @@ cam-000259,山麓駅・北横岳方面,,verified
 cam-000260,坪庭駅・南アルプス方面,,verified
 cam-000261,坪庭駅・坪庭方面,,verified
 cam-000262,白樺湖スノーアカデミーからロイヤルヒル,,candidate
-cam-000263,からまつ池,,candidate
-cam-000264,芝生広場,,candidate
+cam-000263,からまつ池,,verified
+cam-000264,芝生広場,,verified
 cam-000265,ビーナスライン方面,,candidate
 cam-000266,北パラダゲレンデ,,verified
 cam-000267,駐車場,,verified
@@ -360,8 +360,8 @@ cam-000358,ゲレンデ（てんくう）1280m,1280,verified
 cam-000359,萩太郎山山頂からゲレンデ,1358,verified
 cam-000360,山上公園駅屋上,,verified
 cam-000361,余呉高原リゾート・ヤップ設置カメラ,,candidate
-cam-000362,国道161号の県境付近（道路）,,candidate
-cam-000363,駐車場料金所前の路面,,candidate
+cam-000362,国道161号・県境国境（高島市マキノ町野口）,,verified
+cam-000363,駐車場料金所前の路面,,verified
 cam-000364,ゲレンデ全景,,verified
 cam-000365,バラエティゲレンデ,,verified
 cam-000366,六甲山スノーパーク,,verified
@@ -370,7 +370,7 @@ cam-000368,北壁・うえ野平ゲレンデ,,verified
 cam-000369,中央ゲレンデ,,verified
 cam-000370,奥神鍋スキー場,,verified
 cam-000371,ゲレンデ,,verified
-cam-000372,1号ペアリフトとゲレンデ,,candidate
+cam-000372,1号ペアリフトとゲレンデ,,verified
 cam-000373,ハチ高原,,verified
 cam-000374,ゲレンデ・リフト,,candidate
 cam-000375,アクセス道路,,verified
@@ -381,16 +381,16 @@ cam-000379,峰山高原リゾートWHITE PEAK,,candidate
 cam-000380,センターハウス前,,candidate
 cam-000381,ゲレンデ,,candidate
 cam-000382,ゲレンデ,,verified
-cam-000383,スカイバレーのカメラ,,candidate
+cam-000383,スカイバレイスキー場のゲレンデ（向き切替式）,,verified
 cam-000384,ハチ北高原,,verified
 cam-000385,ビジターハウスからゲレンデ方面,,candidate
-cam-000386,ごろごろ茶屋,,candidate
+cam-000386,ごろごろ茶屋,,verified
 cam-000387,氷ノ山スキー場,,candidate
 cam-000388,ゲレンデ,,candidate
 cam-000389,桝水高原,,verified
 cam-000390,ますみず高原（日本海テレビ）,,candidate
-cam-000391,奥大山（向き切替式）,,candidate
-cam-000392,休暇村奥大山から烏ヶ山方面,,candidate
+cam-000391,奥大山スキー場全景を選択可（向き切替式）,,verified
+cam-000392,休暇村奥大山から烏ヶ山方面,,verified
 cam-000393,奥の谷ゲレンデ,,candidate
 cam-000394,琴引フォレストパーク,,verified
 cam-000395,山頂ビーチコース,,retired
@@ -404,9 +404,9 @@ cam-000402,ロッジ前 900m付近,,verified
 cam-000403,"立山ゲレンデ 1,000m付近",,verified
 cam-000404,"カヤバタゲレンデ山頂 1,250m付近",,verified
 cam-000405,ブナ坂・ヒエ畑ゲレンデ,,verified
-cam-000406,近隣の国道191号・八幡（766m）,766,candidate
+cam-000406,近隣の国道191号・八幡（766m）,766,verified
 cam-000407,レストハウス,,verified
-cam-000408,駐車場付近の西条久万線（西条市西之川）,,candidate
+cam-000408,駐車場付近の西条久万線（西条市西之川）,,verified
 cam-000409,ゲレンデ,,verified
 cam-000410,くじゅうスキー場,,verified
 cam-000411,ALPS360テラス,,verified
@@ -440,3 +440,4 @@ cam-000438,たんばランド,,verified
 cam-000439,センターコース欄の静止画,,candidate
 cam-000440,本日の降雪,,verified
 cam-000441,E1 サウスコース,,verified
+cam-000442,ゲレンデ,,verified

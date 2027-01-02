@@ -90,7 +90,33 @@ test('the client pays for one read when both databases answer', async (t) => {
   assert.equal(data.rowsRead, 1);
 });
 
-test('an early session error is reported without asking the primary', async (t) => {
+for (const kind of ['read', 'batch'] as const) {
+  test(`a ${kind} that fails at once with a transient error is answered by the primary`, async (t) => {
+    const message = 'D1_ERROR: D1 DB is overloaded. Requests queued for too long.';
+    const setupResult = setup(t, () => Promise.reject(new Error(message)));
+    const { sent, data, warnings } = setupResult;
+    assert.equal(await setupResult[kind](), 'primary');
+    assert.equal(await setupResult[kind](), 'primary');
+    assert.deepEqual(sent, ['session', 'primary', 'primary']);
+    assert.equal(data.rowsRead, 2);
+    assert.deepEqual(
+      warnings.mock.calls.map((call) => JSON.parse(call.arguments[0])),
+      [{ operation: 'query.primary_fallback', query: 'test', error: message }],
+    );
+  });
+}
+
+test('when the session fails at once and the primary fails too, the session error is reported', async (t) => {
+  const { read, sent } = setup(
+    t,
+    () => Promise.reject(new Error('D1_ERROR: Network connection lost.')),
+    () => Promise.reject(new Error('primary failed')),
+  );
+  await assert.rejects(read(), { message: 'D1_ERROR: Network connection lost.' });
+  assert.deepEqual(sent, ['session', 'primary']);
+});
+
+test('an early permanent session error is reported without asking the primary', async (t) => {
   const { read, sent } = setup(t, () => Promise.reject(new Error('no such table')));
   await assert.rejects(read(), { message: 'no such table' });
   assert.deepEqual(sent, ['session']);

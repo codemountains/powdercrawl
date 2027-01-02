@@ -1,3 +1,4 @@
+import { isTransientD1Error } from '../d1-errors.ts';
 import type { SnowfallHours } from '../jma/snowfall-periods.ts';
 import type { StationRecord } from '../stations/master.ts';
 import { areaByName, areaDirectory, type Language } from '../stations/regions.ts';
@@ -69,16 +70,17 @@ const replicaPatienceMs = 2000;
  * The queries share one D1 session, which may read from a replica. A bookmark starts it at that
  * position or later; without one, any replica will do.
  *
- * A replica can stop answering for minutes while the primary stays healthy. A read that waits too
- * long is therefore also sent to the primary, outside the session, and the first success wins. Once
+ * A replica can stop answering for minutes, or fail at once, while the primary stays healthy. A read
+ * that waits too long or fails with a transient error is therefore also sent to the primary, outside
+ * the session, and the first success wins. If both fail, the session's error is reported. Once
  * the primary has answered, the later reads go straight there, so they never see older data.
- * The client does not pay for the duplicate read, which only our own delay caused.
+ * The client does not pay for the duplicate read, which only our own fallback caused.
  */
 export class SnowData implements QueryContext {
   readonly #database: D1Database;
   readonly #bookmark: D1SessionBookmark | null | undefined;
   #session: D1DatabaseSession | undefined;
-  #replicaStalled = false;
+  #replicaFailed = false;
   readonly base: string;
   readonly lang: Language;
   readonly now: number;
@@ -122,21 +124,25 @@ export class SnowData implements QueryContext {
   }
 
   async #run<T>(operation: string, send: (db: QueryDatabase) => Promise<T>): Promise<T> {
-    if (this.#replicaStalled) return send(this.#database);
+    if (this.#replicaFailed) return send(this.#database);
     this.#session ??= this.#database.withSession(this.#bookmark ?? 'first-unconstrained');
     const first = send(this.#session);
+    let failure: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stalled = new Promise<true>((resolve) => {
       timer = setTimeout(resolve, replicaPatienceMs, true);
     });
     try {
       if ((await Promise.race([first.then(() => false), stalled])) === false) return await first;
+    } catch (error) {
+      if (!isTransientD1Error(error)) throw error;
+      failure = error.message;
     } finally {
       clearTimeout(timer);
     }
-    console.warn(JSON.stringify({ operation: 'query.primary_fallback', query: operation }));
+    console.warn(JSON.stringify({ operation: 'query.primary_fallback', query: operation, error: failure }));
     const primary = send(this.#database).then((value) => {
-      this.#replicaStalled = true;
+      this.#replicaFailed = true;
       return value;
     });
     return Promise.any([first, primary]).catch((error: AggregateError) => {

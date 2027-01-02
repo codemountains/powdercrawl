@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./d1-errors": "./src/d1-errors.ts",
     "./digest": "./src/digest.ts",
     "./query": "./src/query/query.ts",
     "./query/filters": "./src/query/filters.ts",

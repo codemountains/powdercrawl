@@ -4201,7 +4201,7 @@
     "camera_id": "cam-000292",
     "location_ja": "エイブル白馬五竜",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "retired",
     "resorts": [
       {
         "resort_id": "ski-000359",
@@ -5962,6 +5962,61 @@
     "status": "verified",
     "resorts": [{ "resort_id": "ski-000462", "relation": "on_site", "page_urls": ["https://www.kujyuski.co.jp/"] }],
     "feeds": [{ "media_url": "https://www.youtube.com/watch?v=jxRJVW-FRUI", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000411",
+    "location_ja": "ALPS360テラス",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000359", "relation": "on_site", "page_urls": ["https://www.hakubagoryu.jp/live-camera/"] }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=lvfE6qyfQeM", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000412",
+    "location_ja": "第2駐車場",
+    "elevation_m": 820,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000359", "relation": "on_site", "page_urls": ["https://www.hakubagoryu.jp/live-camera/"] }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=UODqKsfRUcM", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000413",
+    "location_ja": "エスカルプラザ玄関",
+    "elevation_m": 820,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000359", "relation": "on_site", "page_urls": ["https://www.hakubagoryu.jp/live-camera/"] }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=useZjp8ck24", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000414",
+    "location_ja": "ゴンドラとおみ駅",
+    "elevation_m": 840,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000359", "relation": "on_site", "page_urls": ["https://www.hakubagoryu.jp/live-camera/"] }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=Bvd_ywu_GXo", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000415",
+    "location_ja": "いいもりベースセンター",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000359", "relation": "on_site", "page_urls": ["https://www.hakubagoryu.jp/live-camera/"] }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=OCg2s_pgl0Q", "reported_interval_kind": null }],
     "gauges": []
   }
 ]

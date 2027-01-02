@@ -14,7 +14,11 @@ export const liveCamerasTool = 'get_live_cameras';
 const resortId = z.string().regex(/^ski-\d{6,}$/);
 export const cameraSelection = z
   .strictObject({
-    query: placeQuery.describe('Japanese ski resort name. Use the registered spelling for a direct match.').optional(),
+    query: placeQuery
+      .describe(
+        'Resort name or known alias, including areas such as Hakuba Valley. Use the registered name for a direct match.',
+      )
+      .optional(),
     place_id: resortId.describe('Ski resort ID from get_nearby_snow or a camera search.').optional(),
     offset: z.int().nonnegative().default(0).describe('Skip this many name matches.'),
     lang: language,
@@ -81,12 +85,22 @@ export const cameraResult = z.object({
 });
 
 const names = index.places.map((r) => r.key);
+const aliases = new Map(Object.entries(index.aliases));
+
+function matchResorts(input: string, offset: number) {
+  const query = normalizeAreaInput(input);
+  const ids = aliases.get(query.replaceAll(' ', ''));
+  // Only expose an exact alias to the place matcher. A search for 白 must not match all of 白馬.
+  const keys = ids ? names.map((key, i) => (ids.includes(index.places[i].id) ? key + '\t' + query : key)) : names;
+  return matchPlaceNames(keys, query, offset, () => true);
+}
+
 export function liveCameras({ query: input, place_id, offset, lang = 'ja' }: z.infer<typeof cameraSelection>) {
   const t = translator(lang);
   const query = input ? normalizeStationQuery(input) : null;
   const matches = place_id
     ? { selected: index.places.findIndex((r) => r.id === place_id), candidates: [], total: 0 }
-    : matchPlaceNames(names, normalizeAreaInput(query!), offset, () => true);
+    : matchResorts(query!, offset);
   const selected = matches.selected === undefined ? undefined : index.places[matches.selected];
   const describe = (p: (typeof index.places)[number]) => ({
     id: p.id,
@@ -116,16 +130,19 @@ export function liveCameras({ query: input, place_id, offset, lang = 'ja' }: z.i
 
   const access = {
     latest_image: t(
-      '静止画の撮影日時と空の状態を確認。',
-      'Check the still image for its capture time and sky conditions.',
+      '画像内の撮影日時を優先し、前の画像と比較してから空の状態を確認。',
+      'Prefer the capture time shown in the image. Compare with the previous frame before assessing the sky.',
     ),
     weathernews_index: t(
-      'JSONのbaseurlとfreeの末尾のfileを連結し、画像の日付を確認。',
-      'Join baseurl and the last free entry’s file in the JSON index. Check the image date.',
+      'JSONのbaseurlとfreeの末尾のfileを連結し、画像内の撮影日時を優先して前の画像と比較。',
+      'Join baseurl and the last free entry’s file in the JSON index. Prefer the time shown in the image and compare consecutive frames.',
     ),
     stream: t('対応プレーヤーでライブ位置の映像を確認。', 'Use a compatible player at the live edge.'),
     watch_page: t('ライブ配信中か確認し、再生中の映像を使用。', 'Verify live playback before using current frames.'),
-    channel_live_page: t('配信中か、対象の画角かを再確認。', 'Verify the channel is live and still shows this view.'),
+    channel_live_page: t(
+      '配信中か、対象の画角かを再確認。埋め込みURLが直接開けない場合は掲載元で再生。',
+      'Verify the channel is live and still shows this view. If an embed fails to open directly, play it on the listing page.',
+    ),
     embedded_player: t('掲載元のプレーヤーで映像と撮影日時を確認。', 'Check the source player and frame timestamp.'),
   };
   const methods = {
@@ -146,8 +163,12 @@ export function liveCameras({ query: input, place_id, offset, lang = 'ja' }: z.i
     }));
   const guidance = [
     t(
-      '掲載元を引用し、画角と撮影日時を確認。連続した映像で降雪中か地面の積雪かを区別する。',
+      '掲載元を引用し、画角を確認。連続した映像で降雪中か地面の積雪かを区別する。',
       'Cite the listing page. ' + index.guidance.scene,
+    ),
+    t(
+      '画像内の撮影日時を優先し、読めなければ掲載元で確認する。HTTPのLast-Modifiedを撮影時刻とみなさず、同じ画像を新しい観測として扱わない。鮮度を確認できなければ現況は不明と伝える。',
+      'Prefer the timestamp in the frame. If unreadable, check the source for the capture time. HTTP Last-Modified cannot establish capture time. Ignore repeated frames. If freshness is uncertain, report current conditions as unknown.',
     ),
     t(
       '確認日は調査日。古い画像、サムネイル、停止表示から現在の状況を推定しない。配信にアクセスできない場合は掲載元を確認する。',
@@ -175,7 +196,7 @@ export function registerLiveCameras(
     {
       title: 'Find live cameras at a Japanese ski resort',
       description: [
-        'Find ski resort webcam URLs and instructions for reading snow gauges. Supply either query or place_id.',
+        'Find ski resort webcam URLs and instructions for reading snow gauges. Supply a name or alias in query, or use place_id.',
         'For candidates, choose by location and retry with place_id. Use offset for the next ' +
           placePageSize +
           ' matches.',

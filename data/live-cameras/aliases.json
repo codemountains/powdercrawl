@@ -1,0 +1,34 @@
+[
+  {
+    "names": ["白馬", "はくば", "白馬エリア", "白馬バレー", "Hakuba", "Hakuba Valley"],
+    "resort_ids": [
+      "ski-000330",
+      "ski-000331",
+      "ski-000357",
+      "ski-000358",
+      "ski-000359",
+      "ski-000360",
+      "ski-000361",
+      "ski-000362",
+      "ski-000363",
+      "ski-000364"
+    ]
+  },
+  {
+    "names": ["白馬村"],
+    "resort_ids": ["ski-000357", "ski-000358", "ski-000359", "ski-000360", "ski-000361"]
+  },
+  { "names": ["爺ヶ岳スキー場", "Jiigatake"], "resort_ids": ["ski-000330"] },
+  { "names": ["Kashimayari"], "resort_ids": ["ski-000331"] },
+  { "names": ["白馬47", "白馬47マウンテンリゾート", "Hakuba47"], "resort_ids": ["ski-000357"] },
+  { "names": ["白馬さのさかスキー場", "Hakuba Sanosaka"], "resort_ids": ["ski-000358"] },
+  { "names": ["白馬五竜スキー場", "Hakuba Goryu"], "resort_ids": ["ski-000359"] },
+  { "names": ["Hakuba Happo-One", "Happo-One"], "resort_ids": ["ski-000360"] },
+  { "names": ["Hakuba Iwatake"], "resort_ids": ["ski-000361"] },
+  {
+    "names": ["栂池", "栂池高原", "栂池高原スキー場", "栂池スキー場", "栂池マウンテンリゾート", "Tsugaike"],
+    "resort_ids": ["ski-000362"]
+  },
+  { "names": ["Hakuba Cortina"], "resort_ids": ["ski-000363"] },
+  { "names": ["Hakuba Norikura"], "resort_ids": ["ski-000364"] }
+]

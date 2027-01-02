@@ -1,6 +1,6 @@
 import { nearbySnowPath } from '@powdercrawl/snow-data/query';
 import { maxStationQueryLength } from '@powdercrawl/snow-data/query/filters';
-import { type Locale, localPath, type SearchTarget, type Section, translator } from '../model';
+import { forecastPath, type Locale, localPath, type SearchTarget, type Section, translator } from '../model';
 import { escapeHtml } from './html';
 import { icon } from './icons';
 
@@ -19,6 +19,7 @@ function searchText(target: SearchTarget, lang: Locale) {
       };
     case 'mountain':
       return { label: t('山名', 'Mountain name'), placeholder: t('山名で検索', 'Search by mountain name') };
+    case 'forecast':
     case 'place':
       return {
         label: t('山名・スキー場名', 'Mountain or ski resort name'),
@@ -30,7 +31,7 @@ function searchText(target: SearchTarget, lang: Locale) {
 export const searchId = (target: SearchTarget) => target.replace('_', '-');
 
 export const searchAction = (target: SearchTarget, lang: Locale) =>
-  localPath(target === 'station' ? '/stations' : nearbySnowPath, lang);
+  localPath(target === 'station' ? '/stations' : target === 'forecast' ? forecastPath : nearbySnowPath, lang);
 
 /** The contents of a search form. The home page adds examples, which it types out in the empty field. */
 export function renderSearchFields(
@@ -42,7 +43,7 @@ export function renderSearchFields(
   const id = searchId(target);
   const { label, placeholder } = searchText(target, lang);
   const station = target === 'station';
-  const kind = station || target === 'place' ? [] : [['kind', target]];
+  const kind = station || target === 'place' || target === 'forecast' ? [] : [['kind', target]];
   // Clearing an active station search lists every station again. The other searches need a name.
   const required = station && query ? '' : ' required pattern=".*\\S.*"';
   return `${icon('search')}

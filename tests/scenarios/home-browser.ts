@@ -935,7 +935,7 @@ test('the language link fits beside navigation in both header layouts', async (t
       await page.setViewportSize({ width, height: 720 });
       const mobile = width < 832;
       const link = page.locator('.site-language');
-      assert.equal(await link.locator('span').isVisible(), !mobile);
+      assert.equal(await link.getAttribute('aria-label'), path === '/' ? 'English' : '日本語');
       assert.equal((await link.locator('svg').boundingBox())?.width, mobile ? 20 : 18);
       const boxes = await page
         .locator('.site-header-frame > :visible')
@@ -967,7 +967,7 @@ test('without JavaScript the footer hides theme controls and the site follows th
   assert.ok(await language.isVisible());
   assert.ok(await language.locator('span').isHidden());
   assert.equal((await language.locator('svg').boundingBox())?.width, 20);
-  await page.locator('.site-mobile-nav summary').click();
+  await page.locator('.site-mobile-nav > summary').click();
   const status = page.locator('footer .site-status a');
   assert.equal(await status.innerText(), 'ステータス');
   assert.notEqual(await status.evaluate((link) => getComputedStyle(link).color), 'rgba(0, 0, 0, 0)');
@@ -978,8 +978,8 @@ test('the places menu opens on a click and closes on Escape, Tab or a click outs
   t.after(() => page.close());
   await serveHome(page);
   await page.goto(origin);
-  const menu = page.locator('.site-places');
-  const toggle = menu.locator('summary');
+  const menu = page.locator('.site-dropdown').nth(1);
+  const toggle = menu.locator('> summary');
   const isOpen = async () => (await menu.getAttribute('open')) !== null;
   const hasFocus = (locator: Locator) => locator.evaluate((element) => element === document.activeElement);
 
@@ -993,7 +993,12 @@ test('the places menu opens on a click and closes on Escape, Tab or a click outs
   await toggle.press('Enter');
   await menu.getByRole('link').last().press('Tab');
   assert.equal(await isOpen(), false);
-  assert.ok(await hasFocus(page.locator('.site-desktop-nav > a').first()));
+  const weather = page.locator('.site-dropdown').last().locator('summary');
+  assert.ok(await hasFocus(weather));
+  await weather.click();
+  await toggle.click();
+  assert.equal(await page.locator('.site-dropdown[open]').count(), 1);
+  await toggle.click();
 
   await toggle.click();
   await menu.locator('ul').first().dispatchEvent('pointerdown');
@@ -1010,7 +1015,7 @@ test('the places menu opens on a click and closes on Escape, Tab or a click outs
   assert.equal(await isOpen(), false);
 });
 
-test('every item in the places menu can be reached above the page in both languages', async (t) => {
+test('every dropdown item can be reached above the page in both languages', async (t) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   t.after(() => page.close());
   await serveHome(page);
@@ -1021,14 +1026,17 @@ test('every item in the places menu can be reached above the page in both langua
     ]) {
       await page.setViewportSize({ width, height });
       await page.goto(origin + path);
-      const menu = page.locator('.site-places');
-      await menu.locator('summary').click();
-      const panel = await menu.locator('> div').boundingBox();
-      assert.ok(panel && panel.x >= 0 && panel.x + panel.width <= width && panel.y + panel.height <= height);
-      const links = await menu.getByRole('link').all();
-      assert.equal(links.length, 4);
-      // A trial click fails when the page covers the link.
-      for (const link of links) await link.click({ trial: true });
+      const menus = await page.locator('.site-dropdown').all();
+      assert.equal(menus.length, 3);
+      for (const [index, menu] of menus.entries()) {
+        await menu.locator('> summary').click();
+        assert.equal(await page.locator('.site-dropdown[open]').count(), 1);
+        const panel = await menu.locator('> ul').boundingBox();
+        assert.ok(panel && panel.x >= 0 && panel.x + panel.width <= width && panel.y + panel.height <= height);
+        const links = await menu.getByRole('link').all();
+        assert.equal(links.length, [3, 3, 5][index]);
+        for (const link of links) await link.click({ trial: true });
+      }
     }
   }
 });
@@ -1054,7 +1062,7 @@ test('Tab leaves the mobile menu and Escape restores the toggle focus', async (t
   await serveHome(page);
   await page.goto(origin);
   const menu = page.locator('.site-mobile-nav');
-  const toggle = menu.locator('summary');
+  const toggle = menu.locator('> summary');
   await toggle.press('Enter');
   await menu.getByRole('link').last().press('Tab');
   assert.equal(await menu.getAttribute('open'), null);
@@ -1072,16 +1080,23 @@ test('a tap outside the mobile menu closes it, and a tap inside keeps it open', 
   await serveHome(page);
   await page.goto(origin + '/en');
   const menu = page.locator('.site-mobile-nav');
-  await menu.locator('summary').tap();
+  await menu.locator('> summary').tap();
   assert.notEqual(await menu.getAttribute('open'), null);
-  // A real tap on the panel's padding snaps to the nearest link, so press the panel itself.
-  await menu.locator('nav').dispatchEvent('pointerdown');
-  assert.notEqual(await menu.getAttribute('open'), null);
-
-  await page
-    .locator('h1')
-    .first()
-    .tap({ position: { x: 4, y: 4 } });
+  const panel = menu.locator('nav');
+  const bounds = await panel.boundingBox();
+  assert.ok(bounds && bounds.width === 375 && bounds.x === 0);
+  assert.equal(await panel.getByRole('link').count(), 2);
+  const toggles = panel.locator('summary');
+  await toggles.first().tap();
+  await toggles.last().tap();
+  assert.equal(await panel.locator('details[open]').count(), 2);
+  assert.ok(await panel.getByRole('link', { name: 'Weather map' }).isVisible());
+  await panel.getByRole('link', { name: 'Guide' }).scrollIntoViewIfNeeded();
+  assert.equal(await page.evaluate(() => window.scrollY), 0);
+  await menu.locator('> summary').tap();
+  await menu.locator('> summary').tap();
+  assert.equal(await panel.locator('details[open]').count(), 0);
+  await page.touchscreen.tap(150, 620);
   assert.equal(await menu.getAttribute('open'), null);
 });
 

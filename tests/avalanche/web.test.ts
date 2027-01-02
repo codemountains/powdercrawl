@@ -21,7 +21,7 @@ test('only enabled pages advertise avalanche information in the home search and 
         assert.ok(content.includes(prefix + '/avalanche'), url);
         if (!ext) {
           const header = html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? '';
-          const link = `<a href="${prefix}/avalanche">${prefix ? 'Avalanche info' : '雪崩情報'}</a>`;
+          const link = `<a href="${prefix}/avalanche">${prefix ? 'Avalanche' : '雪崩情報'}</a>`;
           assert.equal(header.split(link).length - 1, 2, 'desktop and mobile navigation');
         }
         if (path === '/methodology') assert.ok(html.includes(prefix ? '22:00 JST' : '22時'));

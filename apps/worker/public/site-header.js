@@ -84,11 +84,21 @@ function initStatus() {
 initTheme();
 initStatus();
 
-for (const menu of document.querySelectorAll('.site-places, .site-mobile-nav')) {
+for (const menu of document.querySelectorAll('.site-dropdown, .site-mobile-nav')) {
+  if (menu.matches('.site-mobile-nav')) {
+    menu.addEventListener('toggle', () => {
+      if (!menu.open) {
+        for (const group of menu.querySelectorAll('details[open]')) group.open = false;
+      }
+    });
+  }
   const closeFromOutside = (event) => {
     if (menu.open && !menu.contains(event.target)) menu.open = false;
   };
   document.addEventListener('focusin', closeFromOutside);
+  menu.addEventListener('click', (event) => {
+    if (event.target.closest('a')) menu.open = false;
+  });
   // Tapping plain text or empty space does not move focus, so focusin alone leaves the menu open.
   // iOS Safari does not send click to the document from non-interactive elements, so listen for pointerdown.
   document.addEventListener('pointerdown', closeFromOutside);

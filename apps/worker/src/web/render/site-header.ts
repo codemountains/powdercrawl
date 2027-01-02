@@ -1,4 +1,5 @@
 import {
+  forecastPath,
   type Locale,
   localPath,
   matchSnowfallRanking,
@@ -13,7 +14,6 @@ import { icon } from './icons';
 interface NavigationItem {
   label: string;
   route: string;
-  hint?: string;
 }
 
 export function renderSiteHeader(
@@ -24,42 +24,59 @@ export function renderSiteHeader(
   forecastEnabled = false,
 ) {
   const t = translator(lang);
-  const nearby = t('周辺の降雪量と積雪深を見る', 'See snowfall and snow depth nearby');
-  const placeGroups: NavigationItem[][] = [
-    [
-      { label: t('スキー場', 'Ski resorts'), route: '/ski-resorts', hint: nearby },
-      { label: t('山', 'Mountains'), route: '/mountains', hint: nearby },
-    ],
-    [
-      { label: t('観測所', 'Stations'), route: '/stations', hint: t('気象庁の観測所を探す', 'Find a JMA station') },
-      {
-        label: t('地域', 'Areas'),
-        route: '/regions',
-        hint: t('地方・都道府県から探す', 'Browse by region or prefecture'),
-      },
-    ],
+  const regional = '/rankings#areas';
+  const groups: { label: string; items: NavigationItem[] }[] = [
+    {
+      label: t('ランキング', 'Rankings'),
+      items: [
+        { label: t('全国ランキング', 'National rankings'), route: '/rankings' },
+        { label: t('時間帯別ランキング', 'Time-window rankings'), route: snowfallTotalsPath },
+        { label: t('地域別ランキング', 'Regional rankings'), route: regional },
+      ],
+    },
+    {
+      label: t('各地の雪', 'Local snow'),
+      items: [
+        { label: t('スキー場', 'Ski resorts'), route: '/ski-resorts' },
+        { label: t('山', 'Mountains'), route: '/mountains' },
+        { label: t('地域', 'Areas'), route: '/regions' },
+      ],
+    },
+    {
+      label: t('観測・予報', 'Weather'),
+      items: [
+        ...(forecastEnabled
+          ? [
+              { label: t('気象マップ', 'Weather map'), route: weatherMapPath },
+              { label: t('地点予報', 'Point forecasts'), route: forecastPath },
+            ]
+          : []),
+        { label: t('衛星積雪域マップ', 'Satellite snow cover'), route: snowCoverPath },
+        { label: t('地上観測', 'Surface observations'), route: '/stations' },
+        { label: t('高層観測', 'Upper air'), route: '/upper-air' },
+      ],
+    },
   ];
-  const others: NavigationItem[] = [
-    { label: t('ランキング', 'Rankings'), route: '/rankings' },
-    ...(forecastEnabled ? [{ label: t('気象マップ', 'Weather map'), route: weatherMapPath }] : []),
-    { label: t('積雪域', 'Snow cover'), route: snowCoverPath },
-    { label: t('高層観測', 'Upper air'), route: '/upper-air' },
-    ...(avalancheRoute ? [{ label: t('雪崩情報', 'Avalanche info'), route: avalancheRoute }] : []),
+  const direct: NavigationItem[] = [
+    ...(avalancheRoute ? [{ label: t('雪崩情報', 'Avalanche'), route: avalancheRoute }] : []),
     { label: t('使い方', 'Guide'), route: '/docs' },
   ];
-  // Regional and time-window rankings belong with the rankings, whatever their URLs start with.
-  const ranking = matchSnowfallRanking(path) || path === snowfallTotalsPath;
-  const section = ranking ? '/rankings' : '/' + path.split('/')[1];
-  const item = ({ label, route, hint }: NavigationItem) => {
+  const ranking = matchSnowfallRanking(path);
+  const section = ranking?.region
+    ? regional
+    : ranking
+      ? '/rankings'
+      : path === weatherMapPath
+        ? path
+        : '/' + path.split('/')[1];
+  const item = ({ label, route }: NavigationItem) => {
     const current = route === path ? ' aria-current="page"' : route === section ? ' aria-current="true"' : '';
-    const text = hint ? `<b>${label}</b> <span>${hint}</span>` : label;
-    return `<a href="${localPath(route, lang)}"${current}>${text}</a>`;
+    return `<a href="${localPath(route, lang)}"${current}>${label}</a>`;
   };
-  const otherLinks = others.map(item).join('');
-  const placesLabel = t('場所を探す', 'Places');
+  const otherLinks = direct.map(item).join('');
   const altLang = t('en', 'ja');
   const languageName = t('English', '日本語');
-  const language = `<a class="site-language" lang="${altLang}" aria-label="${languageName}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${icon('languages')}<span>${languageName}</span></a>`;
+  const language = `<a class="site-language" lang="${altLang}" title="${languageName}" aria-label="${languageName}" hreflang="${altLang}" href="${escapeHtml(alternate)}">${icon('languages')}</a>`;
   const navLabel = t('メインナビゲーション', 'Main navigation');
   return `<header class="site-header">
     <div class="site-header-frame">
@@ -67,22 +84,27 @@ export function renderSiteHeader(
         <picture><source media="(prefers-reduced-motion: no-preference)" srcset="/powdercrawl-icon.svg"><img src="/powdercrawl-icon.png" width="28" height="28" alt=""></picture>Powdercrawl
       </a>
       <nav class="site-desktop-nav" aria-label="${navLabel}">
-        <details class="site-places">
-          <summary>${placesLabel}${icon('chevron')}</summary>
-          <div>${placeGroups.map((group) => `<ul>${group.map((place) => `<li>${item(place)}</li>`).join('')}</ul>`).join('')}</div>
-        </details>${otherLinks}
+        ${groups
+          .map(
+            ({ label, items }) => `<details class="site-dropdown" name="site-menu">
+          <summary>${label}${icon('chevron')}</summary>
+          <ul>${items.map((entry) => `<li>${item(entry)}</li>`).join('')}</ul>
+        </details>`,
+          )
+          .join('')}${otherLinks}
       </nav>
       <div class="site-header-actions">${language}</div>
       <details class="site-mobile-nav">
         <summary aria-label="${t('ナビゲーションメニュー', 'Navigation menu')}"><span aria-hidden="true"></span></summary>
         <nav aria-label="${navLabel}">
-          <div role="group" aria-labelledby="site-places-label">
-            <p id="site-places-label">${placesLabel}</p>
-            ${placeGroups
-              .flat()
-              .map(({ label, route }) => item({ label, route }))
-              .join('')}
-          </div>${otherLinks}
+          ${groups
+            .map(
+              ({ label, items }) => `<details>
+            <summary>${label}${icon('chevron')}</summary>
+            ${items.map(item).join('')}
+          </details>`,
+            )
+            .join('')}${otherLinks}
         </nav>
       </details>
     </div>

@@ -1,11 +1,11 @@
-import type { Place } from '@powdercrawl/snow-data/query';
+import { type Place, placePageSize, searchPlaces } from '@powdercrawl/snow-data/query';
 import type { Env } from '../../env';
 import { resolveForecast } from '../../forecast/location';
 import { dailyVariable, type Forecast, type Model, seriesKey, type Variable } from '../../forecast/provider';
 import { ForecastError, getForecast } from '../../forecast/service';
 import { clientFamily } from '../../observability';
 import { jstTime } from '../data-format';
-import { forecastLicenseUrl, type Locale, link, type Page, type Section, translator } from '../model';
+import { forecastLicenseUrl, forecastPointUrl, type Locale, link, type Page, type Section, translator } from '../model';
 import { originLabel, placeSource } from '../place-format';
 import { numericParam } from './params';
 
@@ -208,6 +208,56 @@ export function isForecastCrawler(agent: string | null) {
   }
 }
 
+function forecastSearch(url: URL, lang: Locale): Page {
+  const t = translator(lang);
+  const params = url.searchParams;
+  const query = params.get('q') ?? '';
+  const offset = numericParam(params, 'offset') ?? 0;
+  if (params.size && (params.getAll('q').length !== 1 || params.size !== (params.has('offset') ? 2 : 1)))
+    throw new RangeError('Invalid forecast search');
+  const results = params.size ? searchPlaces(lang, { query, offset }) : undefined;
+  const places = results?.place ? [results.place] : (results?.candidates ?? []);
+  const pageLink = (label: string, start: number) => {
+    const target = new URL(url);
+    target.searchParams.set('offset', String(start));
+    return link(label, target.href);
+  };
+  const sections: Section[] = [{ search: { target: 'forecast', query } }];
+  if (results)
+    sections.push({
+      heading: places.length
+        ? t('地点を選ぶ', 'Choose a location')
+        : t('該当する地点がありません', 'No matching locations'),
+      links: [
+        ...(offset > 0 ? [pageLink(t('前の候補', 'Previous matches'), Math.max(0, offset - placePageSize))] : []),
+        ...(offset + placePageSize < results.total
+          ? [pageLink(t('次の候補', 'Next matches'), offset + placePageSize)]
+          : []),
+      ],
+      ...(places.length
+        ? {
+            table: {
+              headers: [t('地点', 'Location'), t('所在地・山域', 'Area'), t('起点', 'Reference point')],
+              rows: places.map((place) => [
+                { ...link(place.name, forecastPointUrl(url.origin, lang, place).href), nofollow: true },
+                place.location,
+                originLabel(place, lang),
+              ]),
+            },
+          }
+        : {}),
+    });
+  return {
+    title: t('地点予報', 'Point forecasts'),
+    description: t(
+      '山名やスキー場名で検索し、地点を選ぶと周辺のモデル別予報を確認できます。',
+      'Search for a mountain or ski resort and select a location to compare nearby forecasts by model.',
+    ),
+    dataView: { schemaType: 'CollectionPage' },
+    sections,
+  };
+}
+
 export async function forecastPage(
   env: Env,
   request: Request,
@@ -218,6 +268,7 @@ export async function forecastPage(
   const t = translator(lang);
   let selection: ReturnType<typeof forecastQuery>;
   try {
+    if (!url.searchParams.size || url.searchParams.has('q')) return forecastSearch(url, lang);
     selection = forecastQuery(url.searchParams, lang);
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;

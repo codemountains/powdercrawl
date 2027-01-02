@@ -20,9 +20,18 @@ test('the preview lists each camera once and accounts for every surveyed resort'
     index.map((row) => row.camera_id),
     master.map((c) => c.camera_id),
   );
-  const covered = new Set(master.flatMap((c) => c.resorts.map((r) => r.resort_id)));
+  const covered = new Set(
+    master.filter((c) => c.status !== 'retired').flatMap((c) => c.resorts.map((r) => r.resort_id)),
+  );
   const missing = [...survey.pages.values()].map((p) => p.resort_id).filter((id) => !covered.has(id));
   assert.deepEqual(new Set(held.map((r) => r.resort_id)), new Set(missing));
+});
+
+test('retirement keeps the issued ID without counting it as camera coverage', () => {
+  const previous = master[0];
+  const files = previewFiles([{ ...previous, status: 'retired' }], survey);
+  assert.ok(files['index.csv'].includes(previous.camera_id));
+  assert.ok(files['unassigned-resorts.csv'].includes(previous.resorts[0].resort_id));
 });
 
 test('the committed decisions reproduce the master, independent of review order', () => {
@@ -66,12 +75,13 @@ test('a source cannot be silently dropped, duplicated, reassigned to another res
   );
 });
 
-test('one page may describe multiple views, and discovery URLs contribute only their listing pages', () => {
+test('Kagura views share listing pages and a reusable summit feed replaces the dated snapshot', () => {
   const kagura = master.filter((c) => c.resorts.some((r) => r.resort_id === 'ski-000008'));
   assert.equal(kagura.length, 3);
-  assert.equal(new Set(kagura.flatMap((c) => c.resorts[0].page_urls)).size, 1);
+  for (const c of kagura) assert.ok(c.resorts[0].page_urls.includes('https://live.monitorbox.jp/site/kagura/'));
   const summit = master.find((c) => c.resorts.some((r) => r.resort_id === 'ski-000402'))!;
-  assert.equal(summit.feeds.length, 0);
+  assert.equal(summit.feeds.length, 1);
+  assert.ok(summit.feeds[0].media_url.endsWith('/images/latest'));
   assert.ok(summit.resorts[0].page_urls.length);
 });
 
@@ -84,7 +94,7 @@ test('multiple transports share a view while directional and gauge views stay se
   }
   const kiroro = resort('ski-000068').find((c) => c.gauges.length)!;
   assert.equal(kiroro.feeds.length, 2);
-  assert.equal(survey.mediaByUrl.get(kiroro.gauges[0].evidence_media_url)?.gauge_evidence, 'thumbnail');
+  assert.equal(survey.mediaByUrl.get(kiroro.gauges[0].evidence_media_url)?.gauge_evidence, 'image');
   assert.equal(resort('ski-000043').find((c) => c.gauges.length)?.gauges.length, 2);
   assert.equal(resort('ski-000002').filter((c) => c.location_ja.includes('エースゴンドラ山頂')).length, 2);
 });

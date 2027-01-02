@@ -307,20 +307,44 @@
     "elevation_m": null,
     "status": "verified",
     "resorts": [
-      { "resort_id": "ski-000008", "relation": "on_site", "page_urls": ["https://live.monitorbox.jp/site/kagura/"] }
+      {
+        "resort_id": "ski-000008",
+        "relation": "on_site",
+        "page_urls": [
+          "https://live.monitorbox.jp/site/kagura/",
+          "https://www.princehotels.co.jp/ski/kagura/livecamera/"
+        ]
+      }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/i5tCGq5NoeXiz8wHgPQe/865036047347198/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
     "camera_id": "cam-000022",
-    "location_ja": "かぐらメインゲレンデ",
+    "location_ja": "かぐらエリア",
     "elevation_m": null,
     "status": "verified",
     "resorts": [
-      { "resort_id": "ski-000008", "relation": "on_site", "page_urls": ["https://live.monitorbox.jp/site/kagura/"] }
+      {
+        "resort_id": "ski-000008",
+        "relation": "on_site",
+        "page_urls": [
+          "https://live.monitorbox.jp/site/kagura/",
+          "https://www.princehotels.co.jp/ski/kagura/livecamera/"
+        ]
+      }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/i5tCGq5NoeXiz8wHgPQe/869223046913016/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
@@ -329,9 +353,21 @@
     "elevation_m": null,
     "status": "verified",
     "resorts": [
-      { "resort_id": "ski-000008", "relation": "on_site", "page_urls": ["https://live.monitorbox.jp/site/kagura/"] }
+      {
+        "resort_id": "ski-000008",
+        "relation": "on_site",
+        "page_urls": [
+          "https://live.monitorbox.jp/site/kagura/",
+          "https://www.princehotels.co.jp/ski/kagura/livecamera/"
+        ]
+      }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/i5tCGq5NoeXiz8wHgPQe/865036047347867/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
@@ -345,15 +381,11 @@
         "relation": "on_site",
         "page_urls": [
           "https://livecam.asia/nagano/achi/jibuzakakougen-ski.html",
-          "https://snolio.ski/ja/resorts/jp-jibuzaka-kogen/livecam/",
-          "https://www.youtube.com/watch?v=EsprYoIxQbk"
+          "https://snolio.ski/ja/resorts/jp-jibuzaka-kogen/livecam/"
         ]
       }
     ],
-    "feeds": [
-      { "media_url": "https://www.youtube.com/watch?v=EsprYoIxQbk", "reported_interval_kind": null },
-      { "media_url": "https://www.youtube.com/watch?v=c5Bo8m9II7s", "reported_interval_kind": null }
-    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=c5Bo8m9II7s", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -521,23 +553,27 @@
   },
   {
     "camera_id": "cam-000038",
-    "location_ja": "積雪台",
+    "location_ja": "ゲレンデと降雪台",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
-      {
-        "resort_id": "ski-000022",
-        "relation": "on_site",
-        "page_urls": ["https://www.asahikawasantapresentpark.com/cont1/main.html"]
-      }
+      { "resort_id": "ski-000022", "relation": "on_site", "page_urls": ["https://taisetsu-kamui.jp/features/37574"] }
     ],
     "feeds": [
       {
-        "media_url": "https://skiday.app/pIQrGfVBTV9dKA44tbWC/869223047442858/images/latest",
+        "media_url": "https://skiday.app/pIQrGfVBTV9dKA44tbWC/869223047442536/images/latest",
         "reported_interval_kind": null
       }
     ],
-    "gauges": []
+    "gauges": [
+      {
+        "position_ja": "ゲレンデ前の降雪台",
+        "kind": "new_snow",
+        "unit": "unknown",
+        "reset_ja": null,
+        "evidence_media_url": "https://skiday.app/pIQrGfVBTV9dKA44tbWC/869223047442536/images/latest"
+      }
+    ]
   },
   {
     "camera_id": "cam-000039",
@@ -561,16 +597,10 @@
       {
         "resort_id": "ski-000030",
         "relation": "on_site",
-        "page_urls": [
-          "https://livecam.asia/hokkaido/yubari/mount-racey-ski-no1.html",
-          "https://snolio.ski/ja/resorts/jp-mount-racey/livecam/"
-        ]
+        "page_urls": ["https://livecam.asia/hokkaido/yubari/mount-racey-ski-no1.html"]
       }
     ],
-    "feeds": [
-      { "media_url": "https://www.youtube.com/@MOUNTRACEYSKIRESORT/live", "reported_interval_kind": null },
-      { "media_url": "https://www.youtube.com/watch?v=ZnczI7D2i-Q", "reported_interval_kind": null }
-    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/@MOUNTRACEYSKIRESORT/live", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -661,16 +691,16 @@
     ],
     "gauges": [
       {
-        "position_ja": "山頂の2mの目盛り",
-        "kind": "snow_depth",
+        "position_ja": "右の新積雪計",
+        "kind": "new_snow",
         "unit": "unknown",
         "reset_ja": null,
         "evidence_media_url": "https://skiday.app/qjjomrGpZ2icbbkYBQxh/869223047442841/images/latest"
       },
       {
-        "position_ja": "手前の目盛り板",
-        "kind": "unknown",
-        "unit": "unknown",
+        "position_ja": "左の2mの積雪計",
+        "kind": "snow_depth",
+        "unit": "m",
         "reset_ja": null,
         "evidence_media_url": "https://skiday.app/qjjomrGpZ2icbbkYBQxh/869223047442841/images/latest"
       }
@@ -719,7 +749,7 @@
     "camera_id": "cam-000049",
     "location_ja": "ゲレンデ",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
       {
         "resort_id": "ski-000052",
@@ -730,7 +760,12 @@
         ]
       }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "http://kasuga.aa7.netvolante.jp/SnapshotJPEG?Resolution=160*120&Quality=",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
@@ -899,19 +934,15 @@
   },
   {
     "camera_id": "cam-000061",
-    "location_ja": "ゲレンデ",
+    "location_ja": "ゲレンデ・リフト付近",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
-      {
-        "resort_id": "ski-000072",
-        "relation": "on_site",
-        "page_urls": ["https://www.town.pippu.hokkaido.jp/ski/top.html"]
-      }
+      { "resort_id": "ski-000072", "relation": "on_site", "page_urls": ["https://taisetsu-kamui.jp/features/37574"] }
     ],
     "feeds": [
       {
-        "media_url": "https://skiday.app/cOU7ccAJCWObMQD7EUHQ/869223046917314/images/latest",
+        "media_url": "https://skiday.app/cOU7ccAJCWObMQD7EUHQ/qEjydhpmHkCaDq8gTRLW/images/latest",
         "reported_interval_kind": null
       }
     ],
@@ -1244,7 +1275,7 @@
     "elevation_m": null,
     "status": "candidate",
     "resorts": [{ "resort_id": "ski-000151", "relation": "nearby", "page_urls": ["https://iwatekogen.jp/access/"] }],
-    "feeds": [],
+    "feeds": [{ "media_url": "https://www.douro.com/camera_img/014007.php", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -1402,18 +1433,18 @@
     "elevation_m": null,
     "status": "verified",
     "resorts": [{ "resort_id": "ski-000177", "relation": "on_site", "page_urls": ["https://www.tazawako-ski.com/"] }],
-    "feeds": [],
+    "feeds": [{ "media_url": "http://122.249.124.12/viewer/live/index.html?lang=ja", "reported_interval_kind": null }],
     "gauges": []
   },
   {
     "camera_id": "cam-000098",
-    "location_ja": "ジュネス栗駒 Webカメラ",
+    "location_ja": "公式ライブカメラ・撮影方向未確認",
     "elevation_m": null,
     "status": "candidate",
     "resorts": [
       { "resort_id": "ski-000178", "relation": "unknown", "page_urls": ["https://www.jeunesse-ski.com/08_live/"] }
     ],
-    "feeds": [],
+    "feeds": [{ "media_url": "http://115.179.110.55/cgi-bin/camera", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -1534,12 +1565,12 @@
         "resort_id": "ski-000179",
         "relation": "on_site",
         "page_urls": [
-          "https://snolio.ski/ja/resorts/jp-zao-onsen/livecam/",
+          "https://www.youtube.com/@%E8%94%B5%E7%8E%8B%E7%B4%A2%E9%81%93%E5%8D%94%E4%BC%9A/streams",
           "https://zaomountainresort.com/live-camera/"
         ]
       }
     ],
-    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=RHfXwQ-rF24", "reported_interval_kind": null }],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=vdtv6XdAyr0", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -1595,7 +1626,7 @@
     "elevation_m": null,
     "status": "candidate",
     "resorts": [{ "resort_id": "ski-000182", "relation": "on_site", "page_urls": ["https://www.yonezawa-ski.co.jp/"] }],
-    "feeds": [],
+    "feeds": [{ "media_url": "http://180.148.146.13/live/index.html?Language=1", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -1620,7 +1651,7 @@
     "camera_id": "cam-000112",
     "location_ja": "ゲレンデ 2",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "retired",
     "resorts": [
       { "resort_id": "ski-000192", "relation": "on_site", "page_urls": ["https://tendokogen.or.jp/winter/"] }
     ],
@@ -2014,16 +2045,9 @@
     "elevation_m": null,
     "status": "verified",
     "resorts": [
-      {
-        "resort_id": "ski-000237",
-        "relation": "on_site",
-        "page_urls": ["https://gunma-snow.com/livecamera/", "https://www.932-onsen.com/common/live/"]
-      }
+      { "resort_id": "ski-000237", "relation": "on_site", "page_urls": ["https://www.932-onsen.com/common/live/"] }
     ],
-    "feeds": [
-      { "media_url": "https://www.youtube.com/watch?v=42FEEwaiN5w", "reported_interval_kind": null },
-      { "media_url": "https://www.youtube.com/watch?v=eX7vAL4Jtfk", "reported_interval_kind": null }
-    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=eX7vAL4Jtfk", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -2032,16 +2056,9 @@
     "elevation_m": null,
     "status": "verified",
     "resorts": [
-      {
-        "resort_id": "ski-000237",
-        "relation": "on_site",
-        "page_urls": ["https://gunma-snow.com/livecamera/", "https://www.932-onsen.com/common/live/"]
-      }
+      { "resort_id": "ski-000237", "relation": "on_site", "page_urls": ["https://www.932-onsen.com/common/live/"] }
     ],
-    "feeds": [
-      { "media_url": "https://www.youtube.com/watch?v=MK1s3viAjno", "reported_interval_kind": null },
-      { "media_url": "https://www.youtube.com/watch?v=hN8mxz3-1pg", "reported_interval_kind": null }
-    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=hN8mxz3-1pg", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -2428,18 +2445,22 @@
     "camera_id": "cam-000171",
     "location_ja": "ファミリーゲレンデ 2",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [{ "resort_id": "ski-000250", "relation": "on_site", "page_urls": ["https://hodaigi.jp/live-camera/"] }],
-    "feeds": [],
+    "feeds": [
+      { "media_url": "https://www.youtube.com/channel/UCEGtTnZoEFhF8NVF6-yps2Q/live", "reported_interval_kind": null }
+    ],
     "gauges": []
   },
   {
     "camera_id": "cam-000172",
     "location_ja": "第2ペアリフト方面",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [{ "resort_id": "ski-000250", "relation": "on_site", "page_urls": ["https://hodaigi.jp/live-camera/"] }],
-    "feeds": [],
+    "feeds": [
+      { "media_url": "https://www.youtube.com/channel/UCrtjIgcBSawJ6nUoyS5cTtA/live", "reported_interval_kind": null }
+    ],
     "gauges": []
   },
   {
@@ -2556,9 +2577,9 @@
   },
   {
     "camera_id": "cam-000181",
-    "location_ja": "ゲレンデトップ",
+    "location_ja": "降雪状況（SKIDAYのゲレンデトップ）",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
       {
         "resort_id": "ski-000267",
@@ -2566,14 +2587,19 @@
         "page_urls": ["https://skiday.app/livecam/suginohara", "https://www.princehotels.co.jp/ski/myoko/livecamera/"]
       }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/VRS5F9pI34lRb9HUzLBN/865036045478656/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
     "camera_id": "cam-000182",
-    "location_ja": "ゲレンデ中腹",
+    "location_ja": "三田原第2高速リフト山頂付近",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
       {
         "resort_id": "ski-000267",
@@ -2581,7 +2607,12 @@
         "page_urls": ["https://skiday.app/livecam/suginohara", "https://www.princehotels.co.jp/ski/myoko/livecamera/"]
       }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/VRS5F9pI34lRb9HUzLBN/869223046913099/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
@@ -2784,24 +2815,31 @@
   },
   {
     "camera_id": "cam-000195",
-    "location_ja": "第一ヒュッテ",
+    "location_ja": "銀座ゲレンデ下部（第一ヒュッテ前）",
     "elevation_m": null,
     "status": "verified",
     "resorts": [
-      { "resort_id": "ski-000286", "relation": "on_site", "page_urls": ["https://www.dai1hutte.com/live_hist.htm"] }
+      {
+        "resort_id": "ski-000286",
+        "relation": "on_site",
+        "page_urls": ["https://ishiuchi.or.jp/livecamera/", "https://www.dai1hutte.com/live_hist.htm"]
+      }
     ],
-    "feeds": [{ "media_url": "http://livecam.ishiuchi.jp/kscam03/cam.jpg", "reported_interval_kind": null }],
+    "feeds": [
+      { "media_url": "http://livecam.ishiuchi.jp/kscam03/cam.jpg", "reported_interval_kind": null },
+      { "media_url": "https://livecam.ishiuchi.jp/cgi/camview1_50.cgi", "reported_interval_kind": null }
+    ],
     "gauges": []
   },
   {
     "camera_id": "cam-000196",
     "location_ja": "銀座ゲレンデ下部",
     "elevation_m": null,
-    "status": "verified",
+    "status": "retired",
     "resorts": [
       { "resort_id": "ski-000286", "relation": "on_site", "page_urls": ["https://ishiuchi.or.jp/livecamera/"] }
     ],
-    "feeds": [{ "media_url": "https://livecam.ishiuchi.jp/cgi/camview1_50.cgi", "reported_interval_kind": null }],
+    "feeds": [],
     "gauges": []
   },
   {
@@ -2948,14 +2986,12 @@
         "relation": "on_site",
         "page_urls": [
           "https://livecam.asia/niigata/yuzawa-niigata/naspa-ski-garden.html",
-          "https://www.naspa.co.jp/ski/",
-          "https://www.youtube.com/watch?v=6-edkB8mnOY"
+          "https://www.naspa.co.jp/ski/"
         ]
       }
     ],
     "feeds": [
       { "media_url": "https://www.youtube.com/@naspaofficial9212/live", "reported_interval_kind": null },
-      { "media_url": "https://www.youtube.com/watch?v=6-edkB8mnOY", "reported_interval_kind": null },
       { "media_url": "https://www.youtube.com/watch?v=GTyeQlFvWME", "reported_interval_kind": null }
     ],
     "gauges": []
@@ -3087,18 +3123,21 @@
   },
   {
     "camera_id": "cam-000217",
-    "location_ja": "大斜面",
+    "location_ja": "大斜面ゲレンデ",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
       {
         "resort_id": "ski-000299",
         "relation": "on_site",
-        "page_urls": ["https://live.monitorbox.jp/site/naeba/", "https://skiday.app/livecam/naeba"]
+        "page_urls": ["https://skiday.app/livecam/naeba", "https://www.princehotels.co.jp/ski/naeba/livecamera/"]
       }
     ],
     "feeds": [
-      { "media_url": "https://live-media.monitorbox.jp/media/87/image/current.jpg", "reported_interval_kind": null }
+      {
+        "media_url": "https://skiday.app/qNZn0zI8wvmOV2CZ3OFY/869223047452949/images/latest",
+        "reported_interval_kind": null
+      }
     ],
     "gauges": []
   },
@@ -3106,16 +3145,19 @@
     "camera_id": "cam-000218",
     "location_ja": "ホテル前ゲレンデ",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
       {
         "resort_id": "ski-000299",
         "relation": "on_site",
-        "page_urls": ["https://live.monitorbox.jp/site/naeba/", "https://skiday.app/livecam/naeba"]
+        "page_urls": ["https://skiday.app/livecam/naeba", "https://www.princehotels.co.jp/ski/naeba/livecamera/"]
       }
     ],
     "feeds": [
-      { "media_url": "https://live-media.monitorbox.jp/media/88/image/current.jpg", "reported_interval_kind": null }
+      {
+        "media_url": "https://skiday.app/qNZn0zI8wvmOV2CZ3OFY/869223047442742/images/latest",
+        "reported_interval_kind": null
+      }
     ],
     "gauges": []
   },
@@ -3123,11 +3165,20 @@
     "camera_id": "cam-000219",
     "location_ja": "筍平ゲレンデ",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
-      { "resort_id": "ski-000299", "relation": "on_site", "page_urls": ["https://skiday.app/livecam/naeba"] }
+      {
+        "resort_id": "ski-000299",
+        "relation": "on_site",
+        "page_urls": ["https://skiday.app/livecam/naeba", "https://www.princehotels.co.jp/ski/naeba/livecamera/"]
+      }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/qNZn0zI8wvmOV2CZ3OFY/869223047446750/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
@@ -3231,9 +3282,16 @@
     "elevation_m": null,
     "status": "verified",
     "resorts": [
-      { "resort_id": "ski-000303", "relation": "on_site", "page_urls": ["https://www.tateyama36.co.jp/live/"] }
+      {
+        "resort_id": "ski-000303",
+        "relation": "on_site",
+        "page_urls": [
+          "https://www.tateyama36.co.jp/live/",
+          "https://www.youtube.com/@%E7%AB%8B%E5%B1%B1%E5%B1%B1%E9%BA%93%E3%82%B9%E3%82%AD%E3%83%BC%E5%A0%B4/streams"
+        ]
+      }
     ],
-    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=Rgmjq0NMfoo", "reported_interval_kind": null }],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=8WtNBPluQUA", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -3479,7 +3537,7 @@
   },
   {
     "camera_id": "cam-000243",
-    "location_ja": "菅平高原スノーリゾート",
+    "location_ja": "裏太郎ファミリーゲレンデ（Cam1）",
     "elevation_m": null,
     "status": "verified",
     "resorts": [
@@ -3492,7 +3550,7 @@
     "camera_id": "cam-000244",
     "location_ja": "シーハイルゲレンデ",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "retired",
     "resorts": [
       {
         "resort_id": "ski-000325",
@@ -3505,13 +3563,13 @@
   },
   {
     "camera_id": "cam-000245",
-    "location_ja": "菅平サンホテルから裏太郎ファミリーゲレンデ",
+    "location_ja": "菅平サンホテルから裏太郎ファミリーゲレンデ（Cam2）",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
       { "resort_id": "ski-000325", "relation": "on_site", "page_urls": ["https://www.cametan.com/map/3368.html"] }
     ],
-    "feeds": [],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=a6DK_OPbLM0", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -4132,10 +4190,13 @@
       {
         "resort_id": "ski-000349",
         "relation": "on_site",
-        "page_urls": ["https://livecam.asia/nagano/achi/heavens-sonohara.html"]
+        "page_urls": [
+          "https://livecam.asia/nagano/achi/heavens-sonohara.html",
+          "https://www.youtube.com/channel/UCHJeBfnqnxCMbmReo_cxKKg/streams"
+        ]
       }
     ],
-    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=ih7TeckIJ54", "reported_interval_kind": null }],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=pA-GxRjjr8g", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -4500,7 +4561,7 @@
     "camera_id": "cam-000309",
     "location_ja": "ホテルホゥルスから一の瀬ファミリー・焼額山方面",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
       {
         "resort_id": "ski-000373",
@@ -4508,7 +4569,9 @@
         "page_urls": ["https://livecam.asia/nagano/yamanouchi/khuls.html"]
       }
     ],
-    "feeds": [],
+    "feeds": [
+      { "media_url": "http://www.shigakogen.gr.jp/live/live_camera_ichinose_ski.php", "reported_interval_kind": null }
+    ],
     "gauges": []
   },
   {
@@ -4620,20 +4683,25 @@
   },
   {
     "camera_id": "cam-000316",
-    "location_ja": "焼額山スキー場の静止画",
+    "location_ja": "志賀高原焼額山",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
       {
         "resort_id": "ski-000381",
-        "relation": "unknown",
+        "relation": "on_site",
         "page_urls": [
           "https://www.princehotels.co.jp/ski/shiga/livecamera/",
           "https://www.shigakogen.gr.jp/live/index.html"
         ]
       }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/efKoWaBJLUt0iB2XXUio/869223046911846/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
@@ -4692,10 +4760,14 @@
       {
         "resort_id": "ski-000386",
         "relation": "nearby",
-        "page_urls": ["https://shigakogen.co.jp/livecam/", "https://snolio.ski/ja/resorts/jp-nishidateyama/livecam/"]
+        "page_urls": [
+          "https://livecam.asia/nagano/yamanouchi/cts-shigakogenyamanoeki.html",
+          "https://shigakogen.co.jp/livecam/",
+          "https://snolio.ski/ja/resorts/jp-nishidateyama/livecam/"
+        ]
       }
     ],
-    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=SZAawoS2wUE", "reported_interval_kind": null }],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=96TRTCrb5GU", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -4870,7 +4942,12 @@
         "page_urls": ["https://livecam.asia/nagano/sakae/sakae-club-ski.html"]
       }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "http://220.254.144.208/nphMotionJpeg?Resolution=640x480&Quality=Standard",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
@@ -4981,11 +5058,20 @@
     "camera_id": "cam-000341",
     "location_ja": "山頂（第二クワッド山頂）",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
-      { "resort_id": "ski-000402", "relation": "on_site", "page_urls": ["https://skiday.app/livecam/meiho"] }
+      {
+        "resort_id": "ski-000402",
+        "relation": "on_site",
+        "page_urls": ["https://skiday.app/livecam/meiho", "https://www.meihoski.co.jp/winter/"]
+      }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/HvgO2EZsxSoDlZQRQpr4/869223047455025/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
@@ -5087,7 +5173,7 @@
     "camera_id": "cam-000349",
     "location_ja": "高鷲スノーパーク",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "retired",
     "resorts": [
       {
         "resort_id": "ski-000408",
@@ -5180,7 +5266,7 @@
         "page_urls": ["https://livecam.asia/shizuoka/susono/yeti-resort.html"]
       }
     ],
-    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=ZwpwPwneEiw", "reported_interval_kind": null }],
+    "feeds": [],
     "gauges": []
   },
   {
@@ -5318,7 +5404,7 @@
     "resorts": [
       { "resort_id": "ski-000417", "relation": "nearby", "page_urls": ["https://www.hakodateyama.com/winter/access/"] }
     ],
-    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=Ms2PIvqvxI8", "reported_interval_kind": null }],
+    "feeds": [],
     "gauges": []
   },
   {
@@ -5649,7 +5735,12 @@
         "page_urls": ["https://tabide.com/ja/ski-resorts/snow-park-dorogawa/cameras/"]
       }
     ],
-    "feeds": [],
+    "feeds": [
+      {
+        "media_url": "http://5656chaya.aa0.netvolante.jp:50000/nphMotionJpeg?Resolution=640x480&Quality=Standard",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   },
   {
@@ -5742,7 +5833,10 @@
       {
         "resort_id": "ski-000442",
         "relation": "nearby",
-        "page_urls": ["https://www.sizenken.biodic.go.jp/about_camera/about.php?no=190"]
+        "page_urls": [
+          "https://www.sizenken.biodic.go.jp/about_camera/about.php?no=190",
+          "https://www.sizenken.biodic.go.jp/view_new.php?no=68"
+        ]
       }
     ],
     "feeds": [],
@@ -5781,14 +5875,14 @@
     "camera_id": "cam-000395",
     "location_ja": "山頂ビーチコース",
     "elevation_m": null,
-    "status": "verified",
+    "status": "retired",
     "resorts": [{ "resort_id": "ski-000445", "relation": "on_site", "page_urls": ["https://www.mizuhohighland.com/"] }],
     "feeds": [{ "media_url": "https://www.youtube.com/watch?v=bCDUz3JIbX4", "reported_interval_kind": null }],
     "gauges": []
   },
   {
     "camera_id": "cam-000396",
-    "location_ja": "ゲレンデ",
+    "location_ja": "ビーチゲレンデ",
     "elevation_m": null,
     "status": "verified",
     "resorts": [
@@ -5830,10 +5924,13 @@
       {
         "resort_id": "ski-000448",
         "relation": "on_site",
-        "page_urls": ["https://livecam.asia/okayama/kagamino/ombarakogen-ski-panorama-gelande.html"]
+        "page_urls": [
+          "https://livecam.asia/okayama/kagamino/ombarakogen-ski-panorama-gelande.html",
+          "https://www.ombara-kogen.com/ski/"
+        ]
       }
     ],
-    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=q_lXQgoIyfo", "reported_interval_kind": null }],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=Rbcoz7hxqag", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -5951,8 +6048,14 @@
     "location_ja": "ゲレンデ",
     "elevation_m": null,
     "status": "verified",
-    "resorts": [{ "resort_id": "ski-000460", "relation": "on_site", "page_urls": ["https://kumax.co.jp/"] }],
-    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=OnSxecNM2vg", "reported_interval_kind": null }],
+    "resorts": [
+      {
+        "resort_id": "ski-000460",
+        "relation": "on_site",
+        "page_urls": ["https://kumax.co.jp/", "https://kumax.co.jp/page/condition-sub.php#live-camera"]
+      }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/@skiland1985/live", "reported_interval_kind": null }],
     "gauges": []
   },
   {
@@ -6017,6 +6120,389 @@
       { "resort_id": "ski-000359", "relation": "on_site", "page_urls": ["https://www.hakubagoryu.jp/live-camera/"] }
     ],
     "feeds": [{ "media_url": "https://www.youtube.com/watch?v=OCg2s_pgl0Q", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000416",
+    "location_ja": "幸せの鐘",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000224", "relation": "on_site", "page_urls": ["https://www.inawashiro-ski.com/livecamera/"] }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=PdYsvmhiG8M", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000417",
+    "location_ja": "スカイエリアから猪苗代湖方面",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000224", "relation": "on_site", "page_urls": ["https://www.inawashiro-ski.com/livecamera/"] }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=QCRZmXBEX-w", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000418",
+    "location_ja": "山頂方面・撮影場所要確認",
+    "elevation_m": null,
+    "status": "candidate",
+    "resorts": [
+      { "resort_id": "ski-000021", "relation": "on_site", "page_urls": ["https://taisetsu-kamui.jp/features/37574"] }
+    ],
+    "feeds": [{ "media_url": "https://www.kamui-skilinks.com/api/live-camera/", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000419",
+    "location_ja": "α5000",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000402", "relation": "on_site", "page_urls": ["https://www.meihoski.co.jp/winter/"] }
+    ],
+    "feeds": [{ "media_url": "https://www.meihoski.co.jp/livecamera/alpha5000.php", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000420",
+    "location_ja": "山麓",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000402", "relation": "on_site", "page_urls": ["https://www.meihoski.co.jp/winter/"] }
+    ],
+    "feeds": [{ "media_url": "https://www.meihoski.co.jp/livecamera/base.php", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000421",
+    "location_ja": "キッズエリア",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000402", "relation": "on_site", "page_urls": ["https://www.meihoski.co.jp/winter/"] }
+    ],
+    "feeds": [{ "media_url": "https://www.meihoski.co.jp/livecamera/snowland.php", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000422",
+    "location_ja": "B線リフト前",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [{ "resort_id": "ski-000219", "relation": "on_site", "page_urls": ["https://inawashiro-minowa.com/"] }],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=yN52DlwkD5M", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000423",
+    "location_ja": "降雪状況",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000072", "relation": "on_site", "page_urls": ["https://taisetsu-kamui.jp/features/37574"] }
+    ],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/cOU7ccAJCWObMQD7EUHQ/860728064756872/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000424",
+    "location_ja": "中央口からカントリーハウス方面",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [{ "resort_id": "ski-000016", "relation": "on_site", "page_urls": ["https://takinopark.com/weather/"] }],
+    "feeds": [
+      {
+        "media_url": "https://takinopark.com/live_cam/country/takinocountry.jpg",
+        "reported_interval_kind": "page_reload"
+      }
+    ],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000425",
+    "location_ja": "24時間降雪台",
+    "elevation_m": 148,
+    "status": "verified",
+    "resorts": [
+      {
+        "resort_id": "ski-000021",
+        "relation": "on_site",
+        "page_urls": ["https://skiday.app/livecam/kamui", "https://taisetsu-kamui.jp/features/37574"]
+      }
+    ],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/kZqeo91wlEjhcbAFKn7Y/869223040360529/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
+    "gauges": [
+      {
+        "position_ja": "24時間降雪台",
+        "kind": "new_snow",
+        "unit": "cm",
+        "reset_ja": null,
+        "evidence_media_url": "https://skiday.app/kZqeo91wlEjhcbAFKn7Y/869223040360529/images/latest"
+      }
+    ]
+  },
+  {
+    "camera_id": "cam-000426",
+    "location_ja": "山麓・管理棟",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      {
+        "resort_id": "ski-000036",
+        "relation": "on_site",
+        "page_urls": ["https://skiday.app/livecam/bibai", "https://www.city.bibai.hokkaido.jp/soshiki/13/33479.html"]
+      }
+    ],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/anG3vsX5jOn4DCPOqX4S/865036047359870/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000427",
+    "location_ja": "場内の樹木と雪面",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [{ "resort_id": "ski-000046", "relation": "on_site", "page_urls": ["https://www.dynasty-resort.jp/"] }],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/ZNA1UbRKHmbAh40j19Lv/865036045484092/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000428",
+    "location_ja": "雫石ロープウェー山頂",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      {
+        "resort_id": "ski-000153",
+        "relation": "on_site",
+        "page_urls": ["https://www.princehotels.co.jp/ski/shizukuishi/livecamera/"]
+      }
+    ],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/9zrnwhEv0zRtnZ1j7sLg/865036040464693/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000429",
+    "location_ja": "建物前の雪面",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [{ "resort_id": "ski-000159", "relation": "on_site", "page_urls": ["https://www.nposki.com/"] }],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=NEo4kMrsPNM", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000430",
+    "location_ja": "公式ライブ配信・撮影方向未確認",
+    "elevation_m": null,
+    "status": "candidate",
+    "resorts": [{ "resort_id": "ski-000164", "relation": "unknown", "page_urls": ["https://zao-7kashuku.jp/ski/"] }],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=HiTINx1dOqM", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000431",
+    "location_ja": "センターハウス前",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [{ "resort_id": "ski-000215", "relation": "on_site", "page_urls": ["https://www.takahata-ski.net/"] }],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=GmO0HT323j4", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000432",
+    "location_ja": "センターハウスから赤岳方面",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000318", "relation": "on_site", "page_urls": ["https://www.sunmeadows.co.jp/winter/today/"] }
+    ],
+    "feeds": [
+      { "media_url": "https://www.sunmeadows.co.jp/cameradata/livecamera04.php", "reported_interval_kind": null }
+    ],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000433",
+    "location_ja": "ゲレンデ中腹・清里カフェから富士山方面",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      { "resort_id": "ski-000318", "relation": "on_site", "page_urls": ["https://www.sunmeadows.co.jp/winter/today/"] }
+    ],
+    "feeds": [
+      { "media_url": "https://www.sunmeadows.co.jp/cameradata/livecamera02.php", "reported_interval_kind": null }
+    ],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000434",
+    "location_ja": "ゲレンデ・可動式カメラ",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      {
+        "resort_id": "ski-000320",
+        "relation": "on_site",
+        "page_urls": ["https://www.fujiten.net/slopeguide/condition/"]
+      }
+    ],
+    "feeds": [{ "media_url": "http://202.174.60.121/viewer/live/index.html?lang=ja", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000435",
+    "location_ja": "山頂",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      {
+        "resort_id": "ski-000347",
+        "relation": "on_site",
+        "page_urls": ["https://www.fujimipanorama.com/snow/livecamera/"]
+      }
+    ],
+    "feeds": [{ "media_url": "https://www.fujimipanorama.com/snow/livecamera/", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000436",
+    "location_ja": "センターコース",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      {
+        "resort_id": "ski-000231",
+        "relation": "on_site",
+        "page_urls": ["https://www.tambara.co.jp/winter/livecamera/"]
+      }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=uZrwoAn86aA", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000437",
+    "location_ja": "ファミリーコース",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      {
+        "resort_id": "ski-000231",
+        "relation": "on_site",
+        "page_urls": ["https://www.tambara.co.jp/winter/livecamera/"]
+      }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=50hWUyF68ME", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000438",
+    "location_ja": "たんばランド",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      {
+        "resort_id": "ski-000231",
+        "relation": "on_site",
+        "page_urls": ["https://www.tambara.co.jp/winter/livecamera/"]
+      }
+    ],
+    "feeds": [{ "media_url": "https://www.youtube.com/watch?v=0IDwApqNO5I", "reported_interval_kind": null }],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000439",
+    "location_ja": "センターコース欄の静止画",
+    "elevation_m": null,
+    "status": "candidate",
+    "resorts": [
+      {
+        "resort_id": "ski-000231",
+        "relation": "on_site",
+        "page_urls": ["https://www.tambara.co.jp/winter/livecamera/"]
+      }
+    ],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/XqmtM84yBd8LdRd7h5My/869223046914956/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
+    "gauges": []
+  },
+  {
+    "camera_id": "cam-000440",
+    "location_ja": "本日の降雪",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      {
+        "resort_id": "ski-000381",
+        "relation": "on_site",
+        "page_urls": ["https://www.princehotels.co.jp/ski/shiga/livecamera/"]
+      }
+    ],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/efKoWaBJLUt0iB2XXUio/865036047359763/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
+    "gauges": [
+      {
+        "position_ja": "中央の降雪用目盛り",
+        "kind": "new_snow",
+        "unit": "unknown",
+        "reset_ja": "16時",
+        "evidence_media_url": "https://skiday.app/efKoWaBJLUt0iB2XXUio/865036047359763/images/latest"
+      }
+    ]
+  },
+  {
+    "camera_id": "cam-000441",
+    "location_ja": "E1 サウスコース",
+    "elevation_m": null,
+    "status": "verified",
+    "resorts": [
+      {
+        "resort_id": "ski-000381",
+        "relation": "on_site",
+        "page_urls": ["https://www.princehotels.co.jp/ski/shiga/livecamera/"]
+      }
+    ],
+    "feeds": [
+      {
+        "media_url": "https://skiday.app/efKoWaBJLUt0iB2XXUio/860728064757482/images/latest",
+        "reported_interval_kind": null
+      }
+    ],
     "gauges": []
   }
 ]

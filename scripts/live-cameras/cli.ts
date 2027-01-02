@@ -34,14 +34,16 @@ if (step === 'validate') {
   writeFileSync(join(output, 'master.json'), json);
   console.log(join(output, 'master.json'));
 }
+const active = cameras.filter((c) => c.status !== 'retired');
 console.log({
   allocated,
-  cameras: cameras.length,
-  resorts: new Set(cameras.flatMap((c) => c.resorts.map((r) => r.resort_id))).size,
+  activeCameras: active.length,
+  retired: cameras.length - active.length,
+  resorts: new Set(active.flatMap((c) => c.resorts.map((r) => r.resort_id))).size,
   verified: cameras.filter((c) => c.status === 'verified').length,
   candidates: cameras.filter((c) => c.status === 'candidate').length,
-  feeds: cameras.flatMap((c) => c.feeds).length,
-  pageOnly: cameras.filter((c) => !c.feeds.length).length,
-  withGauges: cameras.filter((c) => c.gauges.length).length,
+  feeds: active.flatMap((c) => c.feeds).length,
+  pageOnly: active.filter((c) => !c.feeds.length).length,
+  withGauges: active.filter((c) => c.gauges.length).length,
   heldSources: review.sources.filter((s) => !s.camera_id).length,
 });

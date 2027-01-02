@@ -24,7 +24,7 @@ test('all resorts resolve by ID, including those without public coordinates, and
       for (const g of c.gauges) assert.ok(c.feeds.some((f) => f.url === g.feedUrl));
     }
   }
-  const pageOnly = lookup({ query: '八雲町営スキー場' });
+  const pageOnly = lookup({ place_id: 'ski-000020' });
   assert.equal(pageOnly.cameras[0].feeds.length, 0);
   assert.match(pageOnly.cameras[0].pages[0].url, /^https?:/);
 });
@@ -102,11 +102,11 @@ test('stills prioritize the frame timestamp and warn against treating HTTP updat
   }
 });
 
-test('thumbnail evidence, unavailable feeds, file gaps and gauge types remain distinct', () => {
+test('live gauge evidence, unavailable feeds, file gaps and gauge types remain distinct', () => {
   const kiroro = lookup({ place_id: 'ski-000068', lang: 'en' });
   const board = kiroro.cameras.find((c) => c.gauges.length)!;
-  assert.equal(board.gauges[0].evidence, 'thumbnail');
-  assert.equal(board.feeds.find((f) => f.url === board.gauges[0].feedUrl)?.checkResult, 'thumbnail_only');
+  assert.equal(board.gauges[0].evidence, 'image');
+  assert.equal(board.feeds.find((f) => f.url === board.gauges[0].feedUrl)?.checkResult, 'decoded');
   assert.ok(board.feeds.some((f) => f.checkResult === 'placeholder'));
   assert.match(kiroro.guidance, /thumbnails/);
   assert.match(board.gauges[0].instructions, /reset/);
@@ -114,7 +114,11 @@ test('thumbnail evidence, unavailable feeds, file gaps and gauge types remain di
   assert.equal(furano.gauges.length, 2);
   assert.notEqual(furano.feeds[0].reportedIntervalSeconds, furano.feeds[0].observedGapSeconds);
   assert.match(furano.gauges.find((g) => g.kind === 'snow_depth')!.instructions, /fixed scale/);
-  assert.match(furano.gauges.find((g) => g.kind === 'unknown')!.instructions, /unknown/);
+  assert.equal(furano.gauges.find((g) => g.kind === 'snow_depth')!.unit, 'm');
+  const fresh = furano.gauges.find((g) => g.kind === 'new_snow')!;
+  assert.equal(fresh.unit, 'unknown');
+  assert.equal(fresh.resetJst, null);
+  assert.match(fresh.instructions, /unit.*reset/);
 });
 
 test('only resort-specific feeds are shown for disputed views, never static snapshots or channel directories', () => {
@@ -125,11 +129,64 @@ test('only resort-specific feeds are shown for disputed views, never static snap
   assert.equal(a.feeds.length, 1);
   assert.equal(b.feeds.length, 1);
   assert.notEqual(a.feeds[0].url, b.feeds[0].url);
-  assert.ok(lookup({ place_id: 'ski-000267' }).cameras.every((c) => !c.feeds.length));
-  assert.equal(lookup({ place_id: 'ski-000159' }).status, 'no_cameras');
+  const myoko = lookup({ place_id: 'ski-000267' });
+  assert.ok(myoko.cameras.length > 0);
+  for (const c of myoko.cameras) {
+    assert.equal(c.feeds.length, 1);
+    assert.ok(c.feeds[0].url.endsWith('/images/latest'));
+  }
+  assert.ok(lookup({ place_id: 'ski-000159' }).cameras.some((c) => c.feeds.some((f) => f.format === 'youtube')));
   const index = lookup({ place_id: 'ski-000003' })
     .cameras.flatMap((c) => c.feeds)
     .find((f) => f.format === 'webp_index')!;
   assert.match(index.instructions, /baseurl/);
   assert.ok(index.url.endsWith('.json'));
+});
+
+test('only one current Ishiuchi view serves the two identical streams, retaining both sources', () => {
+  const { cameras } = lookup({ place_id: 'ski-000286' });
+  const merged = cameras.find((c) => c.id === 'cam-000195')!;
+  assert.ok(!cameras.some((c) => c.id === 'cam-000196'));
+  assert.equal(merged.feeds.length, 2);
+  assert.ok(merged.pages.some((p) => p.url.includes('dai1hutte.com')));
+  assert.ok(merged.pages.some((p) => p.url.includes('ishiuchi.or.jp')));
+});
+
+test('per-feed warnings distinguish survey problems and the source of update intervals', () => {
+  for (const lang of ['ja', 'en']) {
+    const feeds = (place_id: string) => lookup({ place_id, lang }).cameras.flatMap((c) => c.feeds);
+    const stale = feeds('ski-000001').find((f) => f.checkResult === 'stale')!;
+    assert.match(stale.instructions, lang === 'ja' ? /古い画像/ : /stale image/);
+    const published = feeds('ski-000001').find((f) => f.reportedIntervalKind === 'image_update')!;
+    assert.match(published.instructions, lang === 'ja' ? /公表された画像更新間隔/ : /published image update interval/);
+    const gap = feeds('ski-000043').find((f) => f.observedGapSeconds && f.reportedIntervalKind === 'unspecified')!;
+    assert.match(gap.instructions, lang === 'ja' ? /周期は未確認/ : /cadence is unconfirmed/);
+    const stopped = feeds('ski-000068').find((f) => f.checkResult === 'placeholder')!;
+    assert.match(stopped.instructions, lang === 'ja' ? /停止表示/ : /placeholder/);
+    const live = feeds('ski-000068').find((f) => f.access === 'watch_page')!;
+    assert.match(live.instructions, lang === 'ja' ? /広告.*録画/ : /ads, replays/);
+  }
+});
+
+test('newly cataloged gauges retain the unit and reset time only when independently confirmed', () => {
+  const kamui = lookup({ place_id: 'ski-000021' }).cameras.flatMap((c) => c.gauges);
+  assert.equal(kamui[0].unit, 'cm');
+  assert.equal(kamui[0].resetJst, null);
+  const yakebi = lookup({ place_id: 'ski-000381' }).cameras.flatMap((c) => c.gauges);
+  assert.equal(yakebi[0].unit, 'unknown');
+  assert.equal(yakebi[0].resetJst, '16時');
+  const takino = lookup({ place_id: 'ski-000016' }).cameras[0].feeds[0];
+  assert.equal(takino.reportedIntervalKind, 'page_reload');
+  assert.match(takino.instructions, /周期は未確認/);
+});
+
+test('stream replacements keep the camera ID and exclude ended broadcasts', () => {
+  const yokokura = lookup({ place_id: 'ski-000179' }).cameras.find((c) => c.id === 'cam-000105')!;
+  assert.deepEqual(
+    yokokura.feeds.map((f) => f.url),
+    ['https://www.youtube.com/watch?v=vdtv6XdAyr0'],
+  );
+  const minowa = lookup({ place_id: 'ski-000219' }).cameras.flatMap((c) => c.feeds);
+  assert.ok(minowa.some((f) => f.format === 'youtube'));
+  assert.ok(minowa.some((f) => f.checkResult === 'not_decoded' && f.instructions.includes('直接取得できず')));
 });

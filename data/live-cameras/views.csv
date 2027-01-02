@@ -20,7 +20,7 @@ cam-000018,ウエストMt.,,candidate
 cam-000019,Mt.イゾラ,,candidate
 cam-000020,びわ湖バレイ,,verified
 cam-000021,田代エリア,,verified
-cam-000022,かぐらメインゲレンデ,,verified
+cam-000022,かぐらエリア,,verified
 cam-000023,みつまたエリア,,verified
 cam-000024,ゲレンデ（飯田ケーブルテレビ）,,candidate
 cam-000025,ゲレンデ,,candidate
@@ -36,7 +36,7 @@ cam-000034,ゲレンデ 1,,verified
 cam-000035,天狗山,,verified
 cam-000036,山麓,,verified
 cam-000037,山頂,,verified
-cam-000038,積雪台,,candidate
+cam-000038,ゲレンデと降雪台,,verified
 cam-000039,阿寒湖畔スキー場,,candidate
 cam-000040,ゲレンデ,,candidate
 cam-000041,ゲレンデ・リフト,,candidate
@@ -47,7 +47,7 @@ cam-000045,富良野ロープウェー山頂積雪計,,verified
 cam-000046,ゲレンデカメラ,,verified
 cam-000047,ゲレンデ下部,,verified
 cam-000048,茅部郡森町赤井川グリーンピア大沼スキー場,,candidate
-cam-000049,ゲレンデ,,candidate
+cam-000049,ゲレンデ,,verified
 cam-000050,ゲレンデ・リフト,,candidate
 cam-000051,ニセコモイワスキーリゾート,,candidate
 cam-000052,モイワ 2,,verified
@@ -59,7 +59,7 @@ cam-000057,マウンテンセンター,,candidate
 cam-000058,アニーキッズ アトリエ,,candidate
 cam-000059,24時間降雪カメラ,,verified
 cam-000060,ベースエリア,,candidate
-cam-000061,ゲレンデ,,candidate
+cam-000061,ゲレンデ・リフト付近,,verified
 cam-000062,黒岳山頂方面,,verified
 cam-000063,層雲峡温泉街方面,,verified
 cam-000064,積雪ライブカメラ,,verified
@@ -96,7 +96,7 @@ cam-000094,秋八ライブカメラ,,verified
 cam-000095,大仙市営協和スキー場,,candidate
 cam-000096,ゲレンデ,,candidate
 cam-000097,管理センター前,,verified
-cam-000098,ジュネス栗駒 Webカメラ,,candidate
+cam-000098,公式ライブカメラ・撮影方向未確認,,candidate
 cam-000099,中央ロープウェイ第1駐車場,,verified
 cam-000100,中央ゲレンデ,,verified
 cam-000101,大森駐車場,,verified
@@ -110,7 +110,7 @@ cam-000108,樹氷高原駅舎,,verified
 cam-000109,ゲレンデ（NCV）,,candidate
 cam-000110,湯殿山 Webカメラ,,candidate
 cam-000111,中央ゲレンデ,,verified
-cam-000112,ゲレンデ 2,,candidate
+cam-000112,ゲレンデ 2,,retired
 cam-000113,ゲレンデ 1,,verified
 cam-000114,花笠高原,,candidate
 cam-000115,山形県最上町のゲレンデ（公式に準備中の表示）,,candidate
@@ -169,8 +169,8 @@ cam-000167,ノルンみなかみ,,candidate
 cam-000168,水上高原 藤原スキー場,,candidate
 cam-000169,第3ロマンスリフト方面,,verified
 cam-000170,レストラン白樺前ゲレンデ,,verified
-cam-000171,ファミリーゲレンデ 2,,candidate
-cam-000172,第2ペアリフト方面,,candidate
+cam-000171,ファミリーゲレンデ 2,,verified
+cam-000172,第2ペアリフト方面,,verified
 cam-000173,ゲレンデ,,candidate
 cam-000174,食堂から山頂方面,,candidate
 cam-000175,ニノックススノーパーク,,verified
@@ -179,8 +179,8 @@ cam-000177,ビーフリー＆アンコール上部,,candidate
 cam-000178,膳棚ステーション周辺,,candidate
 cam-000179,大毛無山山頂,,candidate
 cam-000180,六本木ステーション周辺,,candidate
-cam-000181,ゲレンデトップ,,candidate
-cam-000182,ゲレンデ中腹,,candidate
+cam-000181,降雪状況（SKIDAYのゲレンデトップ）,,verified
+cam-000182,三田原第2高速リフト山頂付近,,verified
 cam-000183,カヤバゲレンデベース,,verified
 cam-000184,新赤倉周辺,,candidate
 cam-000185,アカカン,,candidate
@@ -193,8 +193,8 @@ cam-000191,グリーンハウスからゲレンデ,,candidate
 cam-000192,山麓ベースキャンプ,,verified
 cam-000193,山頂,,verified
 cam-000194,山頂から魚沼盆地,,verified
-cam-000195,第一ヒュッテ,,verified
-cam-000196,銀座ゲレンデ下部,,verified
+cam-000195,銀座ゲレンデ下部（第一ヒュッテ前）,,verified
+cam-000196,銀座ゲレンデ下部,,retired
 cam-000197,サンライズエクスプレス降り場,,verified
 cam-000198,ハツカ石ファミリー,,verified
 cam-000199,北丸山ファミリー,,verified
@@ -215,9 +215,9 @@ cam-000213,Cリフト山頂,,verified
 cam-000214,パーク付近,,verified
 cam-000215,レグルス,,verified
 cam-000216,ポルックス・設置先要確認,,candidate
-cam-000217,大斜面,,candidate
-cam-000218,ホテル前ゲレンデ,,candidate
-cam-000219,筍平ゲレンデ,,candidate
+cam-000217,大斜面ゲレンデ,,verified
+cam-000218,ホテル前ゲレンデ,,verified
+cam-000219,筍平ゲレンデ,,verified
 cam-000220,ゲレンデ,,candidate
 cam-000221,あわすのスキー場,,candidate
 cam-000222,ゲレンデ,,candidate
@@ -241,9 +241,9 @@ cam-000239,第6クワッド降り場,,verified
 cam-000240,かもしかゲレンデ,,verified
 cam-000241,やまぼうし駐車場,,candidate
 cam-000242,パラダイスコース,,verified
-cam-000243,菅平高原スノーリゾート,,verified
-cam-000244,シーハイルゲレンデ,,candidate
-cam-000245,菅平サンホテルから裏太郎ファミリーゲレンデ,,candidate
+cam-000243,裏太郎ファミリーゲレンデ（Cam1）,,verified
+cam-000244,シーハイルゲレンデ,,retired
+cam-000245,菅平サンホテルから裏太郎ファミリーゲレンデ（Cam2）,,verified
 cam-000246,県道40号・車山方面,,candidate
 cam-000247,NINJAリフト前,,verified
 cam-000248,伊那市街地方面,,candidate
@@ -307,14 +307,14 @@ cam-000305,若栗中央ゲレンデ,,verified
 cam-000306,よませ温泉スキー場方面,,candidate
 cam-000307,タンネの森オコジョスキー場,,candidate
 cam-000308,一の瀬ファミリースキー場,,candidate
-cam-000309,ホテルホゥルスから一の瀬ファミリー・焼額山方面,,candidate
+cam-000309,ホテルホゥルスから一の瀬ファミリー・焼額山方面,,verified
 cam-000310,小丸山スキー場,,candidate
 cam-000311,第一ゲレンデ,,verified
 cam-000312,奥志賀高原の積雪状況,,verified
 cam-000313,東館山山頂,,verified
 cam-000314,横手山山頂（静止画）,,candidate
 cam-000315,横手山山頂（動画）,,candidate
-cam-000316,焼額山スキー場の静止画,,candidate
+cam-000316,志賀高原焼額山,,verified
 cam-000317,熊の湯スキー場,,candidate
 cam-000318,西発哺温泉ホテルから東館山とブナ平方面,,candidate
 cam-000319,竜王スキーパーク,,verified
@@ -339,7 +339,7 @@ cam-000337,第1ゲレンデ・第2ペアリフト乗り場付近,,verified
 cam-000338,山頂ゲレンデ・第11ペアリフト乗り場付近,,verified
 cam-000339,ゲレンデ・リフト,,candidate
 cam-000340,ゲレンデ,,verified
-cam-000341,山頂（第二クワッド山頂）,,candidate
+cam-000341,山頂（第二クワッド山頂）,,verified
 cam-000342,センターハウス前,,verified
 cam-000343,山頂,,verified
 cam-000344,料金所前の路面状況,,verified
@@ -347,7 +347,7 @@ cam-000345,山麓,,verified
 cam-000346,山頂,,verified
 cam-000347,ホワイトピアたかす,,candidate
 cam-000348,山麓センターハウス前,,verified
-cam-000349,高鷲スノーパーク,,candidate
+cam-000349,高鷲スノーパーク,,retired
 cam-000350,ゴンドラ山頂（ダイヤモンドコース）,,verified
 cam-000351,ゲレンデ（静止画）,,candidate
 cam-000352,第1クワッド乗り場前,,verified
@@ -393,8 +393,8 @@ cam-000391,奥大山（向き切替式）,,candidate
 cam-000392,休暇村奥大山から烏ヶ山方面,,candidate
 cam-000393,奥の谷ゲレンデ,,candidate
 cam-000394,琴引フォレストパーク,,verified
-cam-000395,山頂ビーチコース,,verified
-cam-000396,ゲレンデ,,verified
+cam-000395,山頂ビーチコース,,retired
+cam-000396,ビーチゲレンデ,,verified
 cam-000397,ひるぜんベアバレースキー場,,candidate
 cam-000398,パノラマゲレンデ,,candidate
 cam-000399,めがひらスキー場,,verified
@@ -414,3 +414,29 @@ cam-000412,第2駐車場,820,verified
 cam-000413,エスカルプラザ玄関,820,verified
 cam-000414,ゴンドラとおみ駅,840,verified
 cam-000415,いいもりベースセンター,,verified
+cam-000416,幸せの鐘,,verified
+cam-000417,スカイエリアから猪苗代湖方面,,verified
+cam-000418,山頂方面・撮影場所要確認,,candidate
+cam-000419,α5000,,verified
+cam-000420,山麓,,verified
+cam-000421,キッズエリア,,verified
+cam-000422,B線リフト前,,verified
+cam-000423,降雪状況,,verified
+cam-000424,中央口からカントリーハウス方面,,verified
+cam-000425,24時間降雪台,148,verified
+cam-000426,山麓・管理棟,,verified
+cam-000427,場内の樹木と雪面,,verified
+cam-000428,雫石ロープウェー山頂,,verified
+cam-000429,建物前の雪面,,verified
+cam-000430,公式ライブ配信・撮影方向未確認,,candidate
+cam-000431,センターハウス前,,verified
+cam-000432,センターハウスから赤岳方面,,verified
+cam-000433,ゲレンデ中腹・清里カフェから富士山方面,,verified
+cam-000434,ゲレンデ・可動式カメラ,,verified
+cam-000435,山頂,,verified
+cam-000436,センターコース,,verified
+cam-000437,ファミリーコース,,verified
+cam-000438,たんばランド,,verified
+cam-000439,センターコース欄の静止画,,candidate
+cam-000440,本日の降雪,,verified
+cam-000441,E1 サウスコース,,verified

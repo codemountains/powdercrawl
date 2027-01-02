@@ -51,7 +51,8 @@ export type Camera = z.infer<typeof camera>;
 export const guidance = {
   scene: 'Check the capture time and view. Use consecutive frames to distinguish falling snow from snow on the ground.',
   snow_depth: 'Read the snow surface against the fixed scale. Changes in depth alone do not measure fresh snowfall.',
-  new_snow: 'Report accumulation since the last confirmed reset. Give the period and never compare across a reset.',
+  new_snow:
+    'Confirm the unit and last reset before reporting accumulation. Give the period and never compare across a reset.',
   unknown: 'Describe visible conditions only. Leave amounts unknown when the scale, unit or purpose is unclear.',
 } satisfies Record<'scene' | Camera['gauges'][number]['kind'], string>;
 

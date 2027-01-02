@@ -63,7 +63,9 @@ test('Furano has two scales in one image and a file gap distinct from its report
 
 test('a thumbnail supports a gauge association only on that feed, independently of a placeholder', () => {
   const feeds = media.filter((m) => m.resort_id === 'ski-000068' && m.gauge_evidence);
-  const thumbnail = feeds.find((m) => m.gauge_evidence === 'thumbnail')!;
+  const verified = feeds.find((m) => m.gauge_evidence === 'image')!;
+  const thumbnail: Media = { ...verified, gauge_evidence: 'thumbnail', check_result: 'thumbnail_only' };
+  const subset = { ...survey, mediaByUrl: new Map(survey.mediaByUrl).set(thumbnail.media_url, thumbnail) };
   const placeholder = feeds.find((m) => m.check_result === 'placeholder')!;
   const c = example(thumbnail);
   c.feeds.push({ media_url: placeholder.media_url, reported_interval_kind: null });
@@ -74,11 +76,13 @@ test('a thumbnail supports a gauge association only on that feed, independently 
     reset_ja: '毎日17時',
     evidence_media_url: thumbnail.media_url,
   });
-  assert.deepEqual(parseCatalog([c], survey), [c]);
+  assert.deepEqual(parseCatalog([c], subset), [c]);
   c.gauges[0].evidence_media_url = placeholder.media_url;
-  assert.throws(() => parseCatalog([c], survey), /visual gauge evidence/);
-  c.gauges[0].evidence_media_url = media.find((m) => m.gauge_evidence === 'image')!.media_url;
-  assert.throws(() => parseCatalog([c], survey), /visual gauge evidence/);
+  assert.throws(() => parseCatalog([c], subset), /visual gauge evidence/);
+  c.gauges[0].evidence_media_url = media.find(
+    (m) => m.gauge_evidence === 'image' && m.resort_id !== thumbnail.resort_id,
+  )!.media_url;
+  assert.throws(() => parseCatalog([c], subset), /visual gauge evidence/);
 });
 
 test('an archive frame or a channel directory cannot be used as a reusable feed', () => {

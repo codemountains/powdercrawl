@@ -1,6 +1,6 @@
 resort_id,name_ja,location_ja,format,provider,media_url,sample_image_url,check_result,reported_interval_s,observed_gap_s,first_file_time_jst,last_file_time_jst,interval_note_ja,interval_source_url,gauge_evidence,gauge_note_ja,notes_ja,page_url,checked_on
 ski-000001,軽井沢プリンスホテルスキー場,スキーセンター前・第1駐車場,jpeg,,https://www.saj-karuizawa.com/images/live/livecam.jpg,,decoded,60,,,,スキー学校が静止画を1分毎に自動更新と明記,https://www.saj-karuizawa.com/live.html,,,,https://www.saj-karuizawa.com/live.html,2027-01-02
-ski-000001,軽井沢プリンスホテルスキー場,イースト受付前・プリンスゲレンデ,jpeg,,https://www.saj-karuizawa.com/images/live/livecam2.jpg,,decoded,60,,,,スキー学校が静止画を1分毎に自動更新と明記,https://www.saj-karuizawa.com/live.html,,,,https://www.saj-karuizawa.com/live.html,2027-01-02
+ski-000001,軽井沢プリンスホテルスキー場,イースト受付前・プリンスゲレンデ,jpeg,,https://www.saj-karuizawa.com/images/live/livecam2.jpg,,stale,60,,,,スキー学校が静止画を1分毎に自動更新と明記,https://www.saj-karuizawa.com/live.html,,,画像内の撮影日時が古い（2027/01/01 10:40:37）。,https://www.saj-karuizawa.com/live.html,2027-01-02
 ski-000001,軽井沢プリンスホテルスキー場,スキーセンター前,youtube,YouTube,https://www.youtube.com/watch?v=fqgXBt2ZzpE,,thumbnail_only,,,,,,,,,,https://www.princehotels.co.jp/ski/karuizawa/winter/,2027-01-02
 ski-000002,ニセコ東急 グラン・ヒラフ,エースゴンドラ山頂 羊蹄山側,youtube,YouTube,https://www.youtube.com/watch?v=0zEQmoW6x8E,,thumbnail_only,,,,,,,,,,https://www.grand-hirafu.jp/livecam/,2027-01-02
 ski-000002,ニセコ東急 グラン・ヒラフ,エースゴンドラ山麓,youtube,YouTube,https://www.youtube.com/watch?v=LQ_Cv4aFuq8,,thumbnail_only,,,,,,,,,,https://www.grand-hirafu.jp/livecam/,2027-01-02
@@ -31,20 +31,20 @@ ski-000014,札幌国際スキー場,山頂,youtube,YouTube,https://www.youtube.c
 ski-000015,札幌藻岩山スキー場,札幌藻岩山スキー場,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE9085EE6/detail.json,https://gvs.weathernews.jp/livecam/7CDDE9085EE6/640/20270102164200.webp,decoded,,60,2027-01-02 16:33:00,2027-01-02 16:42:00,公開画像10枚の時刻差。60秒×9,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/31406/,2027-01-02
 ski-000015,札幌藻岩山スキー場,ゲレンデ 2,youtube,YouTube,https://www.youtube.com/watch?v=ASf4RKz6lXg,,thumbnail_only,,,,,,,,,,https://sapporo-moiwa.jp/live,2027-01-02
 ski-000015,札幌藻岩山スキー場,ゲレンデ 1,youtube,YouTube,https://www.youtube.com/watch?v=uhfc83NJ54o,,thumbnail_only,,,,,,,,,,https://sapporo-moiwa.jp/live,2027-01-02
-ski-000019,小樽天狗山スキー場,天狗山,jpeg,,https://tenguyama.ckk.chuo-bus.co.jp/live/tengu000M.jpg,,decoded,,,,,,,,,,https://tenguyama.ckk.chuo-bus.co.jp/,2027-01-02
+ski-000019,小樽天狗山スキー場,天狗山,jpeg,,https://tenguyama.ckk.chuo-bus.co.jp/live/tengu000M.jpg,,stale,,,,,,,,,画像内の撮影日時が古い（2026/12/17 15:00:00）。,https://tenguyama.ckk.chuo-bus.co.jp/,2027-01-02
 ski-000022,サンタプレゼントパーク マロースゲレンデ,積雪台,jpeg,SKIDAY,https://skiday.app/pIQrGfVBTV9dKA44tbWC/869223047442858/images/latest,,stale,,,2025-10-13 13:35:59,2025-10-13 13:35:59,,,unconfirmed,積雪台の案内。最新URLは2025年10月の駐車場画像,古い画像。最新URLのファイル日付を参照,https://www.asahikawasantapresentpark.com/cont1/main.html,2027-01-02
 ski-000025,釧路市国設阿寒湖畔スキー場,阿寒湖畔スキー場,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE9085DED/detail.json,https://gvs.weathernews.jp/livecam/7CDDE9085DED/640/20270102164200.webp,decoded,,60,2027-01-02 16:33:00,2027-01-02 16:42:00,公開画像10枚の時刻差。60秒×9,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/31901/,2027-01-02
 ski-000030,マウントレースイスキー場,ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=ZnczI7D2i-Q,,thumbnail_only,,,,,,,,,,https://snolio.ski/ja/resorts/jp-mount-racey/livecam/,2027-01-02
 ski-000030,マウントレースイスキー場,ゲレンデ,youtube_channel,YouTube,https://www.youtube.com/@MOUNTRACEYSKIRESORT/live,,unverified,,,,,,,,,,https://livecam.asia/hokkaido/yubari/mount-racey-ski-no1.html,2027-01-02
-ski-000035,稚内市こまどりスキー場,ゲレンデ・リフト,youtube_channel,YouTube,https://www.youtube.com/channel/UCzmZjFzhw8ujolQA7n6GfJQ/live,,unverified,,,,,,,,,元ページ要確認,https://livecam.asia/hokkaido/wakkanai/komadori-ski.html,2027-01-02
+ski-000035,稚内市こまどりスキー場,ゲレンデ・リフト,youtube_channel,YouTube,https://www.youtube.com/channel/UCzmZjFzhw8ujolQA7n6GfJQ/live,,review,,,,,,,,,待機表示・配信中の映像なし,https://livecam.asia/hokkaido/wakkanai/komadori-ski.html,2027-01-02
 ski-000040,名寄ピヤシリスキー場,ピヤシリ,player,,https://powdercam.net/app/show.php?serial_number=00000000d3b0e453,,empty_response,,,,,,,,,,https://www.nayoro.co.jp/piyashiri/livecam/,2027-01-02
-ski-000042,かもい岳国際スキー場,山麓,youtube_channel,YouTube,https://www.youtube.com/@kamoidake/live,,unverified,,,,,,,,,,https://livecam.asia/hokkaido/utashinai/kamoidake-ski.html,2027-01-02
+ski-000042,かもい岳国際スキー場,山麓,youtube_channel,YouTube,https://www.youtube.com/@kamoidake/live,,review,,,,,,,,,チャンネルで配信中の映像なし,https://livecam.asia/hokkaido/utashinai/kamoidake-ski.html,2027-01-02
 ski-000043,富良野スキー場,富良野ロープウェー山頂,jpeg,SKIDAY,https://skiday.app/qjjomrGpZ2icbbkYBQxh/865036042048031/images/latest,,decoded,,900,2027-01-02 16:34:23,2027-01-02 16:49:23,最新画像のファイル時刻の差1回。周期は未確定,,,,,https://www.princehotels.co.jp/ski/furano/livecamera/,2027-01-02
-ski-000043,富良野スキー場,富良野ロープウェー山頂積雪計,jpeg,SKIDAY,https://skiday.app/qjjomrGpZ2icbbkYBQxh/869223047442841/images/latest,,decoded,900,890,2027-01-02 16:36:24,2027-01-02 16:51:14,ライブカメラDBの記載 最新画像のファイル時刻の差1回。周期は未確定,https://livecam.asia/hokkaido/furano/furano-ski-furano-ropeway-sekisetsukei.html,image,山頂に2mの目盛りと手前の目盛り板,,https://www.princehotels.co.jp/ski/furano/livecamera/,2027-01-02
+ski-000043,富良野スキー場,富良野ロープウェー山頂積雪計,jpeg,SKIDAY,https://skiday.app/qjjomrGpZ2icbbkYBQxh/869223047442841/images/latest,,decoded,900,890,2027-01-02 16:36:24,2027-01-02 16:51:14,ライブカメラDBの記載 最新画像のファイル時刻の差1回。周期は未確定,https://livecam.asia/hokkaido/furano/furano-ski-furano-ropeway-sekisetsukei.html,image,左に2mの積雪計、右に「新積雪計」の表示。右の単位とリセット時刻は未確認,,https://www.princehotels.co.jp/ski/furano/livecamera/,2027-01-02
 ski-000044,カルルス温泉サンライバスキー場,ゲレンデカメラ,jpeg,,https://sanlaiva.com/livecam/cam1/sanlaivaimg01_bk.jpg,,decoded,,,,,,,,,,https://sanlaiva.com/live-camera,2027-01-02
 ski-000044,カルルス温泉サンライバスキー場,ゲレンデ下部,jpeg,,https://sanlaiva.com/livecam/cam2/sanlaivaimg02_bk.jpg,,decoded,,,,,,,,,,https://sanlaiva.com/live-camera,2027-01-02
 ski-000051,グリーンピア大沼スキー場,茅部郡森町赤井川グリーンピア大沼スキー場,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE907A6B7/detail.json,https://gvs.weathernews.jp/livecam/7CDDE907A6B7/640/20270102164100.webp,decoded,,60,2027-01-02 16:32:00,2027-01-02 16:41:00,公開画像10枚の時刻差。60秒×9,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/31613/,2027-01-02
-ski-000058,ピリカスキー場,ゲレンデ・リフト,youtube_channel,YouTube,https://www.youtube.com/@kurplaza_pirika/live,,unverified,,,,,,,,,,https://livecam.asia/hokkaido/imakane/pirika-ski.html,2027-01-02
+ski-000058,ピリカスキー場,ゲレンデ・リフト,youtube_channel,YouTube,https://www.youtube.com/@kurplaza_pirika/live,,review,,,,,,,,,待機表示・配信中の映像なし,https://livecam.asia/hokkaido/imakane/pirika-ski.html,2027-01-02
 ski-000062,ニセコモイワスキーリゾート,ニセコモイワスキーリゾート,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE907C613/detail.json,https://gvs.weathernews.jp/livecam/7CDDE907C613/640/20270102164100.webp,decoded,,,2027-01-02 16:33:00,2027-01-02 16:41:00,公開画像8枚の時刻差。60秒×6、120秒×1,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/31611/,2027-01-02
 ski-000062,ニセコモイワスキーリゾート,モイワ 2,youtube,YouTube,https://www.youtube.com/watch?v=nZ0cCQpWPqk,,thumbnail_only,,,,,,,,,,https://niseko-moiwa.jp/,2027-01-02
 ski-000062,ニセコモイワスキーリゾート,モイワ 1,youtube,YouTube,https://www.youtube.com/watch?v=nhvctKEzhCc,,thumbnail_only,,,,,,,,,,https://niseko-moiwa.jp/,2027-01-02
@@ -55,7 +55,7 @@ ski-000068,キロロスノーワールド,マウンテンセンター,jpeg,,http
 ski-000068,キロロスノーワールド,アニーキッズ アトリエ,jpeg,,https://www.kiroro.co.jp/wp-content/themes/kiroro_new_v2/_template/getlivecameraimage4.php,,placeholder,,,,,,,,,カメラ一時停止の代替表示,https://www.kiroro.co.jp/livecamera/,2027-01-02
 ski-000068,キロロスノーワールド,24時間降雪カメラ,jpeg,,https://www.kiroro.co.jp/wp-content/themes/kiroro_new_v2/_template/getlivecameraimage5.php,,placeholder,,,,,,,unconfirmed,24時間降雪カメラ。毎日17時リセットと案内,カメラ一時停止の代替表示,https://www.kiroro.co.jp/livecamera/,2027-01-02
 ski-000068,キロロスノーワールド,長峰第2エリア,youtube,YouTube,https://www.youtube.com/watch?v=RVblxnP4Ry8,,thumbnail_only,,,,,,,,,,https://www.kiroro.co.jp/livecamera/,2027-01-02
-ski-000068,キロロスノーワールド,24時間降雪カメラ,youtube,YouTube,https://www.youtube.com/watch?v=Y3bXHw8TA2o,,thumbnail_only,,,,,,,thumbnail,24時間降雪用。10・20・30cmの目盛り。17時リセット,,https://www.kiroro.co.jp/livecamera/,2027-01-02
+ski-000068,キロロスノーワールド,24時間降雪カメラ,youtube,YouTube,https://www.youtube.com/watch?v=Y3bXHw8TA2o,,decoded,,,,,,,image,ライブ映像で24時間降雪台のcm目盛りを確認。公式のリセット案内は17時,,https://www.kiroro.co.jp/livecamera/,2027-01-02
 ski-000068,キロロスノーワールド,ベースエリア,youtube,YouTube,https://www.youtube.com/watch?v=q96NwhD6Lrw,,thumbnail_only,,,,,,,,,,https://www.kiroro.co.jp/livecamera/,2027-01-02
 ski-000068,キロロスノーワールド,朝里岳山頂,youtube,YouTube,https://www.youtube.com/watch?v=qtU23CdE7mU,,thumbnail_only,,,,,,,,,,https://www.kiroro.co.jp/livecamera/,2027-01-02
 ski-000072,ぴっぷスキー場,ゲレンデ,jpeg,SKIDAY,https://skiday.app/cOU7ccAJCWObMQD7EUHQ/869223046917314/images/latest,,stale,,,2027-01-01 13:21:21,2027-01-01 13:21:21,,,,,古い画像。最新URLのファイル日付を参照,https://www.town.pippu.hokkaido.jp/ski/top.html,2027-01-02
@@ -67,9 +67,9 @@ ski-000085,ほろたちスキー場,ほろたちスキー場,webp_index,Weathern
 ski-000086,暑寒別岳スキー場,増毛町暑寒別岳スキー場,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE907C5BF/detail.json,https://gvs.weathernews.jp/livecam/7CDDE907C5BF/640/20261230160500.webp,stale,,,2026-12-30 15:57:00,2026-12-30 16:05:00,公開画像5枚の時刻差。60秒×1、120秒×2、180秒×1,,,,公開画像一覧の日付が古い。JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/31303/,2027-01-02
 ski-000093,枝幸町三笠山スキー場,枝幸町三笠山スキー場,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE907A7D8/detail.json,https://gvs.weathernews.jp/livecam/7CDDE907A7D8/640/20270102164200.webp,decoded,,60,2027-01-02 16:33:00,2027-01-02 16:42:00,公開画像10枚の時刻差。60秒×9,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/31102/,2027-01-02
 ski-000119,サホロリゾートスキー場,ゲレンデ,jpeg,,https://sahoro-resort.com/livecam/glive.jpg,,decoded,,,,,,,,,,https://sahoro-resort.com/winter/live-camera-24,2027-01-02
-ski-000133,奥入瀬渓流温泉スキー場,ゲレンデ,youtube_channel,YouTube,https://www.youtube.com/channel/UCTJIm7lO8m6JHSkPpUJElXw/live,,unverified,,,,,,,,,,https://livecam.asia/aomori/towada/towadakoonsen-ski.html,2027-01-02
+ski-000133,奥入瀬渓流温泉スキー場,ゲレンデ,youtube_channel,YouTube,https://www.youtube.com/channel/UCTJIm7lO8m6JHSkPpUJElXw/live,,review,,,,,,,,,チャンネルで配信中の映像なし,https://livecam.asia/aomori/towada/towadakoonsen-ski.html,2027-01-02
 ski-000136,青森スプリング・スキーリゾート,ゲレンデ,jpeg,SKIDAY,https://skiday.app/hVhvxsWzO3GLp8Q1G7uR/869223040349662/images/latest,,stale,,,2026-12-31 16:21:18,2026-12-31 16:21:18,,,,,古い画像。最新URLのファイル日付を参照,https://aomorispring.com/ski/live-camera,2027-01-02
-ski-000137,大鰐温泉スキー場,ゲレンデ,jpeg,,https://camesan09.from.tv/omb1041/secure/data-live/live.jpg,,decoded,5,,,,公式に5秒ごとの更新と記載,https://www.owani-ski.com/webcam/,,,,https://www.owani-ski.com/webcam/,2027-01-02
+ski-000137,大鰐温泉スキー場,ゲレンデ,jpeg,,https://camesan09.from.tv/omb1041/secure/data-live/live.jpg,,stale,5,,,,公式に5秒ごとの更新と記載,https://www.owani-ski.com/webcam/,,,画像内の撮影日時が古い（2026/02/28 16:36:30）。,https://www.owani-ski.com/webcam/,2027-01-02
 ski-000143,夏油高原スキー場,山頂展望台,jpeg,SKIDAY,https://skiday.app/Lrk6wQFQbc2kH8J5XRoe/865036047347933/images/latest,,decoded,,,2027-01-02 16:40:02,2027-01-02 16:40:02,,,,,,https://www.getokogen.com/winter/,2027-01-02
 ski-000143,夏油高原スキー場,A1 第1ペア山頂付近,jpeg,SKIDAY,https://skiday.app/vGGXMSuLbQgCcyVHvltO/869223040348748/images/latest,,decoded,,900,2027-01-02 16:30:06,2027-01-02 16:45:06,最新画像のファイル時刻の差1回。周期は未確定,,,,,https://www.getokogen.com/winter/,2027-01-02
 ski-000143,夏油高原スキー場,センターハウス前,jpeg,SKIDAY,https://skiday.app/vGGXMSuLbQgCcyVHvltO/869223040349506/images/latest,,decoded,,,2027-01-02 16:34:36,2027-01-02 16:34:36,,,,,,https://www.getokogen.com/winter/,2027-01-02
@@ -86,7 +86,7 @@ ski-000157,スプリングバレー仙台泉スキー場,ゲレンデ,jpeg,,http
 ski-000159,みやぎ蔵王白石スキー場,公式チャンネル,channel_index,YouTube,https://www.youtube.com/@%E3%81%BF%E3%82%84%E3%81%8E%E8%94%B5%E7%8E%8B%E7%99%BD%E7%9F%B3%E3%82%B9%E3%82%AD%E3%83%BC%E5%A0%B4,,unverified,,,,,,,,,,https://www.nposki.com/,2027-01-02
 ski-000160,オニコウベスキー場,ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=M4d40BS8oFs,,thumbnail_only,,,,,,,,,,https://www.onikoube.com/snow/,2027-01-02
 ski-000162,みやぎ蔵王えぼしリゾート,ゴンドラ乗り場,jpeg,,https://eboshi.co.jp/img_cam/img/live01.jpg,,decoded,,,,,,,,,,https://eboshi.co.jp/winter/condition/,2027-01-02
-ski-000162,みやぎ蔵王えぼしリゾート,高原ゲレンデ,jpeg,,https://eboshi.co.jp/img_cam/img/live02.jpg,,not_decoded,,,,,,,,,,https://eboshi.co.jp/winter/condition/,2027-01-02
+ski-000162,みやぎ蔵王えぼしリゾート,高原ゲレンデ,jpeg,,https://eboshi.co.jp/img_cam/img/live02.jpg,,decoded,,,,,,,,,静止画を3回取得して画素の変化を確認。,https://eboshi.co.jp/winter/condition/,2027-01-02
 ski-000162,みやぎ蔵王えぼしリゾート,石子ゲレンデ,jpeg,,https://eboshi.co.jp/img_cam/img/live03.jpg,,decoded,,,,,,,,,,https://eboshi.co.jp/winter/condition/,2027-01-02
 ski-000164,みやぎ蔵王七ヶ宿スキー場,公式チャンネル,channel_index,YouTube,https://www.youtube.com/@%E3%81%BF%E3%82%84%E3%81%8E%E8%94%B5%E7%8E%8B%E4%B8%83%E3%83%B6%E5%AE%BF%E3%82%B9%E3%82%AD%E3%83%BC%E5%A0%B4,,unverified,,,,,,,,,,https://zao-7kashuku.jp/ski/,2027-01-02
 ski-000166,太平山スキー場オーパス,ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=W24it-F9aIM,,thumbnail_only,,,,,,,,,,http://www.theboon.net/opas/livecam.html,2027-01-02
@@ -102,28 +102,28 @@ ski-000179,蔵王温泉スキー場,上の台第1駐車場,youtube,YouTube,https
 ski-000179,蔵王温泉スキー場,蔵王サンライズゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=G-wKM6Dw3kA,,thumbnail_only,,,,,,,,,,https://zaomountainresort.com/live-camera/,2027-01-02
 ski-000179,蔵王温泉スキー場,横倉ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=RHfXwQ-rF24,,thumbnail_only,,,,,,,,,,https://zaomountainresort.com/live-camera/,2027-01-02
 ski-000179,蔵王温泉スキー場,蔵王ロープウェイ横倉第1駐車場,youtube,YouTube,https://www.youtube.com/watch?v=Rs4CcR79sWA,,thumbnail_only,,,,,,,,,,https://zaomountainresort.com/live-camera/,2027-01-02
-ski-000179,蔵王温泉スキー場,パラダイスゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=nzCGgWtfVg0,,thumbnail_missing,,,,,,,,,,https://zaomountainresort.com/live-camera/,2027-01-02
+ski-000179,蔵王温泉スキー場,パラダイスゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=nzCGgWtfVg0,,review,,,,,,,,,動画再生不可・同一画角の代替未確認,https://zaomountainresort.com/live-camera/,2027-01-02
 ski-000179,蔵王温泉スキー場,樹氷高原駅舎,youtube,YouTube,https://www.youtube.com/watch?v=rpHUbj-7pR0,,thumbnail_only,,,,,,,,,,https://zaomountainresort.com/live-camera/,2027-01-02
 ski-000190,蔵王猿倉スキー場,中央ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=k4V-HUvx_U4,,thumbnail_only,,,,,,,,,,https://www.zao-sarukura.co.jp/,2027-01-02
 ski-000192,天童高原スキー場,ゲレンデ 2,youtube,YouTube,https://www.youtube.com/watch?v=_EE0xiQ0GAg,,thumbnail_missing,,,,,,,,,,https://tendokogen.or.jp/winter/,2027-01-02
 ski-000192,天童高原スキー場,ゲレンデ 1,youtube,YouTube,https://www.youtube.com/watch?v=qihe9ZKiFBU,,thumbnail_only,,,,,,,,,,https://tendokogen.or.jp/winter/,2027-01-02
-ski-000194,花笠高原スキー場,花笠高原,player,,https://canview.oidgear.jp/contents/00011/obanazawa.html,,unverified,,,,,,,,,カメラ操作画面の周期。撮影間隔は不明。配信先に約30秒ごとと記載。旧公式ページは1分表記,https://hanagasakougen-ski-resort.jimdofree.com/,2027-01-02
+ski-000194,花笠高原スキー場,花笠高原,player,,https://canview.oidgear.jp/contents/00011/obanazawa.html,,placeholder,,,,,,,,,終了案内。カメラ操作画面の周期。撮影間隔は不明。配信先に約30秒ごとと記載。旧公式ページは1分表記,https://hanagasakougen-ski-resort.jimdofree.com/,2027-01-02
 ski-000199,赤倉温泉スキー場,山形県最上町のゲレンデ（公式に準備中の表示）,youtube_channel,YouTube,https://www.youtube.com/@y.mogami_akakura_spa_ski/live,,unverified,,,,,,,,,元ページ要確認,https://livecam.asia/yamagata/mogami/yamagata-akakura-onsen-ski.html,2027-01-02
 ski-000212,会津高原だいくらスキー場,ゲレンデ,jpeg,SKIDAY,https://skiday.app/25JNeFkcvqRQNW0xxR2H/869223046912273/images/latest,,review,,,2027-01-02 16:34:33,2027-01-02 16:34:33,,,,,別施設でも同じ画像を取得。設置先要確認,https://daikura.net/,2027-01-02
 ski-000215,北日光高畑スキー場,公式チャンネル,channel_index,YouTube,https://www.youtube.com/@%E5%8C%97%E6%97%A5%E5%85%89%E9%AB%98%E7%95%91%E3%82%B9%E3%82%AD%E3%83%BC%E5%A0%B4/streams,,unverified,,,,,,,,,,https://www.takahata-ski.net/,2027-01-02
 ski-000216,グランデコスノーリゾート,山頂,jpeg,,https://camera.en-hotel.com/img/cam4.jpg,,decoded,,,,,,,,,,https://grandecoresort.co.jp/snow/,2027-01-02
 ski-000217,裏磐梯スキー場,ゲレンデ,jpeg,,https://www.urabandai-ski.jp/liveCam/live_camera.jpg,,decoded,,,,,,,,,,https://www.urabandai-ski.jp/,2027-01-02
-ski-000219,イナワシロ箕輪スキー場,ゲレンデ（配信休止の記載あり）,jpeg,,https://www.ski-minowa.jp/upload/camera/webcamimg.jpg,,not_decoded,,,,,,,,,元ページ要確認,https://livecam.asia/fukushima/inawashiro/minowa-ski.html,2027-01-02
+ski-000219,イナワシロ箕輪スキー場,ゲレンデ（配信休止の記載あり）,jpeg,,https://www.ski-minowa.jp/upload/camera/webcamimg.jpg,,not_decoded,,,,,,,,,休止・HTML応答。元ページ要確認,https://livecam.asia/fukushima/inawashiro/minowa-ski.html,2027-01-02
 ski-000222,リステルスキーファンタジア,ゲレンデサイド,jpeg,,https://listel-hotels.com/live/liveimage2.jpg,,decoded,60,,,,公式に1分ごとの更新と記載,https://www.listel-inawashiro.jp/snow_season/,,,,https://www.listel-inawashiro.jp/snow_season/,2027-01-02
 ski-000224,絶景・猪苗代スキー場,公式チャンネル,channel_index,YouTube,https://www.youtube.com/channel/UC8AHDeJk9r2ko0f2LWp8h1A,,unverified,,,,,,,,,,https://www.inawashiro-ski.com/livecamera/,2027-01-02
-ski-000227,エーデルワイススキーリゾート,ゲレンデ,jpeg,,https://edelsnow.com/livecamera/now_size.jpg,,http_403,,,,,,,,,元ページ要確認,https://snolio.ski/ja/resorts/jp-edelweiss/livecam/,2027-01-02
+ski-000227,エーデルワイススキーリゾート,ゲレンデ,jpeg,,https://edelsnow.com/livecamera/now_size.jpg,,decoded,,,,,,,,,静止画を3回取得して画素の変化を確認。元ページ要確認,https://snolio.ski/ja/resorts/jp-edelweiss/livecam/,2027-01-02
 ski-000228,日光湯元温泉スキー場,奥日光湯元温泉周辺（画角未確認）,jpeg,,https://www.nikkoyumoto.com/livecamera/panacamera.jpg,,decoded,900,,,,公式に15分間隔で更新と記載,https://www.nikkoyumoto.com/live_camera/,,,元ページ要確認,https://www.nikkoyumoto.com/live_camera/,2027-01-02
 ski-000229,ハンターマウンテン塩原,キッズパーク,youtube,YouTube,https://www.youtube.com/watch?v=G-mnIGA9-EQ,,thumbnail_only,,,,,,,,,,https://www.hunter.co.jp/winter/livecamera/,2027-01-02
 ski-000229,ハンターマウンテン塩原,山頂 WALL St.,youtube,YouTube,https://www.youtube.com/watch?v=IKh47o_FlwU,,thumbnail_only,,,,,,,,,,https://www.hunter.co.jp/winter/livecamera/,2027-01-02
 ski-000229,ハンターマウンテン塩原,山麓 BROAD WAY,youtube,YouTube,https://www.youtube.com/watch?v=P3pUDINyISk,,thumbnail_only,,,,,,,,,,https://www.hunter.co.jp/winter/livecamera/,2027-01-02
 ski-000230,赤城山第1スキー場,赤城山頂周辺 1,jpeg,,https://coji.coji.jp/kimtec/fcam3/nowab.jpg,,decoded,60,,,,ページが毎分15秒に再読込。撮影周期は不明,https://coji.coji.jp/kimtec/livec/indexs.php,,,元ページ要確認,https://coji.coji.jp/kimtec/livec/indexs.php,2027-01-02
 ski-000230,赤城山第1スキー場,赤城山頂周辺 2,jpeg,,https://coji.coji.jp/kimtec/fcam4/nowab.jpg,,decoded,60,,,,ページが毎分15秒に再読込。撮影周期は不明,https://coji.coji.jp/kimtec/livec/indexs.php,,,元ページ要確認,https://coji.coji.jp/kimtec/livec/indexs.php,2027-01-02
-ski-000231,たんばらスキーパーク,ライブカメラ1,jpeg,,https://livecam.pro44.net/tambara/cam1dtl.jpg,,unreachable,,,,,,,,,,https://www.tambara.co.jp/livecamera/,2027-01-02
+ski-000231,たんばらスキーパーク,ライブカメラ1,jpeg,,https://livecam.pro44.net/tambara/cam1dtl.jpg,,unreachable,,,,,,,,,TLS接続失敗。,https://www.tambara.co.jp/livecamera/,2027-01-02
 ski-000232,軽井沢スノーパーク,ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=rVmlw9XxEbg,,thumbnail_only,,,,,,,,,,https://karuizawa-snowpark.com/,2027-01-02
 ski-000233,パルコール嬬恋リゾート,パルコール嬬恋リゾート,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE907AE24/detail.json,https://gvs.weathernews.jp/livecam/7CDDE907AE24/640/20270102164200.webp,decoded,,60,2027-01-02 16:33:00,2027-01-02 16:42:00,公開画像10枚の時刻差。60秒×9,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/34213/,2027-01-02
 ski-000234,万座温泉スキー場,プリンスゲレンデ,jpeg,SKIDAY,https://skiday.app/1KVGwsB4NrDmJfB2uFAv/869223047443187/images/latest,,decoded,,,2027-01-02 16:01:41,2027-01-02 16:01:41,,,,,,https://www.princehotels.co.jp/ski/manza/livecamera/,2027-01-02
@@ -184,7 +184,7 @@ ski-000272,キューピットバレイ,キューピットバレイ,jpeg,SKIDAY,h
 ski-000272,キューピットバレイ,キューピットバレイ,jpeg,,https://www.yukidaruma-kogen.com/html/livecam/ch.jpg,,decoded,,,,,,,,,,https://www.yukidaruma-kogen.com/winter/camera.html,2027-01-02
 ski-000275,奥只見丸山スキー場,奥只見丸山スキー場,jpeg,SKIDAY,https://skiday.app/AgA4FoSiT96lpJowojNG/865036047360654/images/latest,,decoded,,900,2027-01-02 16:29:33,2027-01-02 16:44:33,最新画像のファイル時刻の差1回。周期は未確定,,,,,https://www.okutadami.co.jp/ski/index.html,2027-01-02
 ski-000278,須原スキー場,須原スキー場,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE907C5A8/detail.json,https://gvs.weathernews.jp/livecam/7CDDE907C5A8/640/20270102164100.webp,decoded,,60,2027-01-02 16:33:00,2027-01-02 16:41:00,公開画像9枚の時刻差。60秒×8,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/35457/,2027-01-02
-ski-000283,五日町スキー場,グリーンハウスからゲレンデ,jpeg,,http://hakkaisan.livepix.jp/images/live.jpg,,http_404,600,,,,ライブカメラDBで10分間隔と記載,https://livecam.asia/niigata/minamiuonuma/itsukamachi-ski.html,,,,https://livecam.asia/niigata/minamiuonuma/itsukamachi-ski.html,2027-01-02
+ski-000283,五日町スキー場,グリーンハウスからゲレンデ,jpeg,,http://hakkaisan.livepix.jp/images/live.jpg,,http_404,600,,,,ライブカメラDBで10分間隔と記載,https://livecam.asia/niigata/minamiuonuma/itsukamachi-ski.html,,,HTTP 404。,https://livecam.asia/niigata/minamiuonuma/itsukamachi-ski.html,2027-01-02
 ski-000285,六日町八海山スキー場,山麓ベースキャンプ,youtube,YouTube,https://www.youtube.com/watch?v=UdkD_x8X33o,,thumbnail_only,,,,,,,,,,https://www.princehotels.co.jp/ski/hakkaisan/winter/access/live_camera/,2027-01-02
 ski-000285,六日町八海山スキー場,山頂,youtube,YouTube,https://www.youtube.com/watch?v=WMU0BXqXjuE,,thumbnail_only,,,,,,,,,,https://www.princehotels.co.jp/ski/hakkaisan/winter/access/live_camera/,2027-01-02
 ski-000286,石打丸山スキー場,山頂から魚沼盆地,jpeg,,http://livecam.ishiuchi.jp/cgi/maruview1_50.cgi,,decoded,,,,,,,,,,https://ishiuchi.or.jp/livecamera/,2027-01-02
@@ -197,7 +197,7 @@ ski-000286,石打丸山スキー場,銀座ゲレンデ中腹,jpeg,,https://livec
 ski-000286,石打丸山スキー場,山頂から魚沼盆地,jpeg_snapshot,SKIDAY,https://images.skiday.app/skiday-livecam-prod.appspot.com/camera_images/OdTJWF3anC9clcF8iNFu/1798875012.cgi,,decoded,,,,,,,,,時刻固定の画像。次回は掲載ページから再取得,https://skiday.app/livecam/ishiuchi,2027-01-02
 ski-000287,舞子スノーリゾート,舞子スノーリゾート,jpeg,,https://www.maiko-kyoukai.com/today/maiko2.jpg,,decoded,,,,,,,,,,https://www.maiko-kyoukai.com/,2027-01-02
 ski-000288,胎内スキー場,ゲレンデ,jpeg,,https://9ronin.jp/tainaiski/php/img/01/01/current.jpg,,decoded,,,,,,,,,,https://livecam.asia/niigata/tainai/tainairesort-ski.html,2027-01-02
-ski-000289,三川・温泉スキー場,三川・温泉スキー場,player,,http://mikawaonsenski.miemasu.net:8080/live/index.html?Language=1&ViewMode=pull,,unverified,,,,,,,,,,https://www.town.aga.niigata.jp/kanko_rekishi/mikawa_onsenski/index.html,2027-01-02
+ski-000289,三川・温泉スキー場,三川・温泉スキー場,player,,http://mikawaonsenski.miemasu.net:8080/live/index.html?Language=1&ViewMode=pull,,unreachable,,,,,,,,,名前解決失敗。,https://www.town.aga.niigata.jp/kanko_rekishi/mikawa_onsenski/index.html,2027-01-02
 ski-000290,GALA湯沢スキー場,北エリア,jpeg,,https://gala.co.jp/camera/cam1.jpg,,decoded,,,,,,,,,,https://gala.co.jp/livecam/,2027-01-02
 ski-000290,GALA湯沢スキー場,メロディコース,jpeg,,https://gala.co.jp/camera/cam2.jpg,,decoded,,,,,,,,,,https://gala.co.jp/livecam/,2027-01-02
 ski-000290,GALA湯沢スキー場,ジジコース,jpeg,,https://gala.co.jp/camera/cam3.jpg,,decoded,,,,,,,,,,https://gala.co.jp/livecam/,2027-01-02
@@ -205,7 +205,7 @@ ski-000291,NASPAスキーガーデン,NASPAスキーガーデン,youtube,YouTube
 ski-000291,NASPAスキーガーデン,NASPAスキーガーデン,youtube,YouTube,https://www.youtube.com/watch?v=GTyeQlFvWME,,thumbnail_only,,,,,,,,,,https://www.naspa.co.jp/ski/,2027-01-02
 ski-000291,NASPAスキーガーデン,ゲレンデ,youtube_channel,YouTube,https://www.youtube.com/@naspaofficial9212/live,,unverified,,,,,,,,,,https://livecam.asia/niigata/yuzawa-niigata/naspa-ski-garden.html,2027-01-02
 ski-000293,中里スノーウッドスキー場,ホテルのゲレンデ側,youtube,YouTube,https://www.youtube.com/watch?v=3GG0N612qno,,thumbnail_only,,,,,,,,,,https://www.angel-g.co.jp/webcamera/,2027-01-02
-ski-000294,岩原スキー場,中央クワッドリフトとゲレンデ,youtube_channel,YouTube,https://www.youtube.com/@iwapparachannel/live,,unverified,,,,,,,,,,https://livecam.asia/niigata/yuzawa-niigata/chacha-restaurant-iwappara-ski-minami.html,2027-01-02
+ski-000294,岩原スキー場,中央クワッドリフトとゲレンデ,youtube_channel,YouTube,https://www.youtube.com/@iwapparachannel/live,,review,,,,,,,,,チャンネルで配信中の映像なし,https://livecam.asia/niigata/yuzawa-niigata/chacha-restaurant-iwappara-ski-minami.html,2027-01-02
 ski-000297,湯沢高原スキー場,布場,jpeg,,https://www.yuzawakogen.com/tips/livecam/nunobaEW1.jpg,,decoded,,,,,,,,,,https://www.yuzawakogen.com/live_camera/,2027-01-02
 ski-000297,湯沢高原スキー場,ロープウェイ山頂,jpeg,,https://www.yuzawakogen.com/tips/livecam/yuzawakogenPS1.jpg,,decoded,,,,,,,,,,https://www.yuzawakogen.com/live_camera/,2027-01-02
 ski-000298,神立スノーリゾート,Cリフト山頂,jpeg,SKIDAY,https://skiday.app/elPm2Y0xje6IJ6VdIF2W/865036047347834/images/latest,,decoded,,900,2027-01-02 16:30:05,2027-01-02 16:45:05,最新画像のファイル時刻の差1回。周期は未確定,,,,,https://www.kandatsu.com/live-skislope/,2027-01-02
@@ -213,7 +213,7 @@ ski-000298,神立スノーリゾート,パーク付近,jpeg,SKIDAY,https://skida
 ski-000298,神立スノーリゾート,レグルス,jpeg,SKIDAY,https://skiday.app/elPm2Y0xje6IJ6VdIF2W/865036047359748/images/latest,,decoded,,900,2027-01-02 16:30:01,2027-01-02 16:45:01,最新画像のファイル時刻の差1回。周期は未確定,,,,,https://www.kandatsu.com/live-skislope/,2027-01-02
 ski-000298,神立スノーリゾート,ポルックス,jpeg,SKIDAY,https://skiday.app/elPm2Y0xje6IJ6VdIF2W/869223047446412/images/latest,,review,,899,2027-01-02 16:30:05,2027-01-02 16:45:04,最新画像のファイル時刻の差1回。周期は未確定,,,,別施設でも同じ画像を取得。設置先要確認,https://www.kandatsu.com/live-skislope/,2027-01-02
 ski-000299,苗場スキー場,大斜面,jpeg,,https://live-media.monitorbox.jp/media/87/image/current.jpg,,placeholder,,,,,,,,,画像なし表示,https://live.monitorbox.jp/site/naeba/,2027-01-02
-ski-000299,苗場スキー場,ホテル前ゲレンデ,jpeg,,https://live-media.monitorbox.jp/media/88/image/current.jpg,,review,,,,,,,,,カメラの視界が遮られている,https://live.monitorbox.jp/site/naeba/,2027-01-02
+ski-000299,苗場スキー場,ホテル前ゲレンデ,jpeg,,https://live-media.monitorbox.jp/media/88/image/current.jpg,,stale,,,,,,,,,画像内の撮影日時が古い（2021/09/28 13:14:56）。カメラの視界が遮られている,https://live.monitorbox.jp/site/naeba/,2027-01-02
 ski-000299,苗場スキー場,山麓ホテル前,jpeg_snapshot,SKIDAY,https://images.skiday.app/skiday-livecam-prod.appspot.com/camera_images/869223047442742/20270102163513.jpg,,decoded,,,,2027-01-02 16:35:13,,,,,時刻固定の画像。次回は掲載ページから再取得,https://skiday.app/livecam/naeba,2027-01-02
 ski-000299,苗場スキー場,筍平ゲレンデ,jpeg_snapshot,SKIDAY,https://images.skiday.app/skiday-livecam-prod.appspot.com/camera_images/869223047446750/20270102163048.jpg,,decoded,,,,2027-01-02 16:30:48,,,,,時刻固定の画像。次回は掲載ページから再取得,https://skiday.app/livecam/naeba,2027-01-02
 ski-000299,苗場スキー場,大斜面ゲレンデ付近,jpeg_snapshot,SKIDAY,https://images.skiday.app/skiday-livecam-prod.appspot.com/camera_images/869223047452949/20270102163131.jpg,,decoded,,,,2027-01-02 16:31:31,,,,,時刻固定の画像。次回は掲載ページから再取得,https://skiday.app/livecam/naeba,2027-01-02
@@ -238,14 +238,14 @@ ski-000321,戸隠スキー場,チャンピオンコース,jpeg,SKIDAY,https://sk
 ski-000321,戸隠スキー場,第2駐車場,jpeg,SKIDAY,https://skiday.app/w7GhBcSWfKE0GAXVYsxT/869223046912281/images/latest,,decoded,,,2027-01-02 16:36:07,2027-01-02 16:36:07,,,,,,https://www.togakusi.com/ski/livecamera,2027-01-02
 ski-000321,戸隠スキー場,第6クワッド降り場,jpeg,SKIDAY,https://skiday.app/w7GhBcSWfKE0GAXVYsxT/869223046914170/images/latest,,decoded,,,2027-01-02 16:41:47,2027-01-02 16:41:47,,,,,,https://www.togakusi.com/ski/livecamera,2027-01-02
 ski-000322,Mt.乗鞍スノーリゾート,かもしかゲレンデ,jpeg,,https://www.brnorikura.jp/upload/camera/sanbon_kamoshika.jpg,,decoded,,,,,,,,,,https://www.brnorikura.jp/course/,2027-01-02
-ski-000322,Mt.乗鞍スノーリゾート,やまぼうし駐車場,jpeg,,https://www.brnorikura.jp/upload/camera/yamabo_parking.jpg,,decoded,,,,,,,,,,https://livecamera.xiik.info/nagano-040-0504-2/,2027-01-02
+ski-000322,Mt.乗鞍スノーリゾート,やまぼうし駐車場,jpeg,,https://www.brnorikura.jp/upload/camera/yamabo_parking.jpg,,stale,,,,,,,,,画像内の撮影日時が古い（2025/03/19 10:56:59）。,https://livecamera.xiik.info/nagano-040-0504-2/,2027-01-02
 ski-000322,Mt.乗鞍スノーリゾート,パラダイスコース,jpeg,,https://www.brnorikura.jp/upload/camera/yamabo_rest.jpg,,decoded,,,,,,,,,,https://www.brnorikura.jp/course/,2027-01-02
 ski-000325,菅平高原スノーリゾート,菅平高原スノーリゾート,youtube,YouTube,https://www.youtube.com/watch?v=Pb4ITxXazSU,,thumbnail_only,,,,,,,,,,https://sugadaira-snowresort.com/gelende/,2027-01-02
 ski-000325,菅平高原スノーリゾート,シーハイルゲレンデ,youtube_channel,YouTube,https://www.youtube.com/@sanadapcclub690/live,,unverified,,,,,,,,,,https://livecam.asia/nagano/ueda/sugadaira-snowresort-schiheil-gelende.html,2027-01-02
 ski-000326,ファミリーゲレンデ霧ヶ峰スキー場,霧ヶ峰の道路映像（MPEG-DASH）,dash,,https://live.lcv.ne.jp/manifest.mpd?camera_id=1&option=&uniq_id=&uid=&device=1,,unverified,,,,,,,,,元ページ要確認。道路カメラ,https://livecam.asia/nagano/suwa/lcv-naganokendou40-kirigamine.html,2027-01-02
 ski-000327,REWILD NINJA SNOW HIGHLAND,NINJAリフト前,jpeg,,https://rewild-ninja-snow-highland.com/131_suzaka-minenohara01.jpg,,decoded,1,,,,ライブカメラDBに1秒間隔の記載,https://livecam.asia/nagano/suzaka/rewild-ninja-snow-highland.html,,,,https://minenoharakogen.com/gelande/#live-camera,2027-01-02
 ski-000330,爺ガ岳スキー場,爺ガ岳スキー場 エコーゲレンデ,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE907A4C1/detail.json,https://gvs.weathernews.jp/livecam/7CDDE907A4C1/640/20270102164200.webp,decoded,,60,2027-01-02 16:33:00,2027-01-02 16:42:00,公開画像10枚の時刻差。60秒×9,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/34888/,2027-01-02
-ski-000330,爺ガ岳スキー場,エコーゲレンデ,youtube_channel,YouTube,https://www.youtube.com/channel/UCdRCJFhB0apoOKgTjygiLGA/live,,unverified,,,,,,,,,,https://livecam.asia/nagano/omachi/jiigatake-ski.html,2027-01-02
+ski-000330,爺ガ岳スキー場,エコーゲレンデ,youtube_channel,YouTube,https://www.youtube.com/channel/UCdRCJFhB0apoOKgTjygiLGA/live,,review,,,,,,,,,チャンネルで配信中の映像なし,https://livecam.asia/nagano/omachi/jiigatake-ski.html,2027-01-02
 ski-000330,爺ガ岳スキー場,爺ガ岳スキー場,youtube_channel,YouTube,https://www.youtube.com/embed/live_stream?channel=UCku4SwzWL8LLDFm4f8twlsQ,,unverified,,,,,,,,,元ページ要確認,https://jiigatake.com/gelande/,2027-01-02
 ski-000331,鹿島槍スキー場 ファミリーパーク,中央ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=4F0Y_9SO3-0,,thumbnail_only,,,,,,,,,,https://www.kashimayari.net/snow/fields/,2027-01-02
 ski-000331,鹿島槍スキー場 ファミリーパーク,山頂,youtube,YouTube,https://www.youtube.com/watch?v=p7wHPjWmDSc,,thumbnail_only,,,,,,,,,,https://www.kashimayari.net/snow/fields/,2027-01-02
@@ -259,7 +259,7 @@ ski-000334,ピラタス蓼科スノーリゾート,坪庭駅・南アルプス�
 ski-000334,ピラタス蓼科スノーリゾート,坪庭駅・坪庭方面,jpeg,,https://www.kitayatu.jp/live/live4.jpg,,decoded,300,,,,公式が5分に1回更新と明記,https://www.pilatus.jp/webcams/,,,,https://www.pilatus.jp/webcams/,2027-01-02
 ski-000336,蓼科東急スキー場,からまつ池,jpeg,SKIDAY,https://skiday.app/g5LuEYbIMRz6HMb9yMk5/865036047360688/images/latest,,decoded,,,2027-01-02 16:40:13,2027-01-02 16:40:13,,,,,元ページ要確認,https://www.tateshina-tokyu.com/livecamera/,2027-01-02
 ski-000336,蓼科東急スキー場,芝生広場,jpeg,SKIDAY,https://skiday.app/g5LuEYbIMRz6HMb9yMk5/869223040348789/images/latest,,decoded,,,2027-01-02 16:40:09,2027-01-02 16:40:09,,,,,元ページ要確認,https://www.tateshina-tokyu.com/livecamera/,2027-01-02
-ski-000337,車山高原SKYPARKスキー場,ビーナスライン方面,jpeg,,https://kurumayama.com/livecam/venus.jpg,,review,,,,,,,,,夏季または過去の映像,https://winter.kurumayama-skypark.com/livecamera,2027-01-02
+ski-000337,車山高原SKYPARKスキー場,ビーナスライン方面,jpeg,,https://kurumayama.com/livecam/venus.jpg,,stale,,,,,,,,,画像内の撮影日時が古い（2022/07/25 11:02:00）。夏季または過去の映像,https://winter.kurumayama-skypark.com/livecamera,2027-01-02
 ski-000338,佐久スキーガーデン「パラダ」,北パラダゲレンデ,jpeg,SKIDAY,https://skiday.app/McSUbURlSYYe448ubJcd/869223040349282/images/latest,,decoded,,899,2027-01-02 16:33:40,2027-01-02 16:48:39,最新画像のファイル時刻の差1回。周期は未確定,,,,,https://www.saku-parada.jp/ski/livecam/,2027-01-02
 ski-000338,佐久スキーガーデン「パラダ」,駐車場,youtube,YouTube,https://www.youtube.com/watch?v=Q18wNlSzxL8,,thumbnail_only,,,,,,,,,,https://www.saku-parada.jp/ski/livecam/,2027-01-02
 ski-000338,佐久スキーガーデン「パラダ」,南北連絡道,youtube,YouTube,https://www.youtube.com/watch?v=U4lgc436cWY,,thumbnail_only,,,,,,,,,,https://www.saku-parada.jp/ski/livecam/,2027-01-02
@@ -280,7 +280,7 @@ ski-000343,しらかば2in1スキー場,「しらかば2in1」ルミエール側
 ski-000343,しらかば2in1スキー場,しらかば2in1スキー場,jpeg,,https://tcv21.com/live4.jpg,,decoded,,,,,,,,,,https://tcv21.com/livecamera/live4/,2027-01-02
 ski-000345,白樺高原国際スキー場,メインコース山麓,jpeg,SKIDAY,https://skiday.app/7dGYnaLArVRaXUDgvrK7/865036045460456/images/latest,,decoded,,900,2027-01-02 16:30:11,2027-01-02 16:45:11,最新画像のファイル時刻の差1回。周期は未確定,,,,,https://whitebirch.co.jp/winter-season/live-camera/,2027-01-02
 ski-000345,白樺高原国際スキー場,メインコース山頂,jpeg,SKIDAY,https://skiday.app/7dGYnaLArVRaXUDgvrK7/869223040348839/images/latest,,decoded,,899,2027-01-02 16:30:07,2027-01-02 16:45:06,最新画像のファイル時刻の差1回。周期は未確定,,,,,https://whitebirch.co.jp/winter-season/live-camera/,2027-01-02
-ski-000346,ブランシュたかやまスキーリゾート,ゲレンデ,jpeg,,https://office.nagawa.ne.jp/img/blanche.jpg,,not_decoded,,,,,,,,,,https://blanche-ski.com/winter/,2027-01-02
+ski-000346,ブランシュたかやまスキーリゾート,ゲレンデ,jpeg,,https://office.nagawa.ne.jp/img/blanche.jpg,,decoded,,,,,,,,,静止画を3回取得して画素の変化を確認。,https://blanche-ski.com/winter/,2027-01-02
 ski-000349,ヘブンスそのはら,山麓駅からロープウェイ方面,youtube,YouTube,https://www.youtube.com/watch?v=ih7TeckIJ54,,thumbnail_only,,,,,,,,,,https://livecam.asia/nagano/achi/heavens-sonohara.html,2027-01-02
 ski-000352,御嶽スキー場,ファミリーペアリフト乗り場,jpeg,,https://www.vill.otaki.nagano.jp/ontake-camera/hakkaisan.jpg,,decoded,,,,,,,,,,https://www.vill.otaki.nagano.jp/s/app/live/hakkaisan.html,2027-01-02
 ski-000357,Hakuba47 マウンテンリゾート,Hakuba47 マウンテンリゾート,youtube,YouTube,https://www.youtube.com/watch?v=nzJj0EZxMqg,,thumbnail_only,,,,,,,,,,https://www.vill.hakuba.nagano.jp/livecamera/,2027-01-02
@@ -306,7 +306,7 @@ ski-000362,つがいけマウンテンリゾート,栂池自然園と白馬三�
 ski-000362,つがいけマウンテンリゾート,中央駐車場,youtube,YouTube,https://www.youtube.com/watch?v=2yuXHxRIBBY,,thumbnail_only,,,,,,,,,,https://www.tsugaike.gr.jp/snow/livecamera/,2027-01-02
 ski-000363,白馬コルチナスキー場,池の田ゲレンデ,jpeg,,https://livecam-web.vill.otari.nagano.jp/pics/recent/cortinaL.jpg,,decoded,,,,,,,,,,https://www.vill.otari.nagano.jp/soshiki/somu-kikakuzaisei/gyomu/3/2/223.html,2027-01-02
 ski-000364,白馬乗鞍温泉スキー場,若栗中央ゲレンデ,jpeg,,https://livecam-web.vill.otari.nagano.jp/pics/recent/norikuraL.jpg,,decoded,,,,,,,,,,https://www.vill.otari.nagano.jp/soshiki/somu-kikakuzaisei/gyomu/3/2/223.html,2027-01-02
-ski-000368,よませ温泉スキー場,よませ温泉スキー場方面,youtube,YouTube,https://www.youtube.com/watch?v=iVvPYPLu4tE,,thumbnail_missing,,,,,,,,,,https://livecam.asia/nagano/yamanouchi/forestplaza.html,2027-01-02
+ski-000368,よませ温泉スキー場,よませ温泉スキー場方面,youtube,YouTube,https://www.youtube.com/watch?v=iVvPYPLu4tE,,review,,,,,,,,,動画再生不可・同一画角の代替未確認,https://livecam.asia/nagano/yamanouchi/forestplaza.html,2027-01-02
 ski-000371,タンネの森オコジョスキー場,タンネの森オコジョスキー場,player,,http://www.shigakogen.gr.jp/live/live_camera_ichinose.php,,unverified,,,,,,,,,,https://www.shigakogen.gr.jp/live/index.html,2027-01-02
 ski-000373,一の瀬ファミリースキー場,一の瀬ファミリースキー場,player,,http://ichinosecamera.aa0.netvolante.jp/viewer/live/,,unverified,,,,,,,,,,https://shigakogen.co.jp/livecam/,2027-01-02
 ski-000376,北志賀小丸山スキー場,小丸山スキー場,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE907C5D2/detail.json,https://gvs.weathernews.jp/livecam/7CDDE907C5D2/640/20270102164200.webp,decoded,,60,2027-01-02 16:33:00,2027-01-02 16:42:00,公開画像10枚の時刻差。60秒×9,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/34861/,2027-01-02
@@ -316,28 +316,28 @@ ski-000379,東館山スキー場,東館山山頂,jpeg,SKIDAY,https://skiday.app/
 ski-000380,横手山・渋峠スキー場,横手山山頂,jpeg,,http://www.yokoteyama.com/live/live3.php,,decoded,,,,,,,,,,https://www.shigakogen.gr.jp/live/index.html,2027-01-02
 ski-000380,横手山・渋峠スキー場,横手山山頂,youtube,YouTube,https://www.youtube.com/watch?v=Nrv6FPB5iAI,,thumbnail_only,,,,,,,,,,https://yokoteyama2307.com/live_camera/,2027-01-02
 ski-000382,熊の湯スキー場,熊の湯スキー場,youtube,YouTube,https://www.youtube.com/watch?v=n4G4iQTme1g,,thumbnail_only,,,,,,,,,,https://www.shigakogen.gr.jp/live/index.html,2027-01-02
-ski-000383,発哺ブナ平スキー場,西発哺温泉ホテルから東館山とブナ平方面,jpeg,,https://www.shigakogen.jp/nishihoppo/live_cam/fukei.jpg,,http_404,60,,,,ライブカメラDBに60秒間隔の記載,https://livecam.asia/nagano/yamanouchi/nishihoppo.html,,,,https://livecam.asia/nagano/yamanouchi/nishihoppo.html,2027-01-02
-ski-000384,竜王スキーパーク,竜王スキーパーク,jpeg,,https://ryuoo.com/img_cam/cam4/image.jpg,,decoded,,,,,,,,,,https://ryuoo.com/winter/,2027-01-02
+ski-000383,発哺ブナ平スキー場,西発哺温泉ホテルから東館山とブナ平方面,jpeg,,https://www.shigakogen.jp/nishihoppo/live_cam/fukei.jpg,,http_404,60,,,,ライブカメラDBに60秒間隔の記載,https://livecam.asia/nagano/yamanouchi/nishihoppo.html,,,HTTP 404。,https://livecam.asia/nagano/yamanouchi/nishihoppo.html,2027-01-02
+ski-000384,竜王スキーパーク,竜王スキーパーク,jpeg,,https://ryuoo.com/img_cam/cam4/image.jpg,,review,,,,,,,,,画像が変化せずHTTP更新日時が古い。撮影日時は要確認,https://ryuoo.com/winter/,2027-01-02
 ski-000386,西館山スキー場,東館山・西館山方面,youtube,YouTube,https://www.youtube.com/watch?v=SZAawoS2wUE,,thumbnail_only,,,,,,,,,,https://snolio.ski/ja/resorts/jp-nishidateyama/livecam/,2027-01-02
 ski-000387,高天ヶ原マンモススキー場,高天ヶ原マンモススキー場,jpeg,SKIDAY,https://skiday.app/IlUrcqRIoWWgc9TqOav0/869223040348730/images/latest,,decoded,,900,2027-01-02 16:30:22,2027-01-02 16:45:22,最新画像のファイル時刻の差1回。周期は未確定,,,,,https://shigakogen.co.jp/livecam/,2027-01-02
 ski-000387,高天ヶ原マンモススキー場,高天ヶ原マンモススキー場,jpeg,SKIDAY,https://skiday.app/UKZMz0Pop9pt51YG3iTV/869223047446412/images/latest,,review,,899,2027-01-02 16:30:05,2027-01-02 16:45:04,最新画像のファイル時刻の差1回。周期は未確定,,,,別施設でも同じ画像を取得。設置先要確認,https://snolio.ski/ja/resorts/jp-takamagahara/livecam/,2027-01-02
 ski-000389,スノーリゾートロマンスの神様,ゲレンデ,jpeg,,http://www.vill.kijimadaira.lg.jp/cam/idou.jpg,,decoded,5,,,,ライブコムズに約5秒間隔の記載,https://www.livecombs.com/naganoken/kijimadairamura/kijimadaira-ski-gerende/,,,,https://www.livecombs.com/naganoken/kijimadairamura/kijimadaira-ski-gerende/,2027-01-02
 ski-000390,野沢温泉スキー場,日影,jpeg,,https://nozawaski.sakura.ne.jp/livecam/hikage.jpg,,decoded,,,,,,,,,,https://nozawaski.com/winter/course/livecam_map/,2027-01-02
-ski-000390,野沢温泉スキー場,柄沢,jpeg,,https://nozawaski.sakura.ne.jp/livecam/karasawa.jpg,,not_decoded,,,,,,,,,,https://nozawaski.com/winter/course/livecam_map/,2027-01-02
+ski-000390,野沢温泉スキー場,柄沢,jpeg,,https://nozawaski.sakura.ne.jp/livecam/karasawa.jpg,,decoded,,,,,,,,,静止画を3回取得して画素の変化を確認。,https://nozawaski.com/winter/course/livecam_map/,2027-01-02
 ski-000390,野沢温泉スキー場,長坂,jpeg,,https://nozawaski.sakura.ne.jp/livecam/nagasaka.jpg,,decoded,,,,,,,,,,https://nozawaski.com/winter/course/livecam_map/,2027-01-02
 ski-000390,野沢温泉スキー場,パラダイス,jpeg,,https://nozawaski.sakura.ne.jp/livecam/paradise.jpg,,decoded,,,,,,,,,,https://nozawaski.com/winter/course/livecam_map/,2027-01-02
 ski-000390,野沢温泉スキー場,上ノ平,jpeg,,https://nozawaski.sakura.ne.jp/livecam/uenotaira.jpg,,decoded,,,,,,,,,,https://nozawaski.com/winter/course/livecam_map/,2027-01-02
 ski-000390,野沢温泉スキー場,やまびこD,jpeg,,https://nozawaski.sakura.ne.jp/livecam/yamabiko.jpg,,decoded,,,,,,,,,,https://nozawaski.com/winter/course/livecam_map/,2027-01-02
 ski-000391,タングラムスキーサーカス,ホテル正面ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=Ehin1Y-l3Hw,,thumbnail_only,,,,,,,,,,https://www.tangram.jp/ski/livecamera/,2027-01-02
 ski-000391,タングラムスキーサーカス,野尻湖テラス,youtube,YouTube,https://www.youtube.com/watch?v=jehp6uyEY9o,,thumbnail_only,,,,,,,,,,https://www.tangram.jp/ski/livecamera/,2027-01-02
-ski-000393,いいづなリゾートスキー場,ゲレンデ,jpeg,,https://iizunaresort.com/livecam/0000.jpg,,review,60,,,,ライブカメラDBに1分間隔の記載,https://livecam.asia/nagano/iizuna/iizuna-resort-ski.html,,,夏季または過去の映像,https://iizunaresort.com/live.html,2027-01-02
+ski-000393,いいづなリゾートスキー場,ゲレンデ,jpeg,,https://iizunaresort.com/livecam/0000.jpg,,stale,60,,,,ライブカメラDBに1分間隔の記載,https://livecam.asia/nagano/iizuna/iizuna-resort-ski.html,,,画像内の撮影日時が古い（2026/09/24 12:04:12）。夏季または過去の映像,https://iizunaresort.com/live.html,2027-01-02
 ski-000395,モンデウスパークスキー場,スキー学校のカメラ,youtube_channel,YouTube,https://www.youtube.com/@montdeus-live/live,,unverified,,,,,,,,,,https://www.city.takayama.lg.jp/shisetsu/1004139/1000043/1018844.html,2027-01-02
-ski-000396,平湯温泉スキー場,平湯温泉スキー場,youtube_channel,YouTube,https://www.youtube-nocookie.com/embed/live_stream?channel=UCfDqBGuSQ2vzSTDgGvoj-fw,,unverified,,,,,,,,,,https://www.hirayunomori.com/,2027-01-02
+ski-000396,平湯温泉スキー場,平湯温泉スキー場,youtube_channel,YouTube,https://www.youtube-nocookie.com/embed/live_stream?channel=UCfDqBGuSQ2vzSTDgGvoj-fw,,review,,,,,,,,,チャンネルで配信中の映像なし,https://www.hirayunomori.com/,2027-01-02
 ski-000397,飛騨ほおのき平スキー場,スキーセンターからゲレンデ,jpeg,,https://hounoki-daira.com/wp/wp-content/themes/hoonoki2026/api/camera.php,,decoded,300,,,,公式ページに約5分ごとと明記,https://hounoki-daira.com/livecam/,,,,https://hounoki-daira.com/livecam/,2027-01-02
 ski-000398,飛騨高山スキー場,飛騨高山スキー場,jpeg,,https://www.to-tu.com/1004/cam.jpg,,decoded,600,,,,観光公式ページに10分間隔と明記,https://www.hidatakayama.or.jp/special/detail_223.html,,,,https://www.hidatakayama.or.jp/special/detail_223.html,2027-01-02
 ski-000399,ひだ流葉スキー場,第1ゲレンデ・第2ペアリフト乗り場付近,youtube,YouTube,https://www.youtube.com/watch?v=AZR-mM4E-rk,,thumbnail_only,,,,,,,,,,https://hida-nagareha.com/,2027-01-02
 ski-000399,ひだ流葉スキー場,山頂ゲレンデ・第11ペアリフト乗り場付近,youtube,YouTube,https://www.youtube.com/watch?v=JCuAgB9BHSw,,thumbnail_only,,,,,,,,,,https://hida-nagareha.com/,2027-01-02
-ski-000400,飛騨かわいスキー場,ゲレンデ・リフト,youtube_channel,YouTube,https://www.youtube.com/@kawaii8419/live,,unverified,,,,,,,,,,https://livecam.asia/gifu/hida/hidakawai-ski.html,2027-01-02
+ski-000400,飛騨かわいスキー場,ゲレンデ・リフト,youtube_channel,YouTube,https://www.youtube.com/@kawaii8419/live,,review,,,,,,,,,チャンネルで配信中の映像なし,https://livecam.asia/gifu/hida/hidakawai-ski.html,2027-01-02
 ski-000401,ひるがの高原スキー場,ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=zu7fZKpTtt4,,thumbnail_only,,,,,,,,,,https://www.hiruganokogen.com/condition/,2027-01-02
 ski-000402,めいほうスキー場,山頂（第二クワッド山頂）,jpeg_snapshot,SKIDAY,https://images.skiday.app/skiday-livecam-prod.appspot.com/camera_images/869223047455025/20270102162807.jpg,,decoded,,,,2027-01-02 16:28:07,,,,,時刻固定の画像。次回は掲載ページから再取得,https://skiday.app/livecam/meiho,2027-01-02
 ski-000403,ウイングヒルズ白鳥リゾート,センターハウス前,jpeg,,https://camesan02.from.tv/icb0501/secure/data-live/live.jpg,,decoded,,,,,,,,,表示側が読込完了から5秒後に再取得。撮影間隔は不明,https://winghills.net/snow/coursemap/,2027-01-02
@@ -356,15 +356,15 @@ ski-000409,鷲ヶ岳スキー場,ゲレンデ,youtube,YouTube,https://www.youtub
 ski-000411,スノーパークYeti,ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=ZwpwPwneEiw,,thumbnail_only,,,,,,,,,,https://livecam.asia/shizuoka/susono/yeti-resort.html,2027-01-02
 ski-000412,茶臼山高原スキー場,第一駐車場 1250m,jpeg,,http://ibukiyama1182.sakura.ne.jp/chausuyama.jpg,,decoded,,,,,,,,,,https://livecam.asia/aichi/toyone/chausuyamakougen-ski.html,2027-01-02
 ski-000412,茶臼山高原スキー場,第一駐車場 1250m,jpeg,,http://ibukiyama1182.sakura.ne.jp/chausuyama2.jpg,,decoded,600,,,,Webカメラまっぷの記載（約10分）,https://www.wcmap.net/c/11828.html,image,第一駐車場に赤白の雪尺。ゲレンデ外,,https://livecam.asia/aichi/toyone/chausuyamakougen-ski.html,2027-01-02
-ski-000412,茶臼山高原スキー場,ゲレンデ（てんくう）1280m,jpeg,,http://ibukiyama1182.sakura.ne.jp/chausuyamalive.jpg,,decoded,300,,,,ライブカメラDBに5分間隔の記載,https://livecam.asia/aichi/toyone/chausuyamakougen-ski.html,,,,https://livecam.asia/aichi/toyone/chausuyamakougen-ski.html,2027-01-02
+ski-000412,茶臼山高原スキー場,ゲレンデ（てんくう）1280m,jpeg,,http://ibukiyama1182.sakura.ne.jp/chausuyamalive.jpg,,stale,300,,,,ライブカメラDBに5分間隔の記載,https://livecam.asia/aichi/toyone/chausuyamakougen-ski.html,,,画像内の撮影日時が古い（2024/04/13 10:48:45）。,https://livecam.asia/aichi/toyone/chausuyamakougen-ski.html,2027-01-02
 ski-000412,茶臼山高原スキー場,萩太郎山山頂からゲレンデ,jpeg,,http://live.chausuyama.jp/hagitaroulive.jpg,,decoded,60,,,,ライブカメラDBに60秒間隔の記載,https://livecam.asia/aichi/toyone/chausuyamakougen-ski-hagitarou.html,,,,https://livecam.asia/aichi/toyone/chausuyamakougen-ski-hagitarou.html,2027-01-02
 ski-000413,御在所スキー場,山上公園駅屋上,jpeg,,https://www.gozaisho.co.jp/live/camera.jpg,,decoded,60,,,,公式ページに1分毎に自動更新と明記,https://www.gozaisho.co.jp/live/camera.htm,,,,https://www.gozaisho.co.jp/live/camera.htm,2027-01-02
 ski-000416,Ohana Resort,国道161号の県境付近（道路）,jpeg,,https://www.seishiga.kkr.mlit.go.jp/shiga/pic/C02436.jpg,,decoded,,,,,,,,,元ページ要確認,https://livecam.asia/shiga/takashima/r161-kenzakai.html,2027-01-02
 ski-000417,びわこ箱館山スキー場,駐車場料金所前の路面,youtube,YouTube,https://www.youtube.com/watch?v=Ms2PIvqvxI8,,thumbnail_only,,,,,,,,,元ページ要確認,https://www.hakodateyama.com/winter/access/,2027-01-02
-ski-000420,グランスノー奥伊吹,ゲレンデ全景,dash,,https://host02.media-gather.jp/_media__mg00070kv8n_live/_definst_/1542759288_1131/manifest.mpd,,http_403,,,,,,,,,公式埋め込みスクリプト記載。直接接続時はHTTP 403,https://www.okuibuki.co.jp/live_camera/,2027-01-02
-ski-000420,グランスノー奥伊吹,バラエティゲレンデ,dash,,https://host02.media-gather.jp/_media__mg00070kv8n_live/_definst_/1542759303_4762/manifest.mpd,,http_403,,,,,,,,,公式埋め込みスクリプト記載。直接接続時はHTTP 403,https://www.okuibuki.co.jp/live_camera/,2027-01-02
-ski-000420,グランスノー奥伊吹,ゲレンデ全景,hls,,https://host02.media-gather.jp/_media__mg00070kv8n_live/_definst_/1542759288_1131/playlist.m3u8,,http_403,,,,,,,,,公式埋め込みスクリプト記載。直接接続時はHTTP 403,https://www.okuibuki.co.jp/live_camera/,2027-01-02
-ski-000420,グランスノー奥伊吹,バラエティゲレンデ,hls,,https://host02.media-gather.jp/_media__mg00070kv8n_live/_definst_/1542759303_4762/playlist.m3u8,,http_403,,,,,,,,,公式埋め込みスクリプト記載。直接接続時はHTTP 403,https://www.okuibuki.co.jp/live_camera/,2027-01-02
+ski-000420,グランスノー奥伊吹,ゲレンデ全景,dash,,https://host02.media-gather.jp/_media__mg00070kv8n_live/_definst_/1542759288_1131/manifest.mpd,,decoded,,,,,,,,,公式埋め込みスクリプト記載。初回はHTTP 403、再調査で登録URLの動画フレームを確認,https://www.okuibuki.co.jp/live_camera/,2027-01-02
+ski-000420,グランスノー奥伊吹,バラエティゲレンデ,dash,,https://host02.media-gather.jp/_media__mg00070kv8n_live/_definst_/1542759303_4762/manifest.mpd,,decoded,,,,,,,,,公式埋め込みスクリプト記載。初回はHTTP 403、再調査で登録URLの動画フレームを確認,https://www.okuibuki.co.jp/live_camera/,2027-01-02
+ski-000420,グランスノー奥伊吹,ゲレンデ全景,hls,,https://host02.media-gather.jp/_media__mg00070kv8n_live/_definst_/1542759288_1131/playlist.m3u8,,decoded,,,,,,,,,公式埋め込みスクリプト記載。初回はHTTP 403、再調査で登録URLの動画フレームを確認,https://www.okuibuki.co.jp/live_camera/,2027-01-02
+ski-000420,グランスノー奥伊吹,バラエティゲレンデ,hls,,https://host02.media-gather.jp/_media__mg00070kv8n_live/_definst_/1542759303_4762/playlist.m3u8,,decoded,,,,,,,,,公式埋め込みスクリプト記載。初回はHTTP 403、再調査で登録URLの動画フレームを確認,https://www.okuibuki.co.jp/live_camera/,2027-01-02
 ski-000421,六甲山スノーパーク,六甲山スノーパーク,jpeg,SKIDAY,https://skiday.app/v5XpDAiHz0PL2Cp8ADxt/869223047442437/images/latest,,decoded,,,2027-01-02 16:40:05,2027-01-02 16:40:05,,,,,,https://www.rokkosan.com/ski/,2027-01-02
 ski-000422,アップかんなべ,みやの森ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=2o_xMP30tB8,,thumbnail_only,,,,,,,,,,https://kannabe.co.jp/live_camera,2027-01-02
 ski-000422,アップかんなべ,北壁・うえ野平ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=lPsTaK4jIQ4,,thumbnail_only,,,,,,,,,,https://kannabe.co.jp/live_camera,2027-01-02
@@ -377,7 +377,7 @@ ski-000426,ハチ高原スキー場,ハチ高原,youtube,YouTube,https://www.you
 ski-000427,氷ノ山国際スキー場,ゲレンデ・リフト,youtube_channel,YouTube,https://www.youtube.com/@kokusaihyounosen9456/live,,unverified,,,,,,,,,,https://livecam.asia/hyogo/yabu/hyounosen-kokusai-ski.html,2027-01-02
 ski-000428,若杉高原おおやスキー場,アクセス道路,jpeg,SKIDAY,https://skiday.app/Opd0lUzOctRfST2dStU9/860728064096121/images/latest,,decoded,,900,2027-01-02 16:28:02,2027-01-02 16:43:02,最新画像のファイル時刻の差1回。周期は未確定,,,,,https://ooyaski.com/,2027-01-02
 ski-000428,若杉高原おおやスキー場,メインゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=zTtnnfFSSvM,,thumbnail_only,,,,,,,,,,https://ooyaski.com/,2027-01-02
-ski-000429,ちくさ高原スキー場,ゲレンデ,jpeg,,https://chikusakogen.sakura.ne.jp/camera/image.jpg,,decoded,,,,,,,,,,https://livecam.asia/hyogo/shisou/chikusakogen-ski.html,2027-01-02
+ski-000429,ちくさ高原スキー場,ゲレンデ,jpeg,,https://chikusakogen.sakura.ne.jp/camera/image.jpg,,review,,,,,,,,,画像が変化せずHTTP更新日時が古い。撮影日時は要確認,https://livecam.asia/hyogo/shisou/chikusakogen-ski.html,2027-01-02
 ski-000429,ちくさ高原スキー場,ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=dz5QDG8oNdw,,thumbnail_only,,,,,,,,,,https://www.chikusakogen.com/,2027-01-02
 ski-000429,ちくさ高原スキー場,ゲレンデ,youtube_channel,YouTube,https://www.youtube.com/channel/UCzkXmMhjMq_8iaVBUqqWi-w/live,,unverified,,,,,,,,,,https://livecam.asia/hyogo/shisou/chikusakogen-ski.html,2027-01-02
 ski-000431,峰山高原リゾート,峰山高原リゾートWHITE PEAK,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE907C3AF/detail.json,https://gvs.weathernews.jp/livecam/7CDDE907C3AF/640/20270102164200.webp,decoded,,60,2027-01-02 16:33:00,2027-01-02 16:42:00,公開画像10枚の時刻差。60秒×9,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/ski/spot/36313/,2027-01-02
@@ -390,14 +390,14 @@ ski-000438,わかさ氷ノ山スキー場,氷ノ山スキー場,player,,http://c
 ski-000439,大山マウンテンリゾート,ゲレンデ,youtube_channel,YouTube,https://www.youtube.com/channel/UCQUjE1DCNH8BxJDaxq1oLqw/live,,unverified,,,,,,,,,,https://livecam.asia/tottori/daisen-tottori/daisen-mountain-resort.html,2027-01-02
 ski-000440,大山ますみず高原スノーパーク,桝水高原,jpeg,,https://www.houki-town.jp/ski/camera/live/livecamera.jpg,,decoded,60,,,,伯耆町のページに1分ごとに画像が変わると明記,https://www.houki-town.jp/ski/camera/,,,,https://www.houki-town.jp/ski/camera/,2027-01-02
 ski-000441,奥大山スキー場,奥大山（向き切替式）,mjpeg,,http://cam.town-kofu.jp/axis-cgi/mjpg/video.cgi?resolution=CIF&camera=1&compression=10&color=1,,unverified,,,,,,,,,元ページ要確認,https://www.town-kofu.jp/kanko/16/,2027-01-02
-ski-000443,三井野原スキー場,奥の谷ゲレンデ,jpeg,,http://www.town.okuizumo.shimane.jp/image/camera/05_miino1/image.jpg,,http_404,,,,,,,,,,https://livecam.asia/shimane/okuizumo/miinohara-okunodani.html,2027-01-02
+ski-000443,三井野原スキー場,奥の谷ゲレンデ,jpeg,,http://www.town.okuizumo.shimane.jp/image/camera/05_miino1/image.jpg,,http_404,,,,,,,,,HTTP 404。,https://livecam.asia/shimane/okuizumo/miinohara-okunodani.html,2027-01-02
 ski-000444,琴引フォレストパークスキー場,琴引フォレストパーク,youtube,YouTube,https://www.youtube.com/watch?v=_JU7KUHMadk,,thumbnail_only,,,,,,,,,,https://ski.kotobiki.co.jp/,2027-01-02
 ski-000445,瑞穂ハイランド,山頂ビーチコース,youtube,YouTube,https://www.youtube.com/watch?v=bCDUz3JIbX4,,thumbnail_only,,,,,,,,,,https://www.mizuhohighland.com/,2027-01-02
 ski-000445,瑞穂ハイランド,ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=ihT5mFn6n4Y,,thumbnail_only,,,,,,,,,,https://www.mizuhohighland.com/,2027-01-02
 ski-000447,ひるぜんベアバレースキー場,ひるぜんベアバレースキー場,webp_index,Weathernews,https://gvs.weathernews.jp/livecam/7CDDE907B3E4/detail.json,https://gvs.weathernews.jp/livecam/7CDDE907B3E4/640/20270102164200.webp,decoded,,60,2027-01-02 16:33:00,2027-01-02 16:42:00,公開画像10枚の時刻差。60秒×9,,,,JSONのbaseurlとfree末尾のfileを連結,https://weathernews.jp/onebox/livecam/chugoku/okayama/7CDDE907B3E4/,2027-01-02
 ski-000448,恩原高原スキー場,パノラマゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=q_lXQgoIyfo,,thumbnail_only,,,,,,,,,,https://livecam.asia/okayama/kagamino/ombarakogen-ski-panorama-gelande.html,2027-01-02
 ski-000453,めがひらスキー場,めがひらスキー場,youtube,YouTube,https://www.youtube.com/watch?v=DnprdOa2XD4,,thumbnail_only,,,,,,,,,,https://www.megahira.co.jp/ski/,2027-01-02
-ski-000454,恐羅漢スノーパーク,ヒュッテオソラカン前駐車場,jpeg,,https://osorakan.co.jp/livecamera/mobo2_image.jpg,,decoded,,,,,,,,,,https://osorakan.co.jp/winter/live-camera/,2027-01-02
+ski-000454,恐羅漢スノーパーク,ヒュッテオソラカン前駐車場,jpeg,,https://osorakan.co.jp/livecamera/mobo2_image.jpg,,stale,,,,,,,,,画像内の撮影日時が古い（2026/04/10 06:44:02）。,https://osorakan.co.jp/winter/live-camera/,2027-01-02
 ski-000454,恐羅漢スノーパーク,恐羅漢ロッジ前駐車場,jpeg,,https://www.osorakan.co.jp/livecamera/cam3_image.jpg,,decoded,,,,,,,,,,https://osorakan.co.jp/winter/live-camera/,2027-01-02
 ski-000454,恐羅漢スノーパーク,ロッジ前 900m付近,youtube,YouTube,https://www.youtube.com/watch?v=HBJp0uJtBO0,,thumbnail_only,,,,,,,,,,https://osorakan.co.jp/winter/live-camera/,2027-01-02
 ski-000454,恐羅漢スノーパーク,"立山ゲレンデ 1,000m付近",youtube,YouTube,https://www.youtube.com/watch?v=bBOYKUf43-A,,thumbnail_only,,,,,,,,,,https://osorakan.co.jp/winter/live-camera/,2027-01-02
@@ -408,3 +408,58 @@ ski-000457,芸北高原大佐スキー場,レストハウス,youtube,YouTube,htt
 ski-000459,石鎚スキー場,駐車場付近の西条久万線（西条市西之川）,jpeg,,https://www.pref.ehime.jp/dkanri/json/2_42_resent_png.jpg,,decoded,,,,,,,,,元ページ要確認,https://www.ishizuchi.com/winter/,2027-01-02
 ski-000460,久万スキーランド,ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=OnSxecNM2vg,,thumbnail_only,,,,,,,,,,https://kumax.co.jp/,2027-01-02
 ski-000462,くじゅうスキー場,くじゅうスキー場,youtube,YouTube,https://www.youtube.com/watch?v=jxRJVW-FRUI,,thumbnail_only,,,,,,,,,,https://www.kujyuski.co.jp/,2027-01-02
+ski-000179,蔵王温泉スキー場,横倉ゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=vdtv6XdAyr0,,decoded,,,,,,,,,配信元の現行ライブで再生を確認,https://www.youtube.com/@%E8%94%B5%E7%8E%8B%E7%B4%A2%E9%81%93%E5%8D%94%E4%BC%9A/streams,2027-01-02
+ski-000303,立山山麓スキー場,ファミリーゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=8WtNBPluQUA,,decoded,,,,,,,,,配信元の現行ライブで再生を確認,https://www.youtube.com/@%E7%AB%8B%E5%B1%B1%E5%B1%B1%E9%BA%93%E3%82%B9%E3%82%AD%E3%83%BC%E5%A0%B4/streams,2027-01-02
+ski-000349,ヘブンスそのはら,山麓駅からロープウェイ方面,youtube,YouTube,https://www.youtube.com/watch?v=pA-GxRjjr8g,,decoded,,,,,,,,,配信元の現行ライブで再生を確認,https://www.youtube.com/channel/UCHJeBfnqnxCMbmReo_cxKKg/streams,2027-01-02
+ski-000386,西館山スキー場,山の駅から東館山・西館山方面,youtube,YouTube,https://www.youtube.com/watch?v=96TRTCrb5GU,,decoded,,,,,,,,,配信元の現行ライブで再生を確認,https://livecam.asia/nagano/yamanouchi/cts-shigakogenyamanoeki.html,2027-01-02
+ski-000448,恩原高原スキー場,パノラマゲレンデ,youtube,YouTube,https://www.youtube.com/watch?v=Rbcoz7hxqag,,decoded,,,,,,,,,配信元の現行ライブで再生を確認,https://www.ombara-kogen.com/ski/,2027-01-02
+ski-000460,久万スキーランド,ゲレンデ,youtube_channel,YouTube,https://www.youtube.com/@skiland1985/live,,review,,,,,,,,,旧配信終了。公式が案内するチャンネルのライブ入口。調査時は録画のみ,https://kumax.co.jp/page/condition-sub.php#live-camera,2027-01-02
+ski-000052,八雲町営スキー場,ゲレンデ,jpeg,,http://kasuga.aa7.netvolante.jp/SnapshotJPEG?Resolution=160*120&Quality=,,decoded,,,,,,,,,八雲町のスキー場ライブカメラ欄から直接取得。夜間は暗く撮影時刻不明,https://www.town.yakumo.lg.jp/soshiki/taiiku/yakumo-ski.html,2027-01-02
+ski-000151,岩手高原スノーパーク,駐車場入口近くの道路,jpeg,,https://www.douro.com/camera_img/014007.php,,decoded,,,,,,,,,アクセス案内の道路カメラ。ゲレンデ外,https://iwatekogen.jp/access/,2027-01-02
+ski-000177,たざわ湖スキー場,管理センター前,player,,http://122.249.124.12/viewer/live/index.html?lang=ja,,decoded,,,,,,,,,管理センター前の公式ビューアー。撮影時刻付きのゲレンデ画像を確認,https://www.tazawako-ski.com/,2027-01-02
+ski-000250,群馬みなかみ ほうだいぎスキー場,ファミリーゲレンデ 2,youtube_channel,YouTube,https://www.youtube.com/channel/UCEGtTnZoEFhF8NVF6-yps2Q/live,,decoded,,,,,,,,,公式の画角別チャンネルからライブ本編の再生を確認。個別動画IDは変わる,https://hodaigi.jp/live-camera/,2027-01-02
+ski-000250,群馬みなかみ ほうだいぎスキー場,第2ペアリフト方面,youtube_channel,YouTube,https://www.youtube.com/channel/UCrtjIgcBSawJ6nUoyS5cTtA/live,,decoded,,,,,,,,,公式の画角別チャンネルからライブ本編の再生を確認。個別動画IDは変わる,https://hodaigi.jp/live-camera/,2027-01-02
+ski-000325,菅平高原スノーリゾート,菅平サンホテルから裏太郎ファミリーゲレンデ（Cam2）,youtube,YouTube,https://www.youtube.com/watch?v=a6DK_OPbLM0,,decoded,,,,,,,,,ホテル配信のタイトルでCam2と確認。Cam1は別映像,https://www.cametan.com/map/3368.html,2027-01-02
+ski-000373,一の瀬ファミリースキー場,ホテルホゥルスから一の瀬ファミリー・焼額山方面,player,,http://www.shigakogen.gr.jp/live/live_camera_ichinose_ski.php,,decoded,,,,,,,,,志賀高原の公式ビューアー。ホテルホゥルスから一の瀬ファミリー方面,https://livecam.asia/nagano/yamanouchi/khuls.html,2027-01-02
+ski-000394,さかえ倶楽部スキー場,ゲレンデ（冬季）,mjpeg,,http://220.254.144.208/nphMotionJpeg?Resolution=640x480&Quality=Standard,,decoded,,,,,,,,,掲載先ビューアーから連続する640×480のJPEGフレームを取得,https://livecam.asia/nagano/sakae/sakae-club-ski.html,2027-01-02
+ski-000436,スノーパーク洞川,ごろごろ茶屋,mjpeg,,http://5656chaya.aa0.netvolante.jp:50000/nphMotionJpeg?Resolution=640x480&Quality=Standard,,decoded,,,,,,,,,掲載先ビューアーから連続する640×480のJPEGフレームを取得,https://tabide.com/ja/ski-resorts/snow-park-dorogawa/cameras/,2027-01-02
+ski-000267,妙高杉ノ原スキー場,降雪状況（SKIDAYのゲレンデトップ）,jpeg,SKIDAY,https://skiday.app/VRS5F9pI34lRb9HUzLBN/865036045478656/images/latest,,review,,,,,,,,,公式掲載の降雪状況。検証時は白一色で目盛りや降雪は判別不能,https://www.princehotels.co.jp/ski/myoko/livecamera/,2027-01-02
+ski-000267,妙高杉ノ原スキー場,三田原第2高速リフト山頂付近,jpeg,SKIDAY,https://skiday.app/VRS5F9pI34lRb9HUzLBN/869223046913099/images/latest,,decoded,,,,,,,,,公式サイトの見出しとSKIDAYのゲレンデ中腹のカメラIDが一致,https://www.princehotels.co.jp/ski/myoko/livecamera/,2027-01-02
+ski-000299,苗場スキー場,大斜面ゲレンデ,jpeg,SKIDAY,https://skiday.app/qNZn0zI8wvmOV2CZ3OFY/869223047452949/images/latest,,decoded,,,,,,,,,公式の大斜面ゲレンデ。旧配信は画像なしの表示,https://www.princehotels.co.jp/ski/naeba/livecamera/,2027-01-02
+ski-000299,苗場スキー場,ホテル前ゲレンデ,jpeg,SKIDAY,https://skiday.app/qNZn0zI8wvmOV2CZ3OFY/869223047442742/images/latest,,decoded,,,,,,,,,公式のホテル前。SKIDAYの山麓ホテル前とカメラID一致,https://www.princehotels.co.jp/ski/naeba/livecamera/,2027-01-02
+ski-000299,苗場スキー場,筍平ゲレンデ,jpeg,SKIDAY,https://skiday.app/qNZn0zI8wvmOV2CZ3OFY/869223047446750/images/latest,,decoded,,,,,,,,,公式の筍平ゲレンデ。画像内の撮影時刻を確認,https://www.princehotels.co.jp/ski/naeba/livecamera/,2027-01-02
+ski-000008,かぐらスキー場,田代エリア,jpeg,SKIDAY,https://skiday.app/i5tCGq5NoeXiz8wHgPQe/865036047347198/images/latest,,stale,,,,,,,,,1月2日夜に1月1日撮影の画像を確認。画面の日付に注意,https://www.princehotels.co.jp/ski/kagura/livecamera/,2027-01-02
+ski-000008,かぐらスキー場,かぐらエリア,jpeg,SKIDAY,https://skiday.app/i5tCGq5NoeXiz8wHgPQe/869223046913016/images/latest,,decoded,,,,,,,,,公式のかぐらエリア。メインゲレンデ内の正確な場所は未確認,https://www.princehotels.co.jp/ski/kagura/livecamera/,2027-01-02
+ski-000008,かぐらスキー場,みつまたエリア,jpeg,SKIDAY,https://skiday.app/i5tCGq5NoeXiz8wHgPQe/865036047347867/images/latest,,stale,,,,,,,,,1月2日夜に1月1日撮影の画像を確認。ファイル時刻と撮影日時が異なる,https://www.princehotels.co.jp/ski/kagura/livecamera/,2027-01-02
+ski-000402,めいほうスキー場,山頂（第二クワッド山頂）,jpeg,SKIDAY,https://skiday.app/HvgO2EZsxSoDlZQRQpr4/869223047455025/images/latest,,decoded,,,,,,,,,公式の山頂カメラ。SKIDAYとカメラID一致,https://www.meihoski.co.jp/winter/,2027-01-02
+ski-000402,めいほうスキー場,山麓,jpeg,,https://www.meihoski.co.jp/livecamera/base.php,,decoded,,,,,,,,,,https://www.meihoski.co.jp/winter/,2027-01-02
+ski-000402,めいほうスキー場,α5000,jpeg,,https://www.meihoski.co.jp/livecamera/alpha5000.php,,decoded,,,,,,,,,,https://www.meihoski.co.jp/winter/,2027-01-02
+ski-000402,めいほうスキー場,キッズエリア,jpeg,,https://www.meihoski.co.jp/livecamera/snowland.php,,decoded,,,,,,,,,,https://www.meihoski.co.jp/winter/,2027-01-02
+ski-000219,イナワシロ箕輪スキー場,B線リフト前,youtube,YouTube,https://www.youtube.com/watch?v=yN52DlwkD5M,,decoded,,,,,,,,,現行公式サイトが案内するYouTubeチャンネル。旧ゲレンデ画像と同一画角かは不明,https://inawashiro-minowa.com/,2027-01-02
+ski-000231,たんばらスキーパーク,センターコース,youtube,YouTube,https://www.youtube.com/watch?v=uZrwoAn86aA,,decoded,,,,,,,,,冬季公式ページの埋め込みと配信タイトルが一致,https://www.tambara.co.jp/winter/livecamera/,2027-01-02
+ski-000231,たんばらスキーパーク,たんばランド,youtube,YouTube,https://www.youtube.com/watch?v=0IDwApqNO5I,,decoded,,,,,,,,,冬季公式ページの埋め込みと配信タイトルが一致,https://www.tambara.co.jp/winter/livecamera/,2027-01-02
+ski-000231,たんばらスキーパーク,ファミリーコース,youtube,YouTube,https://www.youtube.com/watch?v=50hWUyF68ME,,decoded,,,,,,,,,冬季公式ページの埋め込みと配信タイトルが一致,https://www.tambara.co.jp/winter/livecamera/,2027-01-02
+ski-000231,たんばらスキーパーク,センターコース欄の静止画,jpeg,SKIDAY,https://skiday.app/XqmtM84yBd8LdRd7h5My/869223046914956/images/latest,,decoded,,,,,,,,,センターコース欄のSKIDAY。YouTubeのコース映像との同一性は未確定,https://www.tambara.co.jp/winter/livecamera/,2027-01-02
+ski-000016,滝野スノーワールド,中央口からカントリーハウス方面,jpeg,,https://takinopark.com/live_cam/country/takinocountry.jpg,,decoded,60,,,2027-01-02 17:57:21,,https://takinopark.com/weather/,,,公式のライブカメラ。画面時刻は17時57分20秒で夜間は更新が止まる可能性あり。ページの再読込設定は60秒。,https://takinopark.com/weather/,2027-01-02
+ski-000046,ダイナスティスキーリゾート,場内の樹木と雪面,jpeg,SKIDAY,https://skiday.app/ZNA1UbRKHmbAh40j19Lv/865036045484092/images/latest,,decoded,,,,2027-01-02 21:00:04,,,,,公式のライブカメラの埋め込みを確認。画面時刻20時59分59秒。,https://www.dynasty-resort.jp/,2027-01-02
+ski-000153,雫石スキー場,雫石ロープウェー山頂,jpeg,SKIDAY,https://skiday.app/9zrnwhEv0zRtnZ1j7sLg/865036040464693/images/latest,,decoded,,,,2027-01-02 21:00:13,,,,,公式ページで撮影位置と埋め込みを確認。画面時刻21時00分08秒。,https://www.princehotels.co.jp/ski/shizukuishi/livecamera/,2027-01-02
+ski-000159,みやぎ蔵王白石スキー場,建物前の雪面,youtube,YouTube,https://www.youtube.com/watch?v=NEo4kMrsPNM,,decoded,,,,,,,,,公式リンク先チャンネルのライブを再生。建物と圧雪車が映る。画面時刻21時12分57秒。,https://www.nposki.com/,2027-01-02
+ski-000164,みやぎ蔵王七ヶ宿スキー場,公式ライブ配信・撮影方向未確認,youtube,YouTube,https://www.youtube.com/watch?v=HiTINx1dOqM,,review,,,,,,,,,公式リンク先チャンネルのライブ。映像フレームは進むが夜間は真っ暗で撮影方向を判別できない。,https://zao-7kashuku.jp/ski/,2027-01-02
+ski-000215,北日光高畑スキー場,センターハウス前,youtube,YouTube,https://www.youtube.com/watch?v=GmO0HT323j4,,decoded,,,,,,,,,公式リンク先のライブ配信タイトルに撮影位置を明記。画面時刻21時12分46秒。,https://www.takahata-ski.net/,2027-01-02
+ski-000347,富士見パノラマリゾート,山頂,player,WebRTC,https://www.fujimipanorama.com/snow/livecamera/,,decoded,,,,,,,,,公式ページに山頂と明記。動画プレイヤーで再生を開始して確認。画面時刻21時14分14秒。,https://www.fujimipanorama.com/snow/livecamera/,2027-01-02
+ski-000021,カムイスキーリンクス,24時間降雪台,jpeg,SKIDAY,https://skiday.app/kZqeo91wlEjhcbAFKn7Y/869223040360529/images/latest,,decoded,,,,2027-01-02 21:10:24,,,image,KAMUI、24hr Snow Fallとcm目盛りを確認。リセット時刻は不明。,公式の観光案内とSKIDAYで降雪計を確認。画像は21時10分17秒。,https://taisetsu-kamui.jp/features/37574,2027-01-02
+ski-000036,美唄国設スキー場,山麓・管理棟,jpeg,SKIDAY,https://skiday.app/anG3vsX5jOn4DCPOqX4S/865036047359870/images/latest,,decoded,,,,2027-01-02 21:03:27,,,,,美唄市のカメラ2は管理棟、SKIDAYは山麓と記載。夜間は暗い。画面時刻21時03分18秒。,https://www.city.bibai.hokkaido.jp/soshiki/13/33479.html,2027-01-02
+ski-000381,焼額山スキー場,志賀高原焼額山,jpeg,SKIDAY,https://skiday.app/efKoWaBJLUt0iB2XXUio/869223046911846/images/latest,,decoded,,,,,,,,,公式の最初のカメラ。個別のコース名は不明,https://www.princehotels.co.jp/ski/shiga/livecamera/,2027-01-02
+ski-000381,焼額山スキー場,E1 サウスコース,jpeg,SKIDAY,https://skiday.app/efKoWaBJLUt0iB2XXUio/860728064757482/images/latest,,decoded,,,,,,,,,,https://www.princehotels.co.jp/ski/shiga/livecamera/,2027-01-02
+ski-000381,焼額山スキー場,本日の降雪,jpeg,SKIDAY,https://skiday.app/efKoWaBJLUt0iB2XXUio/865036047359763/images/latest,,decoded,,,,,,,image,公式の本日の降雪欄。0〜120の目盛りと16:00リセットの表示。単位は未確認,,https://www.princehotels.co.jp/ski/shiga/livecamera/,2027-01-02
+ski-000224,絶景・猪苗代スキー場,幸せの鐘,youtube,YouTube,https://www.youtube.com/watch?v=PdYsvmhiG8M,,decoded,,,,,,,,,公式サイトが案内するチャンネル。配信タイトルで画角を特定。中央・ミネロの旧案内との対応は不明,https://www.inawashiro-ski.com/livecamera/,2027-01-02
+ski-000224,絶景・猪苗代スキー場,スカイエリアから猪苗代湖方面,youtube,YouTube,https://www.youtube.com/watch?v=QCRZmXBEX-w,,decoded,,,,,,,,,公式サイトが案内するチャンネル。配信タイトルで画角を特定。中央・ミネロの旧案内との対応は不明,https://www.inawashiro-ski.com/livecamera/,2027-01-02
+ski-000022,サンタプレゼントパーク マロースゲレンデ,ゲレンデと降雪台,jpeg,SKIDAY,https://skiday.app/pIQrGfVBTV9dKA44tbWC/869223047442536/images/latest,,decoded,,,,2027-01-02 16:05:24,,,image,0から80までの目盛り。単位とリセット時刻は要確認。,画面時刻16時05分19秒。降雪台後方にゲレンデとリフト。,https://taisetsu-kamui.jp/features/37574,2027-01-02
+ski-000072,ぴっぷスキー場,ゲレンデ・リフト付近,jpeg,SKIDAY,https://skiday.app/cOU7ccAJCWObMQD7EUHQ/qEjydhpmHkCaDq8gTRLW/images/latest,,decoded,,,,2027-01-02 21:00:58,,,,,比布町ぴっぷスキー場のゲレンデ欄。画像にリフトと建物。,https://taisetsu-kamui.jp/features/37574,2027-01-02
+ski-000072,ぴっぷスキー場,降雪状況,jpeg,SKIDAY,https://skiday.app/cOU7ccAJCWObMQD7EUHQ/860728064756872/images/latest,,decoded,,,,2027-01-02 21:01:03,,,,,画面時刻21時00分49秒。夜間のため目盛りは未確認。,https://taisetsu-kamui.jp/features/37574,2027-01-02
+ski-000021,カムイスキーリンクス,山頂方面・撮影場所要確認,jpeg,,https://www.kamui-skilinks.com/api/live-camera/,,review,,,,,,,,,観光サイトは山頂、SKIDAY側はゲレンデベースとの記載があり方向は要確認。暗くて判別できず。,https://taisetsu-kamui.jp/features/37574,2027-01-02
+ski-000318,サンメドウズ清里スキー場,センターハウスから赤岳方面,jpeg,,https://www.sunmeadows.co.jp/cameradata/livecamera04.php,,decoded,,,,,,,,,現行の公式サイトに赤岳方面と明記。ゲレンデと照明を確認。カメラの時刻が取得時刻より約1分進んでいる。,https://www.sunmeadows.co.jp/winter/today/,2027-01-02
+ski-000318,サンメドウズ清里スキー場,ゲレンデ中腹・清里カフェから富士山方面,jpeg,,https://www.sunmeadows.co.jp/cameradata/livecamera02.php,,decoded,,,,,,,,,現行の公式サイトに清里カフェの位置を明記。リフトとゲレンデを確認。カメラの時刻が取得時刻より約1分進んでいる。,https://www.sunmeadows.co.jp/winter/today/,2027-01-02
+ski-000320,ふじてんスノーリゾート,ゲレンデ・可動式カメラ,player,VB Viewer,http://202.174.60.121/viewer/live/index.html?lang=ja,,decoded,,,,,,,,,公式の公開プレイヤーで画像を確認。可動式で撮影方向が変わる。コース名を確認し、固定方向とはみなさない。,https://www.fujiten.net/slopeguide/condition/,2027-01-02
+ski-000178,ジュネス栗駒スキー場,公式ライブカメラ・撮影方向未確認,jpeg,,http://115.179.110.55/cgi-bin/camera,,decoded,,,,,,,,,掲載元のカメラで画像を確認。夜間で画角は未確定,https://www.jeunesse-ski.com/08_live/,2027-01-02
+ski-000182,米沢スキー場,ゲレンデ（NCV）,player,,http://180.148.146.13/live/index.html?Language=1,,decoded,,,,,,,,,掲載元のカメラで画像を確認。夜間で画角は未確定,https://www.yonezawa-ski.co.jp/,2027-01-02

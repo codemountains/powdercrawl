@@ -1,5 +1,4 @@
 import { avalanchePath, webEnabled } from '../avalanche/service';
-import { transientRetryAfterSeconds } from '../d1-errors';
 import type { Env } from '../env';
 import { limitPeriodSeconds } from '../rate-limit';
 import { preferredFormat, representation } from './http';
@@ -7,6 +6,9 @@ import { type Locale, localPath, type Page } from './model';
 import { type ErrorContext, type ErrorStatus, errorPage } from './pages/error';
 import { renderPage } from './render/page';
 import { canonicalPageUrl, markdownPath } from './routes';
+
+/** How long a client should wait after a transient D1 failure. */
+const transientRetryAfterSeconds = 30;
 
 export type Format = 'html' | 'markdown';
 

@@ -1,9 +1,9 @@
+import { isTransientD1Error } from '@powdercrawl/snow-data/d1-errors';
 import { SnowData } from '@powdercrawl/snow-data/query';
 import { resolveRegionFilter } from '@powdercrawl/snow-data/query/filters';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { appEnabled, approvedPlace, avalanchePath, webEnabled } from '../avalanche/service';
-import { isTransientD1Error } from '../d1-errors';
 import type { Env } from '../env';
 import { executionContextOf, logError, requestRecord } from '../observability';
 import { limitPeriodSeconds } from '../rate-limit';

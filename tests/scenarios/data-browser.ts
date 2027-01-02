@@ -554,12 +554,21 @@ test('nearby snow shows station readings and lets visitors switch origins and pe
   assert.ok((await facts.innerText()).includes('山麓（推定）'));
   const updated = await checkDataTable(page, '6時間降雪量');
   assert.equal(await updated.locator('tbody tr').count(), 2);
+  await page.getByRole('link', { name: 'ライブカメラ', exact: true }).click();
+  assert.equal(new URL(page.url()).hash, '#live-cameras');
+  const cameras = await checkDataTable(page, 'アルペンクワッド', 'ライブカメラ');
+  assert.ok(await cameras.evaluate((table) => table.scrollWidth <= table.parentElement!.clientWidth));
+  const camera = cameras.getByRole('row').filter({ hasText: 'アルペンクワッド' });
+  const listing = await camera.getByRole('link', { name: '公式サイト' }).getAttribute('href');
+  const feed = await camera.getByRole('link', { name: 'YouTube' }).getAttribute('href');
+  assert.ok(listing && feed);
   await page
     .getByRole('main')
     .getByRole('link', { name: /Markdown/ })
     .first()
     .click();
   const markdown = await page.locator('body').innerText();
+  assert.ok(markdown.includes('## ライブカメラ') && markdown.includes(listing) && markdown.includes(feed));
   for (const text of ['山麓（推定）', '30.5 km', '6時間降雪量', '47 cm', sourceUrl('snc', hour), 'ski-resorts/LICENSE'])
     assert.ok(markdown.includes(text), text);
 });

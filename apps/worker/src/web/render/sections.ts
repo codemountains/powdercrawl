@@ -49,6 +49,7 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
     table = renderRankingTable(ranking, section.heading ?? pageTitle, lang);
   } else if (section.table) {
     const latest = section.table.presentation === 'latest';
+    const stacked = section.table.presentation === 'stacked';
     const { headers, rows, rowHeader = 0 } = latest ? latestMetricColumns(section.table) : section.table;
     const heads = headers.map((cell) => '<th scope="col">' + renderCell(cell, lang) + '</th>').join('');
     const body = rows
@@ -58,17 +59,19 @@ export function renderSection(section: Section, pageTitle: string, lang: Locale)
           cells
             .map((cell, i) => {
               const content = renderCell(cell, lang);
-              return i === rowHeader ? '<th scope="row">' + content + '</th>' : '<td>' + content + '</td>';
+              if (i === rowHeader) return '<th scope="row">' + content + '</th>';
+              if (!stacked) return '<td>' + content + '</td>';
+              const label = '<span class="cell-label" aria-hidden="true">' + renderCell(headers[i], lang) + '</span>';
+              return '<td>' + label + '<span>' + content + '</span></td>';
             })
             .join('') +
           '</tr>',
       )
       .join('');
-    const tableClass = latest
-      ? ' class="latest-readings"'
-      : section.table.presentation === 'pressure'
-        ? ' class="pressure-temperatures"'
-        : '';
+    let tableClass = '';
+    if (latest) tableClass = ' class="latest-readings"';
+    if (section.table.presentation === 'pressure') tableClass = ' class="pressure-temperatures"';
+    if (stacked) tableClass = ' class="stacked"';
     table =
       '<div class="scroll" tabindex="0" role="region" aria-label="' +
       title +

@@ -220,7 +220,7 @@ export type Table = {
   rowHeader?: number;
   visibleColumns?: number;
 } & (
-  | { presentation?: 'latest' | 'hourly' | 'daily' | 'pressure'; rows: Cell[][] }
+  | { presentation?: 'latest' | 'hourly' | 'daily' | 'pressure' | 'stacked'; rows: Cell[][] }
   | {
       presentation: 'ranking';
       periodHours: number;

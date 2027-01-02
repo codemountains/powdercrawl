@@ -4,9 +4,10 @@ import { normalizeStationQuery } from '@powdercrawl/snow-data/query/filters';
 import { normalizeAreaInput } from '@powdercrawl/snow-data/stations/regions';
 import * as z from 'zod';
 import type { Env } from '../env';
+import index from '../live-camera-index.json' with { type: 'json' };
+import { type CameraView, camerasForResort, cameraView, feedWarning } from '../live-cameras';
 import type { RequestRecord } from '../observability';
 import { translator } from '../web/model';
-import index from './live-camera-index.json' with { type: 'json' };
 import { cacheJsonSchema } from './schema-cache';
 import { language, placeQuery } from './schemas';
 
@@ -28,46 +29,6 @@ export const cameraSelection = z
   .refine((s) => !s.query || !!normalizeAreaInput(s.query), 'Enter a ski resort name.');
 
 const place = z.object({ id: resortId, name: z.string(), location: z.string(), cameraCount: z.int() });
-const page = z.object({
-  url: z.url(),
-  sourceType: z.string(),
-  listingStatus: z.enum(['listed', 'candidate']),
-  checkedOn: z.iso.date(),
-});
-const feed = z.object({
-  url: z.url(),
-  format: z.string(),
-  provider: z.string().nullable(),
-  access: z.enum(['latest_image', 'weathernews_index', 'stream', 'watch_page', 'channel_live_page', 'embedded_player']),
-  checkResult: z.string(),
-  checkedOn: z.iso.date(),
-  reportedIntervalSeconds: z.int().positive().nullable(),
-  reportedIntervalKind: z.enum(['image_update', 'page_reload', 'unspecified']).nullable(),
-  intervalSourceUrl: z.url().nullable(),
-  observedGapSeconds: z.int().positive().nullable().describe('A past file-time gap, not a guaranteed update interval.'),
-  lastFileTimeJst: z.iso
-    .datetime({ offset: true })
-    .nullable()
-    .describe('File time at the survey, not a live capture time.'),
-});
-const gauge = z.object({
-  position: z.string(),
-  kind: z.enum(['snow_depth', 'new_snow', 'unknown']),
-  unit: z.enum(['cm', 'm', 'unknown']),
-  resetJst: z.string().nullable(),
-  evidence: z.enum(['image', 'thumbnail']),
-  feedUrl: z.url(),
-});
-const view = z.object({
-  id: z.string(),
-  location: z.string(),
-  elevationM: z.int().nullable(),
-  status: z.enum(['verified', 'candidate']).describe('Identity of the view, independent of stream availability.'),
-  relation: z.enum(['on_site', 'nearby', 'unknown']),
-  pages: z.array(page),
-  feeds: z.array(feed),
-  gauges: z.array(gauge),
-});
 export const cameraResult = z.object({
   status: z.enum(['cameras', 'candidates', 'not_found', 'no_cameras']),
   query: z.string().nullable(),
@@ -77,9 +38,9 @@ export const cameraResult = z.object({
   offset: z.int(),
   guidance: z.string(),
   cameras: z.array(
-    view.extend({
-      feeds: z.array(feed.extend({ instructions: z.string() })),
-      gauges: z.array(gauge.extend({ instructions: z.string() })),
+    cameraView.extend({
+      feeds: z.array(cameraView.shape.feeds.element.extend({ instructions: z.string() })),
+      gauges: z.array(cameraView.shape.gauges.element.extend({ instructions: z.string() })),
     }),
   ),
 });
@@ -148,30 +109,31 @@ export function liveCameras({ query: input, place_id, offset, lang = 'ja' }: z.i
     ),
     embedded_player: t('掲載元のプレーヤーで映像と撮影日時を確認。', 'Check the source player and frame timestamp.'),
   };
-  function feedInstructions(f: z.infer<typeof feed>) {
+  function feedInstructions(f: CameraView['feeds'][number]) {
     const steps = [access[f.access]];
-    if (f.checkResult === 'stale') {
+    const warning = feedWarning(f);
+    if (warning === 'stale') {
       steps.push(
         t(
           '調査時は古い画像。新しい撮影日時を確認できるまで現況には使わない。',
           'The survey found a stale image. Verify a new capture time before reporting current conditions.',
         ),
       );
-    } else if (f.checkResult === 'placeholder') {
+    } else if (warning === 'placeholder') {
       steps.push(
         t(
           '調査時は停止表示。別の配信か掲載元を確認。',
           'The survey found a placeholder. Check another feed or the listing.',
         ),
       );
-    } else if (f.checkResult === 'review') {
+    } else if (warning === 'review') {
       steps.push(
         t(
           '調査時は要確認。掲載元で画角と撮影日時を照合できなければ現況は不明。',
           'Flagged for review. Report current conditions as unknown unless the source confirms the view and capture time.',
         ),
       );
-    } else if (['http_403', 'http_404', 'unreachable', 'not_decoded', 'empty_response'].includes(f.checkResult)) {
+    } else if (warning === 'unavailable') {
       steps.push(
         t(
           '調査時は直接取得できず。掲載元の公開プレーヤーか同じ画角の別配信を確認。',
@@ -202,14 +164,11 @@ export function liveCameras({ query: input, place_id, offset, lang = 'ja' }: z.i
     snow_depth: t('固定雪尺と雪面の交点で積雪深を読む。積雪深の差を降雪量に換算しない。', index.guidance.snow_depth),
     unknown: t('目盛り、単位、用途が不明な場合は数値を出さず、見える状況のみ説明する。', index.guidance.unknown),
   };
-  const cameras = z
-    .array(view)
-    .parse(JSON.parse(selected.cameras))
-    .map((c) => ({
-      ...c,
-      feeds: c.feeds.map((f) => ({ ...f, instructions: feedInstructions(f) })),
-      gauges: c.gauges.map((g) => ({ ...g, instructions: methods[g.kind] })),
-    }));
+  const cameras = camerasForResort(selected).map((c) => ({
+    ...c,
+    feeds: c.feeds.map((f) => ({ ...f, instructions: feedInstructions(f) })),
+    gauges: c.gauges.map((g) => ({ ...g, instructions: methods[g.kind] })),
+  }));
   const guidance = [
     t(
       '掲載元を引用し、画角を確認。連続した映像で降雪中か地面の積雪かを区別する。',

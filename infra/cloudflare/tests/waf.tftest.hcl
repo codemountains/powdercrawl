@@ -45,7 +45,10 @@ run "preview_public_rules" {
       cloudflare_ruleset.custom.rules[3].enabled &&
       cloudflare_ruleset.custom.rules[3].action == "block" &&
       startswith(cloudflare_ruleset.custom.rules[3].expression, "http.host in {\"powdercrawl.com\" ${jsonencode(var.waf_verify_hostname)}}\nand ${local.forecast_path}\nand not (${local.forecast_assistant})\nand (\n  cf.client.bot\n") &&
-      toset(local.forecast_paths) == toset(["/forecast", "/forecast.md", "/ja/forecast", "/ja/forecast.md", "/en/forecast", "/en/forecast.md"]) &&
+      toset(local.forecast_paths) == toset([
+        "/forecast", "/forecast.md", "/ja/forecast", "/ja/forecast.md", "/en/forecast", "/en/forecast.md",
+        "/forecast/map", "/forecast/map.md", "/ja/forecast/map", "/ja/forecast/map.md", "/en/forecast/map", "/en/forecast/map.md"
+      ]) &&
       alltrue([for marker in ["meta-externalagent", "meta-webindexer", "meta-externalads", "bot", "crawl", "spider", "slurp"] :
         strcontains(cloudflare_ruleset.custom.rules[3].expression, "http.user_agent wildcard \"*${marker}*\"")
       ])

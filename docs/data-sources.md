@@ -24,7 +24,13 @@ JMA uses sunshine recorders at meteorological observatories and special automate
 
 Only weather stations, such as meteorological observatories, report weather and horizontal visibility in the map. The weather is from automatic observation and arrives as a numeric code. The map has no code table, so the [labels](../packages/snow-data/src/jma/weather-codes.ts) follow the inline table on the [AMeDAS page](https://www.jma.go.jp/bosai/amedas/), which also names code 30 unknown weather and code 31 missing.
 
-Beyond its [non-goals](product.md#out-of-scope), Powdercrawl omits JMA's climatological normals, ratios to normal, all-time records, analyzed snow depth or snowfall, and surface pressure.
+Beyond its [non-goals](product.md#out-of-scope), Powdercrawl omits JMA's climatological normals, ratios to normal, all-time records, analyzed snow depth, and surface pressure.
+
+## Weather map
+
+JMA publishes [hourly analyzed snowfall](https://www.jma.go.jp/jma/kishou/know/kurashi/snow.html) on a roughly 5 km grid. The [map tiles](https://www.jma.go.jp/bosai/snow/) encode classes of snowfall in centimetres. The same [time list](https://www.jma.go.jp/bosai/jmatile/data/snow/targetTimes.json) also includes short-range forecasts. Analysis entries have matching base and valid times. [JMA’s terms](https://www.jma.go.jp/jma/kishou/info/coment.html) call for source attribution and identification of edits. [GSI’s terrain tiles](https://maps.gsi.go.jp/development/ichiran.html#hillshademap) are subject to the [GSI tile usage conditions](https://maps.gsi.go.jp/help/use.html).
+
+The [Open-Meteo database on AWS](https://registry.opendata.aws/open-meteo/) is available under CC BY 4.0. Its [spatial files](https://github.com/open-meteo/open-data#updates-to-real-time-weather-forecasts) keep each run’s native time steps. An accumulation covers the interval ending at the valid time. The initial step has no preceding interval. Snowfall water equivalent measures the water content of snow in millimetres. The [MSM surface inventory](https://openmeteo.s3.amazonaws.com/data_spatial/jma_msm/latest.json) supplies total precipitation without a separate snowfall field. The [MSM initial state](https://www.jma.go.jp/jma/kishou/books/nwpkaisetu/latest/1_7_5.pdf) combines analysis and model information.
 
 ## Satellite snow cover
 

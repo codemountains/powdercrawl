@@ -41,6 +41,7 @@ for (const [env, worker, requests, reads] of [
       READ_LIMIT: reads,
       FORECAST_LIMIT: env ? '843075' : '843076',
       SNOW_TILE_LIMIT: env ? '843077' : '843078',
+      WEATHER_MAP_LIMIT: env ? '843079' : '843080',
     });
     assert.ok(['shadow', 'enforce'].includes(String(config.vars.READ_LIMIT_MODE)), 'READ_LIMIT_MODE');
     assert.equal(config.vars.FORECAST_ENABLED, 'true');

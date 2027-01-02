@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { runReleaseProbe } from '../../scripts/release/probe.mjs';
 import { runVerification } from '../../scripts/release/verification.mjs';
@@ -200,6 +201,26 @@ try {
   assert.equal(webLogo.status, 200);
   assert.equal(webLogo.headers.get('content-type'), 'image/png');
   assert.deepEqual(Buffer.from(await webLogo.arrayBuffer()), logo);
+  const mapModule = await runtime.dispatchFetch(origin + '/weather-map/map.js');
+  assert.equal(mapModule.status, 200);
+  assert.equal(mapModule.headers.get('access-control-allow-origin'), '*');
+  await mapModule.body?.cancel();
+  // A cached gzip file must decode exactly once, just like the original R2 response.
+  const grid = Buffer.from(new Float32Array([1.2, -3, 5.6, NaN]).buffer);
+  const file = 'icon/2027010100/2027010101-surface.bin';
+  const bucket = await runtime.getR2Bucket('RAW');
+  await bucket.put('weather-map/v1/' + file, gzipSync(grid));
+  for (let i = 0; ; i++) {
+    const response = await runtime.dispatchFetch(origin + '/api/weather-map/' + file, {
+      headers: { 'Accept-Encoding': 'gzip' },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('access-control-allow-origin'), '*');
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), grid);
+    if (response.headers.get('cf-cache-status') === 'HIT') break;
+    assert.ok(i < 10, 'Weather grid reached the edge cache');
+    await delay(50);
+  }
   const { results: activeStations } = await db
     .prepare('SELECT id, region_id,snow_id FROM stations WHERE is_active=1 ORDER BY id')
     .all();

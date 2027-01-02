@@ -17,6 +17,8 @@ import {
   snowCoverApi,
   snowCoverPath,
   snowfallRankingPath,
+  weatherMapApi,
+  weatherMapPath,
 } from './model';
 import { guide } from './pages/guide';
 import { errorResponse, pageResponse, requestView } from './respond';
@@ -60,10 +62,17 @@ export function createWebApp() {
     const { snowCoverResponse } = await import('../viirs/api');
     return snowCoverResponse(c.req.raw, c.env, (task) => c.executionCtx.waitUntil(task));
   });
+  app.use(weatherMapApi + '/*', cors({ origin: '*', allowMethods: ['GET'], exposeHeaders: ['ETag'] }));
+  app.get(weatherMapApi + '/*', async (c) => {
+    if (c.env.FORECAST_ENABLED !== 'true') return c.body(null, 404);
+    const { weatherMapResponse } = await import('../weather-map/api');
+    return weatherMapResponse(c.req.raw, c.env, (task) => c.executionCtx.waitUntil(task));
+  });
   app.get('*', async (c) => {
     const url = new URL(c.req.url);
     const { lang, path, explicitMd, format } = requestView(url, c.req.header('Accept') ?? null);
     const now = Date.now();
+    const forecastEnabled = c.env.FORECAST_ENABLED === 'true';
     const record = requestRecord(c.req.raw);
     const generation = { rowsRead: 0 };
     record.lang = lang;
@@ -90,7 +99,14 @@ export function createWebApp() {
       return response;
     }
     if (['/llms.txt', '/robots.txt', apiCatalogPath].includes(url.pathname) || isSitemap(url.pathname)) {
-      return (await discovery(url.pathname, url.origin, snowData(), webEnabled(c.env), appEnabled(c.env)))!;
+      return (await discovery(
+        url.pathname,
+        url.origin,
+        snowData(),
+        webEnabled(c.env),
+        appEnabled(c.env),
+        forecastEnabled,
+      ))!;
     }
     if (format) record.format = format;
     if (!format) return errorResponse(c.env, c.req.raw, 406);
@@ -114,14 +130,18 @@ export function createWebApp() {
       return avalanchePage(c.env, c.req.raw, lang, format);
     }
 
-    const forecastEnabled = c.env.FORECAST_ENABLED === 'true';
-    if (path === forecastPath || path === '/ja' + forecastPath) {
+    const forecastRoute = path.startsWith('/ja/') ? path.slice(3) : path;
+    if (forecastRoute === forecastPath || forecastRoute === weatherMapPath) {
       if (!forecastEnabled) return errorResponse(c.env, c.req.raw, 404);
       // Sites that link here, such as ChatGPT, append utm_* parameters, which the strict forecast query rejects.
       const tracking = [...url.searchParams.keys()].filter((name) => name.startsWith('utm_'));
       for (const name of tracking) url.searchParams.delete(name);
-      if (path !== forecastPath) url.pathname = forecastPath + (explicitMd ? '.md' : '');
-      if (path !== forecastPath || tracking.length) return c.redirect(url.href, 308);
+      if (path !== forecastRoute) url.pathname = forecastRoute + (explicitMd ? '.md' : '');
+      if (path !== forecastRoute || tracking.length) return c.redirect(url.href, 308);
+      if (path === weatherMapPath) {
+        const { weatherMapPage } = await import('./pages/weather-map');
+        return weatherMapPage(c.env, c.req.raw, lang, format, (task) => c.executionCtx.waitUntil(task));
+      }
       // Forecasts have their own expiry, independent of observation revisions.
       const { forecastPage } = await import('./pages/forecast');
       const page = await forecastPage(c.env, c.req.raw, url, lang, c.executionCtx);

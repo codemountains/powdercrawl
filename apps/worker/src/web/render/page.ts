@@ -45,6 +45,7 @@ function renderMain(page: Page, lang: Locale, closing: Closing) {
     context +
     views +
     (page.snowCoverMap ?? '') +
+    (page.weatherMap ?? '') +
     (page.avalanche?.html ?? '') +
     '<div class="data-sections">' +
     sections +
@@ -61,6 +62,7 @@ export function renderPage(
   lang: Locale,
   markdown: boolean,
   avalancheRoute?: string,
+  forecastEnabled = false,
 ) {
   const t = translator(lang);
   const here = localPath(path, lang);
@@ -205,7 +207,7 @@ export function renderPage(
     '</script></head><body><a class="skip" href="#main">' +
     t('本文へ', 'Skip to content') +
     '</a>' +
-    renderSiteHeader(lang, path, alternate, avalancheRoute) +
+    renderSiteHeader(lang, path, alternate, avalancheRoute, forecastEnabled) +
     '<main id="main">' +
     renderMain(shown, lang, closing) +
     '</main><footer>' +

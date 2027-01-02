@@ -25,6 +25,8 @@ const staticHeaders = [
   // The MCP App imports the same map modules as the website from a sandboxed iframe.
   '/viirs/*',
   '  Access-Control-Allow-Origin: *',
+  '/weather-map/*',
+  '  Access-Control-Allow-Origin: *',
 ];
 if (!process.argv.includes('--production')) staticHeaders.push('/*', '  X-Robots-Tag: noindex, follow');
 await writeFile(new URL('../../apps/worker/public/_headers', import.meta.url), staticHeaders.join('\n') + '\n');

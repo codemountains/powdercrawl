@@ -393,8 +393,10 @@ test('methodology separates observations, calculations and forecasts in both for
       assert.equal(response.status, 200);
       const body = await response.text();
       const chapters = body.split(extension ? /^## .+$/m : /<h2>[^<]+<\/h2>/);
-      assert.equal(chapters.length, 5, prefix + '/methodology' + extension);
-      const [, official, service, satellite, forecasts] = chapters;
+      assert.equal(chapters.length, 6, prefix + '/methodology' + extension);
+      const [, official, service, satellite, weatherMap, forecasts] = chapters;
+      assert.match(weatherMap, /MSM/);
+      assert.match(weatherMap, /snowfall water equivalent|降雪水量/i);
       assert.match(satellite, /VJ110A1F/);
       assert.match(satellite, /Cloud\\?_Persistence/);
       assert.match(satellite, /10\.5067\/2YJ7GZPW2NNB/);

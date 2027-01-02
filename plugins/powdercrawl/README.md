@@ -5,6 +5,7 @@ Find your next powder day in Japan. This plugin connects your AI assistant to Po
 With it, your assistant can:
 
 - look up snowfall and snow depth at the stations near a mountain or ski resort
+- follow snowfall, wind and temperatures aloft from past analyses into model forecasts on a map
 - rank stations by snowfall, nationwide or by region
 - check temperature, wind, precipitation, humidity, and visibility at a station
 - read weather balloon observations at 850, 700, and 500 hPa

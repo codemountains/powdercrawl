@@ -37,8 +37,8 @@ Typical questions:
 - **Freshness first.** The latest observations and forecast updates matter most. Keep the time a forecast describes separate from the time it was retrieved.
 - **Data, not opinions.** No subjective ratings.
 - **Preserve forecasts.** Calculate metrics from observations. Relay external forecasts without changing their values, units, times, missing data or meaning. Leave each model’s output separate.
-- **AI as the interface.** Interpretation, analysis, and visualization belong to the AI client.
-- **Minimal UI.** Most pages use text and tables. The satellite map shows the extent of snow between stations and separates same-day detections from older observations. Prioritize snowy regions with many ski resorts in the opening view so riders can compare destinations at a glance. Keep nationwide coverage within easy reach.
+- **AI as the interface.** AI clients interpret and analyze the data. Shared maps help riders and their AI clients explore patterns across places and times.
+- **Minimal UI.** Most pages use text and tables. Maps show where snow cover extends between stations and how snowfall moves across terrain. Keep satellite detections, analyzed snowfall and model forecasts distinct. Prioritize snowy regions with many ski resorts in the opening view so riders can compare destinations at a glance. Keep nationwide coverage within easy reach.
 - **Open access.** No sign-up or login.
 - **Recent data only.** Keep weather observations in a rolling window.
 - **Single source of truth.** HTML, Markdown, and MCP share one query layer and return the same numbers.
@@ -59,7 +59,7 @@ The official name is **Powdercrawl**.
 
 **Crawling.** Powdercrawl welcomes AI crawlers on observation pages. [`robots.txt`](../apps/worker/src/web/discovery.ts) declares [Content Signals](https://contentsignals.org/) that permit search, AI input, and AI training, because reach in AI answers matters more than page views. It turns away SemrushBot, DataForSeoBot, MJ12bot and SERankingBacklinksBot, which crawl every page for SEO analysis and serve none of these uses. We exclude [forecast pages](../apps/worker/src/web/pages/forecast.ts) from automated crawling because fetching a new forecast for every location can exhaust the shared allowance that riders and their AI clients depend on.
 
-**MCP.** The server needs no authentication and is read-only. AI clients can cite observations using their observation time or reporting date, quality information, source, and matching web page. Clients can render the data themselves. The satellite tool also offers a map in MCP Apps while keeping the same values in text and structured data. The [JAN avalanche display](data-sources.md#avalanche-information) is an exception. Its required presentation and expiry make a dedicated view necessary. Markdown and clients without MCP Apps link to that view so that a saved answer cannot repeat an outdated rating. The [issue and expiry times](../apps/worker/src/mcp/avalanche.ts) help readers of a saved chat tell when to check again.
+**MCP.** The server needs no authentication and is read-only. AI clients can cite observations using their observation time or reporting date, quality information, source, and matching web page. Clients can render the data themselves. The satellite and weather tools offer maps in MCP Apps. Each provides the same selection and source information in text and structured data. The [JAN avalanche display](data-sources.md#avalanche-information) is an exception. Its required presentation and expiry make a dedicated view necessary. Markdown and clients without MCP Apps link to that view so that a saved answer cannot repeat an outdated rating. The [issue and expiry times](../apps/worker/src/mcp/avalanche.ts) help readers of a saved chat tell when to check again.
 
 **Search and rankings.** Compare stations only at a common reference time. Rank by the metric value alone, give equal values the same rank, exclude missing, stale, and low-quality readings, and report how many stations were ranked and excluded. Use no weighting or scores. A recent-snowfall search can only show that snow fell, not that it is still falling.
 
@@ -67,7 +67,7 @@ The official name is **Powdercrawl**.
 
 | Party | Responsible for |
 | --- | --- |
-| Powdercrawl | Maintain ski resort locations and use [MountainSet JP](data-sources.md#mountain-locations) for mountain names and positions. Collect, validate, search and aggregate observations. Retrieve and cite external forecasts on demand |
+| Powdercrawl | Maintain ski resort locations and use [MountainSet JP](data-sources.md#mountain-locations) for mountain names and positions. Collect, validate, search and aggregate observations. Retrieve and cite external forecasts |
 | AI client | Identify the rider's intended destination, compare observations with forecasts, interpret and visualize the data, and recommend where to ride |
 | User | Choose where to ride, check local conditions, and judge safety |
 
@@ -91,9 +91,9 @@ The following are deliberate non-goals:
 - Long-term archives, past-season data, and year-over-year comparisons
 - Creating, adjusting or blending forecasts, including calculating new snowfall totals from forecast values
 - Powder scores, snow quality ratings, rideability ratings, and custom anomaly detection
-- Interactive maps beyond satellite snow cover, charts, and dashboards
+- Charts and dashboards
 - Powdercrawl's own LLM or chat
-- A general-purpose REST API beyond the snow cover endpoints, SDKs, or a CLI
+- A general-purpose REST API, SDKs, or a CLI
 - Accounts, favorites, notifications, ads, and paid plans
 - Designing for features that are not yet planned
 
@@ -126,6 +126,6 @@ Page views matter less than how often AI clients fetch, cite, and use the data.
 | OpenAI, Claude, and Muse logos on the connect button | Owned by their respective rights holders. See [asset sources](../apps/worker/public/clients/LICENSE.txt). |
 | GitHub Invertocat linking to the repository | Owned by GitHub. See [GitHub’s logo guidelines](https://brand.github.com/foundations/logo). |
 | `cursor.svg` in `apps/worker/public/clients` (Lobe Icons) | MIT (`LICENSE.txt` in the same folder). The mark belongs to its owner. |
-| MapLibre GL JS for the satellite map | [BSD-3-Clause](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt), bundled with its [static assets](../scripts/build/viirs-map.mjs) |
+| MapLibre GL JS for both maps | [BSD-3-Clause](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt), bundled with its [static assets](../scripts/build/viirs-map.mjs) |
 | Geist in `apps/worker/public/fonts` | SIL Open Font License 1.1 (`Geist-OFL.txt`) |
 | `apps/worker/public/pagefind`, generated at build time | MIT (`LICENSE.txt` is added at build time) |

@@ -83,6 +83,7 @@ export async function discovery(
   data: SnowData,
   avalancheWeb = false,
   avalancheApp = false,
+  forecastEnabled = false,
 ) {
   if (path === '/robots.txt') {
     return new Response(
@@ -106,6 +107,11 @@ export async function discovery(
       '',
       '## Data',
       '',
+      ...(forecastEnabled
+        ? [
+            `- [Weather map](${origin}/en/methodology#weather-map) — call show_weather_map to play JMA 3-hour snowfall analyses in cm and model forecasts of snowfall water equivalent or precipitation in mm, 10 m wind and temperatures at 850 or 700 hPa. Cite the analysis time or forecast model, run and valid time separately. Missing layers are unknown.`,
+          ]
+        : []),
       `- [Satellite snow cover](${origin}/en/snow-cover.md) — call show_snow_cover or GET /api/snow-cover with optional latitude and longitude together and date (YYYY-MM-DD, UTC). Cite NASA NSIDC DAAC VJ110A1F V2, the product date and pixel observation date. Snow cover does not measure depth or snowfall. Null means unknown.`,
       ...(avalancheWeb
         ? [

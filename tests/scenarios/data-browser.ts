@@ -462,6 +462,7 @@ test('guides, legal pages and error pages share one layout on mobile and desktop
             'get_upper_air_observations',
             'get_upper_air_history',
             'show_snow_cover',
+            'show_weather_map',
             'get_weather_forecast',
             'compare_places',
           ]);

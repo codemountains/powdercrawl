@@ -1,4 +1,12 @@
-import { type Locale, localPath, matchSnowfallRanking, snowCoverPath, snowfallTotalsPath, translator } from '../model';
+import {
+  type Locale,
+  localPath,
+  matchSnowfallRanking,
+  snowCoverPath,
+  snowfallTotalsPath,
+  translator,
+  weatherMapPath,
+} from '../model';
 import { escapeHtml } from './html';
 import { icon } from './icons';
 
@@ -8,7 +16,13 @@ interface NavigationItem {
   hint?: string;
 }
 
-export function renderSiteHeader(lang: Locale, path: string, alternate: string, avalancheRoute?: string) {
+export function renderSiteHeader(
+  lang: Locale,
+  path: string,
+  alternate: string,
+  avalancheRoute?: string,
+  forecastEnabled = false,
+) {
   const t = translator(lang);
   const nearby = t('周辺の降雪量と積雪深を見る', 'See snowfall and snow depth nearby');
   const placeGroups: NavigationItem[][] = [
@@ -27,6 +41,7 @@ export function renderSiteHeader(lang: Locale, path: string, alternate: string, 
   ];
   const others: NavigationItem[] = [
     { label: t('ランキング', 'Rankings'), route: '/rankings' },
+    ...(forecastEnabled ? [{ label: t('気象マップ', 'Weather map'), route: weatherMapPath }] : []),
     { label: t('積雪域', 'Snow cover'), route: snowCoverPath },
     { label: t('高層観測', 'Upper air'), route: '/upper-air' },
     ...(avalancheRoute ? [{ label: t('雪崩情報', 'Avalanche info'), route: avalancheRoute }] : []),

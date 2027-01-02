@@ -72,6 +72,7 @@ All tools are read-only. The [connection guide](https://powdercrawl.com/en/docs/
 | `search_stations` | Stations matching a name, reading, address, or station number |
 | `list_regions` | Regions, prefectures, and areas accepted by the `region` argument |
 | `find_nearby_stations` | Stations near a coordinate, sorted by distance |
+| `show_weather_map` | An interactive timeline of JMA snowfall analyses and model forecasts with wind and temperatures aloft, plus the available times and a [map link](https://powdercrawl.com/en/forecast/map) |
 | `show_snow_cover` | NASA VIIRS satellite snow cover across Japan, optionally with the observation date and snow detection at a point |
 | `get_nearby_snow` | Snow depth and snowfall at nearby JMA stations for a mountain or ski resort, or matching places to choose from |
 | `get_latest_observations` | The latest snow, precipitation, temperature, wind, and weather at a station |

@@ -39,7 +39,7 @@ function verification(
       assert.match(headers.get('User-Agent') ?? '', /bot/);
       return botDataResponse();
     }
-    if (url.pathname === '/forecast') {
+    if (url.pathname === '/forecast' || url.pathname === '/forecast/map') {
       assert.equal(headers.get('Accept'), 'application/json');
       return forecastResponse(headers.get('User-Agent')?.startsWith('ExaUser/') === true);
     }

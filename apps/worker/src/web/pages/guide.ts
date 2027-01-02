@@ -33,6 +33,7 @@ import {
   snowfallTotalsPath,
   statusPageUrl,
   translator,
+  weatherMapPath,
 } from '../model';
 import { privacyPage } from './privacy';
 import { termsPage } from './terms';
@@ -48,6 +49,8 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
   const rankings = l('過去24時間の降雪量ランキング', '24-hour snowfall ranking', rankingPath);
   const stations = l('観測所一覧', 'Station directory', '/stations');
   const snowCover = l('衛星積雪域マップ', 'Satellite snow cover map', snowCoverPath);
+  const weatherMap =
+    env.FORECAST_ENABLED === 'true' ? [l('降雪・風の地図', 'Snowfall and wind map', weatherMapPath)] : [];
   const destinations = l('山・スキー場から探す', 'Search by mountain or ski resort', nearbySnowPath);
   const skiResorts = l('スキー場一覧', 'Ski resorts', '/ski-resorts');
   const mountains = l('山一覧', 'Mountains', '/mountains');
@@ -136,7 +139,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
           {
             heading: stationSearch.label,
             paragraphs: [stationSearch.headline.join(' '), stationSearch.descriptionPhrases.join('')],
-            links: [stations, destinations, snowCover, ...(avalanche ? [avalanche] : [])],
+            links: [stations, destinations, snowCover, ...weatherMap, ...(avalanche ? [avalanche] : [])],
           },
           { heading: faq.heading },
           ...faq.groups.flatMap<Section>((group) => [
@@ -613,6 +616,13 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                   ),
                 ],
                 [
+                  'show_weather_map',
+                  t(
+                    '解析降雪量から予報まで地図でたどる。model で icon、ifs、gfs、msm を切り替える。wind で地上の風、temperature に 850 または 700 を指定して上空の気温を表示する。latitude と longitude で中心を指定できる。',
+                    'Follow snowfall from analysis to forecast. Use model to select icon, ifs, gfs or msm. Set wind for surface flow and temperature to 850 or 700 for temperatures aloft. Supply latitude and longitude to center the map.',
+                  ),
+                ],
+                [
                   'get_weather_forecast',
                   t(
                     '山やスキー場の place_id、または緯度・経度と任意の標高（m）で、Open-Meteo の毎時予報と日別降雪量を取得する。スキー場の point は上部（upper、既定）か麓（base）を指定する。forecast_days は日本時間の今日から1〜7日間（既定3日）。models でモデル、hourly で毎時の項目を選ぶ。上空の気温は hourly に temperature_850hPa、temperature_700hPa、temperature_500hPa を指定する',
@@ -658,6 +668,7 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               rankings,
               upperAir,
               snowCover,
+              ...weatherMap,
               l('予報の見方', 'Reading forecasts', '/methodology#forecast'),
             ],
           },
@@ -984,8 +995,36 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             links: [snowCover, link('NASA NSIDC DAAC · VJ110A1F Version 2', 'https://doi.org/10.5067/2YJ7GZPW2NNB')],
           },
           {
+            id: 'weather-map',
+            heading: t('降雪・風の地図の見方', 'Reading the snowfall and wind map'),
+            paragraphs: [
+              t(
+                '過去の色は、表示時刻までの3時間に降った雪の量（cm）です。気象庁が観測や気象モデルを使って約5 km四方ごとに推定した値で、観測所の実測値とは異なります。1時間ずつ進めると集計期間が重なるため、各時刻の値は足せません。',
+                'Past colours show JMA’s estimate of snowfall (cm) over the three hours ending at the displayed time. Each cell covers roughly 5 km on a side and may differ from station measurements. Consecutive hours overlap, so their totals cannot be added.',
+              ),
+              t(
+                '予報に入ると単位が変わります。降雪水量（mm）はその期間に降る雪をとかしたときの水の深さです。降水量（mm）は雨や雪などを含みます。MSM の格子には降雪水量がありません。モデルを切り替えて比べるときは、対象時刻と集計期間をそろえてください。',
+                'The units change at the forecast boundary. Snowfall water equivalent (mm) is the depth of water in the snow expected during the interval. Total precipitation (mm) includes rain and snow. The MSM grid lacks a separate snowfall field. Compare models at the same time and over the same interval.',
+              ),
+              t(
+                '流線は地上10 mの風、等温線は850・700 hPaの気温です。過去は3時間ごとの気象庁メソモデル（MSM）の初期値を使います。解析に基づくモデルの状態で、観測値とは区別します。初期時刻はモデル計算の起点です。対象時刻や取得時刻とは異なります。',
+                'Streamlines show wind at 10 m. Contours show temperature at 850 or 700 hPa. Historical overlays use three-hourly JMA MSM initial states based on analyses. An initial state describes the model at the start of its run. Distinguish the run time from the time the data describe and the retrieval time.',
+              ),
+              t(
+                '地図は Open-Meteo のモデル別の格子を日本周辺に切り出して表示します。地点予報とは格子や標高の扱いが異なります。拡大しても個々の斜面や山頂の予報にはなりません。レイヤーによって配信時刻や間隔が異なり、空白はゼロとは限りません。',
+                'Powdercrawl extracts regional grids from Open-Meteo. Grid selection and elevation handling can differ from point forecasts. Zooming in does not resolve individual slopes or peaks. Layers can arrive at different times and intervals. A blank area can mean missing data.',
+              ),
+            ],
+            links: [
+              ...weatherMap,
+              link(t('気象庁「今後の雪」', 'JMA snowfall analysis'), 'https://www.jma.go.jp/bosai/snow/'),
+              link('Open-Meteo · AWS Open Data', 'https://registry.opendata.aws/open-meteo/'),
+              link(t('地理院タイル', 'GSI tiles'), 'https://maps.gsi.go.jp/development/ichiran.html#hillshademap'),
+            ],
+          },
+          {
             id: 'forecast',
-            heading: t('Open-Meteo の予報', 'Open-Meteo forecasts'),
+            heading: t('Open-Meteo の地点予報', 'Open-Meteo point forecasts'),
             paragraphs: [
               t(
                 '予報は Open-Meteo から取得したモデル別の値です。Powdercrawl は予報値の補正、合算、モデル間の平均を行いません。モデルや項目によっては値がありません。欠けた値はゼロと区別します。',

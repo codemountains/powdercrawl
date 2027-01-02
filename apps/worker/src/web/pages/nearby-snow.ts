@@ -211,6 +211,12 @@ export async function nearbySnowPage({
   const origin = originLabel(place, lang);
   const location = place.location + ' · ' + origin + ' · ' + labels.elevation + ' ' + elevation(place);
   const navigation: Link[] = [];
+  const cameras =
+    place.kind === 'ski_resort' ? (await import('./live-cameras')).liveCameraSection(lang, place.id) : null;
+  if (cameras?.table) {
+    const target = '#' + cameras.id;
+    navigation.push({ ...link(cameras.heading, target), markdownHref: result.url + target });
+  }
   if (forecastEnabled) navigation.push(...forecastPointLinks(url.origin, lang, place));
   if (avalancheAvailable?.(place))
     navigation.push({
@@ -242,6 +248,7 @@ export async function nearbySnowPage({
     },
     sections: [
       readings(lang, result, place),
+      ...(cameras ? [cameras] : []),
       {
         heading: t('ほかの目的地を探す', 'Find another destination'),
         search: { target: 'place', query: '' },

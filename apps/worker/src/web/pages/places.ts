@@ -73,8 +73,8 @@ export async function skiResortsPage({ lang }: PageContext): Promise<Page> {
   return {
     title: t('スキー場一覧', 'Ski resorts'),
     description: t(
-      'スキー場を都道府県別に掲載しています。スキー場を選ぶと、周辺の気象庁観測所の降雪量と積雪深を確認できます。',
-      'Ski resorts by prefecture. Choose one to see snowfall and snow depth at nearby JMA stations.',
+      'スキー場を都道府県別に掲載しています。スキー場を選ぶと、周辺の気象庁観測所の降雪量と積雪深、登録されているライブカメラを確認できます。',
+      'Ski resorts by prefecture. Choose one for live camera links where available, plus snowfall and snow depth at nearby JMA stations.',
     ),
     dataset: catalog('ski_resort'),
     dataView: {

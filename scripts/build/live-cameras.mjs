@@ -95,6 +95,6 @@ const places = resorts.map((r) => {
     cameras: JSON.stringify(cameras),
   };
 });
-const output = new URL('../../apps/worker/src/mcp/live-camera-index.json', import.meta.url);
+const output = new URL('../../apps/worker/src/live-camera-index.json', import.meta.url);
 const content = JSON.stringify({ places, aliases: Object.fromEntries(aliases), guidance });
 if (!existsSync(output) || readFileSync(output, 'utf8') !== content) writeFileSync(output, content);

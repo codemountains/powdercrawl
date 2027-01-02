@@ -596,8 +596,8 @@ test('the header marks the page or section on view in the desktop and mobile nav
       ['/docs', '/docs', 'page'],
       ['/docs/mcp', '/docs', 'true'],
       // Regional and time-window rankings live under other paths but belong with the rankings.
-      ['/regions/nagano/rankings/snowfall/24h?limit=0', '/rankings', 'true'],
-      ['/observations/snowfall-totals?from_jst=never&to_jst=never', '/rankings', 'true'],
+      ['/regions/nagano/rankings/snowfall/24h?limit=0', '/rankings#areas', 'true'],
+      ['/observations/snowfall-totals?from_jst=never&to_jst=never', '/observations/snowfall-totals', 'page'],
       ['/', undefined, undefined],
       ['/unknown-page', undefined, undefined],
     ] as const) {
@@ -609,23 +609,19 @@ test('the header marks the page or section on view in the desktop and mobile nav
   }
 });
 
-test('the header groups the places in one menu before the other links, and leaves out the methodology page', async () => {
+test('the header groups rankings, local snow and weather before the direct links', async () => {
   for (const prefix of ['', '/en']) {
     const html = await (await get(prefix || '/')).text();
-    const places = ['/ski-resorts', '/mountains', '/stations', '/regions'];
-    const others = ['/rankings', '/snow-cover', '/upper-air', '/docs'];
-    const hrefs = (markup = '') => Array.from(markup.matchAll(/<a href="([^"]*)"/g), ([, href]) => href);
-    const menu = html.match(/<details class="site-places">([\s\S]*?)<\/details>/)?.[1];
-    assert.deepEqual(
-      hrefs(menu),
-      places.map((path) => prefix + path),
-    );
-    for (const nav of html.match(/<header\b[\s\S]*?<\/header>/)?.[0].match(/<nav\b[\s\S]*?<\/nav>/g) ?? []) {
-      assert.deepEqual(
-        hrefs(nav),
-        [...places, ...others].map((path) => prefix + path),
-      );
-    }
+    const groups = [
+      ['/rankings', '/observations/snowfall-totals', '/rankings#areas'],
+      ['/ski-resorts', '/mountains', '/regions'],
+      ['/snow-cover', '/stations', '/upper-air'],
+    ].map((group) => group.map((path) => prefix + path));
+    const hrefs = (markup: string) => Array.from(markup.matchAll(/<a href="([^"]*)"/g), ([, href]) => href);
+    const navs = html.match(/<header\b[\s\S]*?<\/header>/)?.[0].match(/<nav\b[\s\S]*?<\/nav>/g) ?? [];
+    assert.equal(navs.length, 2);
+    assert.deepEqual(navs[0].match(/<details\b[\s\S]*?<\/details>/g)?.map(hrefs), groups);
+    for (const nav of navs) assert.deepEqual(hrefs(nav), [...groups.flat(), prefix + '/docs']);
     // Metrics and quality is linked where readings appear, not from the header.
     assert.ok(
       !html.match(/<header\b[\s\S]*?<\/header>/)?.[0].includes('/methodology'),

@@ -59,7 +59,7 @@ export function forecastPointLinks(origin: string, lang: Locale, input: Forecast
   ];
 }
 
-function forecastPointUrl(origin: string, lang: Locale, input: ForecastPoint) {
+export function forecastPointUrl(origin: string, lang: Locale, input: ForecastPoint) {
   const url = new URL(localPath(forecastPath, lang), origin);
   if ('point' in input) {
     url.searchParams.set('place_id', input.id);
@@ -231,7 +231,7 @@ export type Table = {
 );
 
 /** What a search box looks for. A `place` is a mountain or a ski resort. */
-export type SearchTarget = 'station' | PlaceKind | 'place';
+export type SearchTarget = 'station' | PlaceKind | 'place' | 'forecast';
 
 export interface Section {
   id?: string;

@@ -275,7 +275,8 @@ test('disabled or invalid forecast requests never need an upstream request or an
   assert.equal(redirected.status, 308);
   assert.equal(redirected.headers.get('location'), origin + '/forecast.md?latitude=36&longitude=138');
   for (const query of [
-    '',
+    'q=白馬&latitude=36',
+    'q=白馬&q=山',
     'latitude=&longitude=137',
     'latitude=36&longitude=137&latitude=36',
     'latitude=36&longitude=137&apikey=secret',
@@ -301,5 +302,19 @@ test('disabled or invalid forecast requests never need an upstream request or an
     const md = await response.text();
     assert.match(md, /^# Invalid forecast query/);
     assert.doesNotMatch(md, /secret/);
+  }
+});
+
+test('point forecast navigation searches the catalog before requesting a forecast', async () => {
+  for (const prefix of ['', '/en']) {
+    const url = origin + prefix + '/forecast';
+    const read = async (suffix: string) => app.request(url + suffix, {}, { FORECAST_ENABLED: 'true' }, ctx);
+    const start = await read('');
+    assert.equal(start.status, 200);
+    assert.ok((await start.text()).includes('action="' + prefix + '/forecast"'));
+    const html = await (await read('?q=白馬岳')).text();
+    assert.ok(html.includes(url + '?place_id=mountain-000465'));
+    const md = await (await read('.md?q=白馬岳')).text();
+    assert.ok(md.includes(url + '?place_id=mountain-000465'));
   }
 });

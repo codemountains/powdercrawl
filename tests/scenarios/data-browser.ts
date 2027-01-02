@@ -129,8 +129,11 @@ test('search works when the page has no typing overlay', async (t) => {
 async function clickHeaderLink(page: Page, selector: string) {
   const link = page.getByRole('banner').locator(selector).filter({ visible: true });
   // Depending on the width, the link may be inside a menu that is still closed.
-  const menu = page.locator('.site-places, .site-mobile-nav').filter({ visible: true });
-  if (!(await link.count())) await menu.locator('summary').click();
+  const menus = page.locator('header details').filter({ has: page.locator(selector) });
+  for (const menu of await menus.all()) {
+    const toggle = menu.locator('> summary');
+    if ((await toggle.isVisible()) && (await menu.getAttribute('open')) === null) await toggle.click();
+  }
   await link.click();
 }
 

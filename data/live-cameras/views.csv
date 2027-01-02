@@ -22,7 +22,7 @@ cam-000020,びわ湖バレイ,,verified
 cam-000021,田代エリア,,verified
 cam-000022,かぐらエリア,,verified
 cam-000023,みつまたエリア,,verified
-cam-000024,ゲレンデ（飯田ケーブルテレビ）,,candidate
+cam-000024,ゲレンデ・リフト（CVN）,,verified
 cam-000025,ゲレンデ,,candidate
 cam-000026,ハイランド山頂,,verified
 cam-000027,オリンピアゾーン,,verified
@@ -38,7 +38,7 @@ cam-000036,山麓,,verified
 cam-000037,山頂,,verified
 cam-000038,ゲレンデと降雪台,,verified
 cam-000039,阿寒湖畔スキー場,,candidate
-cam-000040,ゲレンデ,,candidate
+cam-000040,道路越しのリフト乗り場,,verified
 cam-000041,ゲレンデ・リフト,,candidate
 cam-000042,ピヤシリ,,candidate
 cam-000043,山麓,,candidate
@@ -135,7 +135,7 @@ cam-000133,ライブカメラ1,,candidate
 cam-000134,ゲレンデ,,verified
 cam-000135,パルコール嬬恋リゾート,,candidate
 cam-000136,プリンスゲレンデ,,verified
-cam-000137,高峰マウンテンパーク,,verified
+cam-000137,ダイビングコース,,verified
 cam-000138,小諸市実証実験映像,,verified
 cam-000139,ゲレンデ,,candidate
 cam-000140,天狗山山麓,,verified
@@ -175,10 +175,10 @@ cam-000173,ゲレンデ,,candidate
 cam-000174,食堂から山頂方面,,candidate
 cam-000175,ニノックススノーパーク,,verified
 cam-000176,シャルマン火打スキー場,,verified
-cam-000177,ビーフリー＆アンコール上部,,candidate
-cam-000178,膳棚ステーション周辺,,candidate
-cam-000179,大毛無山山頂,,candidate
-cam-000180,六本木ステーション周辺,,candidate
+cam-000177,ビーフリー＆アンコール上部,,verified
+cam-000178,膳棚ステーション周辺,,verified
+cam-000179,大毛無山山頂,,verified
+cam-000180,六本木ステーション周辺,,verified
 cam-000181,降雪状況（SKIDAYのゲレンデトップ）,,verified
 cam-000182,三田原第2高速リフト山頂付近,,verified
 cam-000183,カヤバゲレンデベース,,verified
@@ -189,7 +189,7 @@ cam-000187,ゲレンデ（SKIDAY）,,candidate
 cam-000188,ゲレンデ（施設配信）,,candidate
 cam-000189,奥只見丸山スキー場,,verified
 cam-000190,須原スキー場,,candidate
-cam-000191,グリーンハウスからゲレンデ,,candidate
+cam-000191,五日町スキー場から八海山方面,,candidate
 cam-000192,山麓ベースキャンプ,,verified
 cam-000193,山頂,,verified
 cam-000194,山頂から魚沼盆地,,verified
@@ -206,7 +206,7 @@ cam-000204,三川・温泉スキー場,,candidate
 cam-000205,北エリア,,verified
 cam-000206,メロディコース,,verified
 cam-000207,ジジコース,,verified
-cam-000208,NASPAスキーガーデン ゲレンデ,,candidate
+cam-000208,NASPAスキーガーデン ゲレンデ,,verified
 cam-000209,ホテルのゲレンデ側,,verified
 cam-000210,中央クワッドリフトとゲレンデ,,candidate
 cam-000211,布場,,verified
@@ -214,7 +214,7 @@ cam-000212,ロープウェイ山頂,,verified
 cam-000213,Cリフト山頂,,verified
 cam-000214,パーク付近,,verified
 cam-000215,レグルス,,verified
-cam-000216,ポルックス・設置先要確認,,candidate
+cam-000216,ポルックス,,verified
 cam-000217,大斜面ゲレンデ,,verified
 cam-000218,ホテル前ゲレンデ,,verified
 cam-000219,筍平ゲレンデ,,verified
@@ -269,7 +269,7 @@ cam-000267,駐車場,,verified
 cam-000268,南北連絡道,,verified
 cam-000269,湯の丸スキー場（SKIDAY）,,candidate
 cam-000270,湯の丸スキー場（ウェザーニュース）,,candidate
-cam-000271,第6ゲレンデ,,verified
+cam-000271,第2ゲレンデ,,verified
 cam-000272,湯の丸スキー場（動画）,,candidate
 cam-000273,シャトレーゼスキーバレー小海,,verified
 cam-000274,第1駐車場,,verified
@@ -279,8 +279,8 @@ cam-000277,第4方面,,verified
 cam-000278,キッズランド,,verified
 cam-000279,ファミリー方面,,verified
 cam-000280,第1・アニカ方面,,verified
-cam-000281,「しらかば2in1」ラッツ・ラッツコース見上げて,,candidate
-cam-000282,「しらかば2in1」ルミエール側よりプレジャーコース上部から,,candidate
+cam-000281,プレジャーコース上部から,,candidate
+cam-000282,プレジャーコース下部から,,verified
 cam-000283,しらかば2in1スキー場,,verified
 cam-000284,メインコース山麓,,verified
 cam-000285,メインコース山頂,,verified
@@ -307,7 +307,7 @@ cam-000305,若栗中央ゲレンデ,,verified
 cam-000306,よませ温泉スキー場方面,,candidate
 cam-000307,タンネの森オコジョスキー場,,candidate
 cam-000308,一の瀬ファミリースキー場,,candidate
-cam-000309,ホテルホゥルスから一の瀬ファミリー・焼額山方面,,verified
+cam-000309,ホテルホゥルス志賀高原から一の瀬ファミリー方面,,verified
 cam-000310,小丸山スキー場,,candidate
 cam-000311,第一ゲレンデ,,verified
 cam-000312,奥志賀高原の積雪状況,,verified
@@ -315,12 +315,12 @@ cam-000313,東館山山頂,,verified
 cam-000314,横手山山頂（静止画）,,candidate
 cam-000315,横手山山頂（動画）,,candidate
 cam-000316,志賀高原焼額山,,verified
-cam-000317,熊の湯スキー場,,candidate
+cam-000317,熊の湯スキー場,,verified
 cam-000318,西発哺温泉ホテルから東館山とブナ平方面,,candidate
 cam-000319,竜王スキーパーク,,verified
 cam-000320,山の駅から東館山・西館山方面,,candidate
 cam-000321,高天ヶ原マンモススキー場,,verified
-cam-000322,ゲレンデ,,candidate
+cam-000322,高社山麓から見た木島平村,,candidate
 cam-000323,日影,,verified
 cam-000324,柄沢,,candidate
 cam-000325,長坂,,verified
@@ -372,11 +372,11 @@ cam-000370,奥神鍋スキー場,,verified
 cam-000371,ゲレンデ,,verified
 cam-000372,1号ペアリフトとゲレンデ,,verified
 cam-000373,ハチ高原,,verified
-cam-000374,ゲレンデ・リフト,,candidate
+cam-000374,ゲレンデ・リフト,,verified
 cam-000375,アクセス道路,,verified
 cam-000376,メインゲレンデ,,verified
 cam-000377,ゲレンデ（静止画）,,candidate
-cam-000378,ゲレンデ（動画）,,candidate
+cam-000378,ゲレンデ（動画）,,verified
 cam-000379,峰山高原リゾートWHITE PEAK,,candidate
 cam-000380,センターハウス前,,candidate
 cam-000381,ゲレンデ,,candidate
@@ -386,7 +386,7 @@ cam-000384,ハチ北高原,,verified
 cam-000385,ビジターハウスからゲレンデ方面,,candidate
 cam-000386,ごろごろ茶屋,,verified
 cam-000387,氷ノ山スキー場,,candidate
-cam-000388,ゲレンデ,,candidate
+cam-000388,ゲレンデ,,verified
 cam-000389,桝水高原,,verified
 cam-000390,ますみず高原（日本海テレビ）,,candidate
 cam-000391,奥大山スキー場全景を選択可（向き切替式）,,verified

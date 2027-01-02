@@ -217,3 +217,29 @@ test('shared official listings keep separate views without republishing director
     assert.equal(camera.feeds[0].format, 'jpeg');
   }
 });
+
+test('Madarao and Takamagahara exclude listings for cameras at other resorts', () => {
+  const madarao = lookup({ place_id: 'ski-000333' }).cameras;
+  assert.deepEqual(
+    madarao.map((c) => [c.id, ...c.pages.map((p) => p.sourceType)]),
+    [
+      ['cam-000256', 'official'],
+      ['cam-000257', 'official'],
+    ],
+  );
+  const takamagahara = lookup({ place_id: 'ski-000387' }).cameras;
+  assert.deepEqual(
+    takamagahara.map((c) => c.id),
+    ['cam-000321'],
+  );
+  assert.equal(takamagahara[0].feeds.length, 1);
+  assert.ok(takamagahara[0].feeds[0].url.endsWith('/869223040348730/images/latest'));
+});
+
+test('Chausuyama and Chikusa keep shared listings only on views without a matching replacement', () => {
+  const hosts = (place_id: string) =>
+    lookup({ place_id }).cameras.map((c) => c.pages.map((p) => new URL(p.url).hostname));
+  const shared = ['ibukiyama1182.sakura.ne.jp'];
+  assert.deepEqual(hosts('ski-000412'), [shared, shared, shared, ['live.chausuyama.jp']]);
+  assert.deepEqual(hosts('ski-000429'), [['livecam.asia'], ['www.chikusakogen.com']]);
+});

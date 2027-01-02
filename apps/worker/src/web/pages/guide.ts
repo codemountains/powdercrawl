@@ -628,6 +628,20 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
             },
           },
           {
+            heading: t('雲量予報の取得例', 'Requesting cloud cover forecasts'),
+            headingLevel: 3,
+            paragraphs: [
+              t(
+                '今夜から明朝にかけて雪や雲がどう変わるかを調べるには、get_weather_forecast または compare_places で forecast_days を 2 にします。hourly に snowfall、temperature_2m、wind_speed_10m、cloud_cover（総雲量）、cloud_cover_low（下層雲量）をまとめて指定します。',
+                'To follow snow and clouds from tonight through tomorrow morning, set forecast_days to 2 in get_weather_forecast or compare_places. Request snowfall, temperature_2m, wind_speed_10m, cloud_cover (total) and cloud_cover_low together in hourly.',
+              ),
+              t(
+                '雲の広がりを高度別に比べるには、cloud_cover_mid（中層雲量）と cloud_cover_high（上層雲量）も加えます。4モデル・2日間なら、5項目で3地点、7項目で2地点まで比較できます。',
+                'Add cloud_cover_mid and cloud_cover_high to compare cloud cover by layer. With four models over two days, you can compare up to three places with five variables or two places with all seven.',
+              ),
+            ],
+          },
+          {
             heading: t('質問の例', 'Example questions'),
             paragraphs: [
               t(
@@ -1025,6 +1039,14 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
               t(
                 '予報の対象時刻は日本時間です。たとえば9時の降雪量（cm）と降水量（mm）は直前の1時間分、積雪深（m）は9時時点の予報です。観測所の積雪深は cm で示します。',
                 'Forecast times are in JST. At 09:00, snowfall (cm) and precipitation (mm) cover the preceding hour. Forecast snow depth (m) refers to 09:00 itself. Station snow depth uses cm.',
+              ),
+              t(
+                '総雲量（%）は予報対象時刻に雲が覆う面積の割合です。Open-Meteo の高度の目安は、下層雲量が約3 kmまで（霧を含む）、中層雲量が約3〜8 km、上層雲量が約8 km以上です。層の区切りや算出方法はモデルによって異なる場合があります。',
+                'Total cloud cover (%) is the fraction of the area covered by cloud at the forecast hour. Open-Meteo gives approximate heights for low clouds and fog (up to 3 km), mid-level clouds (3–8 km) and high clouds (8 km and above). Layer boundaries and calculation methods can vary by model.',
+              ),
+              t(
+                '雲は上下に重なるため、総雲量と各層の雲量は単純に足し引きできません。雪がやんでも雲が残ることがあります。雲量だけでは雲の厚さや日射の強さは分かりません。特定の斜面が雲の中にあるか、どれほどの視程があるかも判断できません。',
+                'Cloud layers can overlap, so you cannot calculate total or layer cover by simple addition or subtraction. Clouds can linger after snowfall ends. Cloud cover alone cannot tell you how thick the clouds are, how much sunlight reaches the ground, whether a slope is in cloud or how far you can see there.',
               ),
               t(
                 '上空の気温予報（℃）は、各時刻に気圧が850、700、500 hPaとなる高さでの気温です。高さの目安はそれぞれ約1,500 m、約3,000 m、約5,600 mで、場所や時刻によって変わります。寒気の流入を調べるときは、同じモデル、同じ気圧面で気温の推移を見てください。',

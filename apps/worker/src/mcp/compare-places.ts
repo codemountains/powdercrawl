@@ -12,7 +12,7 @@ import * as z from 'zod';
 import type { Env } from '../env';
 import { comparisonForecasts, maxComparisonSeriesDays } from '../forecast/comparison';
 import { logError, requestRecord, type TracingContext } from '../observability';
-import { forecastGuidance, forecastOutput, forecastSelection } from './forecast';
+import { forecastGuidance, forecastOutput, forecastResult, forecastSelection } from './forecast';
 import { cacheJsonSchema } from './schema-cache';
 import {
   jstHour,
@@ -123,10 +123,12 @@ export function registerComparePlaces(
           places: observations.places.map((place, i) => (forecasts ? { ...place, forecast: forecasts[i] } : place)),
         };
         outcome = forecasts?.some((f) => f.status !== 'ok') || observations.totalsError ? 'partial' : 'ok';
-        return {
-          structuredContent: result,
-          content: [{ type: 'text' as const, text: JSON.stringify(result) }, notice],
-        };
+        return forecastResult(
+          result,
+          notice,
+          lang,
+          forecasts?.some((f) => f.status === 'ok') ? options.hourly : undefined,
+        );
       } catch (error) {
         if (!(error instanceof RangeError)) logError('mcp.tool', error, ctx);
         return {

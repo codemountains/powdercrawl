@@ -32,6 +32,10 @@ const labels: Record<Variable, [string, string] | { pressure: string }> = {
   wind_direction_10m: ['風向（地上10 m）', 'Wind direction at 10 m'],
   wind_gusts_10m: ['突風（地上10 m）', 'Wind gusts at 10 m'],
   freezing_level_height: ['0℃高度', 'Freezing level'],
+  cloud_cover: ['総雲量', 'Total cloud cover'],
+  cloud_cover_low: ['下層雲量', 'Low cloud cover'],
+  cloud_cover_mid: ['中層雲量', 'Mid-level cloud cover'],
+  cloud_cover_high: ['上層雲量', 'High cloud cover'],
 };
 
 export function forecastQuery(query: URLSearchParams, lang: Locale) {

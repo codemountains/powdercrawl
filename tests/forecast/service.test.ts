@@ -5,7 +5,7 @@ import { jstTimestamp } from '@powdercrawl/snow-data/query/hourly-time';
 import { relayForecast } from '../../apps/heartbeat/src/forecast';
 import type { Env } from '../../apps/worker/src/env';
 import { comparisonForecasts } from '../../apps/worker/src/forecast/comparison';
-import { type Model, parseInput } from '../../apps/worker/src/forecast/provider';
+import { type Model, parseInput, type Variable } from '../../apps/worker/src/forecast/provider';
 import { getForecast } from '../../apps/worker/src/forecast/service';
 import { requestRecord } from '../../apps/worker/src/observability';
 import { forecastPage } from '../../apps/worker/src/web/pages/forecast';
@@ -244,6 +244,61 @@ test('comparison size and all locations are validated before the first forecast 
   assert.equal(rows[0].status, 'rate_limited');
   assert.equal(allow.mock.callCount(), 1);
   assert.equal(forecast.mock.callCount(), 0);
+});
+
+test('cloud comparisons keep the 120 series-day limit and charge only for uncached models', async (t) => {
+  const { env, allow, reserve, forecast, events } = setup(t);
+  const now = Date.parse('2026-12-22T19:00:00+09:00');
+  t.mock.method(Date, 'now', () => now);
+  forecast.mock.mockImplementation(async (single) => ({
+    data: forecastFixture(single, now),
+    source: 'https://open-meteo.com/',
+    fetchedAt: jstTimestamp(now),
+  }));
+  const basic: Variable[] = ['snowfall', 'temperature_2m', 'wind_speed_10m', 'cloud_cover', 'cloud_cover_low'];
+  const detailed: Variable[] = [...basic, 'cloud_cover_mid', 'cloud_cover_high'];
+  const compare = (count: number, hourly?: Variable[], forecast_days?: number) =>
+    comparisonForecasts(
+      env,
+      [summit, upper, base, kagura, naeba].slice(0, count),
+      { hourly, forecast_days },
+      request(),
+      ctx,
+      origin,
+      'ja',
+    );
+
+  await assert.rejects(compare(3, detailed, 2), /product must not exceed 120/);
+  assert.equal(allow.mock.callCount(), 0);
+  assert.equal(reserve.mock.callCount(), 0);
+  assert.equal(forecast.mock.callCount(), 0);
+  for (const [count, hourly, days] of [
+    [5, undefined, undefined],
+    [3, basic, 2],
+    [2, detailed, 2],
+    [2, basic, 3],
+  ] as const) {
+    const results = await compare(count, hourly, days);
+    assert.deepEqual(
+      results.map((r) => r.status),
+      Array(count).fill('ok'),
+    );
+    assert.deepEqual(
+      events()
+        .slice(-count)
+        .map((e) => e.reservedCalls),
+      Array(count).fill(4),
+    );
+    assert.deepEqual(await compare(count, hourly?.toReversed(), days), results);
+    assert.deepEqual(
+      events()
+        .slice(-count)
+        .map((e) => e.reservedCalls),
+      Array(count).fill(0),
+    );
+  }
+  assert.equal(reserve.mock.callCount(), 12);
+  assert.equal(forecast.mock.callCount(), 48);
 });
 
 test('comparisons reuse identical requests while keeping separate citations and model values', async (t) => {

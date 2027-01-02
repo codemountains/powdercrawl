@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { cloudCoverVariables } from '../../apps/worker/src/forecast/provider';
 
 const root = fileURLToPath(new URL('../../plugins/powdercrawl/', import.meta.url));
 const json = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
@@ -87,4 +88,12 @@ test('the Claude and ChatGPT skills cover the same MCP tools', () => {
   const claude = tools(new URL('powdercrawl/' + path, plugins));
   assert.ok(claude.length > 0);
   assert.deepEqual(claude, tools(new URL('chatgpt/' + path, plugins)));
+});
+
+test('both skills cover each optional cloud field for THE DAY', () => {
+  for (const plugin of ['chatgpt', 'powdercrawl']) {
+    const skill = readFileSync(new URL(`../../plugins/${plugin}/skills/powdercrawl/SKILL.md`, import.meta.url), 'utf8');
+    assert.match(skill, /THE DAY/);
+    assert.deepEqual(new Set(skill.match(/\bcloud_cover\w*\b/g)), new Set(cloudCoverVariables));
+  }
 });

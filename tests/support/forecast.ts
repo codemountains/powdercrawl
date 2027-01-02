@@ -16,6 +16,10 @@ export function forecastFixture(input: ForecastInput, now: number): Omit<Forecas
     temperature_850hPa: '°C',
     temperature_700hPa: '°C',
     temperature_500hPa: '°C',
+    cloud_cover: '%',
+    cloud_cover_low: '%',
+    cloud_cover_mid: '%',
+    cloud_cover_high: '%',
   };
   const today = new Date(now + 9 * 3600_000).toISOString().slice(0, 10);
   const time = Array.from({ length: input.forecast_days * 24 }, (_, i) =>
@@ -37,7 +41,9 @@ export function forecastFixture(input: ForecastInput, now: number): Omit<Forecas
         (model === 'jma_seamless' && ['snow_depth', 'wind_gusts_10m', 'freezing_level_height'].includes(variable)) ||
         (model === 'ecmwf_ifs' && (variable === 'freezing_level_height' || variable.endsWith('hPa')));
       hourly_units[key] = missing ? 'undefined' : units[variable];
-      hourly[key] = time.map((_, i) => (missing || i === 1 ? null : i === 0 ? 0 : 1.2));
+      hourly[key] = variable.startsWith('cloud_cover')
+        ? time.map((_, i) => (i === 0 ? null : i === 1 ? 0 : 100))
+        : time.map((_, i) => (missing || i === 1 ? null : i === 0 ? 0 : 1.2));
     }
   }
   return {

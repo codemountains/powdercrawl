@@ -127,6 +127,8 @@ test('cached capability notices only announce enabled tools that the model can c
       env.AVALANCHE_WEB_ENABLED = 'true';
       env.AVALANCHE_APP_ENABLED = String(app);
       const result = await rpc(env, modernVersion, 'tools/call', { name: 'list_regions', arguments: {} });
+      assert.equal(result.content.length, 2);
+      assert.doesNotMatch(result.content[1].text, /THE DAY/);
       const notice = JSON.parse(result.content[1].text);
       assert.equal(notice.toolsRevision, toolUpdate.toolsRevision);
       assert.ok(notice.addedTools.includes(snowCoverTool));

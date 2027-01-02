@@ -1859,15 +1859,11 @@
     "camera_id": "cam-000126",
     "location_ja": "ゲレンデ",
     "elevation_m": null,
-    "status": "candidate",
+    "status": "verified",
     "resorts": [
-      {
-        "resort_id": "ski-000227",
-        "relation": "on_site",
-        "page_urls": ["https://snolio.ski/ja/resorts/jp-edelweiss/livecam/"]
-      }
+      { "resort_id": "ski-000227", "relation": "on_site", "page_urls": ["https://edelsnow.com/live_camera.php"] }
     ],
-    "feeds": [{ "media_url": "https://edelsnow.com/livecamera/now_size.jpg", "reported_interval_kind": null }],
+    "feeds": [{ "media_url": "https://edelsnow.com/livecamera/now.jpg", "reported_interval_kind": "image_update" }],
     "gauges": []
   },
   {

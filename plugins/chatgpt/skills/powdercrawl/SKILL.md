@@ -1,6 +1,6 @@
 ---
 name: powdercrawl
-description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Animate analyzed snowfall, forecasts, wind and temperatures aloft. Map NASA VIIRS satellite snow cover and check the observation date at a point. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check upper-air temperature, height and wind from radiosondes. Compare nearby snow, hourly forecasts and daily snowfall totals from Open-Meteo across mountains and ski resorts in Japan. Find links to regional backcountry avalanche bulletins.
+description: Look up Japanese station observations for snow, precipitation, temperature, wind, weather, humidity and sunshine. Animate analyzed snowfall, forecasts, wind and temperatures aloft. Map NASA VIIRS satellite snow cover and check the observation date at a point. Search by mountain or ski resort name to compare snowfall and snow depth at nearby stations. Check upper-air temperature, height and wind from radiosondes. Compare nearby snow, hourly forecasts and daily snowfall totals from Open-Meteo across mountains and ski resorts in Japan. Find links to regional backcountry avalanche bulletins. Find ski resort webcams and instructions for reading snow gauges.
 ---
 
 # Powdercrawl
@@ -29,8 +29,11 @@ If you are working in a browser without a Powdercrawl connection, search from th
 
 ## Choose a tool
 
-Use Powdercrawl for observations, Open-Meteo forecasts and available regional avalanche bulletins in Japan. If a request is entirely outside its scope, leave its tools unused.
+Use Powdercrawl for observations, ski resort webcams, Open-Meteo forecasts and available regional avalanche bulletins in Japan. If a request is entirely outside its scope, leave its tools unused.
 
+- For a webcam, call `get_live_cameras` with the resort's Japanese name in `query` or its ID in `place_id`. If the result lists matches, ask the user to choose and repeat with the selected ID.
+  - Name the view, share the camera link when available and cite the source page. Flag uncertain matches and nearby road views. Powdercrawl returns links and reading instructions. It does not inspect the footage.
+  - For current conditions, check the capture time and follow the instructions for that view. A thumbnail or catalog check date cannot establish current conditions. Read a fixed gauge as snow depth and a fresh snow board as accumulation since its last confirmed reset. Give units and the time span. Leave amounts unknown if the scale or timing is unclear.
 - For one forecast location, use `get_weather_forecast`. For several mountains or ski resort points, use `compare_places`. Never extrapolate observations or fill gaps in forecasts.
 - For current backcountry avalanche information, call `show_avalanche_danger` each time. Leave card refreshes to the MCP App. If the tool is missing, link to `/avalanche` for Japanese or `/en/avalanche` for English on the Powdercrawl site.
   - Pass one of `region` (bulletin region name or code), `query` (mountain or ski resort name), `place_id` or a `latitude` and `longitude` pair. Omit the location to list regions. For multiple matches, show candidate names and locations or link each region by name and ask the user to choose.

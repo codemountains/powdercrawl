@@ -41,6 +41,13 @@ Use this separate workflow to maintain [published lift locations](../data/ski-re
 6. Record exceptions in [overrides.csv](../data/ski-resorts/overrides.csv) with evidence and a reason. Leave the area blank for the resort pair. In `lift` mode, name the lift and supply the reviewed terminal coordinates as an anchor. In `fixed` mode, leave the lift blank and enter the verified point, for example a liftless slope boundary. Supply an elevation to lock it or leave it blank for terrain sampling. Never infer a slope from a parking lot.
 7. Replay with `npm run ski -- diff --run winter`. Inspect diagnostics, changed coordinates, heights and selected lifts. Resolve errors. A review flag keeps the previous pair in the proposal. Check omissions and closures explicitly. Copy approved rows from the proposed CSV, the corresponding lift records, assignments and source versions into the catalog in the same PR. Preserve the [credits](../data/ski-resorts/LICENSE). Run `npm run ski -- validate` and `npm test` offline before review.
 
+## Maintain the live camera master
+
+1. Update the [survey](../scripts/live-cameras/survey.ts) in the [camera catalog](../data/live-cameras). Check the operator's page, camera identifiers and direction before grouping URLs. Keep different views from the same summit separate.
+2. Edit [views](../data/live-cameras/views.csv), [source decisions](../data/live-cameras/sources.csv) and [gauge evidence](../data/live-cameras/gauges.csv) together. Reuse the existing ID when a URL changes. For a new view use a unique draft ID such as `new-summit-west` across the files. Retire obsolete IDs. Leave an unresolved source unassigned with a reason. Check the [schema](../scripts/live-cameras/catalog.ts) before changing a view's status.
+3. Run `npm run cameras -- build` and inspect the preview in `.tmp/live-cameras/master.json`. Use `index.csv` alongside it to check shared pages, nearby roads, and any gauge confirmed only by a thumbnail. A verified view can have a stale or unavailable feed. Check `unassigned-resorts.csv` for surveyed resorts still missing a view.
+4. Run `npm run cameras -- build --write` to save the [master](../data/live-cameras/master.json) and replace draft IDs in the review files. Run `npm run cameras -- validate` and review the changes together.
+
 ## Local development
 
 Install, migrate, and start the Worker as in [Run locally](../README.md#run-locally). `db:local` and `dev` use the staging configuration with local D1, R2 and KV, and `dev` also runs the heartbeat Worker that the main Worker calls.

@@ -5,6 +5,7 @@ Find your next powder day in Japan. This plugin connects your AI assistant to Po
 With it, your assistant can:
 
 - look up snowfall and snow depth at the stations near a mountain or ski resort
+- find ski resort webcams and explain how to read snow gauges in view
 - follow snowfall, wind and temperatures aloft from past analyses into model forecasts on a map
 - rank stations by snowfall, nationwide or by region
 - check temperature, wind, precipitation, humidity, and visibility at a station
@@ -20,6 +21,7 @@ Ask in English or Japanese.
 
 - Where in Japan did the most snow fall in the past 24 hours? Show the top three stations and the snowfall at each.
 - How much snow fell in the past 24 hours at the stations near Hakuba Happo-One ski resort, and how deep is the snow there?
+- Can you link to the fresh snow camera at Rusutsu Resort and explain when the board resets?
 - How much snow does each model forecast per hour tomorrow morning near 36.7° N, 137.83° E at 1,800 m? Do they agree?
 
 ## Connect
@@ -35,6 +37,7 @@ Clients that support MCP Apps can display current avalanche danger ratings. In o
 
 ## Data sources
 
+- **Webcams.** Resorts and other providers host the images and video. Powdercrawl supplies links and instructions for reading each view. The assistant needs access to current footage to assess conditions.
 - **Observations.** The Japan Meteorological Agency (JMA) supplies station and weather balloon observations. Powdercrawl calculates some figures from them, such as rankings and changes in snow depth.
 - **Forecasts.** Open-Meteo supplies forecasts under CC BY 4.0. Powdercrawl passes on each model's values unchanged.
 - **Avalanche information.** Japan Avalanche Network (JAN) ratings describe regional backcountry conditions at the time of issue. They are for viewing only and do not cover individual slopes or ski resort terrain. Follow the link beside the ratings to read the full JAN bulletin.

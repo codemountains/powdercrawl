@@ -264,6 +264,11 @@ try {
     assert.deepEqual(update.historyElements, inputs.get('get_observation_history').elements.items.enum);
     return result.structuredContent;
   }
+  const cameras = await call('get_live_cameras', { query: 'ルスツリゾート' });
+  assert.equal(cameras.place.id, 'ski-000006');
+  const board = cameras.cameras.find((c) => c.gauges.some((g) => g.kind === 'new_snow'));
+  assert.ok(board.pages[0].url && board.feeds[0].url && board.gauges[0].instructions);
+
   async function formats(url, expected, absent = [], client = undefined) {
     const headers = (accept) => (client ? { accept, 'cf-connecting-ip': client } : { accept });
     for (const accept of ['text/html', 'text/markdown']) {

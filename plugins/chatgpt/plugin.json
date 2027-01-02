@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "powdercrawl",
   "version": "0.0.12",
-  "description": "Look up snow near mountains and ski resorts in Japan, check station weather and compare Open-Meteo forecasts.",
+  "description": "Find ski resort webcams in Japan, check nearby snow and station weather, and compare Open-Meteo forecasts.",
   "author": {
     "name": "Kazuno Fukuda",
     "url": "https://github.com/codemountains"
@@ -15,7 +15,7 @@
         "displayName": "Powdercrawl",
         "developerName": "codemountains",
         "shortDescription": "Explore powder snow in Japan",
-        "longDescription": "Find your next powder day in Japan. Compare nearby snowfall and forecasts across mountains and ski resorts, or check the upper area and base of one resort. See how much snow fell overnight at Japan Meteorological Agency stations and what each weather model predicts for tomorrow. Follow snowfall and wind across Japan on an interactive map. No account needed.",
+        "longDescription": "Find your next powder day in Japan. Compare nearby snowfall and forecasts across mountains and ski resorts, or check the upper area and base of one resort. See how much snow fell overnight at Japan Meteorological Agency stations and what each weather model predicts for tomorrow. Follow snowfall and wind across Japan on an interactive map. Find ski resort webcams and learn how to read the snow gauges in view. No account needed.",
         "category": "Data & Analytics",
         "capabilities": ["Read"],
         "websiteURL": "https://powdercrawl.com/en/docs/mcp",
@@ -37,6 +37,12 @@
         ],
         "test_cases": {
           "positive": [
+            {
+              "description": "Find a ski resort webcam and explain how to read its fresh snow board.",
+              "prompt": "ルスツリゾートの24時間降雪カメラのリンクと、目盛りの読み方を教えて。いつリセットされる？",
+              "tools_triggered": "get_live_cameras",
+              "expected_behavior": "Pass ルスツリゾート as query. Share the Mt. Isola camera link and its source page. Explain that the board shows fresh snow in cm since its last reset, scheduled around 16:00 JST during the operating season. Confirm the actual reset and frame time before reporting an amount. Never infer a current reading from a thumbnail or the catalog check date."
+            },
             {
               "description": "Play the snowfall map across the analysis and forecast boundary.",
               "prompt": "白馬周辺（北緯36.7度、東経137.83度）の降雪域の移り変わりを、風と850 hPaの寒気を重ねた地図で見せて。",
@@ -152,11 +158,11 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Follow snowfall across Japan on an interactive map. Play recent JMA analyses and switch between model forecasts with wind and temperature overlays. The map labels the change from snowfall depth to water equivalent and identifies layers unavailable for a model or hour.",
+        "release_notes": "Find webcam links by ski resort name. See where each camera points, how to read visible snow gauges and when fresh snow boards are usually reset.",
         "translations": {
           "ja-JP": {
             "subtitle": "全国の新雪を調べる",
-            "description": "次のパウダーデイを見つけよう。山やスキー場を選んで、周辺の降雪量と地点ごとの予報を比較できます。同じスキー場の上部と麓の比較にも対応。昨晩の降雪量は気象庁の観測所ごとに、明日の予報は気象モデルごとに確認できます。地図では降雪域の移り変わりを、風や上空の気温と重ねて確認できます。登録は不要です。"
+            "description": "次のパウダーデイを見つけよう。山やスキー場を選んで、周辺の降雪量と地点ごとの予報を比較できます。同じスキー場の上部と麓の比較にも対応。昨晩の降雪量は気象庁の観測所ごとに、明日の予報は気象モデルごとに確認できます。地図では降雪域の移り変わりを、風や上空の気温と重ねて確認できます。スキー場のライブカメラを探し、映っている雪尺や降雪台の読み方も調べられます。登録は不要です。"
           }
         }
       }

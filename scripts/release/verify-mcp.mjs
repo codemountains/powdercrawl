@@ -37,6 +37,7 @@ const baseInputs = {
     'lang',
   ],
   get_nearby_snow: ['query', 'place_id', 'point', 'period_hours', 'radius_km', 'limit', 'offset', 'lang'],
+  get_live_cameras: ['query', 'place_id', 'offset', 'lang'],
   show_snow_cover: ['latitude', 'longitude', 'date', 'lang'],
   show_weather_map: ['model', 'layer', 'wind', 'temperature', 'latitude', 'longitude', 'time', 'lang'],
   get_statistics: ['station_id', 'hours', 'lang'],
@@ -220,13 +221,11 @@ export async function verifyMcp(ctx) {
       [],
       inputs[tool.name].filter((key) => !Object.hasOwn(tool.inputSchema.properties ?? {}, key)),
     );
-    ctx.check(
-      tool.name + ' output schema describes a citation URL',
-      true,
-      tool.name === 'compare_places'
-        ? Object.hasOwn(tool.outputSchema.properties?.places?.items?.properties ?? {}, 'url')
-        : Object.hasOwn(tool.outputSchema.properties ?? {}, 'url'),
-    );
+    let citationFields = tool.outputSchema.properties;
+    if (tool.name === 'compare_places') citationFields = citationFields?.places?.items?.properties;
+    if (tool.name === 'get_live_cameras')
+      citationFields = citationFields?.cameras?.items?.properties?.pages?.items?.properties;
+    ctx.check(tool.name + ' output schema describes a citation URL', true, Object.hasOwn(citationFields ?? {}, 'url'));
   }
   Object.assign(ctx.shared, {
     mcpClient: client,

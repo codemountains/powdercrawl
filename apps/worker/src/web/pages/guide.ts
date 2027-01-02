@@ -479,6 +479,13 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
                   ),
                 ],
                 [
+                  'get_live_cameras',
+                  t(
+                    'スキー場名を query、またはスキー場の ID を place_id に指定すると、カメラの掲載元・配信 URL、調査日、雪尺や降雪台の読み方が分かる。映像の取得と解析はクライアント側で行う',
+                    'Pass a ski resort name in query or its ID in place_id for camera links, survey dates and instructions for reading snow gauges. The client checks and interprets the footage.',
+                  ),
+                ],
+                [
                   'get_latest_observations',
                   t(
                     '積雪深と3日前・7日前からの変化、期間別・シーズン累積の降雪量、降水量、気温・風と当日の極値を確認する。観測している地点では、気温・風と同じ時刻の相対湿度・日照時間・天気・視程も取得できる',

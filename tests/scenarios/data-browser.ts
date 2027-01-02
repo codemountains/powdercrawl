@@ -455,6 +455,7 @@ test('guides, legal pages and error pages share one layout on mobile and desktop
             'list_regions',
             'find_nearby_stations',
             'get_nearby_snow',
+            'get_live_cameras',
             'get_latest_observations',
             'get_observation_history',
             'get_rankings',

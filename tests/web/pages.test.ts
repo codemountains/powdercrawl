@@ -504,6 +504,16 @@ test('connection menus and usage guides omit invalid URLs and only use the Muse 
   const claude = 'https://claude.example/connectors/powdercrawl';
   const museJa = 'https://muse.example/?prompt=%E9%9B%AA&from=menu';
   const museEn = 'https://muse.example/?prompt=fresh%20snow&from=menu';
+  const labels: Record<string, string> = {
+    [chatgpt]: 'ChatGPT プラグインを追加する',
+    [claude]: 'Claude コネクタを追加する',
+    [museJa]: 'Muse でセットアップする',
+  };
+  const englishLabels: Record<string, string> = {
+    [chatgpt]: 'Add the ChatGPT plugin',
+    [claude]: 'Add the Claude connector',
+    [museEn]: 'Set up in Muse',
+  };
   const cases = [
     {
       vars: { CHATGPT_URL: chatgpt, CLAUDE_URL: claude, MUSE_URL_JA: museJa, MUSE_URL_EN: museEn },
@@ -539,16 +549,19 @@ test('connection menus and usage guides omit invalid URLs and only use the Muse 
       assert.deepEqual(hrefs, expected.map(escapeHtml));
     }
     // The usage guide links straight to the same clients.
-    for (const [path, expected] of [
-      ['/docs', ja],
-      ['/en/docs', en],
+    for (const [path, expected, titles] of [
+      ['/docs', ja, labels],
+      ['/en/docs', en, englishLabels],
     ] as const) {
       const response = await app.request(origin + path, {}, { DB: {}, ...vars });
       assert.equal(response.status, 200);
       const section = (await response.text()).match(/<section><h3>ChatGPT[\s\S]*?<\/section>/)?.[0];
       assert.ok(section, 'client section on ' + path);
-      const hrefs = [...section.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map((match) => match[1]);
-      assert.deepEqual(hrefs, expected.map(escapeHtml));
+      const links = [...section.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
+      assert.deepEqual(
+        links.map(([, href, html]) => [href, html.replace(/<[^>]+>/g, '').trim()]),
+        expected.map((href) => [escapeHtml(href), titles[href]]),
+      );
     }
   }
 });

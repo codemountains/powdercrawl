@@ -128,8 +128,6 @@ export interface AgentClient {
 export interface ClientCard extends AgentClient {
   href: string;
   title: string;
-  description: string;
-  action: string;
 }
 
 export const agentClients: Record<keyof AgentUrls, AgentClient> = {

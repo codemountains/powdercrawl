@@ -68,12 +68,7 @@ export function renderMarkdown(page: Page, url: URL, lang: Locale, closing: Clos
     for (const p of section.afterBullets ?? []) lines.push(mdText(p), '');
     if (section.prompt) lines.push('```text', section.prompt, '```', '');
     if (section.clients?.length)
-      lines.push(
-        ...section.clients.map(
-          ({ title, href, description }) => '- ' + mdLink({ label: title, href }) + ': ' + mdText(description),
-        ),
-        '',
-      );
+      lines.push(...section.clients.map(({ title, href }) => '- ' + mdLink({ label: title, href })), '');
     if (section.controls) lines.push(inlineLinks(section.controls), '');
     const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |';
     if (section.markdownTable) {

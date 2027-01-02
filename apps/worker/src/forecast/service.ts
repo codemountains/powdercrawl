@@ -1,7 +1,7 @@
 import type { Env } from '../env';
 import { errorFields, requestRecord } from '../observability';
 import { clientKey } from '../rate-limit';
-import { reserveForecast } from './budget';
+import { type ForecastSurface, reserveForecast } from './budget';
 import { cachedForecast } from './cache';
 import type { Forecast, ForecastInput } from './provider';
 
@@ -16,6 +16,7 @@ export async function getForecast(
   input: ForecastInput,
   request: Request,
   ctx: Pick<ExecutionContext, 'waitUntil'>,
+  surface: ForecastSurface = 'mcp',
   mode: 'on-demand' | 'cache-only' = 'on-demand',
 ): Promise<Forecast> {
   if (env.FORECAST_ENABLED !== 'true') throw new ForecastError(503);
@@ -49,7 +50,8 @@ export async function getForecast(
         stage = 'budget';
         // Open-Meteo counts tenths above ten variables per model. Include the daily snowfall series.
         const cost = (count * Math.max(10, input.hourly.length + 1)) / 10;
-        const reservation = await reserveForecast(env.DB, Date.now(), cost, env.FORECAST_BUDGET === 'production');
+        const production = env.FORECAST_BUDGET === 'production';
+        const reservation = await reserveForecast(env.DB, Date.now(), cost, production, surface);
         rowsRead = reservation.rowsRead;
         rowsWritten = reservation.rowsWritten;
         record.readers.push({ rowsRead });
@@ -81,6 +83,7 @@ export async function getForecast(
     console.log(
       JSON.stringify({
         operation: 'forecast.request',
+        surface,
         outcome,
         cache: record.cache ?? 'bypass',
         reservedCalls: calls,

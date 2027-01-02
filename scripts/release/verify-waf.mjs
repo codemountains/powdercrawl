@@ -99,6 +99,27 @@ export async function verifyWaf(env, fetchImpl = fetch, sleep = delay, log = con
   }
   log('The forecast rule blocked the crawler and allowed the user-directed fetch to reach the Worker.');
 
+  const browser = {
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0',
+    },
+  };
+  for (const [path, challenged] of [
+    ['/forecast?place_id=ski-000360', true],
+    ['/forecast?q=hakuba', false],
+  ]) {
+    const response = await request(path, browser);
+    await response.body?.cancel();
+    const mitigated = response.headers.get('cf-mitigated') === 'challenge';
+    if (mitigated !== challenged || response.status !== (challenged ? 403 : 406)) {
+      throw new Error(
+        `Expected ${challenged ? 'a challenge' : 'HTTP 406 without a challenge'} for a browser on ${path}, received HTTP ${response.status}.`,
+      );
+    }
+  }
+  log('Cloudflare challenged the browser on a point forecast and left location search open.');
+
   async function sampleRateLimit() {
     const response = await request('/observations/search', { headers: { Accept: 'application/json' } });
     if (response.status === 429) {

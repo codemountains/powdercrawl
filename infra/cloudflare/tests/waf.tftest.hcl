@@ -83,6 +83,18 @@ run "preview_public_rules" {
   }
 
   assert {
+    condition = (
+      strcontains(cloudflare_ruleset.custom.rules[4].expression, "or (${local.forecast_page_view})") &&
+      strcontains(local.forecast_page_view, "http.request.uri.path in {\"/forecast\" \"/en/forecast\"}") &&
+      strcontains(local.forecast_page_view, "and http.request.uri.query ne \"\"") &&
+      strcontains(local.forecast_page_view, "and not http.request.uri.query wildcard \"q=*\"") &&
+      strcontains(local.forecast_page_view, "and http.user_agent wildcard \"Mozilla/*\"") &&
+      length(cloudflare_ruleset.custom.rules[4].expression) <= 4096
+    )
+    error_message = "Challenge browsers on point forecasts, but leave location search, Markdown and the map open."
+  }
+
+  assert {
     condition = alltrue([
       for excluded in ["\"/mcp", "\"/\"", "robots", "well-known", "*crawl*"] :
       !strcontains(cloudflare_ruleset.custom.rules[4].expression, excluded)

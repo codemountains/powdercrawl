@@ -103,9 +103,13 @@ test('the AMeDAS weather alert measures the newest stored hour and ignores futur
 });
 
 test('the forecast alert counts fractional reservations and clears at UTC midnight before the next request', async (t) => {
-  const db = await database(t, (name) => name === '0025_forecast_budget.sql');
+  const db = await database(t, (name) => /^00(25|27)_forecast_/.test(name));
   const sql = readFileSync(new URL('../../infra/grafana/queries/forecast-budget.sql', import.meta.url), 'utf8');
-  const usage = (limit: number) => db.prepare(sql).bind(String(limit)).first<number>('used_pct');
+  const usage = (limit: number) =>
+    db
+      .prepare(sql)
+      .bind(String(limit), String(limit * 0.75))
+      .first<number>('used_pct');
   const set = db.prepare(
     "UPDATE forecast_budget SET minute_at = unixepoch('now', 'start of day') * 1000 + ?1, day_calls = ?2",
   );
@@ -120,6 +124,8 @@ test('the forecast alert counts fractional reservations and clears at UTC midnig
   assert.equal(await usage(8000), 99.9925);
   await set.bind(0, 640).run();
   assert.equal(await usage(800), 80);
+  await db.prepare('UPDATE forecast_budget SET day_calls = 6000, web_day_calls = 6000').run();
+  assert.equal(await usage(8000), 100);
   await db.prepare('DELETE FROM forecast_budget').run();
   assert.equal(await usage(800), null);
 });

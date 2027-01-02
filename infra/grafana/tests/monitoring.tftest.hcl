@@ -116,12 +116,12 @@ run "monitor_both_environments" {
       for rule in grafana_rule_group.operations.rule : [
         for query in rule.data : query.ref_id == "A" ? (
           jsondecode(jsondecode(query.model).url_options.data).sql == file("${path.module}/queries/forecast-budget.sql") &&
-          jsondecode(jsondecode(query.model).url_options.data).params == [tostring(local.forecast_limits[rule.labels.environment].day)] &&
+          jsondecode(jsondecode(query.model).url_options.data).params == [for limit in ["day", "webDay"] : tostring(local.forecast_limits[rule.labels.environment][limit])] &&
           one(jsondecode(query.model).columns).selector == "used_pct"
         ) : jsondecode(query.model).expression == "$A >= 80"
       ] if startswith(rule.uid, "powdercrawl-forecast-budget-")
     ]))
-    error_message = "Alert at 80% of the daily forecast allowance used by each environment's Worker."
+    error_message = "Alert at 80% of the daily forecast allowance, or of its web share, used by each environment's Worker."
   }
 
   assert {

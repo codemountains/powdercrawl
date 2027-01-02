@@ -68,7 +68,7 @@ locals {
       url_options = merge(local.json_post, {
         data = jsonencode({
           sql    = file("${path.module}/queries/forecast-budget.sql")
-          params = [tostring(local.forecast_limits[env].day)]
+          params = [tostring(local.forecast_limits[env].day), tostring(local.forecast_limits[env].webDay)]
         })
       })
       root_selector = "if .success and .result[0].success then .result[0].results[] else error(\"D1 forecast budget query failed\") end"
@@ -204,7 +204,7 @@ resource "grafana_rule_group" "operations" {
       } },
       { for env, target in local.forecast_budget_targets : "forecast-budget-${env}" => {
         title      = "Daily forecast allowance (${env})"
-        summary    = "The ${env} Worker has reserved {{ $values.A.Value }}% of its daily Open-Meteo allowance. Check forecast cache misses and clients on the traffic dashboard. The allowance resets at 00:00 UTC."
+        summary    = "The ${env} Worker has reserved {{ $values.A.Value }}% of its daily Open-Meteo allowance or of the share for web pages. Check forecast cache misses and clients on the traffic dashboard. The allowance resets at 00:00 UTC."
         labels     = { environment = env }
         target     = target
         expression = "$A >= 80"

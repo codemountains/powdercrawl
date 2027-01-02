@@ -286,7 +286,7 @@ export async function forecastPage(
 
   try {
     const mode = isForecastCrawler(request.headers.get('User-Agent')) ? 'cache-only' : 'on-demand';
-    return forecastView(await getForecast(env, selection.input, request, ctx, mode), lang, selection.place);
+    return forecastView(await getForecast(env, selection.input, request, ctx, 'web', mode), lang, selection.place);
   } catch (error) {
     if (!(error instanceof ForecastError)) throw error;
     if (error.status === 403) {

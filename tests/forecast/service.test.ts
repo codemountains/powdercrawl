@@ -100,6 +100,35 @@ test('automatic crawlers cannot spend either forecast allowance on a web cache m
   assert.equal(forecast.mock.callCount(), 0);
 });
 
+test('web pages draw on the web share of the budget and MCP does not', async (t) => {
+  const { env, reserve, events } = setup(t);
+  const bound: unknown[][] = [];
+  const prepare = env.DB.prepare.bind(env.DB);
+  env.DB.prepare = (sql: string) => {
+    const statement = prepare(sql);
+    return Object.assign(Object.create(statement), {
+      all: () => statement.all(),
+      bind: (...values: unknown[]) => {
+        bound.push(values);
+        return statement.bind(...values);
+      },
+    });
+  };
+  reserve.mock.mockImplementation(async () => ({ meta: { changes: 0, rows_read: 1, rows_written: 0 } }));
+  const url = new URL('/forecast?place_id=ski-000360', origin);
+  const page = await forecastPage(env, new Request(url), url, 'ja', ctx);
+  assert.equal(page.status, 429);
+  await assert.rejects(getForecast(env, input, request(), ctx), { status: 429 });
+  assert.deepEqual(
+    bound.map((values) => values[9]),
+    [4.4, 0],
+  );
+  assert.deepEqual(
+    events().map((e) => e.surface),
+    ['web', 'mcp'],
+  );
+});
+
 test('browsers and user-directed agents can still request new forecasts', async (t) => {
   const { env, forecast } = setup(t);
   const now = Date.parse('2026-12-22T19:00:00+09:00');

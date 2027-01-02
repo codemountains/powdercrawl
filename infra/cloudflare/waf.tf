@@ -64,6 +64,17 @@ locals {
   RULE
   )
 
+  # Crawlers on residential networks send ordinary browser user agents and use each IP address
+  # about once, so only a challenge can tell them from readers. Location search needs no forecast,
+  # and .md paths stay open to scripts and agents.
+  forecast_page_view = trimspace(<<-RULE
+    http.request.uri.path in {"/forecast" "/en/forecast"}
+      and http.request.uri.query ne ""
+      and not http.request.uri.query wildcard "q=*"
+      and http.user_agent wildcard "Mozilla/*"
+  RULE
+  )
+
   hosting_asns = [
     24940,  # Hetzner
     8560,   # IONOS
@@ -86,6 +97,7 @@ locals {
       or http.user_agent wildcard "*crawler*"
       or http.user_agent wildcard "*spider*"
       or ip.src.asnum in {${join(" ", local.hosting_asns)}}
+      or (${local.forecast_page_view})
     )
   RULE
   )
@@ -140,7 +152,7 @@ locals {
     },
     {
       ref         = "powdercrawl_unverified_bot_challenge"
-      description = "Challenge unverified bots and hosting-network clients on data pages"
+      description = "Challenge unverified bots and hosting-network clients on data pages, and browsers on point forecasts"
       expression  = local.unverified_bot_challenge
       action      = "managed_challenge"
       enabled     = true

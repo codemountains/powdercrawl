@@ -14,6 +14,7 @@ function verification(
   rateResponse: (samples: number, recovered: boolean) => Response,
   botDataResponse: () => Response = challenge,
   forecastResponse = (assistant: boolean) => new Response(null, { status: assistant ? 406 : 403 }),
+  browserResponse = (search: boolean) => (search ? new Response(null, { status: 406 }) : challenge()),
 ) {
   let samples = 0;
   let recovered = false;
@@ -41,6 +42,7 @@ function verification(
     }
     if (url.pathname === '/forecast' || url.pathname === '/forecast/map') {
       assert.equal(headers.get('Accept'), 'application/json');
+      if (headers.get('User-Agent')?.startsWith('Mozilla/')) return browserResponse(url.searchParams.has('q'));
       return forecastResponse(headers.get('User-Agent')?.startsWith('ExaUser/') === true);
     }
     if (url.pathname === '/mcp') {
@@ -100,6 +102,23 @@ test('WAF probe distinguishes forecast blocks from challenges and requires user-
     await assert.rejects(
       probe.run(),
       new RegExp(`Expected HTTP ${assistant ? 406 : 403} without a challenge on /forecast`),
+    );
+  }
+});
+
+test('WAF probe requires a browser challenge on point forecasts but not on location search', async () => {
+  for (const search of [false, true]) {
+    const probe = verification(
+      () => assert.fail('Forecast checks must precede rate limiting'),
+      challenge,
+      undefined,
+      () => (search ? challenge() : new Response(null, { status: 406 })),
+    );
+    await assert.rejects(
+      probe.run(),
+      search
+        ? /without a challenge for a browser on \/forecast\?q=/
+        : /a challenge for a browser on \/forecast\?place_id=/,
     );
   }
 });

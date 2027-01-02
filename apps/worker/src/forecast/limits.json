@@ -1,4 +1,4 @@
 {
-  "production": { "minute": 240, "hour": 2000, "day": 8000, "month": 248000 },
-  "staging": { "minute": 40, "hour": 400, "day": 800, "month": 24800 }
+  "production": { "minute": 240, "hour": 2000, "day": 8000, "month": 248000, "webHour": 1500, "webDay": 6000 },
+  "staging": { "minute": 40, "hour": 400, "day": 800, "month": 24800, "webHour": 300, "webDay": 600 }
 }

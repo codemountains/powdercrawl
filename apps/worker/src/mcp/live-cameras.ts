@@ -138,16 +138,65 @@ export function liveCameras({ query: input, place_id, offset, lang = 'ja' }: z.i
       'Join baseurl and the last free entry’s file in the JSON index. Prefer the time shown in the image and compare consecutive frames.',
     ),
     stream: t('対応プレーヤーでライブ位置の映像を確認。', 'Use a compatible player at the live edge.'),
-    watch_page: t('ライブ配信中か確認し、再生中の映像を使用。', 'Verify live playback before using current frames.'),
+    watch_page: t(
+      '広告や録画、待機画面を除き、ライブ本編の再生を確認。終了時は掲載元で同じ画角の現行配信を探す。',
+      'Verify live playback beyond ads, replays and waiting screens. If the stream ended, check the listing for a live replacement of the same view.',
+    ),
     channel_live_page: t(
-      '配信中か、対象の画角かを再確認。埋め込みURLが直接開けない場合は掲載元で再生。',
-      'Verify the channel is live and still shows this view. If an embed fails to open directly, play it on the listing page.',
+      '広告や録画、待機画面を除き、対象の画角のライブ本編か確認。埋め込みURLが直接開けない場合は掲載元で再生。',
+      'Check for live playback of this view beyond ads, replays and waiting screens. If an embed fails to open directly, play it on the listing page.',
     ),
     embedded_player: t('掲載元のプレーヤーで映像と撮影日時を確認。', 'Check the source player and frame timestamp.'),
   };
+  function feedInstructions(f: z.infer<typeof feed>) {
+    const steps = [access[f.access]];
+    if (f.checkResult === 'stale') {
+      steps.push(
+        t(
+          '調査時は古い画像。新しい撮影日時を確認できるまで現況には使わない。',
+          'The survey found a stale image. Verify a new capture time before reporting current conditions.',
+        ),
+      );
+    } else if (f.checkResult === 'placeholder') {
+      steps.push(
+        t(
+          '調査時は停止表示。別の配信か掲載元を確認。',
+          'The survey found a placeholder. Check another feed or the listing.',
+        ),
+      );
+    } else if (f.checkResult === 'review') {
+      steps.push(
+        t(
+          '調査時は要確認。掲載元で画角と撮影日時を照合できなければ現況は不明。',
+          'Flagged for review. Report current conditions as unknown unless the source confirms the view and capture time.',
+        ),
+      );
+    } else if (['http_403', 'http_404', 'unreachable', 'not_decoded', 'empty_response'].includes(f.checkResult)) {
+      steps.push(
+        t(
+          '調査時は直接取得できず。掲載元の公開プレーヤーか同じ画角の別配信を確認。',
+          'Direct access failed during the survey. Try the public player on the listing or another feed of the same view.',
+        ),
+      );
+    }
+    if (f.access === 'latest_image' || f.access === 'weathernews_index') {
+      steps.push(
+        f.reportedIntervalKind === 'image_update'
+          ? t(
+              '公表された画像更新間隔を目安に再取得し、撮影日時が進んだか確認。',
+              'Recheck after the published image update interval and verify the capture time advanced.',
+            )
+          : t(
+              '画像の更新周期は未確認。ページの再読み込み間隔や過去のファイル時刻差から周期や停止を推定しない。',
+              'Image cadence is unconfirmed. Page reloads and past file gaps establish neither cadence nor an outage.',
+            ),
+      );
+    }
+    return steps.join(' ');
+  }
   const methods = {
     new_snow: t(
-      '前回のリセットを確認し、それ以降の新雪と対象時間を示す。リセットをまたいで比較しない。',
+      '単位と前回のリセットを確認できた場合のみ、それ以降の新雪と対象時間を示す。リセットをまたいで比較しない。',
       index.guidance.new_snow,
     ),
     snow_depth: t('固定雪尺と雪面の交点で積雪深を読む。積雪深の差を降雪量に換算しない。', index.guidance.snow_depth),
@@ -158,7 +207,7 @@ export function liveCameras({ query: input, place_id, offset, lang = 'ja' }: z.i
     .parse(JSON.parse(selected.cameras))
     .map((c) => ({
       ...c,
-      feeds: c.feeds.map((f) => ({ ...f, instructions: access[f.access] })),
+      feeds: c.feeds.map((f) => ({ ...f, instructions: feedInstructions(f) })),
       gauges: c.gauges.map((g) => ({ ...g, instructions: methods[g.kind] })),
     }));
   const guidance = [

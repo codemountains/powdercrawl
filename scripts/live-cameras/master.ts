@@ -138,7 +138,9 @@ export function reviewFiles(review: Review) {
 // A flat preview for checking coverage. The JSON retains source and evidence associations.
 export function previewFiles(cameras: Camera[], survey: Survey) {
   const resorts = new Map([...survey.pages.values()].map((p) => [p.resort_id, p]));
-  const covered = new Set(cameras.flatMap((c) => c.resorts.map((r) => r.resort_id)));
+  const covered = new Set(
+    cameras.filter((c) => c.status !== 'retired').flatMap((c) => c.resorts.map((r) => r.resort_id)),
+  );
   const index = cameras.map((c) => {
     const places = c.resorts.map((r) => resorts.get(r.resort_id)!);
     const feeds = c.feeds.map((f) => survey.mediaByUrl.get(f.media_url)!);

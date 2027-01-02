@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { gzipSync } from 'node:zlib';
+import type { Locator } from 'playwright-core';
 import { PNG } from 'pngjs';
 import type { Env } from '../../apps/worker/src/env';
 import { compactHour } from '../../apps/worker/src/weather-map/schema';
@@ -73,6 +74,17 @@ async function openWeather(t: TestContext) {
   return { ...views, analysis };
 }
 
+// The sample amounts fill the whole map. Place names alone cover far less than half of it.
+function coversMap(field: Locator) {
+  return field.evaluate((canvas) => {
+    const { width, height } = canvas;
+    const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+    let painted = 0;
+    for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) painted++;
+    return painted > (width * height) / 2;
+  });
+}
+
 test('web and sandboxed weather maps change units, retain the selected hour and distinguish MSM precipitation', async (t) => {
   const { page, output, errors } = await openWeather(t);
   for (const app of [false, true]) {
@@ -90,19 +102,11 @@ test('web and sandboxed weather maps change units, retain the selected hour and 
       assert.equal(url.searchParams.get('time'), time(0));
     }
     const field = view.locator('.weather-field');
-    const coversMap = () =>
-      field.evaluate((canvas) => {
-        const { width, height } = canvas;
-        const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
-        let painted = 0;
-        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) painted++;
-        return painted > (width * height) / 2;
-      });
-    assert.ok(await coversMap(), await view.locator('.weather-warning').textContent());
+    assert.ok(await coversMap(field), await view.locator('.weather-warning').textContent());
     await slider.press('ArrowRight');
     await metric.filter({ hasText: /mm/ }).waitFor();
     await ready.waitFor();
-    assert.ok(await coversMap(), await view.locator('.weather-warning').textContent());
+    assert.ok(await coversMap(field), await view.locator('.weather-warning').textContent());
     assert.equal(await slider.inputValue(), '25');
     const choose = view.locator('select[name=model]');
     for (const model of ['ifs', 'gfs', 'msm']) {
@@ -200,6 +204,45 @@ test('scrubbing skips intermediate downloads and a history limit cannot block re
   assert.match(await page.locator('.weather-info').innerText(), /10 m wind/);
   await page.clock.fastForward(11000);
   assert.equal(new URL(page.url()).searchParams.get('time'), time(3));
+  assert.deepEqual(errors, []);
+});
+
+test('the caption and forecasts in memory follow the slider before a drag settles', async (t) => {
+  const { page, output, errors } = await openWeather(t);
+  await page.clock.install();
+  await page.goto(output.structuredContent.url);
+  const ready = page.locator('.weather-map[aria-busy="false"]');
+  const caption = page.locator('.weather-caption');
+  const slider = page.locator('input[name=time]');
+  const address = () => page.evaluate(() => new URL(location.href).searchParams.get('time'));
+  await ready.waitFor();
+  for (const offset of [1, 2]) {
+    await slider.press('ArrowRight');
+    await ready.waitFor();
+    assert.equal(await address(), time(offset));
+  }
+  // Hold the clock so that nothing waiting for the drag to settle can run.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  for (const [offset, drawn] of [
+    [1, true],
+    [3, false],
+    [-1, false],
+    [1, true],
+  ] as const) {
+    await slider.evaluate((el, slot) => {
+      el.valueAsNumber = slot;
+      el.dispatchEvent(new Event('input'));
+    }, 24 + offset);
+    assert.equal(await caption.locator('time').getAttribute('datetime'), time(offset));
+    const [mode, clock] = (await caption.innerText()).split('\n');
+    assert.equal(mode, offset > 0 ? 'ICON forecast' : 'JMA analysis');
+    assert.equal((await slider.getAttribute('aria-valuetext')).replace(/ \d{4}\//, ' '), mode + ' ' + clock);
+    assert.match(await caption.locator('.weather-metric').innerText(), offset > 0 ? /mm/ : /cm/);
+    assert.equal(await coversMap(page.locator('.weather-field')), drawn, 'Hour ' + offset);
+  }
+  assert.equal(await address(), time(2));
+  await page.clock.runFor(150);
+  assert.equal(await address(), time(1));
   assert.deepEqual(errors, []);
 });
 
@@ -304,6 +347,24 @@ test('a saved weather map retries an unavailable index and discards expired and 
       },
       { method, params },
     );
+  // A later result must not show its time over the previous snowfall while it loads.
+  let release = () => {};
+  const released = new Promise<void>((done) => {
+    release = done;
+  });
+  for (const files of ['**/*.bin', '**/stations.json'])
+    await page.route(files, async (route) => {
+      await released;
+      await route.fallback();
+    });
+  await send('ui/notifications/tool-result', { structuredContent: { ...output.structuredContent, time: time(2) } });
+  await view.locator('.weather-caption time[datetime="' + time(2) + '"]').waitFor();
+  assert.equal(await coversMap(view.locator('.weather-field')), false);
+  release();
+  await ready.waitFor();
+  assert.equal(await coversMap(view.locator('.weather-field')), true);
+  await page.unroute('**/*.bin');
+  await page.unroute('**/stations.json');
   await view.locator('.weather-play').click();
   await send('ui/notifications/tool-result', { structuredContent: { ...output.structuredContent, time: time(-30) } });
   await view.getByText('This time is no longer available.').waitFor();

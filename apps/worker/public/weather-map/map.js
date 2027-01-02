@@ -257,9 +257,11 @@ function mount(map, index, boundary, selection, signal, followLatest) {
 
   // Keep only a handful of frames in memory. Do not keep a failed or
   // cancelled download; returning to that hour should retry it.
-  async function fetchFile(path, parse, cancel) {
+  async function fetchFile(path, parse, cancel, settled) {
     if (files.has(path)) return files.get(path);
     try {
+      await settled;
+      if (cancel.aborted) return;
       const response = await fetch(api + '/' + path, { signal: AbortSignal.any([cancel, AbortSignal.timeout(10000)]) });
       if (!response.ok) return;
       const data = await parse(response);
@@ -290,9 +292,9 @@ function mount(map, index, boundary, selection, signal, followLatest) {
     const upper = candidates.find((f) => f.grid === 'upper');
     return { time, past, surface, upper, snow: past && index.analysis.includes(time) };
   }
-  function download(slot, cancel) {
+  function download(slot, cancel, settled) {
     const { time, past, surface, upper, snow } = frames(slot);
-    const get = (path, parse) => fetchFile(path, parse, cancel);
+    const get = (path, parse) => fetchFile(path, parse, cancel, settled);
     const read = (frame) => frame && get(frame.path, async (response) => decode(frame, await response.arrayBuffer()));
     return Promise.all([
       snow ? loadSnow(viewport(map), time, get) : undefined,
@@ -375,24 +377,6 @@ function mount(map, index, boundary, selection, signal, followLatest) {
     layer.value = msm ? 'precipitation' : preferredLayer;
     const amount = layer.value;
     const isotherm = temperature.value ? 't' + temperature.value : '';
-    root.setAttribute('aria-busy', 'true');
-    ready = false;
-    if (!prepared) {
-      find('loading').hidden = false;
-      if (current) {
-        current = undefined;
-        paint();
-      }
-      // A drag can cross dozens of hours. Wait for it to settle before
-      // requesting a screenful of tiles or updating the browser history.
-      if (scrubbing) {
-        await new Promise((done) => setTimeout(done, 150));
-        if (cancel.aborted) return;
-      }
-    }
-    const [analysis, lower, aloft] = prepared ?? (await download(slot, cancel));
-    if (cancel.aborted) return;
-    alerts = [];
     const mode = past ? t('気象庁 解析', 'JMA analysis') : models[model.value] + t(' 予報', ' forecast');
     const caption = find('caption');
     find('mode').textContent = mode;
@@ -407,7 +391,22 @@ function mount(map, index, boundary, selection, signal, followLatest) {
         ? t(surface.step + '時間' + metric + '（mm）', metric + ' (' + surface.step + ' h, mm)')
         : metric + ' (mm)';
     legend(past);
-    updateLinks(time, cancel);
+    root.setAttribute('aria-busy', 'true');
+    ready = false;
+    if (!prepared) {
+      find('loading').hidden = false;
+      if (current) {
+        current = undefined;
+        paint();
+      }
+    }
+    // A drag can cross dozens of hours. The caption and the hours in memory
+    // follow it, but wait for it to settle before requesting a screenful of
+    // tiles or updating the browser history.
+    const settled = scrubbing ? new Promise((done) => setTimeout(done, 150)) : undefined;
+    const [analysis, lower, aloft] = prepared ?? (await download(slot, cancel, settled));
+    if (cancel.aborted) return;
+    alerts = [];
     const hasWind = wind.checked && lower?.u && lower?.v;
     const hasTemperature = isotherm && aloft?.[isotherm];
     const showAmount = !past && surface?.step && lower?.[amount];
@@ -501,6 +500,8 @@ function mount(map, index, boundary, selection, signal, followLatest) {
     ready = true;
     root.setAttribute('aria-busy', 'false');
     schedule();
+    await settled;
+    if (!cancel.aborted) updateLinks(time, cancel);
   }
 
   function next(slot) {
@@ -606,6 +607,8 @@ function mount(map, index, boundary, selection, signal, followLatest) {
   });
   if (followLatest && !index.analysis.length) seek.valueAsNumber = next(latest) ?? latest;
   schedule();
+  // Another MCP result reuses the canvases. Clear the previous place first.
+  paint();
   void load();
   void fetch(origin + '/viirs/stations.json', { signal })
     .then((response) => response.json())

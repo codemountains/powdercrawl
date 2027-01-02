@@ -67,7 +67,7 @@
   flex: 1;
   flex-direction: column;
   gap: 0.3rem;
-  padding: 1rem 1rem 0.9rem;
+  padding: 1rem 0.75rem 0.9rem;
   color: var(--deep);
   text-decoration: none;
 }
@@ -105,24 +105,4 @@
   font-size: 0.95rem;
   font-weight: 600;
   line-height: 1.45;
-}
-.client-card-description {
-  color: var(--muted);
-  font-size: 0.85rem;
-  line-height: 1.55;
-}
-.client-card-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  margin-top: auto;
-  padding-top: 0.75rem;
-  color: var(--accent);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.client-card-action > .icon {
-  width: 0.85rem;
-  height: 0.85rem;
-  transform: rotate(-90deg);
 }

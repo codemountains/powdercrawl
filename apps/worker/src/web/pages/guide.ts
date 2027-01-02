@@ -155,33 +155,14 @@ export function guide(path: string, lang: Locale, origin: string, env: Env): Pag
       };
     }
     case '/docs': {
-      const cardText = {
-        chatgpt: {
-          title: t('ChatGPT に追加', 'Add to ChatGPT'),
-          description: t(
-            'Powdercrawl を ChatGPT のプラグインとして追加します。',
-            'Add Powdercrawl to ChatGPT as a plugin.',
-          ),
-        },
-        claude: {
-          title: t('Claude に追加', 'Add to Claude'),
-          description: t(
-            'Powdercrawl を Claude のコネクタとして追加します。',
-            'Add Powdercrawl to Claude as a connector.',
-          ),
-        },
-        muse: {
-          title: t('Muse で使う', 'Use in Muse'),
-          description: t(
-            'Powdercrawl の手順書を読むプロンプトが入った状態で、Muse を開きます。',
-            'Open Muse with a prompt to read the Powdercrawl guide.',
-          ),
-        },
+      const cardTitles = {
+        chatgpt: t('ChatGPT プラグインを追加する', 'Add the ChatGPT plugin'),
+        claude: t('Claude コネクタを追加する', 'Add the Claude connector'),
+        muse: t('Muse でセットアップする', 'Set up in Muse'),
       };
       const clients = linkedAgentClients(agentUrls).map(({ key, ...client }) => ({
         ...client,
-        ...cardText[key],
-        action: t(client.name + ' で開く', 'Open in ' + client.name),
+        title: cardTitles[key],
       }));
       const lead = t(
         'Powdercrawl は、次に滑りに行く場所を選ぶための情報を AI エージェントが取得できるサービスです。',

@@ -14,8 +14,6 @@ export function renderClientCard(card: ClientCard) {
   return `<a class="client-card" href="${escapeHtml(card.href)}" target="_blank" rel="noopener">
         <span class="client-card-top"><span class="client-logo">${clientLogo({ ...card, size: card.size * 1.4 })}</span>${icon('external')}</span>
         <strong>${escapeHtml(card.title)}</strong>
-        <span class="client-card-description">${escapeHtml(card.description)}</span>
-        <span class="client-card-action">${escapeHtml(card.action)}${icon('chevron')}</span>
       </a>`;
 }
 
